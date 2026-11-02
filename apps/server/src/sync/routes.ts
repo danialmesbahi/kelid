@@ -57,6 +57,23 @@ export function keepOwnerPhone(incoming: Record<string, unknown>, current: Recor
   return { ...incoming, owner: { ...o, phone } };
 }
 
+/** فایل و مشتری می‌توانند خصوصی باشند؛ بقیه (قرار، کار، معامله) همیشه مال همهٔ دفترند. */
+const OWNED = new Set<SyncKind>(['listing', 'client']);
+
+/**
+ * ثبت‌کننده را سرور می‌گذارد، نه دستگاه. رکورد خصوصیِ دیگری برای این کاربر وجود ندارد: تغییرش کنار گذاشته می‌شود.
+ * خصوصی/عمومی کردن هم فقط کار ثبت‌کننده است؛ رکوردهای قدیمی که ثبت‌کننده ندارند عمومی می‌مانند.
+ */
+export function ownedChange(kind: SyncKind, incoming: Record<string, unknown>, current: Record<string, unknown> | undefined, me: string): Record<string, unknown> | null {
+  if (!OWNED.has(kind)) return incoming;
+  const owner = current?.createdBy;
+  if (current && current.private === true && owner !== me) return null;
+  const { createdBy: _drop, ...fields } = incoming;
+  if (!current) fields.createdBy = me;
+  else if (owner !== me) delete fields.private;
+  return fields;
+}
+
 export const PULL_MAX = 500;
 // پراکسی‌ها و NATها اتصال بی‌صدا را می‌بندند؛ یک خط خالی هر چند ثانیه بازش نگه می‌دارد.
 const HEARTBEAT_MS = 25_000;
@@ -120,6 +137,7 @@ export async function syncRoutes(app: FastifyInstance, { pool, jwtSecret, hub, p
     const changes = (req.body as { changes: Change[] }).changes;
     const office = req.auth!.off;
     const phones = req.member!.ownerPhones;
+    const me = req.auth!.sub;
     let maxHlc: string | null = null;
     await withOffice(pool, office, async (db) => {
       // ارسال‌های هم‌زمان یک دفتر پشت هم؛ هم ترتیب نسخه‌ها درست می‌ماند هم پلاک تکراری داده نمی‌شود.
@@ -132,6 +150,8 @@ export async function syncRoutes(app: FastifyInstance, { pool, jwtSecret, hub, p
       );
       const states = new Map<string, EntityState>(rows.map((r) => [`${r.kind}:${r.id}`, { fields: r.fields, clocks: r.clocks }]));
       const dirty = new Set<string>();
+      // فایل‌هایی که خصوصی یا عمومی شدند؛ عکس‌هایشان هم باید دوباره به دستگاه‌ها برسد (یا از آن‌ها پاک شود).
+      const flipped = new Set<string>();
       let taken: Set<number> | null = null;
       const assignPlaque = async () => {
         if (taken) return taken;
@@ -146,13 +166,16 @@ export async function syncRoutes(app: FastifyInstance, { pool, jwtSecret, hub, p
         const cur = states.get(key);
         // پلاک‌های گرفته‌شده فقط وقتی خوانده می‌شوند که فایل تازه‌ای آمده باشد.
         const plaques = c.kind === 'listing' && typeof cur?.fields.plaque !== 'number' ? await assignPlaque() : null;
-        const fields = !phones && c.kind === 'listing' ? keepOwnerPhone(c.fields, cur?.fields) : c.fields;
+        const owned = ownedChange(c.kind, c.fields, cur?.fields, me);
+        if (!owned) continue;
+        const fields = !phones && c.kind === 'listing' ? keepOwnerPhone(owned, cur?.fields) : owned;
         const { state, changed } = applyServerChange(cur, { kind: c.kind, fields, hlc }, (proposed) => {
           const p = proposed !== null && !plaques!.has(proposed) ? proposed : Math.max(0, ...plaques!) + 1;
           plaques!.add(p);
           return p;
         });
         if (!changed) continue;
+        if (c.kind === 'listing' && cur && (cur.fields.private === true) !== (state.fields.private === true)) flipped.add(c.id);
         states.set(key, state);
         dirty.add(key);
         if (!maxHlc || hlc > maxHlc) maxHlc = hlc;
@@ -170,6 +193,9 @@ export async function syncRoutes(app: FastifyInstance, { pool, jwtSecret, hub, p
          on conflict (office_id, kind, id) do update set fields = excluded.fields, clocks = excluded.clocks, version = nextval('entity_version')`,
         [JSON.stringify(records)],
       );
+      if (flipped.size) {
+        await db.query("update entities set version = nextval('entity_version') where kind = 'photo' and fields ->> 'listingId' = any($1::text[])", [[...flipped]]);
+      }
       await announce(db, office, req.auth!.dev);
     });
     return { ok: true, hlc: maxHlc };
@@ -239,7 +265,15 @@ export async function syncRoutes(app: FastifyInstance, { pool, jwtSecret, hub, p
   app.get('/sync/photos/:id/:part', { preHandler: requireAuth, schema: { params: partParam } }, async (req, reply) => {
     const { id, part } = req.params as { id: string; part: PhotoPart };
     const office = req.auth!.off;
-    const ref = await withOffice(pool, office, (db) => photos.ref(db, id, part));
+    const ref = await withOffice(pool, office, async (db) => {
+      // عکس فایل خصوصیِ همکار حتی با شناسه‌اش هم داده نمی‌شود.
+      const hidden = await db.query(
+        `select 1 from entities p join entities l on l.kind = 'listing' and l.id = p.fields ->> 'listingId'
+          where p.kind = 'photo' and p.id = $1 and l.fields ->> 'private' = 'true' and l.fields ->> 'createdBy' is distinct from $2`,
+        [id, req.auth!.sub],
+      );
+      return hidden.rowCount ? null : photos.ref(db, id, part);
+    });
     // هنوز بالا نیامده (دستگاه صاحبش آفلاین است)؛ دستگاه دفعهٔ بعد دوباره می‌پرسد.
     if (!ref) return reply.status(404).send({ error: 'not_found' });
     const bytes = await photos.bytes(ref);
@@ -255,11 +289,18 @@ export async function syncRoutes(app: FastifyInstance, { pool, jwtSecret, hub, p
     const limit = q.limit ?? PULL_MAX;
     // fields همان متن JSON دیتابیس است و دست‌نخورده در پاسخ می‌نشیند؛ parse و دوباره stringify کردن هزاران فایل
     // پرهزینه‌ترین کار سرور زیر بار بود. بزرگ‌ترین زمان هر ردیف هم در خود دیتابیس حساب می‌شود.
+    // فایل و مشتری خصوصیِ همکار (و عکس‌های آن فایل) فقط به‌صورت «پنهان» می‌رسد تا دستگاه هر نسخهٔ قبلی‌اش را پاک کند.
     const rows = await withOffice(pool, req.auth!.off, async (db) => {
       const r = await db.query<{ kind: SyncKind; id: string; fields: string; hlc: string | null; version: string }>(
-        `select kind, id, fields::text as fields, (select max(value) from jsonb_each_text(clocks)) as hlc, version
-           from entities where version > $1 order by version limit $2`,
-        [q.cursor ?? '0', limit],
+        `select kind, id, case when hidden then '{"hidden":true}' else fields::text end as fields, hlc, version from (
+           select e.kind, e.id, e.fields, e.version, (select max(value) from jsonb_each_text(e.clocks)) as hlc,
+             case when e.kind in ('listing', 'client') then e.fields ->> 'private' = 'true' and e.fields ->> 'createdBy' is distinct from $3
+                  when e.kind = 'photo' then exists (
+                    select 1 from entities l where l.kind = 'listing' and l.id = e.fields ->> 'listingId'
+                      and l.fields ->> 'private' = 'true' and l.fields ->> 'createdBy' is distinct from $3)
+                  else false end as hidden
+           from entities e where e.version > $1 order by e.version limit $2) x order by version`,
+        [q.cursor ?? '0', limit, req.auth!.sub],
       );
       return r.rows;
     });

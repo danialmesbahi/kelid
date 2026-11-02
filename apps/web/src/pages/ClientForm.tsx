@@ -12,6 +12,7 @@ import { useGoBack } from '../layout/useGoBack';
 import { LeaveDialog } from '../layout/LeaveDialog';
 import { amountText, FieldError, onlyAmount, onlyDigits, Req } from '../layout/Field';
 import { VoiceFill } from '../voice/VoiceFill';
+import { useCanSetPrivate, useMyId, VisibilityPick } from '../layout/Visibility';
 
 // همان کارت‌های فرم فایل، با زبان مشتری: او می‌خرد یا اجاره می‌کند.
 const DEALS: Array<{ value: DealType; cls: string; icon: IconName; label: string; hint: string }> = [
@@ -47,7 +48,7 @@ const numText = (n?: number) => (n === undefined ? '' : String(n));
 type FormState = {
   name: string; phone: string; deal: DealType; kinds: PropertyKind[]; neighborhoods: string[];
   areaMin: string; areaMax: string; bedroomsMin: string; budget: string; rent: string;
-  temperature: ClientTemperature; waiting: boolean; notes: string;
+  temperature: ClientTemperature; waiting: boolean; notes: string; private: boolean;
 };
 
 function toState(c?: Client): FormState {
@@ -56,6 +57,7 @@ function toState(c?: Client): FormState {
     areaMin: numText(c?.need.areaMin), areaMax: numText(c?.need.areaMax), bedroomsMin: numText(c?.need.bedroomsMin),
     budget: amountText(c?.need.budgetMax), rent: amountText(c?.need.rentMax),
     temperature: c?.temperature ?? 'warm', waiting: c?.waitingForNews ?? false, notes: c?.notes ?? '',
+    private: c?.private ?? false,
   };
 }
 
@@ -89,6 +91,7 @@ function toClient(f: FormState): NewClient | string {
     temperature: f.temperature,
     waitingForNews: f.waiting,
     notes: f.notes.trim() || undefined,
+    private: f.private,
     need: {
       deal: f.deal, kinds: f.kinds, neighborhoods: f.neighborhoods,
       areaMin: parseNum(f.areaMin), areaMax: parseNum(f.areaMax), bedroomsMin: parseNum(f.bedroomsMin),
@@ -122,6 +125,8 @@ const grid = (min: number) => ({ display: 'grid', gridTemplateColumns: `repeat(a
 /** فرم تمام‌صفحهٔ ثبت و ویرایش مشتری. */
 function ClientForm({ client, onSaved }: { client?: Client; onSaved: (c: Client, matches: number) => void }) {
   const store = useStore();
+  const me = useMyId();
+  const canSetPrivate = useCanSetPrivate()(client);
   const data = useQuery('client-form', async (s) => ({ clients: await s.listClients(), listings: await s.listListings() }));
   const [f, setF] = useState(() => toState(client));
   const [initial] = useState(() => JSON.stringify(toState(client)));
@@ -186,7 +191,7 @@ function ClientForm({ client, onSaved }: { client?: Client; onSaved: (c: Client,
     setError('');
     saving.current = true;
     try {
-      const saved = client ? await store.updateClient(client.id, input) : await store.addClient(input);
+      const saved = client ? await store.updateClient(client.id, input) : await store.addClient({ ...input, createdBy: me });
       onSaved(saved, bestMatches(data?.listings ?? [], saved.need).length);
     } catch (err) {
       saving.current = false;
@@ -343,6 +348,12 @@ function ClientForm({ client, onSaved }: { client?: Client; onSaved: (c: Client,
               <textarea className="fld" rows={3} value={f.notes} onChange={(e) => set('notes')(e.target.value)} style={{ lineHeight: 1.9 }} />
             </label>
           </Section>
+
+          {canSetPrivate && (
+            <Section legend="۷. چه کسی ببیند؟">
+              <VisibilityPick label="چه کسی این مشتری را ببیند" value={f.private} onChange={set('private')} />
+            </Section>
+          )}
         </div>
 
         {/* مثل فرم فایل: دکمهٔ ثبت همیشه پایین فرم و زیر دست است. */}

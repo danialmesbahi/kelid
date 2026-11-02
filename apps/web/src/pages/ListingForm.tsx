@@ -4,6 +4,7 @@ import { useGoBack } from '../layout/useGoBack';
 import { LeaveDialog } from '../layout/LeaveDialog';
 import { amountText, FieldError, onlyAmount, onlyDigits, Req } from '../layout/Field';
 import { useMember } from '../auth/AuthContext';
+import { useCanSetPrivate, VisibilityPick } from '../layout/Visibility';
 import { PlaceFields } from '../places/PlaceFields';
 import { CheckBox, Cover, Icon, Segmented, type IconName } from '@kelid/ui';
 import { dealLabel, hasBedrooms, formatToman, toEnDigits, type DealType, type Listing, type ListingDraft, type ListingStatus, type NewListing, type PropertyKind, VOICE_FEATURES } from '@kelid/core';
@@ -58,7 +59,7 @@ type FormState = {
   neighborhood: string; street: string; address: string;
   area: string; bedrooms: string; floor: string; floorsTotal: string; yearBuilt: string;
   features: string[]; total: string; deposit: string; rent: string; negotiable: boolean;
-  description: string; ownerName: string; ownerPhone: string; ownerBestTime: string;
+  description: string; ownerName: string; ownerPhone: string; ownerBestTime: string; private: boolean;
 };
 
 function toState(l?: Listing): FormState {
@@ -69,6 +70,7 @@ function toState(l?: Listing): FormState {
     features: l?.features ?? [],
     total: amountText(l?.price.total), deposit: amountText(l?.price.deposit), rent: amountText(l?.price.monthlyRent), negotiable: l?.negotiable ?? false,
     description: l?.description ?? '', ownerName: l?.owner.name === '—' ? '' : l?.owner.name ?? '', ownerPhone: l?.owner.phone ?? '', ownerBestTime: l?.owner.bestTime ?? '',
+    private: l?.private ?? false,
   };
 }
 
@@ -122,6 +124,7 @@ function toFields(f: FormState): ListingFields | string {
     area, bedrooms: parseNum(f.bedrooms) ?? 0, floor: parseNum(f.floor), floorsTotal: parseNum(f.floorsTotal), yearBuilt: parseNum(f.yearBuilt),
     features: f.features, price, negotiable: f.negotiable, description: f.description.trim() || undefined,
     owner: { name: f.ownerName.trim() || '—', phone: toEnDigits(f.ownerPhone).trim(), bestTime: f.ownerBestTime.trim() || undefined },
+    private: f.private,
   };
 }
 
@@ -169,6 +172,7 @@ export function ListingForm({ listing, title, submitLabel, cancelTo, showStatus,
   // مشاورِ بی‌اجازه شمارهٔ مالکِ فایل ثبت‌شده را ندارد که ببیند یا عوض کند؛ در فایل تازه می‌نویسدش.
   const { ownerPhones } = useMember();
   const phoneLocked = !ownerPhones && !!listing;
+  const canSetPrivate = useCanSetPrivate()(listing);
   const [start] = useState(() => toFields(toState(listing)));
   const [initial] = useState(() => JSON.stringify(toState(listing)));
   const [error, setError] = useState('');
@@ -372,6 +376,12 @@ export function ListingForm({ listing, title, submitLabel, cancelTo, showStatus,
               <label className="lbl">بهترین زمان تماس<input className="fld" value={f.ownerBestTime} onChange={(e) => set('ownerBestTime')(e.target.value)} placeholder="مثلاً عصرها" /></label>
             </div>
           </Section>
+
+          {canSetPrivate && (
+            <Section legend="۷. چه کسی ببیند؟">
+              <VisibilityPick label="چه کسی این فایل را ببیند" value={f.private} onChange={set('private')} />
+            </Section>
+          )}
 
           {photoNote && (
             <div className="rw sm mute" style={{ gap: 10 }}>

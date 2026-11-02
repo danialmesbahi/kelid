@@ -291,3 +291,36 @@ describe('sync between two offline devices', () => {
     expect(await a.syncInfo()).toEqual({ office: null, cursor: '0', pending: 0 });
   });
 });
+
+describe('private listings and clients', () => {
+  it('keeps the private flag and creator, and wipes a colleague record the server hides', async () => {
+    const a = await device();
+    const l = await a.addListing({ ...listing(1), private: true, createdBy: 'u1' });
+    const c = await a.addClient({ name: 'خانم رضایی', phone: '0912', need: { deal: 'rent', kinds: ['apartment'], neighborhoods: [] }, temperature: 'warm', waitingForNews: false, private: true, createdBy: 'u1' });
+    expect(await a.getListing(l.id)).toMatchObject({ private: true, createdBy: 'u1' });
+    expect(await a.getClient(c.id)).toMatchObject({ private: true, createdBy: 'u1' });
+    // ویرایش ثبت‌کننده را عوض نمی‌کند و خود ثبت‌کننده در صف ارسال نمی‌رود
+    await a.updateListing(l.id, { private: false, createdBy: 'u2' } as never);
+    expect(await a.getListing(l.id)).toMatchObject({ private: false, createdBy: 'u1' });
+    const { changes } = await a.pendingChanges(10);
+    expect(changes.at(-1)!.fields).toEqual({ private: false });
+
+    // دستگاه همکار: فایل و عکسش و مشتری از سرور آمده بودند، بعد خصوصی شدند
+    const [p] = await a.addPhotos(l.id, [{ mime: 'image/webp', width: 8, height: 6, bytes: new Uint8Array([1]), thumb: new Uint8Array([2]) }]);
+    const b = await device();
+    const server = new FakeServer();
+    await sync(a, server, 50);
+    await sync(b, server, 50);
+    expect(await b.getListing(l.id)).toBeDefined();
+    await b.savePhotoThumb(p!.id, new Uint8Array([2]));
+    expect(await b.listPhotos(l.id)).toHaveLength(1);
+    await b.applyRemote([{ kind: 'listing', id: l.id, fields: { hidden: true } }, { kind: 'client', id: c.id, fields: { hidden: true } }], '999', null);
+    expect(await b.getListing(l.id)).toBeUndefined();
+    expect(await b.getClient(c.id)).toBeUndefined();
+    expect(await b.listPhotos(l.id)).toHaveLength(0);
+    expect(await b.getPhoto(p!.id)).toBeUndefined();
+    // دوباره عمومی شد: کامل برمی‌گردد
+    await b.applyRemote([{ kind: 'listing', id: l.id, fields: { ...listing(1), createdAt: l.createdAt, updatedAt: l.updatedAt, createdBy: 'u1', private: false } }], '1000', null);
+    expect(await b.getListing(l.id)).toMatchObject({ neighborhood: 'محله 1', private: false, createdBy: 'u1' });
+  });
+});
