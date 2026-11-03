@@ -770,6 +770,62 @@ describe.skipIf(!appUrl || !ownerUrl)('database (PostgreSQL)', () => {
       await a.close();
     });
 
+    it('keeps private files and clients (and their photos) to the person who made them', async () => {
+      const a = newApp();
+      const m = await signUp(a, freshPhone());
+      const phone = freshPhone();
+      await post(a, '/team/invites', { phone, name: 'سارا', role: 'agent' }, m.accessToken);
+      const { session: s } = await join(a, phone);
+      const base = { deal: 'sale', status: 'active', kind: 'apartment', neighborhood: 'ونک', area: 90, createdAt: '2026-10-07T10:00:00Z' };
+      const need = { deal: 'sale', kinds: ['apartment'], neighborhoods: [] };
+      const [mine, open, client, photo, old] = [randomUUID(), randomUUID(), randomUUID(), randomUUID(), randomUUID()];
+      const pullAll = async (t: string) => ((await get(a, '/sync/pull?cursor=0', t)).json() as { entities: Array<{ kind: string; id: string; fields: Record<string, unknown> }> }).entities;
+      const find = (es: Array<{ id: string; fields: Record<string, unknown> }>, id: string) => es.find((e) => e.id === id)?.fields;
+      // ثبت‌کننده را سرور می‌گذارد، نه دستگاه
+      await post(a, '/sync/push', { changes: [
+        { seq: 1, kind: 'listing', id: mine, fields: { ...base, private: true, createdBy: m.user.id }, hlc: hlc(t0 + 0, 's') },
+        { seq: 2, kind: 'photo', id: photo, fields: { listingId: mine, ord: 0, mime: 'image/webp', width: 1, height: 1, createdAt: base.createdAt }, hlc: hlc(t0 + 1, 's') },
+        { seq: 3, kind: 'client', id: client, fields: { name: 'خانم نوری', need, createdAt: base.createdAt, private: true }, hlc: hlc(t0 + 2, 's') },
+        { seq: 4, kind: 'listing', id: open, fields: { ...base }, hlc: hlc(t0 + 3, 's') },
+      ] }, s.accessToken);
+      // فایل قدیمی بی‌ثبت‌کننده (پیش از این قابلیت)
+      await withOffice(owner, m.office.id, (db) => db.query("insert into entities (kind, id, fields, clocks) values ('listing', $1, $2, '{}')", [old, JSON.stringify({ ...base, plaque: 99 })]));
+
+      const own = await pullAll(s.accessToken);
+      expect(find(own, mine)).toMatchObject({ private: true, createdBy: s.user.id });
+      expect(find(own, client)).toMatchObject({ private: true, createdBy: s.user.id });
+      expect(find(own, photo)).toMatchObject({ listingId: mine });
+      expect(find(own, open)).toMatchObject({ createdBy: s.user.id });
+
+      // مدیر هم نمی‌بیند؛ فقط «پنهان» که دستگاهش هر نسخهٔ قبلی را پاک کند
+      const boss = await pullAll(m.accessToken);
+      expect(find(boss, mine)).toEqual({ hidden: true });
+      expect(find(boss, client)).toEqual({ hidden: true });
+      expect(find(boss, photo)).toEqual({ hidden: true });
+      expect(find(boss, open)).toMatchObject({ neighborhood: 'ونک' });
+      expect((await get(a, `/sync/photos/${photo}/thumb`, m.accessToken)).statusCode).toBe(404);
+
+      // همکار نه می‌تواند عوضش کند، نه خصوصی/عمومی‌اش کند؛ رکورد قدیمی هم عمومی می‌ماند
+      await post(a, '/sync/push', { changes: [
+        { seq: 5, kind: 'listing', id: mine, fields: { area: 1, private: false }, hlc: hlc(t0 + 10 + 0, 'm') },
+        { seq: 6, kind: 'listing', id: open, fields: { private: true, area: 95 }, hlc: hlc(t0 + 10 + 1, 'm') },
+        { seq: 7, kind: 'listing', id: old, fields: { private: true }, hlc: hlc(t0 + 10 + 2, 'm') },
+      ] }, m.accessToken);
+      const after = await pullAll(s.accessToken);
+      expect(find(after, mine)).toMatchObject({ area: 90, private: true });
+      expect(find(after, open)).toMatchObject({ area: 95 });
+      expect(find(after, open)!.private).toBeUndefined();
+      expect(find(await pullAll(m.accessToken), old)!.private).toBeUndefined();
+
+      // ثبت‌کننده عمومی‌اش کرد: فایل و عکسش دوباره به دستگاه مدیر می‌رسند
+      const cursor = ((await get(a, '/sync/pull?cursor=0', m.accessToken)).json() as { cursor: string }).cursor;
+      await post(a, '/sync/push', { changes: [{ seq: 8, kind: 'listing', id: mine, fields: { private: false }, hlc: hlc(t0 + 20 + 0, 's') }] }, s.accessToken);
+      const fresh = ((await get(a, `/sync/pull?cursor=${cursor}`, m.accessToken)).json() as { entities: Array<{ id: string; fields: Record<string, unknown> }> }).entities;
+      expect(find(fresh, mine)).toMatchObject({ neighborhood: 'ونک', private: false });
+      expect(find(fresh, photo)).toMatchObject({ listingId: mine });
+      await a.close();
+    });
+
     it('removes a member at once and keeps at least one manager', async () => {
       const a = newApp();
       const m = await signUp(a, freshPhone());

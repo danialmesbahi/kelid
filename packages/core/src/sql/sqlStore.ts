@@ -41,6 +41,8 @@ function rowToListing(r: Row): Listing {
     owner: { name: s(r.owner_name), phone: s(r.owner_phone), bestTime: opt(r.owner_best_time) },
     cover: s(r.cover) as Listing['cover'],
     photoCount: Number(r.photo_count),
+    private: b(r.private),
+    createdBy: opt(r.created_by),
     createdAt: s(r.created_at),
     updatedAt: s(r.updated_at),
   };
@@ -52,15 +54,15 @@ function listingValues(l: Listing): SqlValue[] {
     l.floor ?? null, l.floorsTotal ?? null, l.yearBuilt ?? null, JSON.stringify(l.features),
     l.price.total ?? null, l.price.deposit ?? null, l.price.monthlyRent ?? null, l.negotiable ? 1 : 0,
     l.description ?? null, l.owner.name, l.owner.phone, l.owner.bestTime ?? null, l.cover, l.photoCount,
-    searchText(l), l.createdAt, l.updatedAt,
+    searchText(l), l.private ? 1 : 0, l.createdBy ?? null, l.createdAt, l.updatedAt,
   ];
 }
 
 const LISTING_COLS =
-  'id, plaque, deal, status, kind, neighborhood, street, address, area, bedrooms, floor, floors_total, year_built, features, price_total, price_deposit, price_rent, negotiable, description, owner_name, owner_phone, owner_best_time, cover, photo_count, search, created_at, updated_at';
+  'id, plaque, deal, status, kind, neighborhood, street, address, area, bedrooms, floor, floors_total, year_built, features, price_total, price_deposit, price_rent, negotiable, description, owner_name, owner_phone, owner_best_time, cover, photo_count, search, private, created_by, created_at, updated_at';
 const LISTING_PH = LISTING_COLS.split(',').map(() => '?').join(', ');
 // ویرایش به شمار عکس‌ها دست نمی‌زند؛ آن را فقط کارهای عکس عوض می‌کنند و ممکن است هم‌زمان اجرا شوند.
-const LISTING_KEEP = new Set(['id', 'plaque', 'photo_count', 'created_at']);
+const LISTING_KEEP = new Set(['id', 'plaque', 'photo_count', 'created_by', 'created_at']);
 const LISTING_SET = LISTING_COLS.split(', ').filter((c) => !LISTING_KEEP.has(c)).map((c) => `${c} = ?`).join(', ');
 function listingUpdateValues(l: Listing): SqlValue[] {
   const cols = LISTING_COLS.split(', ');
@@ -78,6 +80,8 @@ function rowToClient(r: Row): Client {
     waitingForNews: b(r.waiting),
     lastContactAt: s(r.last_contact_at),
     notes: opt(r.notes),
+    private: b(r.private),
+    createdBy: opt(r.created_by),
     createdAt: s(r.created_at),
   };
 }
@@ -301,8 +305,8 @@ export class SqlStore implements KelidStore, Syncable {
     const c: Client = { ...input, id: newId(), lastContactAt: now, createdAt: now };
     await this.db.transaction([
       {
-        sql: 'INSERT INTO clients (id, name, phone, need, temperature, waiting, last_contact_at, notes, search, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-        params: [c.id, c.name, c.phone, JSON.stringify(c.need), c.temperature, c.waitingForNews ? 1 : 0, now, c.notes ?? null, clientSearchText(c), now, now],
+        sql: 'INSERT INTO clients (id, name, phone, need, temperature, waiting, last_contact_at, notes, search, private, created_by, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        params: [c.id, c.name, c.phone, JSON.stringify(c.need), c.temperature, c.waitingForNews ? 1 : 0, now, c.notes ?? null, clientSearchText(c), c.private ? 1 : 0, c.createdBy ?? null, now, now],
       },
       this.outbox('client', c.id, 'upsert', c),
     ]);
@@ -313,13 +317,13 @@ export class SqlStore implements KelidStore, Syncable {
   async updateClient(id: string, patch: Partial<NewClient>) {
     const cur = await this.getClient(id);
     if (!cur) throw new Error('مشتری پیدا نشد');
-    const next: Client = { ...cur, ...patch, id: cur.id, createdAt: cur.createdAt };
+    const next: Client = { ...cur, ...patch, id: cur.id, createdBy: cur.createdBy, createdAt: cur.createdAt };
     const changed = changedClientFields(cur, next);
     if (Object.keys(changed).length === 0) return cur;
     await this.db.transaction([
       {
-        sql: 'UPDATE clients SET name = ?, phone = ?, need = ?, temperature = ?, waiting = ?, notes = ?, search = ?, updated_at = ? WHERE id = ?',
-        params: [next.name, next.phone, JSON.stringify(next.need), next.temperature, next.waitingForNews ? 1 : 0, next.notes ?? null, clientSearchText(next), nowIso(), id],
+        sql: 'UPDATE clients SET name = ?, phone = ?, need = ?, temperature = ?, waiting = ?, notes = ?, search = ?, private = ?, updated_at = ? WHERE id = ?',
+        params: [next.name, next.phone, JSON.stringify(next.need), next.temperature, next.waitingForNews ? 1 : 0, next.notes ?? null, clientSearchText(next), next.private ? 1 : 0, nowIso(), id],
       },
       this.outbox('client', id, 'upsert', changed),
     ]);
@@ -653,6 +657,14 @@ export class SqlStore implements KelidStore, Syncable {
     const photoListings = new Set<string>();
     for (const e of entities) {
       const key = `${e.kind}:${e.id}`;
+      // رکورد خصوصیِ همکار (یا تازه خصوصی‌شده): هر چه از آن روی این دستگاه هست پاک می‌شود، نه فقط پنهان.
+      if (e.fields.hidden === true) {
+        const row = existing.get(key);
+        if (e.kind === 'listing') st.push({ sql: 'DELETE FROM photos WHERE listing_id = ?', params: [e.id] });
+        if (e.kind === 'photo' && row) photoListings.add(s(row.listing_id));
+        if (e.kind === 'listing' || e.kind === 'client' || e.kind === 'photo') st.push({ sql: `DELETE FROM ${e.kind === 'photo' ? 'photos' : TABLE[e.kind]} WHERE id = ?`, params: [e.id] });
+        continue;
+      }
       const skip = pending.get(key);
       const f = sanitizeFields(e.kind, e.fields);
       const plaque = f.plaque;
@@ -783,6 +795,8 @@ export class SqlStore implements KelidStore, Syncable {
           owner: v('owner', cur?.owner ?? { name: '', phone: '' }) ?? { name: '', phone: '' },
           cover: v('cover', cur?.cover ?? 'f') ?? 'f',
           photoCount: cur?.photoCount ?? 0,
+          private: v('private', cur?.private ?? false) ?? false,
+          createdBy: v('createdBy', cur?.createdBy),
           createdAt: v('createdAt', cur?.createdAt ?? now) ?? now,
           updatedAt: v('updatedAt', cur?.updatedAt ?? now) ?? now,
         };
@@ -809,14 +823,17 @@ export class SqlStore implements KelidStore, Syncable {
           waitingForNews: v('waitingForNews', cur?.waitingForNews ?? false) ?? false,
           lastContactAt: v('lastContactAt', cur?.lastContactAt ?? now) ?? now,
           notes: v('notes', cur?.notes),
+          private: v('private', cur?.private ?? false) ?? false,
+          createdBy: v('createdBy', cur?.createdBy),
           createdAt: v('createdAt', cur?.createdAt ?? now) ?? now,
         };
         return [
           {
-            sql: `INSERT INTO clients (id, name, phone, need, temperature, waiting, last_contact_at, notes, search, created_at, updated_at, deleted) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            sql: `INSERT INTO clients (id, name, phone, need, temperature, waiting, last_contact_at, notes, search, private, created_by, created_at, updated_at, deleted) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                   ON CONFLICT(id) DO UPDATE SET name = excluded.name, phone = excluded.phone, need = excluded.need, temperature = excluded.temperature, waiting = excluded.waiting,
-                  last_contact_at = excluded.last_contact_at, notes = excluded.notes, search = excluded.search, created_at = excluded.created_at, updated_at = excluded.updated_at, deleted = excluded.deleted`,
-            params: [c.id, c.name, c.phone, JSON.stringify(c.need), c.temperature, c.waitingForNews ? 1 : 0, c.lastContactAt, c.notes ?? null, clientSearchText(c), c.createdAt, now, deleted],
+                  last_contact_at = excluded.last_contact_at, notes = excluded.notes, search = excluded.search, private = excluded.private, created_by = excluded.created_by,
+                  created_at = excluded.created_at, updated_at = excluded.updated_at, deleted = excluded.deleted`,
+            params: [c.id, c.name, c.phone, JSON.stringify(c.need), c.temperature, c.waitingForNews ? 1 : 0, c.lastContactAt, c.notes ?? null, clientSearchText(c), c.private ? 1 : 0, c.createdBy ?? null, c.createdAt, now, deleted],
           },
         ];
       }

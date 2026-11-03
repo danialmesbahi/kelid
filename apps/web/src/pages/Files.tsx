@@ -11,6 +11,7 @@ import { usePhone } from '../layout/usePhone';
 import { useProgressive } from '../layout/useProgressive';
 import { useFirstVisit } from '../layout/useFirstVisit';
 import { ListingCardContent } from '../layout/ListingCard';
+import { inScope, type Scope } from '../layout/Visibility';
 
 type DealFilter = 'all' | DealType;
 type View = 'list' | 'cards';
@@ -18,6 +19,7 @@ type View = 'list' | 'cards';
 const statusLabel: Partial<Record<Listing['status'], string>> = { reserved: 'رزرو', negotiating: 'در مذاکره', closed: 'معامله شد' };
 
 export function FilesPage() {
+  const [scope, setScope] = useState<Scope>('public');
   const [deal, setDeal] = useState<DealFilter>('all');
   const [view, setView] = useState<View>('list');
   const [selId, setSelId] = useState<string>();
@@ -33,13 +35,15 @@ export function FilesPage() {
 
   const data = useQuery(filesQuery.key, filesQuery.fn);
   const thumbs = useCoverThumbs();
-  const list = data ? data.all.filter((l) => deal === 'all' || l.deal === deal) : [];
+  const scoped = data ? data.all.filter((l) => inScope(l, scope)) : [];
+  const list = scoped.filter((l) => deal === 'all' || l.deal === deal);
   const shown = useProgressive(list.length);
   const first = useFirstVisit('files');
   if (!data) return <PageSkeleton rows={8} aside />;
 
   const sel = list.find((l) => l.id === selId) ?? list[0];
-  const count = (d: DealFilter) => toFaDigits(data.all.filter((l) => d === 'all' || l.deal === d).length);
+  const count = (d: DealFilter) => toFaDigits(scoped.filter((l) => d === 'all' || l.deal === d).length);
+  const scopeCount = (s: Scope) => toFaDigits(data.all.filter((l) => inScope(l, s)).length);
   const matchCount = sel ? data.clients.filter((c) => bestMatches([sel], c.need).length > 0).length : 0;
 
   const dealOption = (d: DealType) => (
@@ -69,6 +73,15 @@ export function FilesPage() {
       </div>
 
       <div className="rw" style={{ flexWrap: 'wrap', gap: 8, padding: '0 28px 16px', borderBottom: '1px solid var(--line)' }}>
+        <Segmented<Scope>
+          label="فایل‌های عمومی یا خصوصی"
+          value={scope}
+          onChange={setScope}
+          options={[
+            { value: 'public', label: <><Icon name="users" size="s" />عمومی <span className="num faint" style={{ fontWeight: 500 }}>{scopeCount('public')}</span></> },
+            { value: 'private', label: <><Icon name="lock" size="s" />خصوصی <span className="num faint" style={{ fontWeight: 500 }}>{scopeCount('private')}</span></> },
+          ]}
+        />
         <Segmented<DealFilter>
           label="نوع معامله"
           value={deal}
@@ -93,7 +106,14 @@ export function FilesPage() {
               <Link viewTransition className="btn btn-p" to="/add" style={{ marginTop: 10 }}>ثبت اولین فایل</Link>
             </div>
           )}
-          {list.length === 0 && deal !== 'all' && data.all.length > 0 && (
+          {scoped.length === 0 && data.all.length > 0 && (
+            <div className="col" style={{ padding: '64px 16px', textAlign: 'center', gap: 6, alignItems: 'center' }}>
+              <span className="t2">{scope === 'private' ? 'فایل خصوصی ندارید' : 'فایل عمومی ندارید'}</span>
+              <span className="mute sm">{scope === 'private' ? 'فایلی که موقع ثبت «خصوصی» شود فقط برای خودتان اینجا می‌آید.' : 'فایل‌های عمومی را همهٔ همکاران دفتر می‌بینند.'}</span>
+              <button type="button" className="btn btn-g" onClick={() => setScope(scope === 'private' ? 'public' : 'private')} style={{ marginTop: 10 }}>{scope === 'private' ? 'فایل‌های عمومی' : 'فایل‌های خصوصی'}</button>
+            </div>
+          )}
+          {list.length === 0 && deal !== 'all' && scoped.length > 0 && (
             <div className="col" style={{ padding: '64px 16px', textAlign: 'center', gap: 6, alignItems: 'center' }}>
               <span className="t2">فایل {dealLabel[deal]} ندارید</span>
               <button type="button" className="btn btn-g" onClick={() => setDeal('all')} style={{ marginTop: 10 }}>نمایش همهٔ فایل‌ها</button>

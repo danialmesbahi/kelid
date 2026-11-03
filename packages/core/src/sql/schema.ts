@@ -143,6 +143,12 @@ export const migrations: string[] = [
   ALTER TABLE photos ADD COLUMN blob_state INTEGER NOT NULL DEFAULT 0;
   CREATE INDEX IF NOT EXISTS photos_blob ON photos(blob_state) WHERE blob_state <> 1;
   `,
+  /* 7: فایل و مشتری خصوصی (فقط ثبت‌کننده می‌بیند). همهٔ رکوردهای قبلی عمومی می‌مانند. */ `
+  ALTER TABLE listings ADD COLUMN private INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE listings ADD COLUMN created_by TEXT;
+  ALTER TABLE clients ADD COLUMN private INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE clients ADD COLUMN created_by TEXT;
+  `,
 ];
 
 export async function migrate(db: SqlDriver): Promise<void> {

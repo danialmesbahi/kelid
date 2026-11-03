@@ -12,6 +12,7 @@ import { VisitDialog } from '../visits/VisitDialog';
 import { coverUrl, useCoverThumbs } from '../photos/photos';
 import { usePhone } from '../layout/usePhone';
 import { useProgressive } from '../layout/useProgressive';
+import { inScope, type Scope } from '../layout/Visibility';
 
 type Kind = 'all' | 'buy' | 'rent';
 
@@ -49,6 +50,7 @@ function budgetText(c: Client): string {
 export function ClientsPage() {
   const [params, setParams] = useSearchParams();
   const goBack = useGoBack();
+  const [tab, setTab] = useState<Scope>('public');
   const [kind, setKind] = useState<Kind>('all');
   const [picked, setPicked] = useState<Record<string, boolean>>({});
   const store = useStore();
@@ -60,7 +62,15 @@ export function ClientsPage() {
   const setParamsRef = useRef(setParams);
   setParamsRef.current = setParams;
   const pick = useCallback((id: string) => setParamsRef.current({ c: id }), []);
-  const list = data ? data.clients.filter((c) => kind === 'all' || (kind === 'buy' ? c.need.deal === 'sale' : c.need.deal !== 'sale')) : [];
+  // مشتری‌ای که مستقیم باز شده (همین حالا ثبت شد یا از جستجو آمد) بخش خودش را نشان می‌دهد.
+  const asked = data?.clients.find((c) => c.id === params.get('c'));
+  const scope: Scope = asked ? (asked.private ? 'private' : 'public') : tab;
+  const setScope = (s: Scope) => {
+    setTab(s);
+    if (s !== scope) setParams({});
+  };
+  const scoped = data ? data.clients.filter((c) => inScope(c, scope)) : [];
+  const list = scoped.filter((c) => kind === 'all' || (kind === 'buy' ? c.need.deal === 'sale' : c.need.deal !== 'sale'));
   const shown = useProgressive(list.length);
   if (!data) return <PageSkeleton />;
 
@@ -80,6 +90,15 @@ export function ClientsPage() {
           <span className="mute sm">{toFaDigits(data.clients.length)} مشتری در جستجو · {toFaDigits(data.clients.filter((c) => c.waitingForNews).length)} نفر منتظر خبر شما</span>
         </div>
         <span className="sp" />
+        <Segmented<Scope>
+          label="مشتری‌های عمومی یا خصوصی"
+          value={scope}
+          onChange={setScope}
+          options={[
+            { value: 'public', label: <><Icon name="users" size="s" />عمومی <span className="num faint" style={{ fontWeight: 500 }}>{toFaDigits(data.clients.filter((c) => !c.private).length)}</span></> },
+            { value: 'private', label: <><Icon name="lock" size="s" />خصوصی <span className="num faint" style={{ fontWeight: 500 }}>{toFaDigits(data.clients.filter((c) => c.private).length)}</span></> },
+          ]}
+        />
         <Segmented<Kind> label="نوع درخواست" value={kind} onChange={setKind} options={[{ value: 'all', label: 'همه' }, { value: 'buy', label: 'خرید' }, { value: 'rent', label: 'اجاره' }]} />
         <Link viewTransition className="btn btn-p" to="/clients/new"><Icon name="plus" size="s" thick />مشتری جدید</Link>
       </div>
@@ -92,7 +111,14 @@ export function ClientsPage() {
           <Link viewTransition className="btn btn-p" to="/clients/new" style={{ marginTop: 10 }}>ثبت اولین مشتری</Link>
         </div>
       )}
-      {data.clients.length > 0 && list.length === 0 && (
+      {data.clients.length > 0 && scoped.length === 0 && (
+        <div className="col" style={{ padding: '64px 16px', textAlign: 'center', gap: 6, alignItems: 'center' }}>
+          <span className="t2">{scope === 'private' ? 'مشتری خصوصی ندارید' : 'مشتری عمومی ندارید'}</span>
+          <span className="mute sm">{scope === 'private' ? 'مشتری‌ای که موقع ثبت «خصوصی» شود فقط برای خودتان اینجا می‌آید.' : 'مشتری‌های عمومی را همهٔ همکاران دفتر می‌بینند.'}</span>
+          <button type="button" className="btn btn-g" onClick={() => setScope(scope === 'private' ? 'public' : 'private')} style={{ marginTop: 10 }}>{scope === 'private' ? 'مشتری‌های عمومی' : 'مشتری‌های خصوصی'}</button>
+        </div>
+      )}
+      {scoped.length > 0 && list.length === 0 && (
         <div className="col" style={{ padding: '64px 16px', textAlign: 'center', gap: 6, alignItems: 'center' }}>
           <span className="t2">{kind === 'buy' ? 'مشتری خرید ندارید' : 'مشتری اجاره ندارید'}</span>
           <button type="button" className="btn btn-g" onClick={() => setKind('all')} style={{ marginTop: 10 }}>نمایش همهٔ مشتری‌ها</button>

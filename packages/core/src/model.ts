@@ -40,6 +40,10 @@ export interface Listing {
   /** شناسهٔ تصویرسازی جای عکس تا وقتی عکس واقعی نیامده. */
   cover: 'f' | 'g' | 'i' | 'j';
   photoCount: number;
+  /** خصوصی: فقط کسی که ثبتش کرده می‌بیند. نبودنش یعنی عمومی (همهٔ دفتر)؛ فایل‌های قدیمی همه عمومی‌اند. */
+  private?: boolean;
+  /** شناسهٔ کاربری که ثبتش کرد؛ سرور تعیینش می‌کند. رکوردهای قدیمی و برنامهٔ بی‌حساب ندارند. */
+  createdBy?: string;
   createdAt: string;
   updatedAt: string;
 }
@@ -80,6 +84,9 @@ export interface Client {
   lastContactAt: string;
   /** یادداشت داخلی دفتر دربارهٔ مشتری. */
   notes?: string;
+  /** مثل فایل: خصوصی فقط برای کسی که ثبتش کرده. */
+  private?: boolean;
+  createdBy?: string;
   createdAt: string;
 }
 

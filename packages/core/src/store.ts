@@ -104,7 +104,7 @@ export function normalizePhone(phone: string): string {
 /** فیلدهای عوض‌شدهٔ مشتری؛ نیاز (need) یک فیلد حساب می‌شود. */
 export function changedClientFields(cur: Client, next: Client): Partial<NewClient> {
   const out: Record<string, unknown> = {};
-  for (const k of ['name', 'phone', 'need', 'temperature', 'waitingForNews', 'notes'] as const) {
+  for (const k of ['name', 'phone', 'need', 'temperature', 'waitingForNews', 'notes', 'private'] as const) {
     if (JSON.stringify(cur[k]) !== JSON.stringify(next[k])) out[k] = next[k];
   }
   return out as Partial<NewClient>;
@@ -121,15 +121,15 @@ export function clientSearchText(c: Pick<Client, 'name' | 'phone' | 'need'>): st
 export function changedFields(cur: Listing, next: Listing): Partial<NewListing> {
   const out: Record<string, unknown> = {};
   for (const k of Object.keys(next) as Array<keyof Listing>) {
-    if (k === 'id' || k === 'plaque' || k === 'createdAt' || k === 'updatedAt') continue;
+    if (k === 'id' || k === 'plaque' || k === 'createdAt' || k === 'updatedAt' || k === 'createdBy') continue;
     if (JSON.stringify(cur[k]) !== JSON.stringify(next[k])) out[k] = next[k];
   }
   return out as Partial<NewListing>;
 }
 
-/** وصلهٔ ویرایش را روی فایل فعلی اعمال می‌کند؛ پلاک و تاریخ ساخت هرگز عوض نمی‌شوند. */
+/** وصلهٔ ویرایش را روی فایل فعلی اعمال می‌کند؛ پلاک، ثبت‌کننده و تاریخ ساخت هرگز عوض نمی‌شوند. */
 export function applyListingPatch(cur: Listing, patch: Partial<NewListing>): Listing {
-  return { ...cur, ...patch, price: { ...cur.price, ...patch.price }, owner: { ...cur.owner, ...patch.owner }, id: cur.id, plaque: cur.plaque, createdAt: cur.createdAt };
+  return { ...cur, ...patch, price: { ...cur.price, ...patch.price }, owner: { ...cur.owner, ...patch.owner }, id: cur.id, plaque: cur.plaque, createdBy: cur.createdBy, createdAt: cur.createdAt };
 }
 
 /**
@@ -244,7 +244,7 @@ export class MemoryStore implements KelidStore {
     const i = this.clients.findIndex((c) => c.id === id && !c.deleted);
     const cur = this.clients[i];
     if (!cur) throw new Error('مشتری پیدا نشد');
-    const next = { ...cur, ...patch, id: cur.id, createdAt: cur.createdAt };
+    const next = { ...cur, ...patch, id: cur.id, createdBy: cur.createdBy, createdAt: cur.createdAt };
     if (Object.keys(changedClientFields(cur, next)).length === 0) return cur;
     this.clients[i] = next;
     this.emit();

@@ -289,6 +289,14 @@ button.nav { border: 0; background: none; width: 100%; text-align: right; font-f
   .dealopt-ic { width: 48px; height: 48px; border-radius: 14px; }
   .dealopt-ok { top: 50%; margin-top: -12px; left: 16px; }
 }
+/* چه کسی ببیند: همان کارت‌ها، دوتایی و به رنگ اصلی برنامه (رنگ پلاک مال نوع معامله است) */
+.vispick { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.dealopt.v { --pc: var(--pri); flex-direction: row; align-items: center; min-height: 76px; padding: 12px 14px; }
+.dealopt.v .dealopt-ic { width: 44px; height: 44px; border-radius: 13px; }
+.dealopt.v .dealopt-ic .ic { width: 24px; height: 24px; }
+.dealopt.v[aria-pressed="true"] .dealopt-ic, .dealopt.v .dealopt-ok { color: var(--pri-ink); }
+.dealopt.v .dealopt-ok { top: 50%; margin-top: -12px; left: 14px; }
+@media (max-width: 640px) { .vispick { grid-template-columns: 1fr; } }
 
 /* فرم مشتری: نوع ملک به شکل کارت با نشانه، هم‌خانوادهٔ کارت‌های نوع معامله؛ چک‌باکس بومی برای صفحه‌خوان و صفحه‌کلید می‌ماند */
 .kindpick { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 10px; }
