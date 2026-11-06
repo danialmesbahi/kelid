@@ -136,3 +136,31 @@ describe('best time to call the owner', () => {
     ['خونه آفتابگیره و صبح نور خوبی داره', undefined],
   ])('%s', (t, time) => expect(listing(t).ownerBestTime).toBe(time));
 });
+
+describe('unit number', () => {
+  it.each<[string, number | undefined]>([
+    ['واحد نه', 9],
+    ['واحد ۱۲', 12],
+    ['واحدش دوازده', 12],
+    ['واحدش نهه', 9],
+    ['واحد شماره سه', 3],
+    ['شماره واحد پنج', 5],
+    ['شماره واحدش هفت هستش', 7],
+    ['واحدش میشه چهارده', 14],
+    ['واحد نهم', 9],
+    ['واحدش اوله', 1],
+    ['پلاک دوازده واحد سه', 3],
+    ['طبقه سوم واحد یازده، صد متر', 11],
+    ['آپارتمان صد متری، طبقه دوم، واحد پنج، قیمت هشت میلیارد', 5],
+    ['یه واحد هشتاد و پنج متری', undefined],
+    ['واحد دو خوابه', undefined],
+    ['ساختمون پنج طبقه، ده واحدی', undefined],
+    ['هر طبقه دو واحد', undefined],
+    ['واحد دوم از سه طبقه', undefined],
+    ['یه واحد تو پونک', undefined],
+  ])('%s', (t, unit) => expect(listing(t).unit).toBe(unit));
+
+  it('keeps floor, floors and price apart from the unit', () => {
+    expect(listing('واحد سه طبقه دوم از پنج طبقه، صد متر، قیمت هشت میلیارد')).toMatchObject({ unit: 3, floor: 2, floorsTotal: 5, area: 100, total: 8_000_000_000 });
+  });
+});

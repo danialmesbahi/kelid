@@ -7,14 +7,13 @@ import { useMember } from '../auth/AuthContext';
 import { useCanSetPrivate, VisibilityPick } from '../layout/Visibility';
 import { PlaceFields } from '../places/PlaceFields';
 import { CheckBox, Cover, Icon, Segmented, type IconName } from '@kelid/ui';
-import { dealLabel, hasBedrooms, formatToman, toEnDigits, type DealType, type Listing, type ListingDraft, type ListingStatus, type NewListing, type PropertyKind, VOICE_FEATURES } from '@kelid/core';
+import { dealLabel, featuresFor, hasBedrooms, hasSpec, formatToman, toEnDigits, KIND_FEATURES, type DealType, type Listing, type ListingDraft, type ListingStatus, type NewListing, type PropertyKind } from '@kelid/core';
 import { VoiceFill } from '../voice/VoiceFill';
 
 /** همهٔ فیلدهای فرم؛ کاور و تعداد عکس جدا مدیریت می‌شوند. */
 export type ListingFields = Omit<NewListing, 'cover' | 'photoCount'>;
 
 // همان فهرستی که پر کردن با صدا می‌شناسد، تا امکان گفته‌شده همین‌جا تیک بخورد.
-const FEATURES = VOICE_FEATURES;
 
 /** نوع معامله با نشانهٔ خودش؛ رنگ هر کارت همان رنگ پلاک است. */
 const DEALS: Array<{ value: DealType; cls: string; icon: IconName; hint: string }> = [
@@ -57,7 +56,7 @@ const numText = (n?: number) => (n === undefined ? '' : String(n));
 type FormState = {
   deal: DealType; kind: PropertyKind; status: ListingStatus;
   neighborhood: string; street: string; address: string;
-  area: string; bedrooms: string; floor: string; floorsTotal: string; yearBuilt: string;
+  area: string; bedrooms: string; floor: string; floorsTotal: string; unit: string; yearBuilt: string;
   features: string[]; total: string; deposit: string; rent: string; negotiable: boolean;
   description: string; ownerName: string; ownerPhone: string; ownerBestTime: string; private: boolean;
 };
@@ -66,7 +65,7 @@ function toState(l?: Listing): FormState {
   return {
     deal: l?.deal ?? 'sale', kind: l?.kind ?? 'apartment', status: l?.status ?? 'active',
     neighborhood: l?.neighborhood ?? '', street: l?.street ?? '', address: l?.address ?? '',
-    area: numText(l?.area), bedrooms: numText(l?.bedrooms), floor: numText(l?.floor), floorsTotal: numText(l?.floorsTotal), yearBuilt: numText(l?.yearBuilt),
+    area: numText(l?.area), bedrooms: numText(l?.bedrooms), floor: numText(l?.floor), floorsTotal: numText(l?.floorsTotal), unit: numText(l?.unit), yearBuilt: numText(l?.yearBuilt),
     features: l?.features ?? [],
     total: amountText(l?.price.total), deposit: amountText(l?.price.deposit), rent: amountText(l?.price.monthlyRent), negotiable: l?.negotiable ?? false,
     description: l?.description ?? '', ownerName: l?.owner.name === '—' ? '' : l?.owner.name ?? '', ownerPhone: l?.owner.phone ?? '', ownerBestTime: l?.owner.bestTime ?? '',
@@ -80,11 +79,12 @@ function withDraft(f: FormState, d: ListingDraft): FormState {
   if (d.deal) n.deal = d.deal;
   if (d.kind) n.kind = d.kind;
   for (const k of ['neighborhood', 'street', 'address', 'ownerName', 'ownerBestTime'] as const) if (d[k]) n[k] = d[k];
-  for (const k of ['area', 'bedrooms', 'floor', 'floorsTotal', 'yearBuilt'] as const) if (d[k] !== undefined) n[k] = numText(d[k]);
+  for (const k of ['area', 'bedrooms', 'floor', 'floorsTotal', 'unit', 'yearBuilt'] as const) if (d[k] !== undefined) n[k] = numText(d[k]);
   // فهرست امکانات فقط همان امکانات ثابت فرم است؛ امکانی که در صحبت آمد و در فهرست نیست به توضیحات می‌رود.
   const extra: string[] = [];
+  const list = KIND_FEATURES[n.kind];
   for (const x of d.features ?? []) {
-    if (!FEATURES.includes(x)) extra.push(x);
+    if (!list.includes(x)) extra.push(x);
     else if (!n.features.includes(x)) n.features = [...n.features, x];
   }
   if (d.total) n.total = amountText(d.total);
@@ -99,6 +99,8 @@ function withDraft(f: FormState, d: ListingDraft): FormState {
   return n;
 }
 
+const only = (f: FormState, spec: Parameters<typeof hasSpec>[1], v: string) => (hasSpec(f.kind, spec) ? parseNum(v) : undefined);
+
 type Required = 'neighborhood' | 'area';
 const REQ_MSG = 'فیلدهای ستاره‌دار را پر کنید.';
 
@@ -110,7 +112,8 @@ function missing(f: FormState): Partial<Record<Required, string>> {
   return out;
 }
 
-function toFields(f: FormState): ListingFields | string {
+/** keep: امکاناتی که فایل از قبل با همین نوع ملک داشت. */
+function toFields(f: FormState, keep: readonly string[] = []): ListingFields | string {
   const area = parseNum(f.area);
   if (!f.neighborhood.trim() || !area) return 'محله و متراژ را بنویسید.';
   // کلیدهای undefined عمداً نوشته می‌شوند تا با عوض شدن نوع معامله، قیمت قبلی پاک شود.
@@ -121,8 +124,10 @@ function toFields(f: FormState): ListingFields | string {
   return {
     deal: f.deal, kind: f.kind, status: f.status,
     neighborhood: f.neighborhood.trim(), street: f.street.trim(), address: f.address.trim() || undefined,
-    area, bedrooms: parseNum(f.bedrooms) ?? 0, floor: parseNum(f.floor), floorsTotal: parseNum(f.floorsTotal), yearBuilt: parseNum(f.yearBuilt),
-    features: f.features, price, negotiable: f.negotiable, description: f.description.trim() || undefined,
+    // مشخصاتی که این نوع ملک ندارد (مثلاً طبقهٔ زمین) با عوض شدن نوع پاک می‌شوند.
+    area, bedrooms: hasBedrooms(f) ? (parseNum(f.bedrooms) ?? 0) : 0,
+    floor: only(f, 'floor', f.floor), floorsTotal: only(f, 'floorsTotal', f.floorsTotal), unit: only(f, 'unit', f.unit), yearBuilt: only(f, 'yearBuilt', f.yearBuilt),
+    features: featuresFor(f.kind, f.features, keep), price, negotiable: f.negotiable, description: f.description.trim() || undefined,
     owner: { name: f.ownerName.trim() || '—', phone: toEnDigits(f.ownerPhone).trim(), bestTime: f.ownerBestTime.trim() || undefined },
     private: f.private,
   };
@@ -173,7 +178,9 @@ export function ListingForm({ listing, title, submitLabel, cancelTo, showStatus,
   const { ownerPhones } = useMember();
   const phoneLocked = !ownerPhones && !!listing;
   const canSetPrivate = useCanSetPrivate()(listing);
-  const [start] = useState(() => toFields(toState(listing)));
+  // امکاناتی که فایل با نوع فعلی‌اش داشت، با عوض کردن نوع و برگشتن گم نمی‌شوند.
+  const keep = listing && listing.kind === f.kind ? listing.features : [];
+  const [start] = useState(() => toFields(toState(listing), listing?.features));
   const [initial] = useState(() => JSON.stringify(toState(listing)));
   const [error, setError] = useState('');
   const [errs, setErrs] = useState<Partial<Record<Required, string>>>({});
@@ -229,7 +236,7 @@ export function ListingForm({ listing, title, submitLabel, cancelTo, showStatus,
       });
       return;
     }
-    const fields = toFields(f);
+    const fields = toFields(f, keep);
     if (typeof fields === 'string') {
       setError(fields);
       return;
@@ -244,7 +251,8 @@ export function ListingForm({ listing, title, submitLabel, cancelTo, showStatus,
     }
   };
 
-  const allFeatures = [...FEATURES, ...f.features.filter((x) => !FEATURES.includes(x))];
+  const kindFeatures = KIND_FEATURES[f.kind];
+  const allFeatures = [...kindFeatures, ...featuresFor(f.kind, f.features, keep).filter((x) => !kindFeatures.includes(x))];
   const addCustom = () => {
     const v = custom.trim();
     if (v && !f.features.includes(v)) set('features')([...f.features, v]);
@@ -315,9 +323,10 @@ export function ListingForm({ listing, title, submitLabel, cancelTo, showStatus,
                 <FieldError id="err-area" text={errs.area} />
               </label>
               {hasBedrooms(f) && <label className="lbl">خواب<input className="fld num" inputMode="numeric" value={f.bedrooms} onChange={(e) => set('bedrooms')(onlyDigits(e.target.value, 2))} /></label>}
-              <label className="lbl">طبقه<input className="fld num" inputMode="numeric" value={f.floor} onChange={(e) => set('floor')(onlyDigits(e.target.value, 3))} /></label>
-              <label className="lbl">تعداد طبقات<input className="fld num" inputMode="numeric" value={f.floorsTotal} onChange={(e) => set('floorsTotal')(onlyDigits(e.target.value, 3))} /></label>
-              <label className="lbl">سال ساخت<input className="fld num" inputMode="numeric" value={f.yearBuilt} onChange={(e) => set('yearBuilt')(onlyDigits(e.target.value, 4))} placeholder="1403" /></label>
+              {hasSpec(f.kind, 'floor') && <label className="lbl">طبقه<input className="fld num" inputMode="numeric" value={f.floor} onChange={(e) => set('floor')(onlyDigits(e.target.value, 3))} /></label>}
+              {hasSpec(f.kind, 'floorsTotal') && <label className="lbl">تعداد طبقات<input className="fld num" inputMode="numeric" value={f.floorsTotal} onChange={(e) => set('floorsTotal')(onlyDigits(e.target.value, 3))} /></label>}
+              {hasSpec(f.kind, 'unit') && <label className="lbl">واحد<input className="fld num" inputMode="numeric" value={f.unit} onChange={(e) => set('unit')(onlyDigits(e.target.value, 4))} /></label>}
+              {hasSpec(f.kind, 'yearBuilt') && <label className="lbl">سال ساخت<input className="fld num" inputMode="numeric" value={f.yearBuilt} onChange={(e) => set('yearBuilt')(onlyDigits(e.target.value, 4))} placeholder="1403" /></label>}
             </div>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(170px, 1fr))', gap: 8 }}>
               {allFeatures.map((x) => (

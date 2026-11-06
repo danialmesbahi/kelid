@@ -665,6 +665,24 @@ function wishesOf(t: string): string[] {
   return out;
 }
 
+// «واحد نه»، «واحدش دوازده»، «شماره واحد سه»، «واحد شماره ۵ هستش»: شمارهٔ واحد.
+const UNIT_LEAD = /(?<!\S)(شماره )?(واحد|واحدش|واحده|واحدمون|واحدشون)( شماره| شمارش| شماره اش)?( هم)?( میشه| می شه| می شود| میشود)?[:،]?$/;
+// «یه واحد هشتاد متری»، «واحد دو خوابه»، «واحد دو از سه طبقه»: عدد بعد از «واحد» شمارهٔ واحد نیست.
+const NOT_UNIT = /^(تا )?(متر|متری|مترمربع|متراژ|خواب|خوابه|اتاق|میلیون|میلیارد|تومن|تومان|ریال|سال|ساله|واحد|تایی|طبقه ای|طبقه$|طبقه[،,.])|^از \S+( \S+)? طبقه/;
+
+/** شمارهٔ واحد. «ده واحدی» و «دو واحد در هر طبقه» تعداد واحدهای ساختمان است، نه شمارهٔ واحد. */
+function unitOf(t: string, nums: SpokenNumber[]): number | undefined {
+  const n = nums.find((x) => !x.money && Number.isInteger(x.value) && x.value >= 1 && x.value < 10_000 && UNIT_LEAD.test(before(t, x, 40)) && !NOT_UNIT.test(after(t, x)));
+  if (n) return n.value;
+  // «واحد نهم»، «واحدش اوله»
+  for (const m of t.matchAll(/(?<!\S)(واحد|واحدش)( شماره)? ([^\s،,.]+)/g)) {
+    const w = m[3]!;
+    const v = ORDINALS[w] ?? (w.endsWith('ه') ? ORDINALS[w.slice(0, -1)] : undefined);
+    if (v !== undefined && !/^ از /.test(t.slice(m.index + m[0].length))) return v;
+  }
+  return undefined;
+}
+
 /** فیلدهای فرم از متن گفته‌شده. year سال شمسی جاری است (برای «ده سال ساخت» و «نوساز»). */
 export function ruleDraft<F extends VoiceForm>(form: F, transcript: string, hints: string[], year: number): VoiceDraft<F> {
   const said = norm(transcript);
@@ -720,10 +738,12 @@ export function ruleDraft<F extends VoiceForm>(form: F, transcript: string, hint
     const ord = [...t.matchAll(/طبقه( ی)? (?=([^\s،,.]+))/g)].map((m) => ORDINALS[m[2]!]).find((v) => v !== undefined);
     raw.floor = /(?<!زیر )همکف/.test(t) ? 0 : /زیر ?همکف|زیرزمین|منفی/.test(t) ? undefined : (floorNum?.value ?? ord);
     raw.floorsTotal =
-      nums.find((n) => !n.money && /^طبقه/.test(after(t, n)) && !/طبقه( ی)?$/.test(before(t, n)))?.value ??
+      // «واحد سه طبقه دوم»: سه شمارهٔ واحد است، نه تعداد طبقات.
+      nums.find((n) => !n.money && /^طبقه/.test(after(t, n)) && !/طبقه( ی)?$/.test(before(t, n)) && !UNIT_LEAD.test(before(t, n, 40)))?.value ??
       nums.find((n) => !n.money && /طبقه( ی)? \S+ از$/.test(before(t, n)))?.value;
     // «طبقه آخر» یعنی بالاترین طبقهٔ همان ساختمان.
     if (raw.floor === undefined && /طبقه( ی)? (آخر|اخر|آخره)(?=\s|$|[،,.])/.test(t) && typeof raw.floorsTotal === 'number') raw.floor = raw.floorsTotal;
+    raw.unit = unitOf(t, nums);
 
     // «سال ۹۸ بازسازی شده» سال ساخت نیست؛ «ساخت سال ۸۵» بر «سال ۸۵» مقدم است.
     const years = nums.filter((n) => !n.money && Number.isInteger(n.value) && fullYear(n.value, year) && /(ساخت|ساختش|سال|سازه|مدل)[:،]?$/.test(before(t, n)) && !/^(سال|ساله|بازسازی|تعمیر|نوسازی|خرید|خریده|خریدم|خریدن)/.test(after(t, n)));
