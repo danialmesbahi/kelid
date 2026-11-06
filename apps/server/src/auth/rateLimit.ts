@@ -3,10 +3,18 @@
  */
 export class RateLimiter {
   private hits = new Map<string, { count: number; resetAt: number }>();
+  private readonly max: number;
+  /**
+   * با چند پروسهٔ سرور (cluster) هر پروسه شمارندهٔ خودش را دارد و درخواست‌ها بینشان پخش می‌شوند؛ پس سهم هر پروسه
+   * از سقف کم می‌شود تا جمعشان همان سقف بماند، نه چند برابرش (مثلاً پیامک کد ۸ برابر).
+   */
   constructor(
-    private readonly max: number,
+    max: number,
     private readonly windowMs: number,
-  ) {}
+    workers = Number(process.env.KELID_WORKERS) || 1,
+  ) {
+    this.max = Math.max(1, Math.ceil(max / Math.max(1, workers)));
+  }
 
   /** null یعنی مجاز؛ وگرنه چند ثانیه تا آزاد شدن. */
   take(key: string, now = Date.now()): number | null {

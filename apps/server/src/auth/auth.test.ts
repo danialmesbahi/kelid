@@ -60,6 +60,14 @@ describe('RateLimiter', () => {
     expect(rl.take('other', 2)).toBeNull();
     expect(rl.take('ip', 10_001)).toBeNull();
   });
+
+  it('gives each server process its share, so all processes together stay near the limit', () => {
+    const rl = new RateLimiter(10, 10_000, 4);
+    for (let i = 0; i < 3; i++) expect(rl.take('ip', i)).toBeNull();
+    expect(rl.take('ip', 3)).toBe(10);
+    // سقف کوچک‌تر از تعداد پروسه‌ها هم دست‌کم یک درخواست را راه می‌دهد.
+    expect(new RateLimiter(2, 10_000, 8).take('ip', 0)).toBeNull();
+  });
 });
 
 describe('KavenegarSms', () => {

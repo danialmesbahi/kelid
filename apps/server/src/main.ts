@@ -21,13 +21,13 @@ async function main() {
 
 /**
  * چند پروسه روی یک پورت؛ سیستم‌عامل اتصال‌ها را بینشان پخش می‌کند. هر چه بین دستگاه‌ها مشترک است در Postgres است
- * (اتصال زنده با LISTEN/NOTIFY، سقف هر شماره، قفل همگام‌سازی)؛ فقط سقف‌های IP در حافظهٔ هر پروسه‌اند.
+ * (اتصال زنده با LISTEN/NOTIFY، سقف هر شماره، قفل همگام‌سازی)؛ فقط سقف‌های IP در حافظهٔ هر پروسه‌اند و هر پروسه سهم خودش را از آن‌ها دارد (KELID_WORKERS).
  */
 function supervise(workers: number, applied: number) {
   if (applied) console.log(`${applied} migration(s) applied`);
   let stopping = false;
   let up = 0;
-  const fork = () => cluster.fork().once('listening', () => up++ === 0 && console.log(`kelid server: ${workers} processes`));
+  const fork = () => cluster.fork({ KELID_WORKERS: String(workers) }).once('listening', () => up++ === 0 && console.log(`kelid server: ${workers} processes`));
   cluster.on('exit', (w, code, signal) => {
     if (stopping) {
       if (!Object.keys(cluster.workers ?? {}).length) process.exit(0);
