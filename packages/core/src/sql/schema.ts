@@ -150,7 +150,7 @@ export const migrations: string[] = [
   ALTER TABLE clients ADD COLUMN created_by TEXT;
   `,
   /* 8: شمارهٔ واحد فایل */ `
-  ALTER TABLE listings ADD COLUMN unit TEXT;
+  ALTER TABLE listings ADD COLUMN unit INTEGER;
   `,
 ];
 

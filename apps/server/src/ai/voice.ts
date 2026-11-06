@@ -72,6 +72,7 @@ export function voicePrompt(form: VoiceForm, hints: string[], year = thisYear())
     '- Spoken numbers become digits. Phone numbers: write every digit in order (صفر نهصد و دوازده ... → 0912...). Keep the leading 0.',
     '- «رهن» alone with no rent means full mortgage (full); «رهن و اجاره» / «ودیعه و اجاره» means rent; «فروش» / «فروشی» / «خرید» means sale.',
     '- «همکف» is floor 0. «n طبقه» about the building means floorsTotal. «n خوابه» means bedrooms.',
+    '- «واحد n» / «واحدش n» / «شماره واحد n» / «واحد nم» is the unit number (unit). «n واحدی» / «n واحد در هر طبقه» is how many units the building has: not the unit number.',
     '- Text values are Persian script, short and clean; fix obvious speech-recognition misspellings. Do not repeat in notes/description what already has its own field.',
     hints.length ? `- Neighbourhoods this office already uses (prefer this exact spelling when the spoken name sounds the same): ${hints.join('، ')}` : '',
   ]

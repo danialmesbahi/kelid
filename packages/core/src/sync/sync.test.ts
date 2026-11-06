@@ -328,17 +328,17 @@ describe('private listings and clients', () => {
 describe('listing unit', () => {
   it('stores the unit, sends only the edited unit and brings it to the other device', async () => {
     const a = await device();
-    const l = await a.addListing({ ...listing(1), unit: '9' });
-    expect(await a.getListing(l.id)).toMatchObject({ unit: '9' });
-    await a.updateListing(l.id, { unit: '۳ شرقی' });
+    const l = await a.addListing({ ...listing(1), unit: 9 });
+    expect(await a.getListing(l.id)).toMatchObject({ unit: 9 });
+    await a.updateListing(l.id, { unit: 12 });
     const { changes } = await a.pendingChanges(10);
-    expect(changes.at(-1)!.fields).toEqual({ unit: '۳ شرقی' });
+    expect(changes.at(-1)!.fields).toEqual({ unit: 12 });
 
     const b = await device();
     const server = new FakeServer();
     await sync(a, server, 50);
     await sync(b, server, 50);
-    expect(await b.getListing(l.id)).toMatchObject({ unit: '۳ شرقی' });
+    expect(await b.getListing(l.id)).toMatchObject({ unit: 12 });
     // پاک شدن واحد هم به دستگاه دیگر می‌رسد
     await a.updateListing(l.id, { unit: undefined });
     await sync(a, server, 50);

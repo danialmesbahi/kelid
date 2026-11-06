@@ -31,8 +31,8 @@ export interface Listing {
   bedrooms: number;
   floor?: number;
   floorsTotal?: number;
-  /** شمارهٔ واحد (مثل «۹» یا «۳ شرقی»)؛ مثل نشانی کامل فقط برای دفتر. */
-  unit?: string;
+  /** شمارهٔ واحد در ساختمان؛ مثل نشانی کامل فقط برای دفتر. */
+  unit?: number;
   yearBuilt?: number;
   features: string[];
   price: Price;

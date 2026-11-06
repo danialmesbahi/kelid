@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { Icon, Plaque, Segmented } from '@kelid/ui';
-import { bedroomsLabel, hasBedrooms, listingPlace, dealLabel, floorLabel, formatPlaque, headlinePrice, listingTitle, matchListing, secondaryPrice, toFaDigits, type Listing } from '@kelid/core';
+import { hasBedrooms, listingFacts, listingPlace, dealLabel, floorLabel, formatPlaque, headlinePrice, listingTitle, matchListing, secondaryPrice, toFaDigits, type Listing } from '@kelid/core';
 import { usePrefsContext } from '../App';
 import { useMember } from '../auth/AuthContext';
 import { useQuery, useStore } from '../data';
@@ -36,6 +36,7 @@ export function FileDetailPage() {
     );
   }
 
+  const facts = listingFacts(l, true);
   const matches = data.clients
     .map((c) => ({ c, m: matchListing(l, c.need) }))
     .filter((x) => x.m.score >= 60)
@@ -101,15 +102,9 @@ export function FileDetailPage() {
         <div className="col" style={{ flex: '3 1 480px', minWidth: 0, gap: 28 }}>
           <section aria-labelledby="fx" className="col" style={{ gap: 12 }}>
             <h2 id="fx" className="t2">مشخصات</h2>
-            <div className="facts">
-              <div><small>متراژ</small><b>{toFaDigits(l.area)} متر</b></div>
-              <div><small>اتاق خواب</small><b>{bedroomsLabel(l)}</b></div>
-              {l.unit ? (
-                <div><small>طبقه و واحد</small><b>{l.floor !== undefined ? `${floorLabel(l)} · ` : ''}واحد {toFaDigits(l.unit)}</b></div>
-              ) : (
-                <div><small>طبقه</small><b>{floorLabel(l)}</b></div>
-              )}
-              <div><small>سال ساخت</small><b>{l.yearBuilt ? toFaDigits(l.yearBuilt) : '—'}</b></div>
+            {/* فقط مشخصاتی که این نوع ملک دارد؛ زمین طبقه و سال ساخت ندارد. */}
+            <div className="facts" style={{ gridTemplateColumns: `repeat(${facts.length}, minmax(0, 1fr))` }}>
+              {facts.map(([k, v]) => <div key={k}><small>{k}</small><b>{v}</b></div>)}
             </div>
           </section>
           {l.features.length > 0 && (

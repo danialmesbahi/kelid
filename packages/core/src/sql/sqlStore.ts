@@ -33,7 +33,7 @@ function rowToListing(r: Row): Listing {
     bedrooms: Number(r.bedrooms),
     floor: n(r.floor),
     floorsTotal: n(r.floors_total),
-    unit: opt(r.unit),
+    unit: n(r.unit),
     yearBuilt: n(r.year_built),
     features: JSON.parse(s(r.features) || '[]') as string[],
     price: { total: n(r.price_total), deposit: n(r.price_deposit), monthlyRent: n(r.price_rent) },

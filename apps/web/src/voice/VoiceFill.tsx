@@ -36,6 +36,7 @@ export function draftChips(form: VoiceForm, d: ListingDraft | ClientDraft): stri
     push(l.bedrooms !== undefined && `${fa(l.bedrooms)} خواب`);
     push(l.floor !== undefined && (l.floor === 0 ? 'همکف' : `طبقهٔ ${fa(l.floor)}`));
     push(l.floorsTotal !== undefined && `${fa(l.floorsTotal)} طبقه`);
+    push(l.unit !== undefined && `واحد ${fa(l.unit)}`);
     push(l.yearBuilt !== undefined && `ساخت ${fa(l.yearBuilt)}`);
     l.features?.forEach((x) => push(x));
     push(l.total !== undefined && `قیمت ${toman(l.total)}`);

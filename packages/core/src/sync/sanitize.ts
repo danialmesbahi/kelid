@@ -33,7 +33,7 @@ const SPECS: Record<SyncKind, Record<string, Check>> = {
     bedrooms: num,
     floor: optNum,
     floorsTotal: optNum,
-    unit: optStr,
+    unit: optNum,
     yearBuilt: optNum,
     features: strList,
     price: obj({ total: optNum, deposit: optNum, monthlyRent: optNum }),
