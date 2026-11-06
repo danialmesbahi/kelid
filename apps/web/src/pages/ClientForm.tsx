@@ -77,6 +77,7 @@ function withDraft(f: FormState, d: ClientDraft): FormState {
   if (d.rent) n.rent = amountText(d.rent);
   if (d.temperature) n.temperature = d.temperature;
   if (d.waiting !== undefined) n.waiting = d.waiting;
+  if (d.private !== undefined) n.private = d.private;
   if (d.notes) n.notes = f.notes.trim() && !f.notes.includes(d.notes) ? `${f.notes.trim()}\n${d.notes}` : d.notes;
   return n;
 }
