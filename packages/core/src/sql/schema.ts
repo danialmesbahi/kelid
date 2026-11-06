@@ -149,6 +149,9 @@ export const migrations: string[] = [
   ALTER TABLE clients ADD COLUMN private INTEGER NOT NULL DEFAULT 0;
   ALTER TABLE clients ADD COLUMN created_by TEXT;
   `,
+  /* 8: شمارهٔ واحد فایل */ `
+  ALTER TABLE listings ADD COLUMN unit TEXT;
+  `,
 ];
 
 export async function migrate(db: SqlDriver): Promise<void> {

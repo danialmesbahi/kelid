@@ -57,7 +57,7 @@ const numText = (n?: number) => (n === undefined ? '' : String(n));
 type FormState = {
   deal: DealType; kind: PropertyKind; status: ListingStatus;
   neighborhood: string; street: string; address: string;
-  area: string; bedrooms: string; floor: string; floorsTotal: string; yearBuilt: string;
+  area: string; bedrooms: string; floor: string; floorsTotal: string; unit: string; yearBuilt: string;
   features: string[]; total: string; deposit: string; rent: string; negotiable: boolean;
   description: string; ownerName: string; ownerPhone: string; ownerBestTime: string; private: boolean;
 };
@@ -66,7 +66,7 @@ function toState(l?: Listing): FormState {
   return {
     deal: l?.deal ?? 'sale', kind: l?.kind ?? 'apartment', status: l?.status ?? 'active',
     neighborhood: l?.neighborhood ?? '', street: l?.street ?? '', address: l?.address ?? '',
-    area: numText(l?.area), bedrooms: numText(l?.bedrooms), floor: numText(l?.floor), floorsTotal: numText(l?.floorsTotal), yearBuilt: numText(l?.yearBuilt),
+    area: numText(l?.area), bedrooms: numText(l?.bedrooms), floor: numText(l?.floor), floorsTotal: numText(l?.floorsTotal), unit: l?.unit ?? '', yearBuilt: numText(l?.yearBuilt),
     features: l?.features ?? [],
     total: amountText(l?.price.total), deposit: amountText(l?.price.deposit), rent: amountText(l?.price.monthlyRent), negotiable: l?.negotiable ?? false,
     description: l?.description ?? '', ownerName: l?.owner.name === '—' ? '' : l?.owner.name ?? '', ownerPhone: l?.owner.phone ?? '', ownerBestTime: l?.owner.bestTime ?? '',
@@ -121,7 +121,7 @@ function toFields(f: FormState): ListingFields | string {
   return {
     deal: f.deal, kind: f.kind, status: f.status,
     neighborhood: f.neighborhood.trim(), street: f.street.trim(), address: f.address.trim() || undefined,
-    area, bedrooms: parseNum(f.bedrooms) ?? 0, floor: parseNum(f.floor), floorsTotal: parseNum(f.floorsTotal), yearBuilt: parseNum(f.yearBuilt),
+    area, bedrooms: parseNum(f.bedrooms) ?? 0, floor: parseNum(f.floor), floorsTotal: parseNum(f.floorsTotal), unit: f.unit.trim() || undefined, yearBuilt: parseNum(f.yearBuilt),
     features: f.features, price, negotiable: f.negotiable, description: f.description.trim() || undefined,
     owner: { name: f.ownerName.trim() || '—', phone: toEnDigits(f.ownerPhone).trim(), bestTime: f.ownerBestTime.trim() || undefined },
     private: f.private,
@@ -317,6 +317,7 @@ export function ListingForm({ listing, title, submitLabel, cancelTo, showStatus,
               {hasBedrooms(f) && <label className="lbl">خواب<input className="fld num" inputMode="numeric" value={f.bedrooms} onChange={(e) => set('bedrooms')(onlyDigits(e.target.value, 2))} /></label>}
               <label className="lbl">طبقه<input className="fld num" inputMode="numeric" value={f.floor} onChange={(e) => set('floor')(onlyDigits(e.target.value, 3))} /></label>
               <label className="lbl">تعداد طبقات<input className="fld num" inputMode="numeric" value={f.floorsTotal} onChange={(e) => set('floorsTotal')(onlyDigits(e.target.value, 3))} /></label>
+              <label className="lbl">واحد<input className="fld" maxLength={20} value={f.unit} onChange={(e) => set('unit')(e.target.value)} /></label>
               <label className="lbl">سال ساخت<input className="fld num" inputMode="numeric" value={f.yearBuilt} onChange={(e) => set('yearBuilt')(onlyDigits(e.target.value, 4))} placeholder="1403" /></label>
             </div>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(170px, 1fr))', gap: 8 }}>

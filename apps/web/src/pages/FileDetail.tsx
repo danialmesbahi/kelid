@@ -104,7 +104,11 @@ export function FileDetailPage() {
             <div className="facts">
               <div><small>متراژ</small><b>{toFaDigits(l.area)} متر</b></div>
               <div><small>اتاق خواب</small><b>{bedroomsLabel(l)}</b></div>
-              <div><small>طبقه</small><b>{floorLabel(l)}</b></div>
+              {l.unit ? (
+                <div><small>طبقه و واحد</small><b>{l.floor !== undefined ? `${floorLabel(l)} · ` : ''}واحد {toFaDigits(l.unit)}</b></div>
+              ) : (
+                <div><small>طبقه</small><b>{floorLabel(l)}</b></div>
+              )}
               <div><small>سال ساخت</small><b>{l.yearBuilt ? toFaDigits(l.yearBuilt) : '—'}</b></div>
             </div>
           </section>
