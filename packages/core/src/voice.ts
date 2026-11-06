@@ -20,6 +20,7 @@ export interface ListingDraft {
   bedrooms?: number;
   floor?: number;
   floorsTotal?: number;
+  unit?: number;
   yearBuilt?: number;
   features?: string[];
   total?: number;
@@ -79,6 +80,7 @@ const LISTING: Record<keyof ListingDraft, Spec> = {
   bedrooms: { t: 'int', min: 0, max: 50, d: 'number of bedrooms (خواب)' },
   floor: { t: 'int', min: 0, max: 200, d: 'which floor the unit is on; همکف = 0' },
   floorsTotal: { t: 'int', min: 1, max: 200, d: 'total floors of the building' },
+  unit: { t: 'int', min: 1, max: 9999, d: 'unit (apartment) number inside the building: «واحد نه»، «واحدش دوازده»، «شماره واحد سه»، «واحد نهم» → 9, 12, 3, 9. NOT how many units the building has («ده واحدی»، «دو واحد در هر طبقه»)' },
   yearBuilt: { t: 'int', min: 1300, max: 1500, d: 'Solar Hijri build year (e.g. 1398). Convert "n years old" (n سال ساخت) using the current year given in the prompt; نوساز = current year' },
   features: { t: 'texts', max: 40, d: `amenities that exist. Use these exact names when they match: ${VOICE_FEATURES.join('، ')}; others as short Persian phrases` },
   total: { t: 'int', min: 1, max: TOMAN, d: 'sale only: total price in Toman' },

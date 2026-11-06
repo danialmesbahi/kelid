@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { bedroomsLabel, floorLabel, listingPlace, formatPlaque, formatToman, matchListing, normalizeForSearch, filterListings, seedListings, seedClients, newId } from './index';
+import { bedroomsLabel, featuresFor, floorLabel, hasSpec, listingFacts, listingPlace, formatPlaque, formatToman, matchListing, normalizeForSearch, filterListings, seedListings, seedClients, newId } from './index';
 
 describe('persian', () => {
   it('normalizes spacing, letters and digits for search', () => {
@@ -76,5 +76,28 @@ describe('id', () => {
     const ids = new Set(Array.from({ length: 200 }, () => newId()));
     expect(ids.size).toBe(200);
     for (const id of ids) expect(id).toMatch(uuid);
+  });
+});
+
+describe('fields by property kind', () => {
+  const apt = seedListings.find((l) => l.kind === 'apartment')!;
+  it('land has no floors or build year, villa no floor or unit', () => {
+    expect(['floor', 'floorsTotal', 'unit', 'yearBuilt', 'bedrooms'].some((s) => hasSpec('land', s as never))).toBe(false);
+    expect(hasSpec('villa', 'floor')).toBe(false);
+    expect(hasSpec('villa', 'unit')).toBe(false);
+    expect(hasSpec('shop', 'bedrooms')).toBe(false);
+    expect(hasSpec('apartment', 'unit')).toBe(true);
+  });
+  it('drops other kinds’ amenities but keeps typed and already-saved ones', () => {
+    expect(featuresFor('land', ['آسانسور', 'شومینه', 'سند تک‌برگ'])).toEqual(['شومینه', 'سند تک‌برگ']);
+    expect(featuresFor('apartment', ['حیاط'], ['حیاط'])).toEqual(['حیاط']);
+  });
+  it('shows only the facts the kind has; the unit only for the office', () => {
+    const l = { ...apt, floor: 3, floorsTotal: 5, unit: 9, yearBuilt: 1400, bedrooms: 2 };
+    expect(listingFacts(l, true).map(([k]) => k)).toEqual(['متراژ', 'اتاق خواب', 'طبقه و واحد', 'سال ساخت']);
+    expect(listingFacts(l, true)[2]![1]).toBe('۳ از ۵ · واحد ۹');
+    expect(listingFacts(l).map(([k]) => k)).toEqual(['متراژ', 'اتاق خواب', 'طبقه', 'سال ساخت']);
+    expect(listingFacts({ ...l, kind: 'land' }).map(([k]) => k)).toEqual(['متراژ']);
+    expect(listingFacts({ ...l, kind: 'villa' }).map(([k]) => k)).toEqual(['متراژ', 'اتاق خواب', 'تعداد طبقات', 'سال ساخت']);
   });
 });

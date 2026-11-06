@@ -1,4 +1,4 @@
-import type { DealType, Listing } from './model';
+import type { DealType, Listing, PropertyKind } from './model';
 import { toFaDigits } from './persian';
 
 const MILLION = 1_000_000;
@@ -56,9 +56,43 @@ export function floorLabel(l: Listing): string {
   return floor;
 }
 
+/** مشخصاتی که فقط بعضی نوع‌های ملک دارند. */
+export type KindSpec = 'bedrooms' | 'floor' | 'floorsTotal' | 'unit' | 'yearBuilt';
+
+// زمین طبقه و سال ساخت ندارد، ویلا طبقه و واحد ندارد، مغازه و دفتر خواب ندارند.
+const KIND_SPECS: Record<PropertyKind, readonly KindSpec[]> = {
+  apartment: ['bedrooms', 'floor', 'floorsTotal', 'unit', 'yearBuilt'],
+  villa: ['bedrooms', 'floorsTotal', 'yearBuilt'],
+  shop: ['floor', 'unit', 'yearBuilt'],
+  office: ['floor', 'floorsTotal', 'unit', 'yearBuilt'],
+  land: [],
+};
+
+export function hasSpec(kind: PropertyKind, spec: KindSpec): boolean {
+  return KIND_SPECS[kind].includes(spec);
+}
+
+/** امکاناتی که فرم برای هر نوع ملک تیک‌شان را نشان می‌دهد. */
+export const KIND_FEATURES: Record<PropertyKind, readonly string[]> = {
+  apartment: ['پارکینگ', 'آسانسور', 'انباری', 'بالکن', 'لابی و نگهبان', 'استخر و سونا', 'روف گاردن'],
+  villa: ['پارکینگ', 'انباری', 'حیاط', 'استخر و سونا', 'بالکن', 'زیرزمین'],
+  shop: ['بالکن', 'انباری', 'پارکینگ', 'نبش', 'کرکره برقی', 'سرویس بهداشتی'],
+  office: ['پارکینگ', 'آسانسور', 'انباری', 'لابی و نگهبان', 'آشپزخانه', 'سرویس بهداشتی'],
+  land: ['سند تک‌برگ', 'دیوارکشی', 'نبش', 'آب', 'برق', 'گاز', 'جواز ساخت'],
+};
+const ALL_FEATURES = new Set(Object.values(KIND_FEATURES).flat());
+
+/**
+ * امکاناتی که با این نوع ملک می‌مانند: امکانات خود این نوع و امکاناتی که کاربر خودش نوشته.
+ * «آسانسور» آپارتمانی که زمین شد می‌رود؛ keep امکاناتی است که فایل از قبل با همین نوع داشت و نباید گم شود.
+ */
+export function featuresFor(kind: PropertyKind, features: readonly string[], keep: readonly string[] = []): string[] {
+  return features.filter((x) => KIND_FEATURES[kind].includes(x) || !ALL_FEATURES.has(x) || keep.includes(x));
+}
+
 /** مغازه، دفتر کار و زمین اتاق خواب ندارند؛ «۰ خواب» برایشان غلط خوانده می‌شود. */
 export function hasBedrooms(l: Pick<Listing, 'kind'>): boolean {
-  return l.kind === 'apartment' || l.kind === 'villa';
+  return hasSpec(l.kind, 'bedrooms');
 }
 
 export function bedroomsLabel(l: Pick<Listing, 'kind' | 'bedrooms'>): string {
@@ -94,4 +128,19 @@ export function formatDate(date: Date): string {
   const parts = longFmt.formatToParts(date);
   const get = (t: Intl.DateTimeFormatPartTypes) => parts.find((p) => p.type === t)?.value ?? '';
   return `${get('day')} ${get('month')} ${get('year')}`;
+}
+
+/**
+ * مشخصات کوتاه فایل به ترتیب نمایش، فقط آن‌هایی که این نوع ملک دارد.
+ * unit: شمارهٔ واحد هم بیاید (فقط برای دفتر؛ صفحهٔ مشتری نشانش نمی‌دهد).
+ */
+export function listingFacts(l: Listing, unit = false): Array<[string, string]> {
+  const out: Array<[string, string]> = [['متراژ', `${toFaDigits(l.area)} متر`]];
+  if (hasBedrooms(l)) out.push(['اتاق خواب', bedroomsLabel(l)]);
+  const withUnit = unit && hasSpec(l.kind, 'unit') && l.unit !== undefined;
+  if (withUnit) out.push(['طبقه و واحد', `${l.floor !== undefined ? `${floorLabel(l)} · ` : ''}واحد ${toFaDigits(l.unit!)}`]);
+  else if (hasSpec(l.kind, 'floor')) out.push(['طبقه', floorLabel(l)]);
+  else if (hasSpec(l.kind, 'floorsTotal')) out.push(['تعداد طبقات', l.floorsTotal ? toFaDigits(l.floorsTotal) : '—']);
+  if (hasSpec(l.kind, 'yearBuilt')) out.push(['سال ساخت', l.yearBuilt ? toFaDigits(l.yearBuilt) : '—']);
+  return out;
 }
