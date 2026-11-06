@@ -25,7 +25,7 @@ export interface Config {
   /** فضای ذخیره‌سازی عکس‌ها (آروان، لیارا، MinIO)؛ null = بایت عکس‌ها در خود دیتابیس. */
   s3: S3Config | null;
   billing: BillingConfig;
-  /** پر کردن فرم با صدا (اوپن‌ای‌آی یا سازگارش، یا جمینای)؛ null = خاموش. */
+  /** پر کردن فرم با صدا (آوانگار، اوپن‌ای‌آی یا سازگارش، جمینای، یا آوانگار با پشتیبان جمینای)؛ null = خاموش. */
   ai: AiConfig | null;
 }
 
@@ -138,8 +138,9 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     if (!env.AVANEGAR_TOKEN) problems.push('STT_PROVIDER=avanegar به AVANEGAR_TOKEN نیاز دارد');
     else if (!isWebUrl(url, production)) problems.push('AVANEGAR_URL آدرس درستی نیست');
     else if (!ai) ai = { provider: 'avanegar', stt: { provider: 'avanegar', token: env.AVANEGAR_TOKEN, url } };
-    else if (ai.provider !== 'openai') problems.push('STT_PROVIDER=avanegar فقط با AI_PROVIDER=openai (یا سازگارش، مثل AvalAI) یا بی AI_API_KEY کار می‌کند');
-    else ai = { ...ai, stt: { provider: 'avanegar', token: env.AVANEGAR_TOKEN, url } };
+    // با جمینای: اول آوانگار (IP ایران)، اگر نشد جمینای (IP خارج).
+    else if (ai.provider === 'gemini') ai = { provider: 'fallback', first: { provider: 'avanegar', stt: { provider: 'avanegar', token: env.AVANEGAR_TOKEN, url } }, then: ai };
+    else if (ai.provider === 'openai') ai = { ...ai, stt: { provider: 'avanegar', token: env.AVANEGAR_TOKEN, url } };
   } else if (stt !== 'ai') problems.push('STT_PROVIDER باید ai یا avanegar باشد');
 
   if (problems.length) throw new ConfigError(`تنظیمات سرور ناقص است:\n- ${problems.join('\n- ')}`);

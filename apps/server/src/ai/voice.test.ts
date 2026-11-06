@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { AvanegarVoice, GeminiVoice, OpenAiVoice, avanegarTranscribe, geminiSchema, voicePrompt } from './voice';
+import { AvanegarVoice, FallbackVoice, GeminiVoice, OpenAiVoice, avanegarTranscribe, geminiSchema, voicePrompt } from './voice';
 
 const cfg = { provider: 'openai' as const, apiKey: 'sk-test', baseUrl: 'https://ai.example/v1', transcribeModel: 'stt', extractModel: 'llm' };
 
@@ -111,5 +111,34 @@ describe('voice form filling', () => {
     const r = await v.fill('client', Buffer.alloc(2000), 'audio/wav', []);
     expect(calls).toEqual(['https://stt.example/avanegar']);
     expect(r.fields).toEqual({ name: 'آقای سامان', deal: 'sale', kinds: ['shop'], neighborhoods: ['خیابان سنگی'], areaMin: 120, budget: 32_000_000_000 });
+  });
+
+  it('falls back to the second service when the first fails, and tries the working one first for a while', async () => {
+    const used: string[] = [];
+    let firstUp = false;
+    const ok = (name: string) => ({ transcript: name, fields: {} });
+    const first = {
+      fill: async () => {
+        used.push('first');
+        if (!firstUp) throw new Error('403');
+        return ok('first');
+      },
+    } as unknown as AvanegarVoice;
+    const then = {
+      fill: async () => {
+        used.push('then');
+        return ok('then');
+      },
+    } as unknown as GeminiVoice;
+    let now = 0;
+    const warned: unknown[] = [];
+    const v = new FallbackVoice(first, then, (e) => warned.push(e), () => now, 1000);
+    expect((await v.fill('client', Buffer.alloc(2000), 'audio/wav', [])).transcript).toBe('then');
+    expect((await v.fill('client', Buffer.alloc(2000), 'audio/wav', [])).transcript).toBe('then');
+    expect(used).toEqual(['first', 'then', 'then']);
+    expect(warned).toHaveLength(1);
+    now = 2000;
+    firstUp = true;
+    expect((await v.fill('client', Buffer.alloc(2000), 'audio/wav', [])).transcript).toBe('first');
   });
 });

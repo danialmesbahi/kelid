@@ -66,7 +66,7 @@ async function serve(config: Config, applied: number) {
     corsOrigins: config.corsOrigins,
     s3: config.s3,
     billing: { licenseKey: licenseKey(b.licenseSeed), gateway, publicUrl: b.publicUrl },
-    voice: config.ai ? voiceAi(config.ai) : null,
+    voice: config.ai ? voiceAi(config.ai, (err) => app.log.warn({ err }, 'voice service failed, trying the other one')) : null,
     // پیامک console فقط در توسعه ممکن است (config در production ردش می‌کند)؛ کد در پاسخ هم می‌آید تا پیش‌نمایش بی‌پیامک کار کند.
     auth: { pool, sms, jwtSecret: config.jwtSecret, devCodes: config.sms.provider === 'console' && process.env.NODE_ENV !== 'production' },
   });

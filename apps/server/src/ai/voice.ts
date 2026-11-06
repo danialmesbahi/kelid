@@ -9,6 +9,8 @@ import { mergeDrafts, ruleDraft } from '@kelid/core/voiceRules';
  * - openai: دو گام؛ گفتار فارسی → متن (gpt-4o-transcribe) و متن → فیلدها (خروجی ساخت‌یافتهٔ JSON Schema).
  *   هر سرویس سازگار با API اوپن‌ای‌آی کار می‌کند؛ سرور ایران به اوپن‌ای‌آی نمی‌رسد، پس آنجا درگاهی داخلی مثل AvalAI.
  * - gemini: یک گام؛ خود صدا به Gemini می‌رود و متن و فیلدها با هم برمی‌گردند.
+ * - fallback: اول آوانگار، اگر خطا داد Gemini. آوانگار فقط به IP ایران و Gemini فقط به IP خارج جواب می‌دهد،
+ *   پس سرور با هر IPای (یا پشت VPN) یکی از این دو را دارد.
  */
 export type AiConfig =
   | { provider: 'avanegar'; stt: AvanegarConfig }
@@ -28,7 +30,8 @@ export type AiConfig =
       /** https://generativelanguage.googleapis.com/v1beta */
       baseUrl: string;
       model: string;
-    };
+    }
+  | { provider: 'fallback'; first: AiConfig; then: AiConfig };
 
 /** آوانگار (پارت/ویرا): گفتار به متن فارسی، داخل ایران. فقط wav و mp3، بهترین با ۱۶ کیلوهرتز تک‌کاناله، تا ۶۰ ثانیه. */
 export interface AvanegarConfig {
@@ -243,12 +246,40 @@ export class AvanegarVoice implements VoiceAi {
   }
 }
 
-export function voiceAi(cfg: AiConfig): VoiceAi {
+/** اگر سرویس اول خطا داد سراغ دومی می‌رود. سرویسی که خطا داده تا مدتی دوم امتحان می‌شود تا هر درخواست منتظر خطای تکراری نماند. */
+export class FallbackVoice implements VoiceAi {
+  private firstDownUntil = 0;
+  constructor(
+    private readonly first: VoiceAi,
+    private readonly then: VoiceAi,
+    private readonly warn: (err: unknown) => void = () => {},
+    private readonly now: () => number = Date.now,
+    private readonly backoffMs = 10 * 60_000,
+  ) {}
+
+  async fill<F extends VoiceForm>(form: F, audio: Buffer, mime: string, hints: string[], places?: string[]): Promise<VoiceResult<F>> {
+    const firstDown = this.now() < this.firstDownUntil;
+    const [a, b] = firstDown ? [this.then, this.first] : [this.first, this.then];
+    try {
+      const r = await a.fill(form, audio, mime, hints, places);
+      if (!firstDown) this.firstDownUntil = 0;
+      return r;
+    } catch (e) {
+      this.warn(e);
+      this.firstDownUntil = firstDown ? 0 : this.now() + this.backoffMs;
+      return b.fill(form, audio, mime, hints, places);
+    }
+  }
+}
+
+export function voiceAi(cfg: AiConfig, warn?: (err: unknown) => void): VoiceAi {
+  if (cfg.provider === 'fallback') return new FallbackVoice(voiceAi(cfg.first, warn), voiceAi(cfg.then, warn), warn);
   if (cfg.provider === 'avanegar') return new AvanegarVoice(cfg);
   return cfg.provider === 'gemini' ? new GeminiVoice(cfg) : new OpenAiVoice(cfg);
 }
 
 /** برای لاگ سرور: کدام سرویس کجا. */
 export function describeAi(cfg: AiConfig): string {
+  if (cfg.provider === 'fallback') return `${describeAi(cfg.first)}, falling back to ${describeAi(cfg.then)}`;
   return cfg.provider === 'avanegar' ? `avanegar at ${cfg.stt.url} with the app's own rules` : `${cfg.provider} at ${cfg.baseUrl}${cfg.provider === 'openai' && cfg.stt ? ' (speech by avanegar)' : ''}`;
 }
