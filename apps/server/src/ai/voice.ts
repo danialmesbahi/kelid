@@ -221,7 +221,8 @@ export class GeminiVoice implements VoiceAi {
       body: JSON.stringify({
         systemInstruction: { parts: [{ text: `${voicePrompt(form, hints)}\nThe input is the agent's voice recording. First write its exact Persian transcript in "transcript", then fill the fields from it.` }] },
         contents: [{ role: 'user', parts: [{ inlineData: { mimeType: mime, data: audio.toString('base64') } }] }],
-        generationConfig: { temperature: 0, responseMimeType: 'application/json', responseSchema: geminiSchema(schema) },
+        // Gemini 3 با دمای پایین‌تر از پیش‌فرض (۱) بدتر می‌شنود و گاهی تکرار می‌کند؛ گوگل پیش‌فرض را توصیه می‌کند.
+        generationConfig: { responseMimeType: 'application/json', responseSchema: geminiSchema(schema) },
       }),
     })) as { candidates?: Array<{ content?: { parts?: Array<{ text?: unknown }> } }> };
     const text = (out.candidates?.[0]?.content?.parts ?? []).map((p) => (typeof p.text === 'string' ? p.text : '')).join('');
