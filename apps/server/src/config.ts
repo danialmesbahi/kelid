@@ -129,7 +129,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     const baseUrl = (env.AI_BASE_URL || (gemini ? 'https://generativelanguage.googleapis.com/v1beta' : 'https://api.openai.com/v1')).replace(/\/+$/, '');
     if (!isWebUrl(baseUrl, production)) problems.push(production ? 'AI_BASE_URL باید آدرس https:// باشد' : 'AI_BASE_URL باید آدرس http(s):// باشد');
     ai = gemini
-      ? { provider: 'gemini', apiKey: env.AI_API_KEY, baseUrl, model: env.AI_MODEL || 'gemini-2.5-flash' }
+      ? { provider: 'gemini', apiKey: env.AI_API_KEY, baseUrl, model: env.AI_MODEL || 'gemini-3.8-flash' }
       : { provider: 'openai', apiKey: env.AI_API_KEY, baseUrl, transcribeModel: env.AI_TRANSCRIBE_MODEL || 'gpt-4o-transcribe', extractModel: env.AI_EXTRACT_MODEL || 'gpt-4.1' };
   }
   const stt = env.STT_PROVIDER || 'ai';
