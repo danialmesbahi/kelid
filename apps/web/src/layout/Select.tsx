@@ -55,7 +55,15 @@ function useVisibleBox() {
   useLayoutEffect(() => {
     const vv = visualViewport;
     if (!vv) return;
-    const update = () => setBox(readBox());
+    // یک بار در هر فریم، و فقط وقتی واقعاً عوض شده؛ به‌روزرسانی پشت‌سرهم وسط حرکت صفحه برگه را می‌لرزاند
+    let raf = 0;
+    const update = () => {
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(() => {
+        const n = readBox();
+        setBox((o) => (Math.abs(o.top - n.top) < 2 && Math.abs(o.below - n.below) < 2 ? o : n));
+      });
+    };
     vv.addEventListener('resize', update);
     vv.addEventListener('scroll', update);
     // تا برگه باز است صفحهٔ زیرین تکان نخورد؛ iOS با فوکوس جعبهٔ نوشتن صفحه را جابه‌جا می‌کند.
@@ -67,6 +75,7 @@ function useVisibleBox() {
     for (let el = document.activeElement?.parentElement; el; el = el.parentElement) if (el.scrollTop > 0) frames.push([el, el.scrollTop]);
     html.style.overflow = 'hidden';
     return () => {
+      cancelAnimationFrame(raf);
       vv.removeEventListener('resize', update);
       vv.removeEventListener('scroll', update);
       html.style.overflow = was;
@@ -124,7 +133,12 @@ export function PhoneSheet({ label, tall, typing, onClose, onKeyDown, action, ch
         ref={sheet}
         className={`kp-sheet${tall ? ' tall' : ''}${typing ? ' typing' : ''}`}
         style={{ paddingBottom: box.below ? box.below : undefined, height: tall ? `calc(100% - ${box.top + 10}px - env(safe-area-inset-top))` : undefined }}
-        role="dialog" aria-modal="true" aria-label={label} onClick={(e) => e.stopPropagation()} onKeyDown={onKeyDown}>
+        role="dialog" aria-modal="true" aria-label={label} onClick={(e) => e.stopPropagation()} onKeyDown={onKeyDown}
+        // مثل فهرست‌های iOS: با کشیدن فهرست صفحه‌کلید پایین می‌رود؛ وگرنه iOS کل صفحه را زیر برگه جابه‌جا می‌کند و برگه می‌پرد
+        onTouchMove={(e) => {
+          const a = document.activeElement;
+          if (a instanceof HTMLInputElement && sheet.current?.contains(a) && !(e.target as Element).closest('.kp-search, .ps-search')) a.blur();
+        }}>
         <div className="kp-drag" onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}>
           <span className="kp-grab" aria-hidden="true" />
           <div className="kp-sheet-top">
