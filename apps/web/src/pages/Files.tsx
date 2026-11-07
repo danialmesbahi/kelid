@@ -66,12 +66,32 @@ export function FilesPage() {
           value={view}
           onChange={setView}
           options={[
-            { value: 'list', label: <><Icon name="list" size="s" />فهرست</> },
-            { value: 'cards', label: <><Icon name="grid" size="s" />کارت</> },
+            { value: 'list', label: <><Icon name="list" size="s" />{phone ? <span className="visually-hidden">فهرست</span> : 'فهرست'}</> },
+            { value: 'cards', label: <><Icon name="grid" size="s" />{phone ? <span className="visually-hidden">کارت</span> : 'کارت'}</> },
           ]}
         />
       </div>
 
+      {/* گوشی: همهٔ فیلترها در یک ردیف دکمهٔ کوچک که با انگشت کنار می‌رود، به جای سه ردیف دکمهٔ درهم */}
+      {phone ? (
+        <div className="fl-chips" role="toolbar" aria-label="فیلتر فایل‌ها">
+          {(['all', 'sale', 'rent', 'full'] as DealFilter[]).map((d) => (
+            <button key={d} type="button" className="fl-chip" aria-pressed={deal === d} onClick={() => setDeal(d)}>
+              {d !== 'all' && <span className={`fl-dot ${d}`} aria-hidden="true" />}
+              {d === 'all' ? 'همه' : dealLabel[d]}
+              <span className="num fl-n">{count(d)}</span>
+            </button>
+          ))}
+          <span className="fl-sep" aria-hidden="true" />
+          {(['public', 'private'] as Scope[]).map((s) => (
+            <button key={s} type="button" className="fl-chip" aria-pressed={scope === s} onClick={() => setScope(s)}>
+              <Icon name={s === 'public' ? 'users' : 'lock'} size="s" />
+              {s === 'public' ? 'عمومی' : 'خصوصی'}
+              <span className="num fl-n">{scopeCount(s)}</span>
+            </button>
+          ))}
+        </div>
+      ) : (
       <div className="rw" style={{ flexWrap: 'wrap', gap: 8, padding: '0 28px 16px', borderBottom: '1px solid var(--line)' }}>
         <Segmented<Scope>
           label="فایل‌های عمومی یا خصوصی"
@@ -94,6 +114,7 @@ export function FilesPage() {
           ]}
         />
       </div>
+      )}
 
       <div style={{ flex: 1, display: 'flex', flexWrap: 'wrap', alignItems: 'stretch' }}>
         <section aria-label="نتایج" style={{ flex: '999 1 520px', minWidth: 0 }}>
@@ -123,11 +144,13 @@ export function FilesPage() {
           {view === 'list' && list.length > 0 && (
             <div style={{ padding: '8px 16px 24px', overflowX: 'auto' }}>
               <div className={first ? 'stagger filelist' : 'filelist'}>
-                <div className="listgrid xs faint sb" style={{ padding: '10px 12px' }}>
-                  <span>پلاک</span><span>ملک</span><span>متراژ</span><span>خواب</span><span>قیمت</span>
-                </div>
+                {!phone && (
+                  <div className="listgrid xs faint sb" style={{ padding: '10px 12px' }}>
+                    <span>پلاک</span><span>ملک</span><span>متراژ</span><span>خواب</span><span>قیمت</span>
+                  </div>
+                )}
                 {list.slice(0, shown).map((l) => (
-                  <FileRow key={l.id} l={l} selected={l.id === sel?.id} cover={coverUrl(thumbs, l.id)} onOpen={onOpen} onEnter={onEnter} />
+                  <FileRow key={l.id} l={l} selected={!phone && l.id === sel?.id} cover={coverUrl(thumbs, l.id)} onOpen={onOpen} onEnter={onEnter} />
                 ))}
               </div>
             </div>
@@ -136,7 +159,7 @@ export function FilesPage() {
           {view === 'cards' && (
             <div className={first ? 'fgrid stagger' : 'fgrid'}>
               {list.slice(0, shown).map((l) => (
-                <FileCard key={l.id} l={l} selected={l.id === sel?.id} cover={coverUrl(thumbs, l.id)} onOpen={onOpen} onEnter={onEnter} />
+                <FileCard key={l.id} l={l} selected={!phone && l.id === sel?.id} cover={coverUrl(thumbs, l.id)} onOpen={onOpen} onEnter={onEnter} />
               ))}
             </div>
           )}
