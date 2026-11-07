@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'rea
 import { useBlocker } from 'react-router';
 import { useGoBack } from '../layout/useGoBack';
 import { LeaveDialog } from '../layout/LeaveDialog';
-import { amountText, FieldError, onlyAmount, onlyDigits, Req } from '../layout/Field';
+import { amountText, FieldError, onlyAmount, onlyDigits, phoneDigits, PhoneInput, Req } from '../layout/Field';
 import { useMember } from '../auth/AuthContext';
 import { useCanSetPrivate, VisibilityPick } from '../layout/Visibility';
 import { PlaceFields } from '../places/PlaceFields';
@@ -69,7 +69,7 @@ function toState(l?: Listing): FormState {
     area: numText(l?.area), bedrooms: numText(l?.bedrooms), floor: numText(l?.floor), floorsTotal: numText(l?.floorsTotal), unit: numText(l?.unit), yearBuilt: numText(l?.yearBuilt),
     features: l?.features ?? [],
     total: amountText(l?.price.total), deposit: amountText(l?.price.deposit), rent: amountText(l?.price.monthlyRent), negotiable: l?.negotiable ?? false,
-    description: l?.description ?? '', ownerName: l?.owner.name === '—' ? '' : l?.owner.name ?? '', ownerPhone: l?.owner.phone ?? '', ownerBestTime: l?.owner.bestTime ?? '',
+    description: l?.description ?? '', ownerName: l?.owner.name === '—' ? '' : l?.owner.name ?? '', ownerPhone: phoneDigits(l?.owner.phone ?? ''), ownerBestTime: l?.owner.bestTime ?? '',
     private: l?.private ?? false,
   };
 }
@@ -94,7 +94,7 @@ function withDraft(f: FormState, d: ListingDraft): FormState {
   if (!d.deal && d.deposit && !d.rent && n.deal === 'sale') n.deal = 'full';
   if (d.rent) n.rent = amountText(d.rent);
   if (d.negotiable !== undefined) n.negotiable = d.negotiable;
-  if (d.ownerPhone) n.ownerPhone = onlyDigits(d.ownerPhone, 11);
+  if (d.ownerPhone) n.ownerPhone = phoneDigits(d.ownerPhone);
   if (d.private !== undefined) n.private = d.private;
   const more = [d.description, extra.length ? `امکانات دیگر: ${extra.join('، ')}` : ''].filter((x): x is string => !!x && !f.description.includes(x));
   if (more.length) n.description = [f.description.trim(), ...more].filter(Boolean).join('\n');
@@ -386,7 +386,7 @@ export function ListingForm({ listing, title, submitLabel, cancelTo, showStatus,
               ) : (
                 <label className="lbl">
                   شمارهٔ مالک
-                  <input className="fld num" type="tel" inputMode="tel" maxLength={11} placeholder="09123456789" value={f.ownerPhone} onChange={(e) => set('ownerPhone')(onlyDigits(e.target.value, 11))} style={{ direction: 'ltr', textAlign: 'right' }} aria-invalid={!!errs.ownerPhone} aria-describedby={errs.ownerPhone ? 'err-owner-phone' : ownerPhones ? undefined : 'phone-hidden'} />
+                  <PhoneInput value={f.ownerPhone} onChange={set('ownerPhone')} aria-invalid={!!errs.ownerPhone} aria-describedby={errs.ownerPhone ? 'err-owner-phone' : ownerPhones ? undefined : 'phone-hidden'} />
                   <FieldError id="err-owner-phone" text={errs.ownerPhone} />
                   {!ownerPhones && <span id="phone-hidden" className="xs mute">بعد از ثبت، شماره فقط برای مدیر دفتر دیده می‌شود.</span>}
                 </label>
