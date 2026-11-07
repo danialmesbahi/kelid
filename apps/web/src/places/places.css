@@ -39,6 +39,10 @@ fieldset:has(> .loc) { min-inline-size: 0; }
 .loc-combo .fld { width: 100%; }
 /* دکمهٔ «فهرست کامل» داخل فیلد، سمت چپ */
 .loc-combo.has-tr .fld { padding-left: 52px; }
+.loc-combo:has(> .loc-chev) .fld { padding-left: 44px; }
+/* پیکان فقط نشانه است؛ لمسش به خود فیلد می‌رسد */
+.loc-chev { position: absolute; left: 8px; top: 0; bottom: 0; margin: auto 0; pointer-events: none; }
+.loc-combo .fld:disabled ~ .loc-chev { opacity: .5; }
 .loc-all {
   position: absolute; left: 6px; top: 50%; transform: translateY(-50%);
   display: grid; place-items: center; width: 38px; height: 38px; border: 0; border-radius: 10px;

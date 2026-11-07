@@ -124,10 +124,14 @@ export function Combo({ value, onChange, items, label, placeholder, invalid, des
 
   // گوشی: فیلد فقط نشان می‌دهد؛ با لمس، برگهٔ بلندی باز می‌شود که جعبهٔ نوشتن بالایش است و فهرست زیرش.
   // قد برگه با تایپ عوض نمی‌شود و بالای صفحه‌کلید می‌ماند، پس چیزی زیر انگشت جابه‌جا نمی‌شود.
+  // نشانهٔ فهرست کشویی مثل فیلد استان؛ هر جا دکمهٔ «فهرست» داخل فیلد نیست، همین پیکان معلوم می‌کند فیلد انتخابی است
+  const chev = (up: boolean) => <span className={`kp-chev loc-chev${up ? ' up' : ''}`} aria-hidden="true"><Icon name="down" size="s" /></span>;
+
   if (phone) {
     const close = () => setOpen(false);
+    const tr = !onPhoneOpen && trailing;
     return (
-      <div ref={wrap} className={`loc-combo${trailing ? ' has-tr' : ''}`}>
+      <div ref={wrap} className="loc-combo has-tr">
         <input
           ref={inputRef}
           className={`fld ${className}`}
@@ -145,7 +149,7 @@ export function Combo({ value, onChange, items, label, placeholder, invalid, des
           onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (onPhoneOpen) onPhoneOpen(); else setOpen(true); } }}
         />
         {/* با برگهٔ کامل، دکمهٔ «فهرست» داخل فیلد همان کار را تکرار می‌کند و روی گوشی فقط گیج می‌کند */}
-        {!onPhoneOpen && trailing}
+        {tr || chev(open)}
         {open && !disabled && (
           <PhoneSheet label={label} tall typing onClose={close} action={<button type="button" className="btn btn-p kp-done" onClick={close}>تأیید</button>}>
             <div className="kp-search">
@@ -181,7 +185,7 @@ export function Combo({ value, onChange, items, label, placeholder, invalid, des
   }
 
   return (
-    <div ref={wrap} className={`loc-combo${trailing ? ' has-tr' : ''}`}>
+    <div ref={wrap} className="loc-combo has-tr">
       <input
         ref={inputRef}
         className={`fld ${className}`}
@@ -211,7 +215,7 @@ export function Combo({ value, onChange, items, label, placeholder, invalid, des
         onClick={() => setOpen(true)}
         onKeyDown={onKey}
       />
-      {trailing}
+      {trailing ?? chev(show)}
       {place && createPortal(
         <div ref={list} className={`kp-pop loc-pop${place.up ? ' up' : ''}`} style={{ top: place.top, left: place.left, width: place.width, maxHeight: Math.min(place.max, 380) }}>
           {options}
