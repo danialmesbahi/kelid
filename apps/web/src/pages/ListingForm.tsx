@@ -94,6 +94,7 @@ function withDraft(f: FormState, d: ListingDraft): FormState {
   if (d.rent) n.rent = amountText(d.rent);
   if (d.negotiable !== undefined) n.negotiable = d.negotiable;
   if (d.ownerPhone) n.ownerPhone = toEnDigits(d.ownerPhone);
+  if (d.status) n.status = d.status;
   if (d.private !== undefined) n.private = d.private;
   const more = [d.description, extra.length ? `امکانات دیگر: ${extra.join('، ')}` : ''].filter((x): x is string => !!x && !f.description.includes(x));
   if (more.length) n.description = [f.description.trim(), ...more].filter(Boolean).join('\n');
