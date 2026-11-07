@@ -418,20 +418,16 @@ button.nav { border: 0; background: none; width: 100%; text-align: right; font-f
   .pg-hd > .btn { flex: 1 1 0; height: 48px; }
 }
 
-/* ── فهرست فایل‌ها روی گوشی: فیلترها همه‌جا دیده می‌شوند، بی‌اسکرول افقی ── */
-.fl-bar { display: flex; flex-direction: column; gap: 8px; padding: 0 16px 12px; border-bottom: 1px solid var(--line); }
-.fl-deal { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
-.fl-scope { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
-.fl-chip {
-  min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; min-height: 52px; padding: 4px 2px;
-  border: 1px solid var(--line2); border-radius: 12px; background: var(--paper); color: var(--ink2); font: inherit; font-size: 14px; font-weight: 700; text-align: center; line-height: 1.4;
+/* ── فهرست فایل‌ها روی گوشی: دو دکمهٔ کوچک کشویی مثل منوهای iOS ── */
+.fl-bar { display: flex; gap: 8px; padding: 0 16px 12px; border-bottom: 1px solid var(--line); }
+.fld.kp-trigger.fl-pill {
+  width: auto; height: 36px; gap: 6px; padding: 0 12px 0 6px; border-radius: 999px; border-color: var(--line2);
+  background: var(--sunk); font-size: 14px; font-weight: 600; color: var(--ink);
 }
-.fl-chip.row1 { flex-direction: row; gap: 6px; min-height: 44px; }
-.fl-chip[aria-pressed="true"] { background: var(--pri); border-color: var(--pri); color: var(--pri-ink); }
-.fl-l { display: inline-flex; align-items: center; gap: 5px; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.fl-n { font-size: 12px; font-weight: 500; color: var(--mute); }
-.fl-chip[aria-pressed="true"] .fl-n { color: inherit; opacity: .85; }
-.fl-dot { flex: none; width: 9px; height: 9px; border-radius: 3px; background: var(--sale); }
+.fl-pill .kp-chev { width: 22px; height: 22px; margin: 0; background: none; }
+.fl-pill.on { background: var(--sel); border-color: var(--sel-line); color: var(--pri-text); }
+.fl-pill.on .kp-chev { color: var(--pri-text); }
+.fl-dot { flex: none; width: 10px; height: 10px; border-radius: 3px; background: var(--sale); }
 .fl-dot.rent { background: var(--rent); }
 .fl-dot.full { background: var(--full); }
 @media (max-width: 767px) {

@@ -8,6 +8,7 @@ import { PageSkeleton } from '../layout/PageSkeleton';
 import { FullPhotoLayer } from '../photos/Gallery';
 import { coverUrl, useCoverThumbs } from '../photos/photos';
 import { usePhone } from '../layout/usePhone';
+import { Select } from '../layout/Select';
 import { useProgressive } from '../layout/useProgressive';
 import { useFirstVisit } from '../layout/useFirstVisit';
 import { ListingCardContent } from '../layout/ListingCard';
@@ -72,29 +73,33 @@ export function FilesPage() {
         />
       </div>
 
-      {/* گوشی: همهٔ فیلترها یک‌جا و بی‌اسکرول؛ نوع معامله چهار خانهٔ هم‌اندازه، زیرش عمومی و خصوصی */}
+      {/* گوشی: مثل منوهای iOS دو دکمهٔ کوچک کشویی در یک ردیف؛ گزینه‌ها با تعدادشان در برگهٔ پایین باز می‌شوند */}
       {phone ? (
         <div className="fl-bar">
-          <div className="fl-deal" role="group" aria-label="نوع معامله">
-            {(['all', 'sale', 'rent', 'full'] as DealFilter[]).map((d) => (
-              <button key={d} type="button" className="fl-chip" aria-pressed={deal === d} onClick={() => setDeal(d)}>
-                <span className="fl-l">
-                  {d !== 'all' && <span className={`fl-dot ${d}`} aria-hidden="true" />}
-                  {d === 'all' ? 'همه' : d === 'rent' ? 'اجاره' : dealLabel[d]}
-                </span>
-                <span className="num fl-n">{count(d)} فایل</span>
-              </button>
-            ))}
-          </div>
-          <div className="fl-scope" role="group" aria-label="فایل‌های عمومی یا خصوصی">
-            {(['public', 'private'] as Scope[]).map((s) => (
-              <button key={s} type="button" className="fl-chip row1" aria-pressed={scope === s} onClick={() => setScope(s)}>
-                <Icon name={s === 'public' ? 'users' : 'lock'} size="s" />
-                {s === 'public' ? 'عمومی' : 'خصوصی'}
-                <span className="num fl-n">{scopeCount(s)}</span>
-              </button>
-            ))}
-          </div>
+          <Select<DealFilter>
+            label="نوع معامله"
+            className={`fl-pill${deal !== 'all' ? ' on' : ''}`}
+            value={deal}
+            onChange={setDeal}
+            options={(['all', 'sale', 'rent', 'full'] as DealFilter[]).map((d) => ({
+              value: d,
+              label: d === 'all' ? 'همهٔ معامله‌ها' : dealLabel[d],
+              hint: `${count(d)} فایل`,
+              lead: d === 'all' ? undefined : <span className={`fl-dot ${d}`} aria-hidden="true" />,
+            }))}
+          />
+          <Select<Scope>
+            label="دسترسی فایل"
+            className={`fl-pill${scope !== 'public' ? ' on' : ''}`}
+            value={scope}
+            onChange={setScope}
+            options={(['public', 'private'] as Scope[]).map((s) => ({
+              value: s,
+              label: s === 'public' ? 'عمومی' : 'خصوصی',
+              hint: `${scopeCount(s)} فایل${s === 'public' ? ' · همکاران هم می‌بینند' : ' · فقط خودتان می‌بینید'}`,
+              lead: <Icon name={s === 'public' ? 'users' : 'lock'} size="s" />,
+            }))}
+          />
         </div>
       ) : (
       <div className="rw" style={{ flexWrap: 'wrap', gap: 8, padding: '0 28px 16px', borderBottom: '1px solid var(--line)' }}>
