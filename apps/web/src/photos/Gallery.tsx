@@ -44,7 +44,7 @@ export function PhotoGallery({ listing }: { listing: Listing }) {
         onFiles(e.dataTransfer.files);
       }}
     >
-      <div className="rw" style={{ gap: 10, flexWrap: 'wrap' }}>
+      <div className="rw pg-hd" style={{ gap: 10, flexWrap: 'wrap' }}>
         <h2 id="ph" className="t2">عکس‌ها</h2>
         {list.length > 0 && <span className="xs mute num">{toFaDigits(list.length)} عکس</span>}
         <span className="sp" />

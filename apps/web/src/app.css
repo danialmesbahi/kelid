@@ -399,3 +399,20 @@ button.nav { border: 0; background: none; width: 100%; text-align: right; font-f
 .tp-new { display: flex; gap: 8px; margin-top: 6px; }
 .tp-new .fld { flex: 1; height: 46px; }
 .tp-new .btn { height: 46px; }
+
+/* ── صفحهٔ فایل روی گوشی: دکمه‌ها مرتب، نه چند ردیف درهم ── */
+.fd-acts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.fd-show { grid-column: 1 / -1; width: 100%; }
+.fd-act {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-height: 74px; padding: 10px 4px;
+  border: 1px solid var(--line2); border-radius: 14px; background: var(--paper); color: var(--ink) !important;
+  font: inherit; font-size: 14px; font-weight: 600 !important; text-align: center; line-height: 1.4;
+}
+.fd-act .ic { color: var(--pri-text); }
+@media (max-width: 767px) {
+  .fd-status { flex: 1 1 100%; }
+  .fd-status .seg { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); width: 100%; }
+  /* عنوان «عکس‌ها» یک خط، دکمه‌های افزودن زیرش کنار هم و هم‌اندازه */
+  .pg-hd > .sp { flex-basis: 100%; height: 0; }
+  .pg-hd > .btn { flex: 1 1 0; height: 48px; }
+}
