@@ -427,6 +427,14 @@ button.nav { border: 0; background: none; width: 100%; text-align: right; font-f
 .fl-pill .kp-chev { width: 22px; height: 22px; margin: 0; background: none; }
 .fl-pill.on { background: var(--sel); border-color: var(--sel-line); color: var(--pri-text); }
 .fl-pill.on .kp-chev { color: var(--pri-text); }
+/* دکمهٔ افزودن مثل دکمهٔ «+» نوار بالای iOS: کم‌رنگ و رنگِ اصلی، نه هم‌وزن دکمهٔ گرد پایین */
+.ib.fl-add { width: 40px; height: 40px; border-radius: 999px; border-color: var(--sel-line); background: var(--sel); color: var(--pri-text) !important; }
+@media (max-width: 767px) {
+  /* ردیف مشتری‌ها مثل ردیف فایل‌ها: خط جداکننده، بی‌کادر انتخاب */
+  .cl-list { border-left: 0 !important; padding: 0 16px 24px !important; gap: 0 !important; }
+  .cl-list > .row { border-radius: 0; padding: 12px 0; border-top: 1px solid var(--line) !important; }
+  .cl-list > .row:first-child { border-top: 0 !important; }
+}
 .fl-dot { flex: none; width: 10px; height: 10px; border-radius: 3px; background: var(--sale); }
 .fl-dot.rent { background: var(--rent); }
 .fl-dot.full { background: var(--full); }
