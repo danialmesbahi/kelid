@@ -18,6 +18,14 @@ describe('server app', () => {
     await app.close();
   });
 
+  it('behind a proxy, takes the address the proxy saw, not one the client wrote', async () => {
+    const app = buildApp({ db: okDb, logLevel: 'silent', trustProxy: true });
+    app.get('/ip', async (req) => req.ip);
+    const res = await app.inject({ url: '/ip', remoteAddress: '127.0.0.1', headers: { 'x-forwarded-for': '6.6.6.6, 203.0.113.9' } });
+    expect(res.body).toBe('203.0.113.9');
+    await app.close();
+  });
+
   it('returns 503 without leaking the database error', async () => {
     const app = buildApp({ db: downDb, logLevel: 'silent' });
     const res = await app.inject({ method: 'GET', url: '/health' });

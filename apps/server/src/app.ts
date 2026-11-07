@@ -30,9 +30,16 @@ export interface AppOptions {
   voice?: VoiceAi | null;
 }
 
+/**
+ * پشت پراکسی فقط پراکسی‌های همین ماشین یا شبکهٔ خصوصی (nginx، load balancer ابر) معتبرند. trustProxy=true همهٔ
+ * X-Forwarded-For را باور می‌کند و چون nginx سربرگ کاربر را فقط ادامه می‌دهد، هر کسی با یک سربرگ ساختگی IP تازه
+ * می‌گرفت و از سقف پیامک و حدس رمز رد می‌شد.
+ */
+export const TRUSTED_PROXIES = 'loopback, linklocal, uniquelocal';
+
 export function buildApp({ db, logLevel = 'info', trustProxy = false, auth, corsOrigins = [], s3 = null, billing, voice = null }: AppOptions): FastifyInstance {
   const app = Fastify({
-    trustProxy,
+    trustProxy: trustProxy ? TRUSTED_PROXIES : false,
     bodyLimit: 1_048_576,
     logger: {
       level: logLevel,
