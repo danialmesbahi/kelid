@@ -75,3 +75,12 @@
 .kp-sheet .kp-list { padding: 4px 10px 12px; }
 .kp-sheet .kp-opt { min-height: 54px; font-size: 16.5px; }
 @media (prefers-reduced-motion: reduce) { .kp-ov, .kp-sheet { animation: none; } }
+/* فهرست جستجودار: برگهٔ بلند با قد ثابت، درست بالای صفحه‌کلید؛ با تایپ جمع نمی‌شود و جای گزینه‌ها زیر انگشت عوض نمی‌شود */
+.kp-sheet.tall { height: calc(100% - 10px - env(safe-area-inset-top)); max-height: none; }
+.kp-done { height: 40px; padding: 0 18px; border-radius: 99px; font-size: 15px; }
+.kp-clear { flex: none; display: grid; place-items: center; width: 28px; height: 28px; border: 0; border-radius: 99px; background: var(--line2); color: var(--ink); }
+/* روی گوشی گزینهٔ انتخاب‌شده فقط تیک و رنگ می‌گیرد، مثل فهرست‌های iOS؛ خانهٔ پررنگ گوشی را شلوغ می‌کرد */
+.kp-sheet .kp-opt.on { background: none; }
+.kp-sheet .kp-opt + .kp-opt, .kp-sheet .loc-optwrap + .loc-optwrap { border-top: 1px solid var(--line); }
+.kp-sheet .kp-opt { border-radius: 0; padding: 8px 8px; }
+.kp-sheet .kp-opt:active { background: var(--sunk); }

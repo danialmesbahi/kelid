@@ -42,6 +42,45 @@ export function usePopoverPlace(open: boolean, anchor: React.RefObject<HTMLEleme
   return open ? place : null;
 }
 
+/** بخشی از صفحه که واقعاً دیده می‌شود (بالای صفحه‌کلید گوشی)؛ برگهٔ پایین همیشه درست بالای صفحه‌کلید می‌نشیند. */
+const readBox = () => ({ top: visualViewport?.offsetTop ?? 0, height: visualViewport?.height ?? innerHeight });
+function useVisibleBox() {
+  const [box, setBox] = useState(readBox);
+  useLayoutEffect(() => {
+    const vv = visualViewport;
+    if (!vv) return;
+    const update = () => setBox(readBox());
+    vv.addEventListener('resize', update);
+    vv.addEventListener('scroll', update);
+    return () => {
+      vv.removeEventListener('resize', update);
+      vv.removeEventListener('scroll', update);
+    };
+  }, []);
+  return box;
+}
+
+/**
+ * برگهٔ پایین گوشی برای فهرست‌ها، به سبک iOS.
+ * «tall» برای فهرست‌های جستجودار: قد برگه ثابت است و با تایپ کوتاه و بلند نمی‌شود، و همیشه بالای صفحه‌کلید می‌ماند.
+ */
+export function PhoneSheet({ label, tall, onClose, onKeyDown, action, children }: { label: string; tall?: boolean; onClose: () => void; onKeyDown?: (e: KeyboardEvent) => void; action?: ReactNode; children: ReactNode }) {
+  const box = useVisibleBox();
+  return createPortal(
+    <div className="kp-ov" style={{ top: box.top, height: box.height, bottom: 'auto' }} onClick={onClose}>
+      <div className={`kp-sheet${tall ? ' tall' : ''}`} role="dialog" aria-modal="true" aria-label={label} onClick={(e) => e.stopPropagation()} onKeyDown={onKeyDown}>
+        <span className="kp-grab" aria-hidden="true" />
+        <div className="kp-sheet-top">
+          <b className="kp-sheet-t">{label}</b>
+          {action ?? <button type="button" className="kp-x" onClick={onClose} aria-label="بستن"><Icon name="x" size="s" /></button>}
+        </div>
+        {children}
+      </div>
+    </div>,
+    document.getElementById('root') ?? document.body,
+  );
+}
+
 /**
  * فهرست کشویی با ظاهر خود کلید، به جای <select> که در هر ویندوز و گوشی شکل دیگری دارد.
  * با صفحه‌کلید کامل کار می‌کند: Enter/Space/↓ باز، ↑/↓ حرکت، Enter انتخاب، Esc بستن (فقط فهرست، نه پنجرهٔ دور آن).
@@ -169,25 +208,17 @@ export function Select<T extends string>({ value, options, onChange, label, plac
         <span className={`kp-val${cur ? '' : ' faint'}`}>{cur?.label ?? placeholder}</span>
         <span className={`kp-chev${open ? ' up' : ''}`} aria-hidden="true"><Icon name="down" size="s" /></span>
       </button>
-      {open && (phone || place) && createPortal(
-        phone ? (
-          <div className="kp-ov" onClick={() => close()}>
-            <div className="kp-sheet" role="dialog" aria-modal="true" aria-label={label} onClick={(e) => e.stopPropagation()} onKeyDown={onKey}>
-              <span className="kp-grab" aria-hidden="true" />
-              <div className="kp-sheet-top">
-                <b className="kp-sheet-t">{label}</b>
-                <button type="button" className="kp-x" onClick={() => close()} aria-label="بستن"><Icon name="x" size="s" /></button>
-              </div>
-              {searchBox}
-              {listBox}
-            </div>
-          </div>
-        ) : (
-          <div className={`kp-pop${place!.up ? ' up' : ''} ${popClass}`} style={{ top: place!.top, left: place!.left, width: place!.width, maxHeight: Math.min(place!.max, searchable ? 410 : 362) }} onKeyDown={onKey}>
-            {searchBox}
-            {listBox}
-          </div>
-        ),
+      {open && phone && (
+        <PhoneSheet label={label} tall={searchable} onClose={() => close()} onKeyDown={onKey}>
+          {searchBox}
+          {listBox}
+        </PhoneSheet>
+      )}
+      {open && !phone && place && createPortal(
+        <div className={`kp-pop${place.up ? ' up' : ''} ${popClass}`} style={{ top: place.top, left: place.left, width: place.width, maxHeight: Math.min(place.max, searchable ? 410 : 362) }} onKeyDown={onKey}>
+          {searchBox}
+          {listBox}
+        </div>,
         document.getElementById('root') ?? document.body,
       )}
     </>
