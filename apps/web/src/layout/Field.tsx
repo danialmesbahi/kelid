@@ -27,10 +27,15 @@ export function onlyDigits(s: string, max = 15): string {
   return toEnDigits(s).replace(/\D/g, '').slice(0, max);
 }
 
-/** شمارهٔ تلفن: فقط رقم، حداکثر ۱۱ تا؛ شماره‌ای که با ۹۸+ چسبانده شود همان لحظه ۰۹… می‌شود. */
+/**
+ * شمارهٔ تلفن: فقط رقم، حداکثر ۱۱ تا. شماره‌ای که با ۹۸+ چسبانده شود ۰۹… می‌شود
+ * و اگر کسی صفر اول را ننوشت (۹۱۲…) خودش گذاشته می‌شود.
+ */
 export function phoneDigits(s: string): string {
-  const d = onlyDigits(s, 14);
-  return (d.startsWith('0098') || (d.startsWith('98') && d.length >= 12) ? normalizePhone(d) : d).slice(0, 11);
+  let d = onlyDigits(s, 14);
+  if (d.startsWith('0098') || (d.startsWith('98') && d.length >= 12)) d = normalizePhone(d);
+  else if (d && !d.startsWith('0')) d = `0${d}`;
+  return d.slice(0, 11);
 }
 
 /** نوشتار معمول شماره: موبایل «0912 345 6789»، ثابت با کد شهر «021 1234 5678». */
@@ -60,8 +65,11 @@ export function PhoneInput({ value, onChange, className = '', ...rest }: { value
         const el = e.currentTarget;
         const raw = el.value;
         const caret = el.selectionStart ?? raw.length;
+        const typed = onlyDigits(raw, 14);
         let before = onlyDigits(raw.slice(0, caret), 14).length;
         let d = phoneDigits(raw);
+        // صفری که خودمان اول شماره گذاشتیم یک رقم به پیش از نشانگر اضافه می‌کند
+        if (typed && typed[0] !== '0' && !typed.startsWith('98')) before += 1;
         // فقط فاصله پاک شد: رقم پیش از آن پاک شود، وگرنه دکمهٔ پاک کردن گیر می‌کند
         if (d === value && raw.length < phoneText(value).length && before > 0) {
           d = value.slice(0, before - 1) + value.slice(before);
