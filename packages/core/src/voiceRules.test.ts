@@ -164,3 +164,40 @@ describe('unit number', () => {
     expect(listing('واحد سه طبقه دوم از پنج طبقه، صد متر، قیمت هشت میلیارد')).toMatchObject({ unit: 3, floor: 2, floorsTotal: 5, area: 100, total: 8_000_000_000 });
   });
 });
+
+describe('private or public', () => {
+  it.each<[string, boolean | undefined]>([
+    ['این فایل خصوصی باشه', true],
+    ['اینو خصوصی کن', true],
+    ['خصوصی ثبتش کن', true],
+    ['شخصی بذارش', true],
+    ['فقط برای خودم باشه', true],
+    ['فقط واسه خودم', true],
+    ['فقط خودم ببینم', true],
+    ['همکارا نبینن', true],
+    ['بقیه نبینن اینو', true],
+    ['کسی نبینه', true],
+    ['هیچکی نبینه', true],
+    ['به بچه ها نشون نده', true],
+    ['بین خودمون بمونه', true],
+    ['عمومی باشه', false],
+    ['اینو عمومی کن', false],
+    ['همه ببینن', false],
+    ['بچه ها هم ببینن', false],
+    ['همکارا هم بتونن ببینن', false],
+    ['برای کل دفتر باشه', false],
+    ['به همه نشون بده', false],
+    ['ویلایی با حیاط خصوصی', undefined],
+    ['ورودی خصوصی داره', undefined],
+    ['نزدیک مدرسه خصوصی', undefined],
+    ['کلیدش پیش خودم باشه', undefined],
+    ['مالک گفته فعلا کسی خونه رو نبینه', undefined],
+    ['مشتری میخواد همه جاشو ببینه', undefined],
+  ])('%s', (t, v) => expect(listing(t).private).toBe(v));
+
+  it('reads it in a whole sentence, for files and clients', () => {
+    expect(listing('آپارتمان فروشی تو ونک صد متر، این یکی رو خصوصی بذار همکارا نبینن')).toMatchObject({ neighborhood: 'ونک', area: 100, private: true });
+    expect(client('آقای کریمی دنبال دو خوابه تو پونک، عمومی باشه بچه ها هم ببینن')).toMatchObject({ name: 'آقای کریمی', private: false });
+    expect(client('خانم رحیمی خرید تو ونک، فقط واسه خودم باشه')).toMatchObject({ private: true });
+  });
+});

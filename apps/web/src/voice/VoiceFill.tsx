@@ -47,6 +47,7 @@ export function draftChips(form: VoiceForm, d: ListingDraft | ClientDraft): stri
     push(l.ownerName && `مالک: ${l.ownerName}`);
     push(l.ownerPhone && `شمارهٔ مالک`);
     push(l.ownerBestTime && `تماس ${l.ownerBestTime}`);
+    push(l.private !== undefined && (l.private ? 'خصوصی' : 'عمومی'));
   } else {
     const c = d as ClientDraft;
     push(c.name);
@@ -61,6 +62,7 @@ export function draftChips(form: VoiceForm, d: ListingDraft | ClientDraft): stri
     push(c.temperature && TEMP[c.temperature]);
     push(c.waiting && 'منتظر خبر');
     push(c.notes && 'یادداشت');
+    push(c.private !== undefined && (c.private ? 'خصوصی' : 'عمومی'));
   }
   return out;
 }
