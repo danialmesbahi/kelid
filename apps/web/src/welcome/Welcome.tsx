@@ -102,12 +102,15 @@ export function Welcome({
       <WelcomeHero office={office} />
 
       <form className="wl-main" onSubmit={next}>
-        <header className="wl-top">
-          <Logo size={34} word className="lg-brand" />
-          <span className="sp" />
-          {!signedUp && <button type="button" className="btn btn-s" onClick={skip}>بعداً</button>}
-        </header>
-        <StepBar at={at} total={order.length} label={STEPS[step] ?? ''} />
+        {/* روی گوشی «بعداً» کنار خط پیشرفت می‌نشیند تا یک ردیف کامل از ارتفاع صفحه نگیرد */}
+        {!phone && (
+          <header className="wl-top">
+            <Logo size={34} word className="lg-brand" />
+            <span className="sp" />
+            {!signedUp && <button type="button" className="btn btn-s" onClick={skip}>بعداً</button>}
+          </header>
+        )}
+        <StepBar at={at} total={order.length} label={STEPS[step] ?? ''} aside={phone && !signedUp && <button type="button" className="wl-skip" onClick={skip}>بعداً</button>} />
 
         <div ref={bodyRef} key={step} className={`wl-body ${dir > 0 ? 'fwd' : 'back'}`}>
           {step === 0 && signedUp && (
@@ -147,12 +150,12 @@ export function Welcome({
             <>
               <span className="eb">آشنایی</span>
               <h1 id="wl-title" className="wl-h">شما را چه صدا کنیم؟</h1>
-              <p className="wl-lead">{phone ? 'اسم شما در خوش‌آمد صفحهٔ «امروز» می‌آید؛ از تنظیمات هم عوض می‌شود.' : 'اسم شما در خوش‌آمد صفحهٔ «امروز» و اسم دفتر کنار منو می‌آید. هر وقت خواستید در تنظیمات عوضشان کنید.'}</p>
+              <p className="wl-lead">{phone ? 'هر وقت خواستید از تنظیمات هم عوض می‌شود.' : 'اسم شما در خوش‌آمد صفحهٔ «امروز» و اسم دفتر کنار منو می‌آید. هر وقت خواستید در تنظیمات عوضشان کنید.'}</p>
               <div className="wl-fields">
                 <label className="lbl">نام شما<input className="fld wl-fld" value={name} onChange={(e) => setName(e.target.value)} onKeyDown={toOffice} enterKeyHint="next" placeholder="مثلاً علی رضایی" autoComplete="name" /></label>
                 <label className="lbl">نام دفتر<input className="fld wl-fld" value={office} onChange={(e) => setOffice(e.target.value)} enterKeyHint="next" placeholder="مثلاً املاک پارسا" autoComplete="organization" /></label>
               </div>
-              <CityField value={city} onChange={setCity} className="wl-fld" hint="محله‌ها و خیابان‌های پیشنهادی فایل‌ها از همین شهر می‌آیند." />
+              <CityField value={city} onChange={setCity} className="wl-fld" hint={phone ? undefined : 'محله‌ها و خیابان‌های پیشنهادی فایل‌ها از همین شهر می‌آیند.'} />
               <div className="wl-preview" aria-live="polite">
                 <Logo size={36} />
                 <span className="col" style={{ minWidth: 0 }}>
@@ -171,7 +174,7 @@ export function Welcome({
               <span className="wl-gl" id="wl-gl-size">اندازهٔ نوشته</span>
               <div className="wl-choices" role="radiogroup" aria-labelledby="wl-gl-size">
                 {([0, 1, 2] as TextSize[]).map((z) => (
-                  <Choice key={z} on={prefs.textSize === z} onClick={() => prefs.setTextSize(z)} label={`نوشتهٔ ${SIZE_LABEL[z]}`}>
+                  <Choice key={z} on={prefs.textSize === z} onClick={() => prefs.setTextSize(z)} label={phone ? SIZE_LABEL[z] : `نوشتهٔ ${SIZE_LABEL[z]}`}>
                     <span className="wl-aa" style={{ fontSize: [22, 28, 34][z] }}>آ ب پ</span>
                   </Choice>
                 ))}
@@ -179,7 +182,7 @@ export function Welcome({
               <span className="wl-gl" id="wl-gl-theme">رنگ صفحه (تم)</span>
               <div className="wl-choices" role="radiogroup" aria-labelledby="wl-gl-theme">
                 {THEMES.map(([t, label]) => (
-                  <Choice key={t} on={prefs.theme === t} onClick={() => prefs.setTheme(t)} label={label}>
+                  <Choice key={t} on={prefs.theme === t} onClick={() => prefs.setTheme(t)} label={phone && t === 'auto' ? 'خودکار' : label}>
                     <span className={`wl-win ${t}`}><i /><i /><i /></span>
                   </Choice>
                 ))}
