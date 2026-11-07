@@ -2,7 +2,7 @@
 // آیکون‌های تازه روی شبکهٔ ۲۰ کشیده شده‌اند؛ scale(1.2) آن‌ها را در viewBox ۲۴ می‌نشاند و در اندازهٔ ۲۰ پیکسلی هر واحد دقیقاً یک پیکسل است تا خط‌ها تیز بمانند.
 export const iconPaths = {
   "today": "<g transform=\"scale(1.2)\" stroke-width=\"1.5\"><path d=\"M4 12.25h12M5.75 12.25a4.25 4.25 0 0 1 8.5 0M10.25 2v2M4.5 5l1.5 1.5M15.5 5 14 6.5\"/></g>",
-  "files": "<g transform=\"scale(1.2)\" stroke-width=\"1.5\"><path d=\"M5.5 3.25h9.25a2 2 0 0 1 2 2v8M4.25 5.25h9a2 2 0 0 1 2 2v7.5a2 2 0 0 1-2 2h-9a2 2 0 0 1-2-2v-7.5a2 2 0 0 1 2-2Z\"/><path d=\"M6.25 14.75v-3.5c0-1.5 1.25-2.75 2.5-3.5 1.25.75 2.5 2 2.5 3.5v3.5Z\"/></g>",
+  "files": "<g transform=\"scale(1.2)\" stroke-width=\"1.5\"><path d=\"M4.25 17V4.75a1.5 1.5 0 0 1 1.5-1.5h8.5a1.5 1.5 0 0 1 1.5 1.5V17M3.25 17h13.5M8.25 17v-3.75h3.5V17\"/><path d=\"M7.25 6.75h1M11.75 6.75h1M7.25 10h1M11.75 10h1\"/></g>",
   "users": "<g transform=\"scale(1.2)\" stroke-width=\"1.5\"><circle cx=\"8\" cy=\"6\" r=\"2.75\"/><path d=\"M2.75 17a5.25 5.25 0 0 1 10.5 0M13 4a2 2 0 0 1 0 4M15 12.25a4 4 0 0 1 2.25 3.6\"/></g>",
   "user": "<g transform=\"scale(1.2)\" stroke-width=\"1.5\"><circle cx=\"10\" cy=\"6\" r=\"2.75\"/><path d=\"M4.75 17a5.25 5.25 0 0 1 10.5 0\"/></g>",
   "cal": "<g transform=\"scale(1.2)\" stroke-width=\"1.5\"><rect x=\"3.25\" y=\"4.25\" width=\"13.5\" height=\"12.5\" rx=\"2\"/><path d=\"M6.25 2.5v3.5M13.75 2.5v3.5M3.5 8.25h13\"/><g fill=\"currentColor\" stroke=\"none\"><circle cx=\"7\" cy=\"11\" r=\"1\"/><circle cx=\"13\" cy=\"11\" r=\"1\"/><circle cx=\"7\" cy=\"14\" r=\"1\"/><circle cx=\"13\" cy=\"14\" r=\"1\"/></g></g>",
