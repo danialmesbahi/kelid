@@ -268,9 +268,9 @@ export function ListingForm({ listing, title, submitLabel, cancelTo, showStatus,
   };
 
   return (
-    <div style={{ padding: 8, minHeight: '100vh', display: 'flex', background: 'var(--bg)' }}>
-      <form ref={formRef} onSubmit={submit} noValidate className="col" style={{ flex: 1, minWidth: 0, background: 'var(--paper)', border: '1px solid var(--line)', borderRadius: 20 }}>
-        <header className="top" style={{ position: 'sticky', top: 0, background: 'var(--paper)', borderRadius: '20px 20px 0 0', zIndex: 2 }}>
+    <div className="lf-page">
+      <form ref={formRef} onSubmit={submit} noValidate className="col lf-card">
+        <header className="top lf-top">
           <button type="button" className="btn btn-back" onClick={() => goBack(cancelTo)}><Icon name="x" size="s" />بستن</button>
           <span className="b" style={{ fontSize: 18 }}>{title}</span>
         </header>
