@@ -1,13 +1,13 @@
 import { expect, test } from '@playwright/test';
 
-/** دکمهٔ «برگشت» و «بستن» دقیقاً به صفحهٔ قبلی می‌روند، نه به یک صفحهٔ ثابت. */
+/** دکمه‌های «برگشت» دقیقاً به صفحهٔ قبلی می‌روند، نه به یک صفحهٔ ثابت. */
 test('back and close return to the exact previous page', async ({ page }) => {
   await page.goto('/');
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
 
-  // بستن فرم فایل جدید = برگشت به «امروز»، نه «فایل‌ها»
+  // برگشت از فرم فایل جدید = «امروز»، نه «فایل‌ها»
   await page.getByRole('link', { name: 'فایل جدید' }).click();
-  await page.getByRole('button', { name: 'بستن' }).click();
+  await page.getByRole('button', { name: 'برگشت' }).click();
   await expect(page).toHaveURL(/:4173\/(#\/)?$/);
 
   await page.getByRole('link', { name: 'فایل جدید' }).click();

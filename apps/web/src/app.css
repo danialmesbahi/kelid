@@ -196,6 +196,9 @@ button.pcard { font: inherit; text-align: right; cursor: pointer; }
   .top { position: sticky; top: 0; z-index: 5; background: var(--paper); padding: 10px 12px; padding-top: max(10px, env(safe-area-inset-top)); gap: 8px; flex-wrap: nowrap; }
   .top .gs { flex: 1 1 auto; min-width: 0; }
   .top .gs .kbd, .top-new { display: none !important; }
+  /* کش آمدن صفحه در آیفون (بالا و پایین) نوار جستجو را پایین می‌کشید و پشتش سیاه دیده می‌شد؛ صفحه سر جایش بماند */
+  html, body { overscroll-behavior: none; }
+  html.app, html.app.dark, body { background: var(--paper); }
   .mset { display: inline-flex !important; }
   .gs-long { display: none; }
   .gs-short { display: block; }
@@ -336,6 +339,8 @@ button.nav { border: 0; background: none; width: 100%; text-align: right; font-f
 .lf-page { padding: 8px; min-height: 100vh; min-height: 100dvh; display: flex; background: var(--bg); }
 .lf-card { flex: 1; min-width: 0; background: var(--paper); border: 1px solid var(--line); border-radius: 20px; }
 .lf-top { position: sticky; top: 0; z-index: 2; background: var(--paper); border-radius: 20px 20px 0 0; }
+/* مثل صفحهٔ فایل: «برگشت» سر جای همیشگی (راست) و نام فرم آن طرف */
+.lf-title { margin-inline-start: auto; font-size: 18px; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 @media (max-width: 767px) {
   .lf-page { padding: 0; background: var(--paper); }
   .lf-card { border: 0; border-radius: 0; }

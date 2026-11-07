@@ -206,8 +206,8 @@ function ClientForm({ client, onSaved }: { client?: Client; onSaved: (c: Client,
     <div className="lf-page">
       <form ref={formRef} onSubmit={submit} noValidate className="col lf-card">
         <header className="top lf-top">
-          <button type="button" className="btn btn-back" onClick={() => goBack(client ? `/clients?c=${client.id}` : '/clients')}><Icon name="x" size="s" />بستن</button>
-          <span className="b" style={{ fontSize: 18 }}>{client ? `ویرایش ${client.name}` : 'مشتری جدید'}</span>
+          <button type="button" className="btn btn-back" onClick={() => goBack(client ? `/clients?c=${client.id}` : '/clients')}><Icon name="back" size="s" />برگشت</button>
+          <span className="b lf-title">{client ? `ویرایش ${client.name}` : 'مشتری جدید'}</span>
         </header>
         {blocker.state === 'blocked' && <LeaveDialog onStay={() => blocker.reset()} onLeave={() => blocker.proceed()} />}
 

@@ -271,8 +271,8 @@ export function ListingForm({ listing, title, submitLabel, cancelTo, showStatus,
     <div className="lf-page">
       <form ref={formRef} onSubmit={submit} noValidate className="col lf-card">
         <header className="top lf-top">
-          <button type="button" className="btn btn-back" onClick={() => goBack(cancelTo)}><Icon name="x" size="s" />بستن</button>
-          <span className="b" style={{ fontSize: 18 }}>{title}</span>
+          <button type="button" className="btn btn-back" onClick={() => goBack(cancelTo)}><Icon name="back" size="s" />برگشت</button>
+          <span className="b lf-title">{title}</span>
         </header>
         {blocker.state === 'blocked' && <LeaveDialog onStay={() => blocker.reset()} onLeave={() => blocker.proceed()} />}
 
