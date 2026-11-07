@@ -72,24 +72,29 @@ export function FilesPage() {
         />
       </div>
 
-      {/* گوشی: همهٔ فیلترها در یک ردیف دکمهٔ کوچک که با انگشت کنار می‌رود، به جای سه ردیف دکمهٔ درهم */}
+      {/* گوشی: همهٔ فیلترها یک‌جا و بی‌اسکرول؛ نوع معامله چهار خانهٔ هم‌اندازه، زیرش عمومی و خصوصی */}
       {phone ? (
-        <div className="fl-chips" role="toolbar" aria-label="فیلتر فایل‌ها">
-          {(['all', 'sale', 'rent', 'full'] as DealFilter[]).map((d) => (
-            <button key={d} type="button" className="fl-chip" aria-pressed={deal === d} onClick={() => setDeal(d)}>
-              {d !== 'all' && <span className={`fl-dot ${d}`} aria-hidden="true" />}
-              {d === 'all' ? 'همه' : dealLabel[d]}
-              <span className="num fl-n">{count(d)}</span>
-            </button>
-          ))}
-          <span className="fl-sep" aria-hidden="true" />
-          {(['public', 'private'] as Scope[]).map((s) => (
-            <button key={s} type="button" className="fl-chip" aria-pressed={scope === s} onClick={() => setScope(s)}>
-              <Icon name={s === 'public' ? 'users' : 'lock'} size="s" />
-              {s === 'public' ? 'عمومی' : 'خصوصی'}
-              <span className="num fl-n">{scopeCount(s)}</span>
-            </button>
-          ))}
+        <div className="fl-bar">
+          <div className="fl-deal" role="group" aria-label="نوع معامله">
+            {(['all', 'sale', 'rent', 'full'] as DealFilter[]).map((d) => (
+              <button key={d} type="button" className="fl-chip" aria-pressed={deal === d} onClick={() => setDeal(d)}>
+                <span className="fl-l">
+                  {d !== 'all' && <span className={`fl-dot ${d}`} aria-hidden="true" />}
+                  {d === 'all' ? 'همه' : d === 'rent' ? 'اجاره' : dealLabel[d]}
+                </span>
+                <span className="num fl-n">{count(d)} فایل</span>
+              </button>
+            ))}
+          </div>
+          <div className="fl-scope" role="group" aria-label="فایل‌های عمومی یا خصوصی">
+            {(['public', 'private'] as Scope[]).map((s) => (
+              <button key={s} type="button" className="fl-chip row1" aria-pressed={scope === s} onClick={() => setScope(s)}>
+                <Icon name={s === 'public' ? 'users' : 'lock'} size="s" />
+                {s === 'public' ? 'عمومی' : 'خصوصی'}
+                <span className="num fl-n">{scopeCount(s)}</span>
+              </button>
+            ))}
+          </div>
         </div>
       ) : (
       <div className="rw" style={{ flexWrap: 'wrap', gap: 8, padding: '0 28px 16px', borderBottom: '1px solid var(--line)' }}>
