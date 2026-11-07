@@ -231,7 +231,7 @@ function PriceTable({ plans, terms }: { plans: Plan[]; terms: Term[] }) {
               <tr key={p.id}>
                 <th scope="row">{p.name}</th>
                 {terms.map((t) => (
-                  <td key={t.id}>
+                  <td key={t.id} data-term={t.name}>
                     <span className="num b">{formatGrouped(priceOf(p, t))}</span>
                     <span className="xs mute">ماهی {formatGrouped(perMonthOf(p, t))}</span>
                   </td>

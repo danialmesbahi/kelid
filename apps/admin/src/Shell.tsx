@@ -129,7 +129,7 @@ export function Shell() {
         ))}
       </nav>
       {leaving && (
-        <Dialog title="از پنل خارج می‌شوید؟" onClose={() => setLeaving(false)}>
+        <Dialog title="از پنل خارج می‌شوید؟" onClose={() => setLeaving(false)} small>
           <div className="ad-dlg-bd">
             <p className="sm mute" style={{ margin: 0, lineHeight: 1.9 }}>
               برای ورود دوباره، رمز و کد دومرحله‌ای لازم است.

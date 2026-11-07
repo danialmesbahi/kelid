@@ -4,7 +4,7 @@ import { Icon, Skeleton } from '@kelid/ui';
 import { formatGrouped, toFaDigits } from '@kelid/core';
 import type { OfficeFilter, OfficeStatus, Stats } from '../api';
 import { useFlash } from '../live';
-import { ago, dateText, errorText, leftText, Phone, statusTag, toListTop, useEnter, useLoad, useNames, useSlow } from '../ui';
+import { ago, dateText, errorText, Filter, leftText, Phone, statusTag, toListTop, useEnter, useLoad, useNames, useSlow } from '../ui';
 
 const FILTERS: Array<{ value: OfficeFilter | ''; label: string }> = [
   { value: '', label: 'همه' },
@@ -87,13 +87,7 @@ export function Offices() {
               />
               <kbd className="kbd">/</kbd>
             </label>
-            <div className="seg" role="tablist" aria-label="وضعیت دفتر">
-              {FILTERS.map((f) => (
-                <button key={f.value} type="button" role="tab" aria-selected={status === f.value} onClick={() => setStatus(f.value)}>
-                  {f.label}
-                </button>
-              ))}
-            </div>
+            <Filter label="وضعیت" options={FILTERS} value={status} onChange={setStatus} />
           </div>
 
           {list.error && !list.data ? (

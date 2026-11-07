@@ -4,7 +4,7 @@ import { Icon, Skeleton } from '@kelid/ui';
 import { formatGrouped, toFaDigits } from '@kelid/core';
 import type { PaymentStatus } from '../api';
 import { useFlash } from '../live';
-import { dateText, errorText, payTag, toListTop, useEnter, useLoad, useNames, useSlow } from '../ui';
+import { dateText, errorText, Filter, payTag, toListTop, useEnter, useLoad, useNames, useSlow } from '../ui';
 
 const FILTERS: Array<{ value: PaymentStatus | ''; label: string }> = [
   { value: '', label: 'همه' },
@@ -37,22 +37,12 @@ export function Payments() {
       </header>
       <div className="bd">
         <div className="ad-tools" ref={tools}>
-          <div className="seg" role="tablist" aria-label="وضعیت پرداخت">
-            {FILTERS.map((f) => (
-              <button
-                key={f.value}
-                type="button"
-                role="tab"
-                aria-selected={status === f.value}
-                onClick={() => (
-                  toListTop(tools.current),
-                  setParams((p) => (f.value ? p.set('s', f.value) : p.delete('s'), p), { replace: true, preventScrollReset: true })
-                )}
-              >
-                {f.label}
-              </button>
-            ))}
-          </div>
+          <Filter
+            label="وضعیت"
+            options={FILTERS}
+            value={status}
+            onChange={(v) => (toListTop(tools.current), setParams((p) => (v ? p.set('s', v) : p.delete('s'), p), { replace: true, preventScrollReset: true }))}
+          />
           {list.data && paid.length > 0 && (
             <span className="sm mute">
               {toFaDigits(paid.length)} پرداخت موفق، جمعاً <span className="b num">{formatGrouped(paid.reduce((s, p) => s + p.amount, 0))}</span> تومان

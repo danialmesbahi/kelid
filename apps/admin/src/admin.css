@@ -304,17 +304,25 @@ a.ad-row:focus-visible {
 }
 
 /* صفحهٔ دفتر */
+/* «برگشت» شکل دکمه دارد تا روی گوشی هم پیدا شود، نه یک نوشتهٔ کم‌رنگ */
 .ad-back {
   display: inline-flex;
   align-items: center;
   gap: 4px;
   align-self: flex-start;
+  height: 36px;
   margin-bottom: 4px;
-  color: var(--mute) !important;
+  padding-inline: 10px 14px;
+  border-radius: 99px;
+  border: 1px solid var(--line);
+  background: var(--sunk);
+  color: var(--ink) !important;
+  font-size: 14px;
   font-weight: 600;
+  white-space: nowrap;
 }
 .ad-back:hover {
-  color: var(--ink) !important;
+  background: var(--line);
 }
 .ad-facts-line {
   display: flex;
@@ -1259,5 +1267,271 @@ a.ad-row:focus-visible {
   .ad-grid2,
   .ad-grid3 {
     grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* ── گوشی و آیپد: حس برنامه، نه سایت ─────── */
+.ad-pill,
+.ad-dlg-back {
+  display: none;
+}
+.ad-err {
+  color: var(--bad);
+}
+/* تا پنجره یا برگه باز است صفحهٔ زیرش تکان نمی‌خورد */
+html.ad-lock,
+html.ad-lock body {
+  overflow: hidden;
+}
+@media (pointer: coarse) {
+  html {
+    -webkit-tap-highlight-color: transparent;
+  }
+  /* بی کش آمدن و رفرش با کشیدن؛ نوار اسکرول هم مثل برنامه‌های گوشی دیده نمی‌شود */
+  html,
+  body {
+    overscroll-behavior: none;
+  }
+  * {
+    scrollbar-width: none;
+  }
+  *::-webkit-scrollbar {
+    display: none;
+  }
+  button,
+  a {
+    touch-action: manipulation;
+  }
+  /* روی صفحهٔ لمسی «هاور» بعد از لمس می‌ماند و ردیف بی‌دلیل انتخاب‌شده دیده می‌شد */
+  .hov:hover {
+    background: none;
+  }
+  /* زیر ۱۶ پیکسل، سافاری آیفون و آیپد با لمس فیلد صفحه را بزرگ می‌کند */
+  .ad-notebox .fld,
+  .ad-days .fld {
+    font-size: 16px;
+  }
+}
+
+/* برگهٔ گزینه‌ها از پایین (فیلترهای گوشی) */
+.ad-ov.ad-sheet-ov {
+  align-items: flex-end;
+  padding: 0;
+}
+.ad-sheet {
+  width: 100%;
+  max-width: 520px;
+  margin-inline: auto;
+  max-height: 85dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: var(--paper);
+  border-radius: 22px 22px 0 0;
+  padding-bottom: calc(12px + env(safe-area-inset-bottom));
+  box-shadow: var(--sh-lg);
+  animation: kl-sheet-up 320ms var(--ease-out) both;
+  transition: transform 0.22s var(--ease-out);
+}
+.ad-sheet.dragging {
+  transition: none;
+}
+.ad-sheet:focus {
+  outline: none;
+}
+.ad-sheet-hd {
+  position: sticky;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 16px 8px;
+  background: var(--paper);
+  touch-action: none;
+  cursor: grab;
+}
+.ad-sheet-hd h2 {
+  margin: 0;
+  font-size: 16px;
+}
+.ad-grab {
+  width: 38px;
+  height: 5px;
+  border-radius: 99px;
+  background: var(--line2);
+}
+.ad-opts {
+  display: flex;
+  flex-direction: column;
+  margin: 4px 16px 0;
+  border-radius: 14px;
+  background: var(--sunk);
+  overflow: hidden;
+}
+.ad-opts button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 52px;
+  padding: 0 16px;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: 16px;
+  text-align: start;
+}
+.ad-opts button:last-child {
+  border-bottom: 0;
+}
+.ad-opts button[aria-selected='true'] {
+  color: var(--pri-text);
+  font-weight: 700;
+}
+
+@media (max-width: 767px) {
+  /* فیلتر: یک دکمهٔ کوچک به جای ردیف دکمه‌هایی که به پهلو اسکرول می‌خورد */
+  .ad-fseg {
+    display: none !important;
+  }
+  .ad-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    flex: none;
+    height: 42px;
+    padding-inline: 14px 12px;
+    border-radius: 99px;
+    border: 1px solid var(--line2);
+    background: var(--paper);
+    color: var(--ink);
+    font: inherit;
+    font-size: 14px;
+    font-weight: 600;
+  }
+  .ad-pill-k {
+    color: var(--mute);
+    font-weight: 500;
+  }
+  .ad-pill.on {
+    border-color: var(--pri-text);
+    background: var(--pri-tint);
+    color: var(--pri-text);
+  }
+  .ad-pill.on .ad-pill-k {
+    color: inherit;
+  }
+  .ad-tools {
+    flex-wrap: nowrap;
+  }
+  .ad-tools > .sm {
+    min-width: 0;
+  }
+  .ad-search {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+
+  /* فرم‌ها روی گوشی تمام‌صفحه‌اند، با «برگشت» بالا و دکمه‌ها همیشه پایین صفحه */
+  .ad-ov:not(.small):not(.ad-sheet-ov) {
+    align-items: stretch;
+  }
+  .ad-dlg.pop:not(.small) {
+    display: flex;
+    flex-direction: column;
+    height: 100dvh;
+    max-height: none;
+    border-radius: 0;
+    padding-bottom: 0;
+    box-shadow: none;
+    overscroll-behavior: contain;
+  }
+  .ad-dlg:not(.small) .ad-dlg-hd {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    padding: max(10px, env(safe-area-inset-top)) 12px 10px;
+    background: var(--paper);
+    border-bottom: 1px solid var(--line);
+  }
+  .ad-dlg:not(.small) .ad-dlg-hd .t2 {
+    font-size: 17px;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .ad-dlg:not(.small) .ad-dlg-back {
+    display: inline-flex;
+    margin: 0;
+  }
+  .ad-dlg:not(.small) .ad-dlg-x {
+    display: none;
+  }
+  .ad-dlg:not(.small) .ad-dlg-bd {
+    flex: 1 0 auto;
+    padding-top: 16px;
+    padding-bottom: 0;
+  }
+  .ad-dlg:not(.small) .ad-dlg-ft {
+    position: sticky;
+    bottom: 0;
+    margin-top: auto;
+    margin-inline: -16px;
+    padding: 10px 16px calc(10px + env(safe-area-inset-bottom));
+    background: var(--paper);
+    border-top: 1px solid var(--line);
+  }
+
+  /* جدول قیمت‌ها: هر پلن یک بلوک، هر مدت یک ردیف؛ دیگر به پهلو اسکرول نمی‌خورد */
+  .ad-ptable-wrap {
+    overflow-x: visible;
+  }
+  .ad-ptable,
+  .ad-ptable tbody,
+  .ad-ptable tr,
+  .ad-ptable th {
+    display: block;
+  }
+  .ad-ptable thead {
+    display: none;
+  }
+  .ad-ptable tr {
+    padding: 12px 16px 4px;
+    border-bottom: 1px solid var(--line);
+  }
+  .ad-ptable tr:last-child {
+    border-bottom: 0;
+  }
+  .ad-ptable tbody th {
+    padding: 0 0 6px;
+    border: 0;
+    font-size: 16px;
+    font-weight: 700;
+  }
+  .ad-ptable td {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: baseline;
+    column-gap: 10px;
+    padding: 9px 0;
+    border: 0;
+    border-top: 1px solid var(--line);
+    white-space: normal;
+  }
+  .ad-ptable td::before {
+    content: attr(data-term);
+    grid-row: 1 / span 2;
+    color: var(--ink2);
+  }
+  .ad-ptable td > span {
+    text-align: end;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ad-sheet {
+    animation: none;
+    transition: none;
   }
 }
