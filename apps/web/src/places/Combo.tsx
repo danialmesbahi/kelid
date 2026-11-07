@@ -29,7 +29,7 @@ export function Marked({ hit, tag }: { hit: Hit; tag?: string }) {
  * فیلد متنی با پیشنهاد زیرش. هر متنی را می‌پذیرد (پیشنهاد اجبار نیست)؛ ↑/↓ حرکت، Enter انتخاب، Esc بستن فهرست.
  * گروه‌ها (مثلاً «در همین محله» و «بقیهٔ شهر») با عنوان کوچک از هم جدا می‌شوند.
  */
-export function Combo({ value, onChange, items, label, placeholder, invalid, describedBy, inputRef, empty, onFocusChange, className = '', openOnEmpty = true, trailing, disabled, enterKeyHint }: {
+export function Combo({ value, onChange, items, label, placeholder, invalid, describedBy, inputRef, empty, onFocusChange, className = '', openOnEmpty = true, trailing, disabled, enterKeyHint, onPhoneOpen }: {
   value: string;
   onChange: (v: string, picked: boolean) => void;
   items: ComboItem[];
@@ -47,6 +47,8 @@ export function Combo({ value, onChange, items, label, placeholder, invalid, des
   trailing?: ReactNode;
   disabled?: boolean;
   enterKeyHint?: 'next' | 'done' | 'search';
+  /** گوشی: به جای برگهٔ پیشنهاد خود Combo، برگهٔ کامل‌تری (مثل فهرست همهٔ محله‌ها) باز شود */
+  onPhoneOpen?: () => void;
 }) {
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(-1);
@@ -139,12 +141,13 @@ export function Combo({ value, onChange, items, label, placeholder, invalid, des
           value={value}
           placeholder={placeholder}
           // flushSync: برگه در همان لمس باز شود تا iOS صفحه‌کلید جعبهٔ نوشتن را باز کند
-          onClick={() => flushSync(() => setOpen(true))}
-          onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setOpen(true); } }}
+          onClick={() => (onPhoneOpen ? onPhoneOpen() : flushSync(() => setOpen(true)))}
+          onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (onPhoneOpen) onPhoneOpen(); else setOpen(true); } }}
         />
-        {trailing}
+        {/* با برگهٔ کامل، دکمهٔ «فهرست» داخل فیلد همان کار را تکرار می‌کند و روی گوشی فقط گیج می‌کند */}
+        {!onPhoneOpen && trailing}
         {open && !disabled && (
-          <PhoneSheet label={label} tall onClose={close} action={<button type="button" className="btn btn-p kp-done" onClick={close}>تأیید</button>}>
+          <PhoneSheet label={label} tall typing onClose={close} action={<button type="button" className="btn btn-p kp-done" onClick={close}>تأیید</button>}>
             <div className="kp-search">
               <Icon name="search" size="s" />
               <input

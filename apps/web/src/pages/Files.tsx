@@ -7,7 +7,7 @@ import { filesQuery } from '../queries';
 import { PageSkeleton } from '../layout/PageSkeleton';
 import { FullPhotoLayer } from '../photos/Gallery';
 import { coverUrl, useCoverThumbs } from '../photos/photos';
-import { usePhone } from '../layout/usePhone';
+import { useNarrow, usePhone } from '../layout/usePhone';
 import { Select } from '../layout/Select';
 import { useProgressive } from '../layout/useProgressive';
 import { useFirstVisit } from '../layout/useFirstVisit';
@@ -26,8 +26,10 @@ export function FilesPage() {
   const [selId, setSelId] = useState<string>();
   const navigate = useNavigate();
   const phone = usePhone();
+  // آیپد عمودی هم مثل گوشی: لمس فایل صفحهٔ خودش را باز می‌کند، چون جای ستون کناری نیست
+  const narrow = useNarrow();
   // روی گوشی پیش‌نمایش کناری جا ندارد؛ یک لمس مستقیم پرونده را باز می‌کند.
-  const open = (id: string) => (phone ? navigate(`/files/${id}`, { viewTransition: true }) : setSelId(id));
+  const open = (id: string) => (narrow ? navigate(`/files/${id}`, { viewTransition: true }) : setSelId(id));
   // ردیف‌ها memo هستند؛ با دستگیرهٔ ثابت، انتخاب یک فایل فقط دو ردیف را دوباره می‌سازد نه همه را.
   const openRef = useRef(open);
   openRef.current = open;
@@ -160,7 +162,7 @@ export function FilesPage() {
                   </div>
                 )}
                 {list.slice(0, shown).map((l) => (
-                  <FileRow key={l.id} l={l} selected={!phone && l.id === sel?.id} cover={coverUrl(thumbs, l.id)} onOpen={onOpen} onEnter={onEnter} />
+                  <FileRow key={l.id} l={l} selected={!narrow && l.id === sel?.id} cover={coverUrl(thumbs, l.id)} onOpen={onOpen} onEnter={onEnter} />
                 ))}
               </div>
             </div>
@@ -169,13 +171,13 @@ export function FilesPage() {
           {view === 'cards' && (
             <div className={first ? 'fgrid stagger' : 'fgrid'}>
               {list.slice(0, shown).map((l) => (
-                <FileCard key={l.id} l={l} selected={!phone && l.id === sel?.id} cover={coverUrl(thumbs, l.id)} onOpen={onOpen} onEnter={onEnter} />
+                <FileCard key={l.id} l={l} selected={!narrow && l.id === sel?.id} cover={coverUrl(thumbs, l.id)} onOpen={onOpen} onEnter={onEnter} />
               ))}
             </div>
           )}
         </section>
 
-        {sel && !phone && (
+        {sel && !narrow && (
           <aside key={sel.id} aria-label="پیش‌نمایش فایل" className="col enter" style={{ flex: '1 1 360px', minWidth: 0, maxWidth: '100%', borderRight: '1px solid var(--line)', padding: '20px 22px 26px', gap: 16, background: 'var(--paper2)', borderRadius: '0 0 0 20px' }}>
             <span className="vt-cover" style={{ display: 'block', borderRadius: 16, overflow: 'hidden', position: 'relative', viewTransitionName: `cover-${sel.id}` }}>
               <Cover variant={sel.cover} src={coverUrl(thumbs, sel.id)} style={{ height: 200 }}>

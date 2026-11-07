@@ -87,20 +87,50 @@ function useVisibleBox() {
  * برگهٔ پایین گوشی برای فهرست‌ها، به سبک iOS.
  * «tall» برای فهرست‌های جستجودار: قد برگه ثابت است و با تایپ کوتاه و بلند نمی‌شود، و همیشه بالای صفحه‌کلید می‌ماند.
  */
-export function PhoneSheet({ label, tall, onClose, onKeyDown, action, children }: { label: string; tall?: boolean; onClose: () => void; onKeyDown?: (e: KeyboardEvent) => void; action?: ReactNode; children: ReactNode }) {
+export function PhoneSheet({ label, tall, typing, onClose, onKeyDown, action, children }: { label: string; tall?: boolean; /** جعبهٔ نوشتن همان اول فوکوس می‌گیرد */ typing?: boolean; onClose: () => void; onKeyDown?: (e: KeyboardEvent) => void; action?: ReactNode; children: ReactNode }) {
   const box = useVisibleBox();
+  const sheet = useRef<HTMLDivElement>(null);
+  const drag = useRef<{ y: number; t: number; dy: number } | null>(null);
+  // کشیدن برگه به پایین با انگشت (از دستگیره یا عنوان)، مثل برگه‌های iOS؛ کمی که پایین برود یا تند کشیده شود بسته می‌شود
+  const onDown = (e: React.PointerEvent) => {
+    if ((e.target as HTMLElement).closest('button')) return;
+    drag.current = { y: e.clientY, t: e.timeStamp, dy: 0 };
+    e.currentTarget.setPointerCapture(e.pointerId);
+    if (sheet.current) sheet.current.style.transition = 'none';
+  };
+  const onMove = (e: React.PointerEvent) => {
+    const d = drag.current;
+    if (!d || !sheet.current) return;
+    d.dy = Math.max(0, e.clientY - d.y);
+    sheet.current.style.transform = `translateY(${d.dy}px)`;
+  };
+  const onUp = (e: React.PointerEvent) => {
+    const d = drag.current;
+    drag.current = null;
+    const el = sheet.current;
+    if (!d || !el) return;
+    const fast = d.dy / Math.max(1, e.timeStamp - d.t) > 0.6;
+    el.style.transition = 'transform 220ms var(--ease-out)';
+    if (d.dy > 110 || (fast && d.dy > 30)) {
+      el.style.transform = 'translateY(100%)';
+      setTimeout(onClose, 200);
+    } else el.style.transform = '';
+  };
   return createPortal(
     // لایهٔ تیره همهٔ صفحه را می‌پوشاند؛ خود برگه تا زیر صفحه‌کلید ادامه دارد (پشت صفحه‌کلید هم رنگ برگه است، نه صفحهٔ زیرین)
     // و فقط محتوایش با padding بالای صفحه‌کلید می‌ماند
     <div className="kp-ov" onClick={onClose}>
       <div
-        className={`kp-sheet${tall ? ' tall' : ''}`}
+        ref={sheet}
+        className={`kp-sheet${tall ? ' tall' : ''}${typing ? ' typing' : ''}`}
         style={{ paddingBottom: box.below ? box.below : undefined, height: tall ? `calc(100% - ${box.top + 10}px - env(safe-area-inset-top))` : undefined }}
         role="dialog" aria-modal="true" aria-label={label} onClick={(e) => e.stopPropagation()} onKeyDown={onKeyDown}>
-        <span className="kp-grab" aria-hidden="true" />
-        <div className="kp-sheet-top">
-          <b className="kp-sheet-t">{label}</b>
-          {action ?? <button type="button" className="kp-x" onClick={onClose} aria-label="بستن"><Icon name="x" size="s" /></button>}
+        <div className="kp-drag" onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}>
+          <span className="kp-grab" aria-hidden="true" />
+          <div className="kp-sheet-top">
+            <b className="kp-sheet-t">{label}</b>
+            {action ?? <button type="button" className="kp-x" onClick={onClose} aria-label="بستن"><Icon name="x" size="s" /></button>}
+          </div>
         </div>
         {children}
       </div>

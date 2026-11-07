@@ -2,7 +2,8 @@ import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { createPortal } from 'react-dom';
 import { Icon } from '@kelid/ui';
 import { normalizeForSearch, toFaDigits } from '@kelid/core';
-import { Select } from '../layout/Select';
+import { PhoneSheet, Select } from '../layout/Select';
+import { usePhone } from '../layout/usePhone';
 import { Marked } from './Combo';
 import { match, rank, streetKind, type Indexed } from './places';
 
@@ -41,8 +42,11 @@ export function PlaceSheet({ title, sub, names, index, tabs, tab0, value, kinds,
   const input = useRef<HTMLInputElement>(null);
   const body = useRef<HTMLDivElement>(null);
   const cur = normalizeForSearch(value);
+  const phone = usePhone();
 
   useEffect(() => {
+    // گوشی: پوستهٔ مشترک برگه (PhoneSheet) قفل اسکرول و برگرداندن جای صفحه را خودش انجام می‌دهد
+    if (phone) return;
     const prev = document.activeElement as HTMLElement | null;
     // روی گوشی صفحه‌کلید بی‌اجازه باز نشود؛ فهرست اول دیده شود
     if (matchMedia('(min-width: 768px)').matches) input.current?.focus();
@@ -54,7 +58,7 @@ export function PlaceSheet({ title, sub, names, index, tabs, tab0, value, kinds,
       html.style.overflow = was;
       prev?.focus();
     };
-  }, []);
+  }, [phone]);
 
   // بدنه با آکولاد: scrollTo در کروم/اج تازه Promise برمی‌گرداند و React آن را تابع پاک‌سازی می‌گیرد
   useEffect(() => {
@@ -107,18 +111,8 @@ export function PlaceSheet({ title, sub, names, index, tabs, tab0, value, kinds,
     );
   };
 
-  return createPortal(
-    <div className="overlay ps-ov" onMouseDown={onClose}>
-      <div className="ps" role="dialog" aria-modal="true" aria-labelledby="ps-title" onMouseDown={(e) => e.stopPropagation()} onKeyDown={onKey}>
-        <div className="ps-grab" aria-hidden="true" />
-        <header className="ps-top">
-          <div className="col" style={{ gap: 2, minWidth: 0, flex: 1 }}>
-            <h2 id="ps-title" className="ps-title">{title}</h2>
-            {sub && <span className="xs mute">{sub}</span>}
-          </div>
-          <button type="button" className="ps-x" onClick={onClose} aria-label="بستن"><Icon name="x" /></button>
-        </header>
-
+  const content = (
+    <>
         <div className="ps-search">
           <Icon name="search" size="s" />
           <input
@@ -177,6 +171,31 @@ export function PlaceSheet({ title, sub, names, index, tabs, tab0, value, kinds,
             </button>
           </footer>
         )}
+    </>
+  );
+
+  // گوشی: همان برگهٔ مشترک همهٔ فهرست‌ها (کشیدن به پایین، بالای صفحه‌کلید، بی‌پرش)
+  if (phone) {
+    return (
+      <PhoneSheet label={title} tall onClose={onClose} onKeyDown={onKey}>
+        {sub && <span className="xs mute ps-sub">{sub}</span>}
+        {content}
+      </PhoneSheet>
+    );
+  }
+
+  return createPortal(
+    <div className="overlay ps-ov" onMouseDown={onClose}>
+      <div className="ps" role="dialog" aria-modal="true" aria-labelledby="ps-title" onMouseDown={(e) => e.stopPropagation()} onKeyDown={onKey}>
+        <div className="ps-grab" aria-hidden="true" />
+        <header className="ps-top">
+          <div className="col" style={{ gap: 2, minWidth: 0, flex: 1 }}>
+            <h2 id="ps-title" className="ps-title">{title}</h2>
+            {sub && <span className="xs mute">{sub}</span>}
+          </div>
+          <button type="button" className="ps-x" onClick={onClose} aria-label="بستن"><Icon name="x" /></button>
+        </header>
+        {content}
       </div>
     </div>,
     document.getElementById('root') ?? document.body,

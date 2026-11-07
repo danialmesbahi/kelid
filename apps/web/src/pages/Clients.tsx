@@ -10,7 +10,7 @@ import { useGoBack } from '../layout/useGoBack';
 import { CallLink } from '../layout/CallLink';
 import { VisitDialog } from '../visits/VisitDialog';
 import { coverUrl, useCoverThumbs } from '../photos/photos';
-import { usePhone } from '../layout/usePhone';
+import { useNarrow, usePhone } from '../layout/usePhone';
 import { Select } from '../layout/Select';
 import { useProgressive } from '../layout/useProgressive';
 import { inScope, type Scope } from '../layout/Visibility';
@@ -58,6 +58,8 @@ export function ClientsPage() {
   const toast = useToast();
   const [visitFor, setVisitFor] = useState<string | null>(null);
   const phone = usePhone();
+  // آیپد عمودی هم مثل گوشی: یا فهرست یا پروفایل، چون کنار هم جا نمی‌شوند
+  const narrow = useNarrow();
   const data = useQuery(clientsQuery.key, clientsQuery.fn);
   const thumbs = useCoverThumbs();
   const setParamsRef = useRef(setParams);
@@ -80,8 +82,8 @@ export function ClientsPage() {
   const pickedIds = matches.filter((m) => picked[m.listing.id]).map((m) => m.listing.id);
   // روی گوشی یا فهرست دیده می‌شود یا پروفایل یک مشتری، نه هر دو زیر هم.
   const chosen = !!params.get('c');
-  const showList = !phone || !chosen;
-  const showProfile = !phone || chosen;
+  const showList = !narrow || !chosen;
+  const showProfile = !narrow || chosen;
   const waiting = data.clients.filter((c) => c.waitingForNews).length;
 
   return (
@@ -169,12 +171,12 @@ export function ClientsPage() {
 
       <div style={{ flex: 1, display: 'flex', flexWrap: 'wrap' }}>
         {showList && <section aria-label="فهرست مشتری‌ها" className="col cl-list" style={{ flex: '1 1 340px', minWidth: 0, borderLeft: '1px solid var(--line)', padding: '12px 10px 24px', gap: 2 }}>
-          {list.slice(0, shown).map((c) => <ClientRow key={c.id} c={c} on={!phone && c.id === cur?.id} onPick={pick} />)}
+          {list.slice(0, shown).map((c) => <ClientRow key={c.id} c={c} on={!narrow && c.id === cur?.id} onPick={pick} />)}
         </section>}
 
         {cur && showProfile && (
           <section key={cur.id} aria-label="پروفایل مشتری" className="col enter" style={{ flex: '999 1 520px', minWidth: 0, padding: '24px 30px 36px', gap: 24 }}>
-            {phone && (
+            {narrow && (
               <button type="button" className="btn btn-back" onClick={() => goBack('/clients')} style={{ alignSelf: 'flex-start' }}>
                 <Icon name="back" size="s" />برگشت
               </button>

@@ -442,3 +442,18 @@ button.nav { border: 0; background: none; width: 100%; text-align: right; font-f
   .filelist > .listgrid.hov { padding: 12px 6px !important; border-radius: 0 !important; }
   .filelist > .listgrid.hov:first-child { border-top: 0 !important; }
 }
+
+/* ── آیپد عمودی و پنجره‌های میانه (۷۶۸ تا ۱۰۲۴): منوی کناری باریک کنار محتوا، نه پهن بالای صفحه ── */
+/* قبلاً منو با عرض کامل بالای محتوا می‌افتاد و محتوا زیرش می‌رفت. حالا مثل نوار کناری جمع‌شدهٔ iPadOS: آیکون و نام کوتاه زیرش. */
+@media (min-width: 768px) and (max-width: 1024px) {
+  .shell { flex-wrap: nowrap; }
+  .side { flex: 0 0 88px; position: sticky; top: 0; height: 100vh; padding: 14px 6px; gap: 10px; overflow-y: auto; }
+  .side .brand { justify-content: center; padding: 2px 0 6px; }
+  /* کارت اشتراک استایل درون‌خطی دارد، پس important لازم است */
+  .side .brand > .col, .side .lic-card { display: none !important; }
+  .side .nav { flex-direction: column; justify-content: center; gap: 2px; height: 44px; padding: 0 2px; font-size: 11px; line-height: 1.2; text-align: center; }
+  .side .nav .cnt { display: none; }
+  .side .nav .badge { position: absolute; top: 0; left: 10px; height: 18px; padding: 0 6px; font-size: 11px; }
+  .side .nav-indicator::before { right: -6px; }
+  .main { flex: 1 1 auto; }
+}

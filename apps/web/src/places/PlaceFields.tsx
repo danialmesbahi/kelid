@@ -143,6 +143,7 @@ const Places = memo(function Places({ data, hood, street, onHood, onStreet, hood
             invalid={!!hoodError}
             describedBy={hoodError ? 'err-hood' : undefined}
             openOnEmpty={false}
+            onPhoneOpen={data ? () => setSheet('hood') : undefined}
             trailing={data ? listBtn('hood', 'فهرست همهٔ محله‌ها') : undefined}
             empty={data && hood.trim() && hoodIx < 0 ? <>«{hood.trim()}» در فهرست نیست؛ همین نوشته ثبت می‌شود.</> : undefined}
           />
@@ -171,6 +172,7 @@ const Places = memo(function Places({ data, hood, street, onHood, onStreet, hood
             placeholder={hoodIx >= 0 ? `خیابان‌های ${data!.hoods[hoodIx]}` : 'خیابان یا کوچه'}
             openOnEmpty={false}
             onFocusChange={setStreetFocus}
+            onPhoneOpen={data && data.streets.length ? () => setSheet('street') : undefined}
             trailing={data && data.streets.length ? listBtn('street', 'فهرست خیابان‌ها') : undefined}
           />
           {quickStreets.length > 0 && (
