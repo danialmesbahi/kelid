@@ -46,7 +46,7 @@ export function FileDetailPage() {
     <div className="bd" style={{ paddingTop: 22 }}>
       <div className="rw np" style={{ flexWrap: 'wrap', gap: 10 }}>
         {/* برگشت به همان صفحه‌ای که فایل از آن باز شد (امروز، مشتری، تقویم…)، نه همیشه فهرست فایل‌ها */}
-        <button type="button" className="btn btn-g" onClick={() => goBack('/files')} style={{ padding: '0 12px' }}><Icon name="back" size="s" />برگشت</button>
+        <button type="button" className="btn btn-back" onClick={() => goBack('/files')}><Icon name="back" size="s" />برگشت</button>
         <span className="sp" />
         <button
           type="button"

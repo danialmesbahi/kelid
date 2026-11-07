@@ -2,6 +2,7 @@ import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent
 import { createPortal } from 'react-dom';
 import { Icon } from '@kelid/ui';
 import { normalizeForSearch, toFaDigits } from '@kelid/core';
+import { usePhone } from './usePhone';
 import './picker.css';
 
 export type SelectOption<T extends string> = { value: T; label: string; hint?: string; lead?: ReactNode };
@@ -16,8 +17,11 @@ export function usePopoverPlace(open: boolean, anchor: React.RefObject<HTMLEleme
     const update = () => {
       const r = anchor.current?.getBoundingClientRect();
       if (!r) return;
-      const below = innerHeight - r.bottom - 12;
-      const above = r.top - 12;
+      // صفحه‌کلید گوشی پایین صفحه را می‌پوشاند؛ جای واقعی همان بخش دیده‌شده (visualViewport) است
+      const vv = window.visualViewport;
+      const top0 = vv?.offsetTop ?? 0;
+      const below = (vv ? top0 + vv.height : innerHeight) - r.bottom - 12;
+      const above = r.top - top0 - 12;
       const up = below < need && above > below;
       const width = Math.max(r.width, minWidth);
       // راست‌به‌چپ: لبهٔ راست فهرست با لبهٔ راست فیلد یکی است و از صفحه بیرون نمی‌زند
@@ -28,9 +32,11 @@ export function usePopoverPlace(open: boolean, anchor: React.RefObject<HTMLEleme
     update();
     addEventListener('resize', update);
     addEventListener('scroll', update, true);
+    visualViewport?.addEventListener('resize', update);
     return () => {
       removeEventListener('resize', update);
       removeEventListener('scroll', update, true);
+      visualViewport?.removeEventListener('resize', update);
     };
   }, [open, anchor, minWidth, need]);
   return open ? place : null;
@@ -49,7 +55,9 @@ export function Select<T extends string>({ value, options, onChange, label, plac
   const list = useRef<HTMLDivElement>(null);
   const search = useRef<HTMLInputElement>(null);
   const id = useId();
-  const place = usePopoverPlace(open, btn, 240);
+  // روی گوشی فهرست برگه‌ای از پایین است، نه کشوی زیر فیلد: با باز شدن صفحه‌کلید جابه‌جا نمی‌شود و زیر انگشت می‌ماند
+  const phone = usePhone();
+  const place = usePopoverPlace(open && !phone, btn, 240);
   const cur = options.find((o) => o.value === value);
   const searchable = options.length > 7;
   const nq = normalizeForSearch(q);
@@ -69,18 +77,20 @@ export function Select<T extends string>({ value, options, onChange, label, plac
     close();
   };
 
-  const ready = !!place;
+  const ready = phone ? open : !!place;
   useEffect(() => {
     if (!ready) return;
-    if (searchable) search.current?.focus();
-    else list.current?.focus();
+    // روی گوشی جستجو خودش فوکوس نمی‌گیرد تا صفحه‌کلید بی‌خواسته باز نشود و فهرست را نپوشاند
+    if (searchable && !phone) search.current?.focus();
+    else list.current?.focus({ preventScroll: true });
+    if (phone) return;
     const away = (e: PointerEvent) => {
       const t = e.target as Node;
       if (!list.current?.parentElement?.contains(t) && !btn.current?.contains(t)) close(false);
     };
     addEventListener('pointerdown', away, true);
     return () => removeEventListener('pointerdown', away, true);
-  }, [ready, searchable]);
+  }, [ready, searchable, phone]);
 
   // گزینهٔ فعال همیشه در دید بماند
   useEffect(() => {
@@ -105,6 +115,37 @@ export function Select<T extends string>({ value, options, onChange, label, plac
     } else if (e.key === 'Tab') close(false);
   };
 
+  const searchBox = searchable && (
+    <div className="kp-search">
+      <Icon name="search" size="s" />
+      <input ref={search} value={q} onChange={(e) => { setQ(e.target.value); setActive(0); }} placeholder="جستجو…" aria-label={`جستجو در ${label}`} aria-controls={id} aria-activedescendant={shown[active] ? `${id}-${active}` : undefined} />
+    </div>
+  );
+  const listBox = (
+    <div ref={list} id={id} role="listbox" aria-label={label} tabIndex={-1} className="kp-list" aria-activedescendant={shown[active] ? `${id}-${active}` : undefined}>
+      {shown.map((o, i) => (
+        <div
+          key={o.value}
+          id={`${id}-${i}`}
+          data-i={i}
+          role="option"
+          aria-selected={o.value === value}
+          className={`kp-opt${i === active ? ' on' : ''}`}
+          onPointerMove={() => i !== active && setActive(i)}
+          onClick={() => choose(o)}
+        >
+          {o.lead}
+          <span className="col" style={{ minWidth: 0, flex: 1 }}>
+            <span className="kp-ol">{o.label}</span>
+            {o.hint && <span className="xs mute kp-ol">{o.hint}</span>}
+          </span>
+          {o.value === value && <Icon name="check" size="s" thick />}
+        </div>
+      ))}
+      {shown.length === 0 && <div className="kp-none xs mute">چیزی با «{toFaDigits(q)}» پیدا نشد.</div>}
+    </div>
+  );
+
   return (
     <>
       <button
@@ -128,37 +169,25 @@ export function Select<T extends string>({ value, options, onChange, label, plac
         <span className={`kp-val${cur ? '' : ' faint'}`}>{cur?.label ?? placeholder}</span>
         <span className={`kp-chev${open ? ' up' : ''}`} aria-hidden="true"><Icon name="down" size="s" /></span>
       </button>
-      {place && createPortal(
-        <div className={`kp-pop${place.up ? ' up' : ''} ${popClass}`} style={{ top: place.top, left: place.left, width: place.width, maxHeight: Math.min(place.max, searchable ? 410 : 362) }} onKeyDown={onKey}>
-          {searchable && (
-            <div className="kp-search">
-              <Icon name="search" size="s" />
-              <input ref={search} value={q} onChange={(e) => { setQ(e.target.value); setActive(0); }} placeholder="جستجو…" aria-label={`جستجو در ${label}`} aria-controls={id} aria-activedescendant={shown[active] ? `${id}-${active}` : undefined} />
-            </div>
-          )}
-          <div ref={list} id={id} role="listbox" aria-label={label} tabIndex={-1} className="kp-list" aria-activedescendant={shown[active] ? `${id}-${active}` : undefined}>
-            {shown.map((o, i) => (
-              <div
-                key={o.value}
-                id={`${id}-${i}`}
-                data-i={i}
-                role="option"
-                aria-selected={o.value === value}
-                className={`kp-opt${i === active ? ' on' : ''}`}
-                onPointerMove={() => i !== active && setActive(i)}
-                onClick={() => choose(o)}
-              >
-                {o.lead}
-                <span className="col" style={{ minWidth: 0, flex: 1 }}>
-                  <span className="kp-ol">{o.label}</span>
-                  {o.hint && <span className="xs mute kp-ol">{o.hint}</span>}
-                </span>
-                {o.value === value && <Icon name="check" size="s" thick />}
+      {open && (phone || place) && createPortal(
+        phone ? (
+          <div className="kp-ov" onClick={() => close()}>
+            <div className="kp-sheet" role="dialog" aria-modal="true" aria-label={label} onClick={(e) => e.stopPropagation()} onKeyDown={onKey}>
+              <span className="kp-grab" aria-hidden="true" />
+              <div className="kp-sheet-top">
+                <b className="kp-sheet-t">{label}</b>
+                <button type="button" className="kp-x" onClick={() => close()} aria-label="بستن"><Icon name="x" size="s" /></button>
               </div>
-            ))}
-            {shown.length === 0 && <div className="kp-none xs mute">چیزی با «{toFaDigits(q)}» پیدا نشد.</div>}
+              {searchBox}
+              {listBox}
+            </div>
           </div>
-        </div>,
+        ) : (
+          <div className={`kp-pop${place!.up ? ' up' : ''} ${popClass}`} style={{ top: place!.top, left: place!.left, width: place!.width, maxHeight: Math.min(place!.max, searchable ? 410 : 362) }} onKeyDown={onKey}>
+            {searchBox}
+            {listBox}
+          </div>
+        ),
         document.getElementById('root') ?? document.body,
       )}
     </>

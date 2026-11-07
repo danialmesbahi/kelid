@@ -71,8 +71,8 @@ export function CityField({ value, onChange, onPick, invalid, className = '', hi
             setProvince(p);
             setText('');
             onChange('');
-            // بی‌کلیک اضافه سراغ شهر برود
-            requestAnimationFrame(() => cityRef.current?.focus());
+            // بی‌کلیک اضافه سراغ شهر برود؛ روی گوشی نه، تا صفحه‌کلید خودبه‌خود باز نشود
+            if (matchMedia('(pointer: fine)').matches) requestAnimationFrame(() => cityRef.current?.focus());
           }}
         />
       </div>

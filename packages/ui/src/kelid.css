@@ -89,6 +89,10 @@ body{margin:0}
 .btn-g{background:transparent;color:var(--ink2)!important}
 .btn-g:hover{background:var(--sunk)}
 .btn-lg{height:54px;padding:0 24px;font-size:16px;border-radius:14px}
+/* برگشت/بستن/قبلی: همیشه شکل دکمه دارد تا روی گوشی پیدا شود؛ دکمهٔ شفاف فقط نوشته دیده می‌شد */
+.btn-back{background:var(--sunk);border-color:var(--line2);color:var(--ink)!important;font-weight:700;padding:0 14px 0 16px}
+.btn-back:hover{background:var(--line)}
+.btn-back .ic{color:var(--pri-text)}
 .btn-w{width:100%}
 .ib{width:44px;height:44px;border-radius:12px;display:inline-flex;align-items:center;justify-content:center;border:1px solid var(--line);background:var(--paper);color:var(--ink)!important;flex:none;position:relative}
 .ib:hover{background:var(--sunk)}

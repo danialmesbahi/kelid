@@ -7,13 +7,14 @@ import { useQuery, useStore } from '../data';
 import { usePhone } from '../layout/usePhone';
 import { callName, greetingNow, type TextSize, type ThemePref } from '../prefs';
 import { WelcomeHero } from './WelcomeHero';
+import { StepBar } from './StepBar';
 import './welcome.css';
 
-const STEPS = ['خوش آمدید', 'آشنایی', 'راحتی چشم', 'شروع'] as const;
-// بعد از ثبت‌نام نام و دفتر را صفحهٔ ثبت‌نام گرفته؛ آشنایی همان مسیر را با همان نقطه‌ها ادامه می‌دهد:
-// خوش‌آمد با «مسیر پیش رو»، راحتی چشم، شروع. قدم «آشنایی» (نام‌ها) جا می‌افتد.
-const LOGIN_STEPS = ['دفتر و شماره', 'کد پیامکی'] as const;
+const STEPS = ['خوش آمدید', 'نام شما و دفتر', 'نوشته و رنگ صفحه', 'شروع کار'] as const;
+// بعد از ثبت‌نام نام و دفتر را صفحهٔ ثبت‌نام گرفته؛ خوش‌آمد با «مسیر پیش رو»، راحتی چشم، شروع. قدم نام‌ها جا می‌افتد.
 const SIGNUP_STEPS = [0, 2, 3];
+const SIZE_LABEL = ['معمولی', 'درشت', 'خیلی درشت'] as const;
+const THEMES: Array<[ThemePref, string]> = [['light', 'تم روشن'], ['dark', 'تم تیره'], ['auto', 'خودکار، مثل گوشی']];
 
 /**
  * آشنایی بار اول: چهار قدم کوتاه با نوشتهٔ درشت و دکمه‌های بزرگ، برای کسی که اولین بار برنامه را باز می‌کند.
@@ -101,24 +102,12 @@ export function Welcome({
       <WelcomeHero office={office} />
 
       <form className="wl-main" onSubmit={next}>
-        {signedUp ? (
-          <header className="wl-top">
-            <Logo size={34} word className="lg-brand" />
-            <span className="sp" />
-            <ol className="wl-dots" aria-label={`قدم ${toFaDigits(LOGIN_STEPS.length + at + 1)} از ${toFaDigits(LOGIN_STEPS.length + order.length)}`}>
-              {LOGIN_STEPS.map((s) => <li key={s} className="past"><span className="visually-hidden">{s}</span></li>)}
-              {order.map((n, i) => <li key={n} className={i === at ? 'on' : i < at ? 'past' : ''} aria-current={i === at ? 'step' : undefined}><span className="visually-hidden">{STEPS[n]}</span></li>)}
-            </ol>
-          </header>
-        ) : (
-          <header className="wl-top">
-            <ol className="wl-dots" aria-label={`قدم ${toFaDigits(step + 1)} از ${toFaDigits(STEPS.length)}`}>
-              {STEPS.map((s, i) => <li key={s} className={i === step ? 'on' : i < step ? 'past' : ''} aria-current={i === step ? 'step' : undefined}><span className="visually-hidden">{s}</span></li>)}
-            </ol>
-            <span className="sp" />
-            <button type="button" className="btn btn-g" onClick={skip}>بعداً</button>
-          </header>
-        )}
+        <header className="wl-top">
+          <Logo size={34} word className="lg-brand" />
+          <span className="sp" />
+          {!signedUp && <button type="button" className="btn btn-s" onClick={skip}>بعداً</button>}
+        </header>
+        <StepBar at={at} total={order.length} label={STEPS[step] ?? ''} />
 
         <div ref={bodyRef} key={step} className={`wl-body ${dir > 0 ? 'fwd' : 'back'}`}>
           {step === 0 && signedUp && (
@@ -156,7 +145,7 @@ export function Welcome({
 
           {step === 1 && (
             <>
-              <span className="eb">قدم ۲</span>
+              <span className="eb">آشنایی</span>
               <h1 id="wl-title" className="wl-h">شما را چه صدا کنیم؟</h1>
               <p className="wl-lead">{phone ? 'اسم شما در خوش‌آمد صفحهٔ «امروز» می‌آید؛ از تنظیمات هم عوض می‌شود.' : 'اسم شما در خوش‌آمد صفحهٔ «امروز» و اسم دفتر کنار منو می‌آید. هر وقت خواستید در تنظیمات عوضشان کنید.'}</p>
               <div className="wl-fields">
@@ -176,23 +165,29 @@ export function Welcome({
 
           {step === 2 && (
             <>
-              <span className="eb">{signedUp ? 'یک تنظیم کوچک' : 'قدم ۳'}</span>
-              <h1 id="wl-title" className="wl-h">نوشته‌ها راحت خوانده می‌شوند؟</h1>
-              {!phone && <p className="wl-lead">اندازه‌ای را بزنید که بدون عینک هم راحت بخوانید. همین حالا روی کل برنامه اعمال می‌شود.</p>}
-              <div className="wl-choices" role="radiogroup" aria-label="اندازهٔ نوشته">
+              <span className="eb">{signedUp ? 'یک تنظیم کوچک' : 'راحتی چشم'}</span>
+              <h1 id="wl-title" className="wl-h">اندازهٔ نوشته و رنگ صفحه</h1>
+              {!phone && <p className="wl-lead">هر کدام را بزنید، همین حالا روی کل برنامه دیده می‌شود. بعداً از تنظیمات هم عوض می‌شود.</p>}
+              <span className="wl-gl" id="wl-gl-size">اندازهٔ نوشته</span>
+              <div className="wl-choices" role="radiogroup" aria-labelledby="wl-gl-size">
                 {([0, 1, 2] as TextSize[]).map((z) => (
-                  <Choice key={z} on={prefs.textSize === z} onClick={() => prefs.setTextSize(z)} label={['معمولی', 'درشت', 'خیلی درشت'][z]!}>
+                  <Choice key={z} on={prefs.textSize === z} onClick={() => prefs.setTextSize(z)} label={`نوشتهٔ ${SIZE_LABEL[z]}`}>
                     <span className="wl-aa" style={{ fontSize: [22, 28, 34][z] }}>آ ب پ</span>
                   </Choice>
                 ))}
               </div>
-              <div className="wl-choices" role="radiogroup" aria-label="پوسته">
-                {([['light', 'روشن'], ['dark', 'تیره'], ['auto', 'هماهنگ با سیستم']] as Array<[ThemePref, string]>).map(([t, label]) => (
+              <span className="wl-gl" id="wl-gl-theme">رنگ صفحه (تم)</span>
+              <div className="wl-choices" role="radiogroup" aria-labelledby="wl-gl-theme">
+                {THEMES.map(([t, label]) => (
                   <Choice key={t} on={prefs.theme === t} onClick={() => prefs.setTheme(t)} label={label}>
                     <span className={`wl-win ${t}`}><i /><i /><i /></span>
                   </Choice>
                 ))}
               </div>
+              <p className="wl-picked" aria-live="polite">
+                <Icon name="check" size="s" thick />
+                انتخاب شما: نوشتهٔ <b>{SIZE_LABEL[prefs.textSize]}</b>، <b>{THEMES.find(([t]) => t === prefs.theme)?.[1]}</b>
+              </p>
             </>
           )}
 
@@ -240,13 +235,13 @@ export function Welcome({
 
         <footer className="wl-ft">
           {at > 0 ? (
-            <button type="button" className="btn btn-g btn-lg" onClick={() => go(order[at - 1]!)}>قبلی</button>
+            <button type="button" className="btn btn-back btn-lg" onClick={() => go(order[at - 1]!)}><Icon name="back" size="s" />قبلی</button>
           ) : (
-            signedUp && <button type="button" className="btn btn-g btn-lg" onClick={skip}>بعداً</button>
+            signedUp && <button type="button" className="btn btn-back btn-lg" onClick={skip}>بعداً</button>
           )}
           <span className="sp" />
           <button type="submit" className="btn btn-p btn-lg wl-primary">
-            {step === 0 && !signedUp ? 'شروع آشنایی' : at === order.length - 1 ? (signedUp && startTo === '/add' ? 'ثبت اولین فایل' : 'ورود به کلید') : 'ادامه'}
+            {step === 0 && !signedUp ? 'شروع آشنایی' : at === order.length - 1 ? (signedUp && startTo === '/add' ? 'ثبت اولین فایل' : 'ورود به کلید') : `بعدی: ${STEPS[order[at + 1]!]}`}
             <Icon name="chl" size="s" />
           </button>
         </footer>

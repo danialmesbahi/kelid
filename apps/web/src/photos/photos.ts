@@ -152,7 +152,27 @@ export function coverUrl(thumbs: CoverThumbs, listingId: string): string | undef
   return t ? photoUrl(t.photoId, 'thumb', t.thumb, t.mime) : undefined;
 }
 
-const isImage = (f: File) => f.type.startsWith('image/') || /\.(jpe?g|png|webp|heic|heif|gif|bmp)$/i.test(f.name);
+export const isImage = (f: File) => f.type.startsWith('image/') || /\.(jpe?g|png|webp|heic|heif|gif|bmp)$/i.test(f.name);
+
+/** عکس‌های انتخاب‌شده در فرم فایل تازه، بعد از ثبت: کوچک کردن و ذخیرهٔ چندتایی. تعداد ذخیره‌شده و خوانده‌نشده برمی‌گردد. */
+export async function savePhotoFiles(store: KelidStore, listingId: string, files: File[]): Promise<{ saved: number; failed: number }> {
+  let batch: NewPhoto[] = [];
+  let saved = 0;
+  let failed = 0;
+  for (const [i, file] of files.entries()) {
+    try {
+      batch.push(await resizePhoto(file));
+    } catch {
+      failed++;
+    }
+    if (batch.length === 4 || i === files.length - 1) {
+      if (batch.length) await store.addPhotos(listingId, batch);
+      saved += batch.length;
+      batch = [];
+    }
+  }
+  return { saved, failed };
+}
 
 /**
  * افزودن عکس به یک فایل: کوچک کردن یکی‌یکی در Worker و ذخیرهٔ چندتایی،
