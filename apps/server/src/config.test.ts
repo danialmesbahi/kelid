@@ -38,7 +38,7 @@ describe('loadConfig', () => {
       provider: 'gemini',
       apiKey: 'k',
       baseUrl: 'https://generativelanguage.googleapis.com/v1beta',
-      model: 'gemini-2.5-flash',
+      model: 'gemini-3.5-flash',
     });
     expect(() => loadConfig({ ...base, AI_API_KEY: 'k', AI_BASE_URL: 'ftp://x' })).toThrow(ConfigError);
     expect(() => loadConfig({ ...base, AI_PROVIDER: 'siri' })).toThrow(ConfigError);
@@ -52,7 +52,12 @@ describe('loadConfig', () => {
       provider: 'avanegar',
       stt: { provider: 'avanegar', token: 't', url: 'https://partai.gw.isahab.ir/avanegar/v2/avanegar/request' },
     });
-    expect(() => loadConfig({ ...base, AI_PROVIDER: 'gemini', AI_API_KEY: 'k', STT_PROVIDER: 'avanegar', AVANEGAR_TOKEN: 't' })).toThrow(ConfigError);
+    // آوانگار با جمینای: اول آوانگار، اگر نشد جمینای.
+    expect(loadConfig({ ...base, AI_PROVIDER: 'gemini', AI_API_KEY: 'k', STT_PROVIDER: 'avanegar', AVANEGAR_TOKEN: 't' }).ai).toEqual({
+      provider: 'fallback',
+      first: { provider: 'avanegar', stt: { provider: 'avanegar', token: 't', url: 'https://partai.gw.isahab.ir/avanegar/v2/avanegar/request' } },
+      then: { provider: 'gemini', apiKey: 'k', baseUrl: 'https://generativelanguage.googleapis.com/v1beta', model: 'gemini-3.5-flash' },
+    });
   });
 
   it('runs one process per core in production unless told otherwise', () => {
