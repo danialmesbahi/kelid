@@ -170,7 +170,7 @@ export function Combo({ value, onChange, items, label, placeholder, invalid, des
               />
               {value && <button type="button" className="kp-clear" aria-label="پاک کردن" onPointerDown={(e) => e.preventDefault()} onClick={() => onChange('', false)}><Icon name="x" size="s" /></button>}
             </div>
-            {options}
+            {items.length === 0 && !empty ? <div className="kp-none sm mute">{value.trim() ? 'پیشنهادی پیدا نشد؛ همین نوشته ثبت می‌شود.' : 'چند حرف بنویسید تا پیشنهادها بیایند.'}</div> : options}
           </PhoneSheet>
         )}
       </div>

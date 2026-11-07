@@ -43,7 +43,13 @@ export function usePopoverPlace(open: boolean, anchor: React.RefObject<HTMLEleme
 }
 
 /** بخشی از صفحه که واقعاً دیده می‌شود (بالای صفحه‌کلید گوشی)؛ برگهٔ پایین همیشه درست بالای صفحه‌کلید می‌نشیند. */
-const readBox = () => ({ top: visualViewport?.offsetTop ?? 0, height: visualViewport?.height ?? innerHeight });
+// top: چقدر از بالای صفحه بیرون از دید است؛ below: چقدر از پایین زیر صفحه‌کلید پنهان است
+const readBox = () => {
+  const vv = visualViewport;
+  const full = document.documentElement.clientHeight;
+  const top = vv?.offsetTop ?? 0;
+  return { top, below: Math.max(0, full - top - (vv?.height ?? full)) };
+};
 function useVisibleBox() {
   const [box, setBox] = useState(readBox);
   useLayoutEffect(() => {
@@ -52,9 +58,14 @@ function useVisibleBox() {
     const update = () => setBox(readBox());
     vv.addEventListener('resize', update);
     vv.addEventListener('scroll', update);
+    // تا برگه باز است صفحهٔ زیرین تکان نخورد؛ iOS با فوکوس جعبهٔ نوشتن صفحه را بالا می‌برد
+    const html = document.documentElement;
+    const was = html.style.overflow;
+    html.style.overflow = 'hidden';
     return () => {
       vv.removeEventListener('resize', update);
       vv.removeEventListener('scroll', update);
+      html.style.overflow = was;
     };
   }, []);
   return box;
@@ -67,8 +78,13 @@ function useVisibleBox() {
 export function PhoneSheet({ label, tall, onClose, onKeyDown, action, children }: { label: string; tall?: boolean; onClose: () => void; onKeyDown?: (e: KeyboardEvent) => void; action?: ReactNode; children: ReactNode }) {
   const box = useVisibleBox();
   return createPortal(
-    <div className="kp-ov" style={{ top: box.top, height: box.height, bottom: 'auto' }} onClick={onClose}>
-      <div className={`kp-sheet${tall ? ' tall' : ''}`} role="dialog" aria-modal="true" aria-label={label} onClick={(e) => e.stopPropagation()} onKeyDown={onKeyDown}>
+    // لایهٔ تیره همهٔ صفحه را می‌پوشاند؛ خود برگه تا زیر صفحه‌کلید ادامه دارد (پشت صفحه‌کلید هم رنگ برگه است، نه صفحهٔ زیرین)
+    // و فقط محتوایش با padding بالای صفحه‌کلید می‌ماند
+    <div className="kp-ov" onClick={onClose}>
+      <div
+        className={`kp-sheet${tall ? ' tall' : ''}`}
+        style={{ paddingBottom: box.below ? box.below : undefined, height: tall ? `calc(100% - ${box.top + 10}px - env(safe-area-inset-top))` : undefined }}
+        role="dialog" aria-modal="true" aria-label={label} onClick={(e) => e.stopPropagation()} onKeyDown={onKeyDown}>
         <span className="kp-grab" aria-hidden="true" />
         <div className="kp-sheet-top">
           <b className="kp-sheet-t">{label}</b>

@@ -75,7 +75,9 @@ const Places = memo(function Places({ data, hood, street, onHood, onStreet, hood
   const zoneHoods = data && zone !== null && data.zones[zone] ? data.zones[zone].hoods : allHoods;
 
   const hoodItems = useMemo<ComboItem[]>(() => {
-    if (!data || !hood.trim()) return [];
+    if (!data) return [];
+    // خالی: محله‌های پرکاربرد همین منطقه، تا برگهٔ گوشی خالی نماند (روی رایانه فهرست خالی باز نمی‌شود)
+    if (!hood.trim()) return zoneHoods.slice(0, 12).map((i) => ({ key: String(i), value: data.hoods[i]!, hit: { text: data.hoods[i]!, at: 0, len: 0, score: 3 } }));
     // با جستجو همهٔ شهر گشته می‌شود، ولی محله‌های منطقهٔ انتخابی جلوترند
     const first = rank(data.hoodIndex, hood, 12, zoneHoods);
     const rest = zoneHoods === allHoods ? [] : rank(data.hoodIndex, hood, 12).filter((i) => !first.includes(i));
@@ -91,7 +93,11 @@ const Places = memo(function Places({ data, hood, street, onHood, onStreet, hood
     return data && n ? data.streetIndex.findIndex((s) => s.norm === n) : -1;
   }, [data, street]);
   const streetItems = useMemo<ComboItem[]>(() => {
-    if (!data || !street.trim()) return [];
+    if (!data) return [];
+    if (!street.trim()) {
+      const name = (i: number) => data.streets[i]!.name;
+      return hoodStreets.slice(0, 12).map((i) => ({ key: String(i), value: name(i), hit: { text: name(i), at: 0, len: 0, score: 3 }, tag: streetKind(name(i)).kind || undefined }));
+    }
     const near = hoodIx >= 0 ? rank(data.streetIndex, street, 8, hoodStreets).filter((i) => i !== streetIx) : [];
     const rest = rank(data.streetIndex, street, 10 + near.length).filter((i) => i !== streetIx && !near.includes(i)).slice(0, 10);
     const hoodName = hoodIx >= 0 ? data.hoods[hoodIx]! : '';
