@@ -16,10 +16,10 @@ body{margin:0}
 }
 /* برگهٔ چاپی همیشه روشن است؛ متن روشنِ پوستهٔ تیره روی کاغذ سفید دیده نمی‌شود. */
 @media screen{.app.dark{
-  --bg:#0B0C0B;--paper:#141614;--paper2:#181A18;--sunk:#1D201D;--line:#262926;--line2:#383C38;
-  --ink:#ECEDE9;--ink2:#C9CDC8;--mute:#9DA39E;--faint:#858B86;
+  --bg:#090A09;--paper:#171A17;--paper2:#1B1E1B;--sunk:#222622;--line:#2F332F;--line2:#474C47;
+  --ink:#F0F1ED;--ink2:#D3D7D2;--mute:#A9AFAA;--faint:#8D938E;
   --pri:#3A9A7F;--pri-ink:#04110D;--pri-tint:#15302A;--pri-text:#7DD0B5;
-  --sel:#14231F;--sel-line:#24453B;--brass:#C9A86F;--brass-text:#D6B983;
+  --sel:#183129;--sel-line:#2F5D4F;--brass:#C9A86F;--brass-text:#D6B983;
   --ok:#5CC491;--warn:#E3B262;--warn-tint:#2A2316;--bad:#F2867B;--bad-tint:#2E1715;
   --deep:#1E2420;--deep-ink:#ECEDE9;--deep-mute:#A3A9A4;--deep-line:#323833;
   --sale:#1C6A55;--rent:#9C6C22;--full:#3B5B8A;
@@ -123,6 +123,8 @@ body{margin:0}
 .seg{display:inline-flex;flex-wrap:wrap;gap:2px;padding:3px;border-radius:12px;background:var(--sunk)}
 .seg button{height:38px;padding:0 14px;border-radius:9px;border:0;background:transparent;font-size:14.5px;font-weight:500;color:var(--ink2);display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
 .seg button[aria-pressed="true"],.seg button[aria-selected="true"]{background:var(--paper);color:var(--ink);font-weight:700;box-shadow:0 0 0 1px var(--line),var(--sh)}
+/* پوستهٔ تیره: گزینهٔ انتخاب‌شده روشن‌تر از زمینه است، نه تیره‌تر؛ وگرنه انتخاب‌نشده به نظر می‌آمد */
+.app.dark .seg button[aria-pressed="true"],.app.dark .seg button[aria-selected="true"]{background:var(--line2);box-shadow:none}
 .tag{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 11px;border-radius:99px;font-size:13.5px;font-weight:600;background:var(--sunk);color:var(--ink2);white-space:nowrap}
 .tag.ok{background:var(--pri-tint);color:var(--pri-text)}
 .tag.warn{background:var(--warn-tint);color:var(--warn)}
