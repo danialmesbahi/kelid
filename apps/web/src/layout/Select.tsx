@@ -58,14 +58,26 @@ function useVisibleBox() {
     const update = () => setBox(readBox());
     vv.addEventListener('resize', update);
     vv.addEventListener('scroll', update);
-    // تا برگه باز است صفحهٔ زیرین تکان نخورد؛ iOS با فوکوس جعبهٔ نوشتن صفحه را بالا می‌برد
+    // تا برگه باز است صفحهٔ زیرین تکان نخورد؛ iOS با فوکوس جعبهٔ نوشتن صفحه را جابه‌جا می‌کند.
+    // جای اسکرول صفحه و هر قاب اسکرول‌خور دور فیلد را نگه می‌داریم و بعد از بستن همان‌جا برمی‌گردانیم.
     const html = document.documentElement;
     const was = html.style.overflow;
+    const winY = scrollY;
+    const frames: Array<[Element, number]> = [];
+    for (let el = document.activeElement?.parentElement; el; el = el.parentElement) if (el.scrollTop > 0) frames.push([el, el.scrollTop]);
     html.style.overflow = 'hidden';
     return () => {
       vv.removeEventListener('resize', update);
       vv.removeEventListener('scroll', update);
       html.style.overflow = was;
+      const back = () => {
+        scrollTo({ top: winY, behavior: 'instant' });
+        for (const [el, top] of frames) el.scrollTop = top;
+      };
+      back();
+      // صفحه‌کلید iOS بعد از بسته شدن یک بار دیگر صفحه را جابه‌جا می‌کند
+      requestAnimationFrame(back);
+      setTimeout(back, 350);
     };
   }, []);
   return box;
@@ -125,7 +137,7 @@ export function Select<T extends string>({ value, options, onChange, label, plac
   };
   const close = (focus = true) => {
     setOpen(false);
-    if (focus) btn.current?.focus();
+    if (focus) btn.current?.focus({ preventScroll: true });
   };
   const choose = (o: SelectOption<T>) => {
     onChange(o.value);
