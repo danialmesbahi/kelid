@@ -5,8 +5,8 @@ const PHONE = '(max-width: 767px)';
 /** گوشی و آیپد عمودی: جا برای فهرست و جزئیات کنار هم نیست (همان مرز منوی باریک در app.css). */
 const NARROW = '(max-width: 1024px)';
 
-/** تبلت: صفحهٔ لمسی یا باریک‌تر از لپ‌تاپ (آیپد عمودی و افقی)؛ چیدمان‌هایی که با موس کار می‌کنند اینجا جایگزین دارند. */
-const TABLET = '(pointer: coarse), (max-width: 1024px)';
+/** تبلت: صفحهٔ لمسی یا پنجرهٔ کمتر از ۱۲۴۰ (آیپد، یا پنجرهٔ کوچک‌شدهٔ مرورگر)؛ چیدمان‌هایی که با موس کار می‌کنند یا جای پهن می‌خواهند اینجا جایگزین دارند. */
+const TABLET = '(pointer: coarse), (max-width: 1239px)';
 
 function useMedia(q: string): boolean {
   return useSyncExternalStore(
