@@ -45,7 +45,7 @@ export function ListingCardContent({ l, cover, badge, flyName }: { l: Listing; c
           {l.floor !== undefined && (
             <>
               {' '}
-              · طبقهٔ <b className="num">{floorLabel(l)}</b>
+              · طبقه <b className="num">{floorLabel(l)}</b>
             </>
           )}
         </span>

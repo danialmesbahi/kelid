@@ -27,7 +27,7 @@ export function PhotoPick({ files, onChange }: { files: File[]; onChange: (f: Fi
 
   return (
     <div className="col" style={{ gap: 12 }}>
-      <span className="sm mute">اگر خواستید عکس خانه یا ملک را بگذارید؛ بعداً هم از صفحهٔ همین فایل می‌شود.</span>
+      <span className="sm mute">اگر خواستید عکس خانه یا ملک را بگذارید؛ بعداً هم از صفحه همین فایل می‌شود.</span>
       <div className="rw" style={{ gap: 8, flexWrap: 'wrap' }}>
         {touch && (
           <button type="button" className="btn btn-s btn-lg" onClick={() => camRef.current?.click()}>

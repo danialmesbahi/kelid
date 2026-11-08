@@ -196,7 +196,7 @@ function PasswordRow() {
         <Icon name="lock" />
         <span className="col" style={{ minWidth: 0, lineHeight: 1.6 }}>
           <span className="sb">رمز عبور</span>
-          <span className="xs mute">{has ? 'با شمارهٔ موبایل و رمز وارد می‌شوید؛ کد پیامکی هم همیشه هست.' : 'هنوز رمزی نگذاشته‌اید؛ ورود فقط با کد پیامکی است.'}</span>
+          <span className="xs mute">{has ? 'با شماره موبایل و رمز وارد می‌شوید؛ کد پیامکی هم همیشه هست.' : 'هنوز رمزی نگذاشته‌اید؛ ورود فقط با کد پیامکی است.'}</span>
         </span>
         {!open && (
           <button type="button" className="btn btn-s" onClick={() => setOpen(true)}>
@@ -226,7 +226,7 @@ function PasswordRow() {
           {error && <p className="acc-err xs" role="alert"><Icon name="warn" size="s" />{error}</p>}
           <span className="acc-ask">
             <button type="button" className="btn btn-g" onClick={close} disabled={busy}>انصراف</button>
-            <button type="submit" className="btn btn-p" disabled={busy} aria-busy={busy}>{busy ? 'لحظه‌ای صبر کنید…' : 'ذخیرهٔ رمز'}</button>
+            <button type="submit" className="btn btn-p" disabled={busy} aria-busy={busy}>{busy ? 'لحظه‌ای صبر کنید…' : 'ذخیره رمز'}</button>
           </span>
         </form>
       )}

@@ -42,7 +42,8 @@ export function TodayPage() {
   const nextVisit = visits.find((v) => !v.done && v.endsAt > now.toISOString());
   const left = todos.filter((t) => !t.done).length;
   const visitCount = visits.filter((v) => v.kind === 'visit').length;
-  const recent = listings.slice(0, 4);
+  // روی صفحهٔ پهن تا شش کارت در یک ردیف جا می‌شود (app.css کارت‌های اضافه را روی صفحهٔ کوچک‌تر پنهان می‌کند)
+  const recent = listings.slice(0, 6);
 
   const addTodo = async (e: FormEvent) => {
     e.preventDefault();
@@ -79,7 +80,7 @@ export function TodayPage() {
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 24, alignItems: 'flex-start' }}>
           <section aria-labelledby="ag" className="card" style={{ flex: '3 1 480px', minWidth: 0, padding: '20px 22px' }}>
             <div className="rw" style={{ gap: 10, marginBottom: 8 }}>
-              <h2 id="ag" className="t2" style={{ whiteSpace: 'nowrap' }}>برنامهٔ امروز</h2>
+              <h2 id="ag" className="t2" style={{ whiteSpace: 'nowrap' }}>برنامه امروز</h2>
               <span className="sp" />
               <button type="button" className="btn btn-s" onClick={() => setDialog({})} style={{ height: 38, padding: '0 12px' }}>
                 <Icon name="plus" size="s" />
@@ -134,7 +135,7 @@ export function TodayPage() {
           <div className="rw" style={{ gap: 12 }}>
             <h2 id="nf" className="t2">تازه‌ترین فایل‌ها</h2>
             <span className="sp" style={{ height: 1, background: 'var(--line)' }} />
-            {recent.length > 0 && <Link viewTransition className="lnk sm" to="/files" style={{ minHeight: 44, display: 'flex', alignItems: 'center' }}>همهٔ فایل‌ها</Link>}
+            {recent.length > 0 && <Link viewTransition className="lnk sm" to="/files" style={{ minHeight: 44, display: 'flex', alignItems: 'center' }}>همه فایل‌ها</Link>}
           </div>
           {/* دفتر تازه: به جای جای خالی، قدم بعدی را نشان بده. */}
           {recent.length === 0 ? (
@@ -170,7 +171,7 @@ function PhoneAgenda({ visits, next, byId, clients, now, onNew, onEdit }: {
   return (
     <section aria-labelledby="ag" className="card tp-card">
       <div className="tp-hd">
-        <h2 id="ag" className="t2">برنامهٔ امروز</h2>
+        <h2 id="ag" className="t2">برنامه امروز</h2>
         {visits.length > 0 && <span className="tp-count num">{toFaDigits(visits.length)} قرار</span>}
         <span className="sp" />
         <button type="button" className="btn btn-s tp-add" onClick={onNew}><Icon name="plus" size="s" />قرار تازه</button>
@@ -267,7 +268,7 @@ function PhoneTodos({ todos }: { todos: Todo[] }) {
         {todos.length > 0 && <span className="tp-count num">{toFaDigits(open.length)} کار مانده</span>}
       </div>
       {todos.length > 0 && <span className="bar tp-bar" aria-hidden="true"><span style={{ width: `${(done.length / todos.length) * 100}%` }} /></span>}
-      {open.length === 0 && todos.length > 0 && <p className="mute tp-empty">همهٔ کارهای امروز انجام شد.</p>}
+      {open.length === 0 && todos.length > 0 && <p className="mute tp-empty">همه کارهای امروز انجام شد.</p>}
       {open.map(row)}
       {adding ? (
         <form onSubmit={add} className="tp-new">

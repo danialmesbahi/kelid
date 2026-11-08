@@ -85,7 +85,7 @@ export function DealPanel({ d, l, clients, onMove, onClose }: { d: Deal; l?: Lis
 
   return createPortal(
     <div className="overlay dl-ov" onMouseDown={close}>
-      <div ref={ref} role="dialog" aria-modal="true" aria-label="پروندهٔ معامله" tabIndex={-1} className={`dl-panel${items.length ? ' wide' : ''}`} onMouseDown={(e) => e.stopPropagation()}>
+      <div ref={ref} role="dialog" aria-modal="true" aria-label="پرونده معامله" tabIndex={-1} className={`dl-panel${items.length ? ' wide' : ''}`} onMouseDown={(e) => e.stopPropagation()}>
         <header className="dl-p-hd">
           <span className="dl-p-cover">{l && <Cover variant={l.cover} src={coverUrl(thumbs, l.id)} />}</span>
           <div className="col" style={{ minWidth: 0, flex: 1, gap: 3 }}>
@@ -94,13 +94,13 @@ export function DealPanel({ d, l, clients, onMove, onClose }: { d: Deal; l?: Lis
               <span className="xs mute">{l ? dealLabel[l.deal] : ''}</span>
             </span>
             <h2 className="t2 dl-ell">{l ? listingTitle(l) : 'فایل حذف شده'}</h2>
-            {l && <Link viewTransition to={`/files/${l.id}`} className="lnk xs">پروندهٔ فایل</Link>}
+            {l && <Link viewTransition to={`/files/${l.id}`} className="lnk xs">پرونده فایل</Link>}
           </div>
           <button type="button" className="ib ghost" aria-label="بستن" onClick={close}><Icon name="x" /></button>
         </header>
 
         <div className="dl-p-bd">
-          <nav className="dl-stepper" aria-label="مرحلهٔ معامله">
+          <nav className="dl-stepper" aria-label="مرحله معامله">
             {STAGES.map((s, i) => (
               <button
                 key={s.id}
@@ -130,7 +130,7 @@ export function DealPanel({ d, l, clients, onMove, onClose }: { d: Deal; l?: Lis
 
               <div className="dl-grid2">
                 <Money label={lease ? 'ودیعه' : 'قیمت توافقی'} value={d.price} onSave={(price) => save({ price })} />
-                {l?.deal === 'rent' && <Money label="اجارهٔ ماهانه" value={d.rent} onSave={(rent) => save({ rent })} />}
+                {l?.deal === 'rent' && <Money label="اجاره ماهانه" value={d.rent} onSave={(rent) => save({ rent })} />}
               </div>
 
               <section className="dl-box">
@@ -148,7 +148,7 @@ export function DealPanel({ d, l, clients, onMove, onClose }: { d: Deal; l?: Lis
                     <Icon name="spark" size="s" />
                     <span className="sp xs">
                       پیشنهاد: <b className="num">{formatToman(suggestion)}</b> از هر طرف
-                      <span className="mute"> ({lease ? 'یک‌چهارم اجارهٔ یک ماه' : 'نیم درصد قیمت'}؛ با تعرفهٔ شهرتان تطبیق دهید)</span>
+                      <span className="mute"> ({lease ? 'یک‌چهارم اجاره یک ماه' : 'نیم درصد قیمت'}؛ با تعرفه شهرتان تطبیق دهید)</span>
                     </span>
                     <button type="button" className="btn btn-s" style={{ height: 34, padding: '0 12px', fontSize: 13.5 }} onClick={() => save({ commissionBuyer: suggestion, commissionSeller: suggestion })}>اعمال</button>
                   </div>
@@ -162,7 +162,7 @@ export function DealPanel({ d, l, clients, onMove, onClose }: { d: Deal; l?: Lis
                   <span className="sm b">{d.dueDay ? formatJalaliDay(d.dueDay) : 'تعیین نشده'}</span>
                 </div>
                 <div className="vd-days">
-                  {[{ k: today, l: 'امروز' }, { k: addDays(today, 1), l: 'فردا' }, { k: addDays(today, 7), l: 'هفتهٔ بعد' }].map((q) => (
+                  {[{ k: today, l: 'امروز' }, { k: addDays(today, 1), l: 'فردا' }, { k: addDays(today, 7), l: 'هفته بعد' }].map((q) => (
                     <button key={q.k} type="button" className="vd-chip" aria-pressed={d.dueDay === q.k} onClick={() => save({ dueDay: q.k })}>{q.l}</button>
                   ))}
                   <button type="button" className="vd-chip" aria-expanded={picker} onClick={() => setPicker((v) => !v)}><Icon name="cal" size="s" />تقویم</button>

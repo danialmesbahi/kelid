@@ -142,7 +142,7 @@ export function CalendarPage() {
           )}
         </section>
 
-        <section key={day} className="card cal-list enter" aria-label={`برنامهٔ ${formatJalaliDay(day)}`}>
+        <section key={day} className="card cal-list enter" aria-label={`برنامه ${formatJalaliDay(day)}`}>
           {list.length === 0 ? (
             <div className="cal-empty">
               <span className="cal-empty-i"><Icon name="cal" size="l" /></span>

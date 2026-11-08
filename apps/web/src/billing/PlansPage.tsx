@@ -115,7 +115,7 @@ export function PlansPage() {
     return (
       <div className="bd enter" style={{ paddingTop: 26 }}>
         <h1 className="t1">اشتراک</h1>
-        <p className="mute">این نسخهٔ کلید فقط روی همین دستگاه کار می‌کند و اشتراکی لازم ندارد.</p>
+        <p className="mute">این نسخه کلید فقط روی همین دستگاه کار می‌کند و اشتراکی لازم ندارد.</p>
       </div>
     );
   }
@@ -150,10 +150,10 @@ export function PlansPage() {
     !current || left <= 0 || !plan
       ? null
       : current.trial
-        ? 'روزهای باقی‌ماندهٔ دورهٔ آزمایشی هم سر جایش می‌ماند.'
+        ? 'روزهای باقی‌مانده دوره آزمایشی هم سر جایش می‌ماند.'
         : current.plan === plan.id && (!plan.extra || curSeats === seats)
-          ? 'روزهای باقی‌ماندهٔ اشتراک فعلی به آن اضافه می‌شود.'
-          : 'ارزش روزهای باقی‌ماندهٔ پلن فعلی به این پلن منتقل می‌شود.';
+          ? 'روزهای باقی‌مانده اشتراک فعلی به آن اضافه می‌شود.'
+          : 'ارزش روزهای باقی‌مانده پلن فعلی به این پلن منتقل می‌شود.';
 
   // پلن کوچک‌تر از دستگاه‌های واردشده: بعد از پرداخت قدیمی‌ترها بیرون می‌روند (سرور)؛ پیش از پرداخت گفته می‌شود.
   const extraDevices = plan && billing?.devices ? Math.max(0, billing.devices - seats) : 0;
@@ -207,12 +207,12 @@ export function PlansPage() {
           <span className="pl-mark pl-wait" aria-hidden="true">
             <Icon name="card" size="l" />
           </span>
-          <h1 className="t2">{window.kelid ? 'پرداخت را در صفحهٔ بانک کامل کنید' : 'در حال گرفتن تأیید بانک'}</h1>
+          <h1 className="t2">{window.kelid ? 'پرداخت را در صفحه بانک کامل کنید' : 'در حال گرفتن تأیید بانک'}</h1>
           <p className="mute">
             {DEMO
               ? 'پیش‌نمایش: پرداخت چند لحظه دیگر خودکار انجام می‌شود.'
               : window.kelid
-                ? 'بعد از پرداخت، صفحهٔ بانک را ببندید. این صفحه خودش باخبر می‌شود و اشتراک فعال می‌شود.'
+                ? 'بعد از پرداخت، صفحه بانک را ببندید. این صفحه خودش باخبر می‌شود و اشتراک فعال می‌شود.'
                 : 'اگر پرداخت را کامل کرده‌اید، چند لحظه صبر کنید؛ اشتراک همین‌جا فعال می‌شود.'}
           </p>
           <span className="pl-dots" aria-label="منتظر تأیید بانک">
@@ -224,7 +224,7 @@ export function PlansPage() {
             {flow.payUrl && (
               <a className="btn btn-s" href={flow.payUrl} {...(window.kelid ? { target: '_blank', rel: 'noopener noreferrer' } : { rel: 'noreferrer' })}>
                 <Icon name="fwd" size="s" />
-                باز کردن دوبارهٔ صفحهٔ پرداخت
+                باز کردن دوباره صفحه پرداخت
               </a>
             )}
             <button type="button" className="btn btn-g" onClick={() => setFlow({ step: 'idle' })}>
@@ -354,13 +354,13 @@ export function PlansPage() {
         <span className="eb">اشتراک</span>
         <h1 className="t1">پلن دفترتان را انتخاب کنید</h1>
         <p className="mute" style={{ margin: 0 }}>
-          همهٔ امکانات کلید در همهٔ پلن‌ها هست؛ فرقشان فقط در تعداد همکاران است.
+          همه امکانات کلید در همه پلن‌ها هست؛ فرقشان فقط در تعداد همکاران است.
         </p>
         {lic && tag && (
           <p className="rw sm pl-now" style={{ margin: '6px 0 0' }}>
             <span className={`tag ${tag.tone}`}>{tag.label}</span>
             <span>
-              {lic.trial ? 'دورهٔ آزمایشی' : `پلن ${planName(lic.plan)}`}
+              {lic.trial ? 'دوره آزمایشی' : `پلن ${planName(lic.plan)}`}
               {lic.daysLeft > 0 ? ` تا ${untilText(lic.expiresAt)}، ${daysLeftText(lic)}` : `، پایان: ${untilText(lic.expiresAt)}`}
             </span>
           </p>
@@ -509,7 +509,7 @@ export function PlansPage() {
 
       <section className="pl-incl" aria-labelledby="pl-incl">
         <h2 id="pl-incl" className="sm sb">
-          در همهٔ پلن‌ها
+          در همه پلن‌ها
         </h2>
         <ul className="pl-feat">
           {FEATURES.map((f) => (
@@ -522,7 +522,7 @@ export function PlansPage() {
       </section>
 
 
-      <section className="pl-sum" aria-label="خلاصهٔ پرداخت">
+      <section className="pl-sum" aria-label="خلاصه پرداخت">
         {manager ? (
           <>
             <div className="col pl-sum-text">

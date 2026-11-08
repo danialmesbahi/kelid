@@ -48,7 +48,7 @@ export function LeaveDialog({ onStay, onLeave }: { onStay: () => void; onLeave: 
         <p id="ld-desc" className="ld-p">اگر بدون ذخیره بیرون بروید، چیزهایی که نوشته‌اید پاک می‌شود.</p>
         <div className="ld-act">
           <button type="button" className="btn btn-s btn-lg" onClick={onLeave}>بیرون رفتن بدون ذخیره</button>
-          <button ref={stayRef} type="button" className="btn btn-p btn-lg" onClick={onStay}>ادامهٔ ویرایش</button>
+          <button ref={stayRef} type="button" className="btn btn-p btn-lg" onClick={onStay}>ادامه ویرایش</button>
         </div>
       </div>
     </div>,

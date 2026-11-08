@@ -98,7 +98,7 @@ export function useLicenseWatch(readOnly: boolean) {
 }
 
 export const phaseTag: Record<LicensePhase, { label: string; tone: 'ok' | 'warn' | 'bad' | '' }> = {
-  trial: { label: 'دورهٔ آزمایشی', tone: 'ok' },
+  trial: { label: 'دوره آزمایشی', tone: 'ok' },
   active: { label: 'فعال', tone: 'ok' },
   ending: { label: 'رو به پایان', tone: 'warn' },
   expired: { label: 'تمام شده', tone: 'bad' },

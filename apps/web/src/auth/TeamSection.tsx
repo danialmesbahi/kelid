@@ -14,10 +14,10 @@ import './team.css';
 
 const roleName: Record<Role, string> = { manager: 'مدیر', agent: 'مشاور' };
 const roleHint: Record<Role, string> = {
-  manager: 'مدیر همکاران را دعوت و مدیریت می‌کند، نام دفتر را عوض می‌کند و شمارهٔ همهٔ مالک‌ها را می‌بیند.',
+  manager: 'مدیر همکاران را دعوت و مدیریت می‌کند، نام دفتر را عوض می‌کند و شماره همه مالک‌ها را می‌بیند.',
   agent: 'مشاور فایل‌ها، مشتری‌ها، قرارها و معامله‌های دفتر را می‌بیند و ثبت می‌کند.',
 };
-const phonesHint = 'بدون این اجازه، شمارهٔ مالک‌ها اصلاً به دستگاه‌های این همکار فرستاده نمی‌شود.';
+const phonesHint = 'بدون این اجازه، شماره مالک‌ها اصلاً به دستگاه‌های این همکار فرستاده نمی‌شود.';
 
 function failText(e: unknown): string {
   const code = e instanceof ApiError ? e.code : '';
@@ -25,13 +25,13 @@ function failText(e: unknown): string {
     case 'offline':
       return 'برای این کار اینترنت لازم است.';
     case 'bad_phone':
-      return `شمارهٔ موبایل درست نیست؛ مثل ${formatPhone('09123456789')} بنویسید.`;
+      return `شماره موبایل درست نیست؛ مثل ${formatPhone('09123456789')} بنویسید.`;
     case 'bad_name':
       return 'نام همکار را بنویسید.';
     case 'member':
       return 'این شماره همین حالا عضو دفتر است.';
     case 'no_seat':
-      return 'همهٔ جاهای دفتر پر است. یک دعوت باز را لغو کنید یا همکاری را بردارید.';
+      return 'همه جاهای دفتر پر است. یک دعوت باز را لغو کنید یا همکاری را بردارید.';
     case 'last_manager':
       return 'دفتر دست‌کم یک مدیر لازم دارد؛ اول همکار دیگری را مدیر کنید.';
     case 'forbidden':
@@ -48,7 +48,7 @@ function failText(e: unknown): string {
 /** متنی که مدیر برای همکار تازه می‌فرستد؛ دعوت خودش پیامک نمی‌فرستد. */
 function inviteText(i: { name: string; phone: string }, office: string): string {
   const site = typeof window !== 'undefined' && !window.kelid && /^https:/.test(location.origin) ? `\n${location.origin}` : '';
-  return `سلام ${i.name}، شما را به دفتر «${office}» در کلید دعوت کرده‌ام. کلید را باز کنید، «ورود با کد پیامکی» را بزنید و با شمارهٔ ${formatPhone(i.phone)} وارد شوید.${site}`;
+  return `سلام ${i.name}، شما را به دفتر «${office}» در کلید دعوت کرده‌ام. کلید را باز کنید، «ورود با کد پیامکی» را بزنید و با شماره ${formatPhone(i.phone)} وارد شوید.${site}`;
 }
 
 /** همکاران دفتر در تنظیمات: مدیر دعوت می‌کند، نقش و اجازه‌ها را عوض می‌کند و کسی را برمی‌دارد؛ مشاور فقط فهرست را می‌بیند. */
@@ -137,11 +137,11 @@ export function TeamSection() {
         <div className="col" style={{ gap: 2, minWidth: 0 }}>
           <h2 id="team" className="t2">همکاران دفتر</h2>
           <span className="mute sm">
-            {team ? `${toFaDigits(used)} از ${toFaDigits(team.seats)} جای دفتر پر است` : 'همه با یک حساب دفتر، هر کس با شمارهٔ خودش'}
+            {team ? `${toFaDigits(used)} از ${toFaDigits(team.seats)} جای دفتر پر است` : 'همه با یک حساب دفتر، هر کس با شماره خودش'}
           </span>
         </div>
         {manager && !inviting && (
-          <button type="button" className="btn btn-p" onClick={() => (setInviting(true), setSent(null))} disabled={!team || full} title={full ? 'همهٔ جاهای دفتر پر است' : undefined}>
+          <button type="button" className="btn btn-p" onClick={() => (setInviting(true), setSent(null))} disabled={!team || full} title={full ? 'همه جاهای دفتر پر است' : undefined}>
             <Icon name="plus" size="s" />
             دعوت همکار
           </button>
@@ -154,7 +154,7 @@ export function TeamSection() {
       )}
       {manager && full && team && forSale(catalog).plans.some((p) => (p.extra?.max ?? p.seats) > team.seats) && (
         <span className="sm mute">
-          همهٔ جاهای دفتر پر است. برای همکار بیشتر،{' '}
+          همه جاهای دفتر پر است. برای همکار بیشتر،{' '}
           <Link className="b" style={{ color: 'var(--pri-text)' }} to="/plans" viewTransition>پلن بزرگ‌تر</Link> بگیرید.
         </span>
       )}
@@ -175,7 +175,7 @@ export function TeamSection() {
           <span className="col" style={{ minWidth: 0, lineHeight: 1.8 }}>
             <span className="sb">{sent.name} دعوت شد</span>
             <span className="xs mute">
-              به {sent.name} بگویید کلید را باز کند، «ورود با کد پیامکی» را بزند و با شمارهٔ <span className="tm-num" dir="ltr">{formatPhone(sent.phone)}</span> وارد شود؛ همان‌جا به «{office}» می‌پیوندد.
+              به {sent.name} بگویید کلید را باز کند، «ورود با کد پیامکی» را بزند و با شماره <span className="tm-num" dir="ltr">{formatPhone(sent.phone)}</span> وارد شود؛ همان‌جا به «{office}» می‌پیوندد.
             </span>
           </span>
           <span className="acc-ask">
@@ -213,7 +213,7 @@ export function TeamSection() {
                   </span>
                   <span className="tm-tags">
                     <span className={m.role === 'manager' ? 'tag ok' : 'tag'}>{roleName[m.role]}</span>
-                    {!m.seeOwnerPhones && <span className="tag" title="شمارهٔ مالک‌ها را نمی‌بیند"><Icon name="lock" size="s" />بی‌شمارهٔ مالک</span>}
+                    {!m.seeOwnerPhones && <span className="tag" title="شماره مالک‌ها را نمی‌بیند"><Icon name="lock" size="s" />بی‌شماره مالک</span>}
                   </span>
                   {editable && (
                     <button type="button" className="btn btn-s tm-edit-btn" aria-expanded={open === m.id} aria-label={`${open === m.id ? 'بستن' : 'تغییر'} نقش و دسترسی ${m.name}`} onClick={() => setOpen(open === m.id ? null : m.id)}>
@@ -262,8 +262,8 @@ export function TeamSection() {
         <p className="xs mute tm-note">
           <Icon name={ownerPhones ? 'phone' : 'lock'} size="s" />
           {ownerPhones
-            ? 'شمارهٔ مالک‌ها برای شما نمایش داده می‌شود. دعوت و مدیریت همکاران با مدیر دفتر است.'
-            : 'شمارهٔ مالک‌ها فقط برای مدیر دفتر و همکارانی که اجازه دارند نمایش داده می‌شود. دعوت و مدیریت همکاران با مدیر دفتر است.'}
+            ? 'شماره مالک‌ها برای شما نمایش داده می‌شود. دعوت و مدیریت همکاران با مدیر دفتر است.'
+            : 'شماره مالک‌ها فقط برای مدیر دفتر و همکارانی که اجازه دارند نمایش داده می‌شود. دعوت و مدیریت همکاران با مدیر دفتر است.'}
         </p>
       )}
     </section>
@@ -281,9 +281,9 @@ function MemberEditor({ m, onChange, onRemove }: { m: Member; onChange: (p: { ro
       </div>
       {m.role === 'agent' && (
         <div className="tm-field">
-          <span className="sb tm-label">شمارهٔ مالک‌ها</span>
+          <span className="sb tm-label">شماره مالک‌ها</span>
           <span className="rw" style={{ gap: 10 }}>
-            <Switch checked={m.seeOwnerPhones} onChange={(v) => onChange({ seeOwnerPhones: v })} label={`${m.name} شمارهٔ مالک‌ها را ببیند`} />
+            <Switch checked={m.seeOwnerPhones} onChange={(v) => onChange({ seeOwnerPhones: v })} label={`${m.name} شماره مالک‌ها را ببیند`} />
             <span className="sm">{m.seeOwnerPhones ? 'می‌بیند' : 'نمی‌بیند'}</span>
           </span>
           <span className="xs mute tm-hint">{phonesHint}</span>
@@ -292,7 +292,7 @@ function MemberEditor({ m, onChange, onRemove }: { m: Member; onChange: (p: { ro
       <div className="tm-remove">
         {asking ? (
           <span className="acc-ask">
-            <span className="xs mute">{m.name} از دفتر برداشته شود؟ همهٔ دستگاه‌هایش همان لحظه از حساب دفتر خارج می‌شوند؛ فایل‌ها و مشتری‌هایی که ثبت کرده در دفتر می‌مانند.</span>
+            <span className="xs mute">{m.name} از دفتر برداشته شود؟ همه دستگاه‌هایش همان لحظه از حساب دفتر خارج می‌شوند؛ فایل‌ها و مشتری‌هایی که ثبت کرده در دفتر می‌مانند.</span>
             <button type="button" className="btn btn-g" onClick={() => setAsking(false)}>انصراف</button>
             <button type="button" className="btn btn-d" onClick={onRemove}>بله، برداشته شود</button>
           </span>
@@ -337,7 +337,7 @@ function InviteForm({ onCancel, onDone }: { onCancel: () => void; onDone: (i: Ne
       <div className="tm-grid">
         <label className="lbl">نام همکار<input className="fld" value={name} onChange={(e) => setName(e.target.value)} maxLength={100} placeholder="مثلاً سارا نوری" autoComplete="off" autoFocus /></label>
         <label className="lbl">
-          شمارهٔ موبایل
+          شماره موبایل
           <input
             className="fld tm-num"
             type="tel"
@@ -360,9 +360,9 @@ function InviteForm({ onCancel, onDone }: { onCancel: () => void; onDone: (i: Ne
       </div>
       {role === 'agent' && (
         <div className="tm-field">
-          <span className="sb tm-label">شمارهٔ مالک‌ها</span>
+          <span className="sb tm-label">شماره مالک‌ها</span>
           <span className="rw" style={{ gap: 10 }}>
-            <Switch checked={phones} onChange={setPhones} label="شمارهٔ مالک‌ها را ببیند" />
+            <Switch checked={phones} onChange={setPhones} label="شماره مالک‌ها را ببیند" />
             <span className="sm">{phones ? 'می‌بیند' : 'نمی‌بیند'}</span>
           </span>
           <span className="xs mute tm-hint">{phonesHint} بعداً هم می‌شود عوضش کرد.</span>

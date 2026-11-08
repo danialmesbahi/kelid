@@ -63,7 +63,7 @@ export function FileDetailPage() {
           <Icon name="x" />
         </button>
         {/* چاپ برگهٔ فایل کار کامپیوتر است؛ روی گوشی فقط جا می‌گرفت */}
-        {!phone && <button type="button" className="ib ghost" aria-label="چاپ برگهٔ فایل" onClick={() => window.print()}><Icon name="print" /></button>}
+        {!phone && <button type="button" className="ib ghost" aria-label="چاپ برگه فایل" onClick={() => window.print()}><Icon name="print" /></button>}
         <Link viewTransition className="btn btn-s" to={`/files/${l.id}/edit`}><Icon name="edit" size="s" />ویرایش</Link>
         {!phone && (
           <>
@@ -139,7 +139,7 @@ export function FileDetailPage() {
             </section>
           )}
           <section aria-labelledby="ab" className={l.description ? 'col' : 'col np'} style={{ gap: 10 }}>
-            <h2 id="ab" className="t2">دربارهٔ این ملک</h2>
+            <h2 id="ab" className="t2">درباره این ملک</h2>
             <p className="mute" style={{ margin: 0, fontSize: 16, lineHeight: 2 }}>{l.description ?? 'توضیحی ثبت نشده. نورگیری، وضعیت ساختمان و دسترسی‌ها را اینجا بنویسید.'}</p>
           </section>
         </div>
@@ -167,7 +167,7 @@ export function FileDetailPage() {
             ) : (
               <span className="rw sm" style={{ gap: 8, color: 'var(--deep-mute)', lineHeight: 1.8 }}>
                 <Icon name={ownerPhones ? 'phone' : 'lock'} size="s" />
-                {ownerPhones ? 'شماره‌ای ثبت نشده است.' : 'شمارهٔ مالک را مدیر دفتر دارد؛ برای تماس با او هماهنگ کنید.'}
+                {ownerPhones ? 'شماره‌ای ثبت نشده است.' : 'شماره مالک را مدیر دفتر دارد؛ برای تماس با او هماهنگ کنید.'}
               </span>
             )}
           </section>
@@ -177,7 +177,7 @@ export function FileDetailPage() {
               <h2 id="mc" className="t3" style={{ marginBottom: 6 }}>مشتری‌های مناسب</h2>
               {matches.map(({ c, m }) => (
                 <Link key={c.id} viewTransition className="row hov" to={`/clients?c=${c.id}`} style={{ padding: 8 }}>
-                  <span className="av">{c.name.replace(/^(آقای|خانم|خانوادهٔ)\s*/, '').charAt(0)}</span>
+                  <span className="av">{c.name.replace(/^(آقای|خانم|خانوادهٔ?)\s*/, '').charAt(0)}</span>
                   <span className="col sp" style={{ lineHeight: 1.5 }}><span className="sb">{c.name}</span><span className="xs mute">{m.reasons.join('، ')} جور است</span></span>
                   <span className="num b lnk">{toFaDigits(m.score)}٪</span>
                 </Link>
@@ -195,7 +195,7 @@ export function FileDetailPage() {
 function listingShareText(l: Listing, officeName: string): string {
   const facts = [`${toFaDigits(l.area)} متر`];
   if (hasBedrooms(l) && l.bedrooms > 0) facts.push(`${toFaDigits(l.bedrooms)} خواب`);
-  if (l.floor !== undefined) facts.push(`طبقهٔ ${floorLabel(l)}`);
+  if (l.floor !== undefined) facts.push(`طبقه ${floorLabel(l)}`);
   const second = secondaryPrice(l);
   return [
     `${listingTitle(l)} — ${dealLabel[l.deal]}`,

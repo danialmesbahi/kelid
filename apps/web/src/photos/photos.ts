@@ -210,7 +210,7 @@ export function usePhotoUpload(listingId: string) {
           setProgress({ done: i + 1, total: files.length });
         }
       } catch {
-        toast('ذخیرهٔ عکس‌ها انجام نشد؛ دوباره امتحان کنید');
+        toast('ذخیره عکس‌ها انجام نشد؛ دوباره امتحان کنید');
       } finally {
         setProgress(null);
       }

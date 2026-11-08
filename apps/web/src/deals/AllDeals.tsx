@@ -57,14 +57,14 @@ export function AllDeals({ data, stage, covered, onStage, onOpen, onClose }: {
   const found = base.filter((d) => !stage || d.stage === stage);
   const shown = useProgressive(found.length);
 
-  const stages: Array<{ id: DealStage | ''; label: string }> = [{ id: '', label: 'همهٔ مرحله‌ها' }, ...STAGES, { id: 'lost', label: STAGE_LABEL.lost }];
+  const stages: Array<{ id: DealStage | ''; label: string }> = [{ id: '', label: 'همه مرحله‌ها' }, ...STAGES, { id: 'lost', label: STAGE_LABEL.lost }];
 
   return createPortal(
     <div className="overlay vd-ov" onMouseDown={onClose}>
       <div ref={ref} role="dialog" aria-modal="true" aria-labelledby="ad-title" tabIndex={-1} className="vd pop dl-all" onMouseDown={(e) => e.stopPropagation()}>
         <div className="vd-hd rw" style={{ gap: 10 }}>
           <span className="col sp" style={{ gap: 2 }}>
-            <h2 id="ad-title" className="t2">همهٔ معامله‌ها</h2>
+            <h2 id="ad-title" className="t2">همه معامله‌ها</h2>
             <span className="xs mute">{toFaDigits(found.length)} معامله</span>
           </span>
           <button type="button" className="ib ghost" aria-label="بستن" onClick={onClose}><Icon name="x" /></button>
@@ -84,7 +84,7 @@ export function AllDeals({ data, stage, covered, onStage, onOpen, onClose }: {
             label="نوع"
             value={kind}
             onChange={setKind}
-            options={[{ value: '', label: 'همهٔ نوع‌ها' }, ...KINDS.map((k) => ({ value: k, label: dealLabel[k] }))]}
+            options={[{ value: '', label: 'همه نوع‌ها' }, ...KINDS.map((k) => ({ value: k, label: dealLabel[k] }))]}
           />
         </div>
         <div className="vd-bd dl-all-list">

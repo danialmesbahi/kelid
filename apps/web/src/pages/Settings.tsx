@@ -16,9 +16,9 @@ import { useOfficeCity } from '../places/hooks';
 
 const whereText = {
   desktop: { title: 'روی همین کامپیوتر، رمزگذاری‌شده', detail: 'دیتابیس با AES-256 رمز شده و کلیدش را خود ویندوز برای حساب کاربری شما نگه می‌دارد.' },
-  browser: { title: 'روی همین مرورگر', detail: 'داده در حافظهٔ ماندگار مرورگر ذخیره می‌شود و بدون اینترنت هم در دسترس است.' },
-  memory: { title: 'موقت', detail: 'این مرورگر حافظهٔ ماندگار ندارد؛ با بستن صفحه داده‌ها پاک می‌شوند. از Chrome یا Edge به‌روز استفاده کنید.' },
-  locked: { title: 'موقت (تب دیگری باز است)', detail: 'کلید در یک تب یا پنجرهٔ دیگر همین مرورگر باز است. آن را ببندید و این صفحه را دوباره باز کنید تا به اطلاعات اصلی وصل شوید.' },
+  browser: { title: 'روی همین مرورگر', detail: 'داده در حافظه ماندگار مرورگر ذخیره می‌شود و بدون اینترنت هم در دسترس است.' },
+  memory: { title: 'موقت', detail: 'این مرورگر حافظه ماندگار ندارد؛ با بستن صفحه داده‌ها پاک می‌شوند. از Chrome یا Edge به‌روز استفاده کنید.' },
+  locked: { title: 'موقت (تب دیگری باز است)', detail: 'کلید در یک تب یا پنجره دیگر همین مرورگر باز است. آن را ببندید و این صفحه را دوباره باز کنید تا به اطلاعات اصلی وصل شوید.' },
 } as const;
 const syncedTemp = 'اطلاعات از سرور دفتر می‌آید و هر تغییر همان لحظه فرستاده می‌شود؛ فقط بدون اینترنت چیزی روی این مرورگر نگه داشته نمی‌شود.';
 
@@ -44,7 +44,7 @@ export function SettingsPage() {
   };
 
   return (
-    <div className={first ? 'bd enter' : 'bd'} style={{ paddingTop: 26, maxWidth: 900 }}>
+    <div className={first ? 'bd set-page enter' : 'bd set-page'} style={{ paddingTop: 26 }}>
       <h1 className="t1">تنظیمات</h1>
 
       <section aria-labelledby="me" className="col" style={{ gap: 14 }}>
@@ -68,7 +68,7 @@ export function SettingsPage() {
         </div>
         <button type="button" className="lnk sm" style={{ alignSelf: 'flex-start', border: 0, background: 'none', padding: '4px 0', display: 'inline-flex', alignItems: 'center', gap: 6 }} onClick={() => setWelcomed(false)}>
           <Icon name="spark" size="s" />
-          نمایش دوبارهٔ آشنایی با کلید
+          نمایش دوباره آشنایی با کلید
         </button>
       </section>
 
@@ -92,8 +92,8 @@ export function SettingsPage() {
           />
         </div>
         <div className="rw" style={{ gap: 16, flexWrap: 'wrap' }}>
-          <span className="sb" style={{ width: 120 }}>اندازهٔ نوشته</span>
-          <Segmented<TextSize> label="اندازهٔ نوشته" value={textSize} onChange={setTextSize} options={[{ value: 0, label: 'معمولی' }, { value: 1, label: 'درشت' }, { value: 2, label: 'خیلی درشت' }]} />
+          <span className="sb" style={{ width: 120 }}>اندازه نوشته</span>
+          <Segmented<TextSize> label="اندازه نوشته" value={textSize} onChange={setTextSize} options={[{ value: 0, label: 'معمولی' }, { value: 1, label: 'درشت' }, { value: 2, label: 'خیلی درشت' }]} />
         </div>
       </section>
 
@@ -103,7 +103,7 @@ export function SettingsPage() {
             <Icon name={storage.persistent ? 'shield' : 'warn'} size="l" />
           </span>
           <div className="col sp" style={{ gap: 2 }}>
-            <h2 id="data" className="t2">محل ذخیرهٔ اطلاعات: {whereText[storage.where].title}</h2>
+            <h2 id="data" className="t2">محل ذخیره اطلاعات: {whereText[storage.where].title}</h2>
             <span className="mute sm" style={{ lineHeight: 1.8 }}>
               {status === 'signedIn' && !storage.persistent ? syncedTemp : whereText[storage.where].detail}
             </span>
@@ -112,7 +112,7 @@ export function SettingsPage() {
         {hasSample && (
           <div className="rw soft" style={{ gap: 12, padding: '14px 16px', borderRadius: 14, flexWrap: 'wrap' }}>
             <span className="col sp" style={{ lineHeight: 1.6 }}>
-              <span className="sb">دادهٔ نمونه</span>
+              <span className="sb">داده نمونه</span>
               <span className="xs mute">فایل‌ها و مشتری‌های نمونه برای آشنایی با برنامه‌اند. وقتی آماده‌اید، پاکشان کنید.</span>
             </span>
             {confirming ? (
@@ -124,14 +124,14 @@ export function SettingsPage() {
                   onClick={async () => {
                     await store.clearSampleData();
                     setConfirming(false);
-                    toast('دادهٔ نمونه پاک شد؛ فایل‌های خودتان سر جایشان هستند');
+                    toast('داده نمونه پاک شد؛ فایل‌های خودتان سر جایشان هستند');
                   }}
                 >
                   بله، پاک شود
                 </button>
               </span>
             ) : (
-              <button type="button" className="btn btn-s" onClick={() => setConfirming(true)}>پاک کردن دادهٔ نمونه</button>
+              <button type="button" className="btn btn-s" onClick={() => setConfirming(true)}>پاک کردن داده نمونه</button>
             )}
           </div>
         )}
@@ -169,7 +169,7 @@ function CityEdit({ city, onSave }: { city: string; onSave: (c: string) => void 
     // Enter داخل فیلد شهر هم ذخیره می‌کند، نه فقط انتخاب از فهرست.
     // یک ردیف کامل می‌گیرد تا استان و شهر مثل نام و دفتر کنار هم باشند، نه زیر هم در یک ستون.
     <div style={{ gridColumn: '1 / -1' }} onKeyDown={(e) => e.key === 'Enter' && !e.defaultPrevented && (e.preventDefault(), save(draft))}>
-      <CityField value={draft} onChange={setDraft} onPick={save} hint="محله و خیابان پیشنهادی فایل‌ها از این شهر می‌آید (نقشهٔ باز OpenStreetMap)." />
+      <CityField value={draft} onChange={setDraft} onPick={save} hint="محله و خیابان پیشنهادی فایل‌ها از این شهر می‌آید (نقشه باز OpenStreetMap)." />
     </div>
   );
 }

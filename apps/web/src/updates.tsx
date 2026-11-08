@@ -60,7 +60,7 @@ export function useUpdatedToast() {
   useEffect(() => {
     if (!v || greeted) return;
     greeted = true;
-    toast(`کلید به نسخهٔ ${v} به‌روز شد`, { label: 'تازه‌ها', run: () => navigate('/settings#app-version', { viewTransition: true }) });
+    toast(`کلید به نسخه ${v} به‌روز شد`, { label: 'تازه‌ها', run: () => navigate('/settings#app-version', { viewTransition: true }) });
   }, [v, toast, navigate]);
 }
 
@@ -89,20 +89,20 @@ export function UpdateSection() {
   let detail: string | null = null;
   let tone: 'ok' | 'busy' | 'quiet' = 'ok';
   if (s.phase === 'off') {
-    title = 'نسخهٔ برنامه';
+    title = 'نسخه برنامه';
     tone = 'quiet';
   } else if (s.phase === 'checking') {
-    title = 'در حال بررسی نسخهٔ تازه';
+    title = 'در حال بررسی نسخه تازه';
     tone = 'busy';
   } else if (s.phase === 'downloading') {
-    title = s.version ? <>در حال دریافت نسخهٔ <Ver v={s.version} /></> : 'در حال دریافت نسخهٔ تازه';
+    title = s.version ? <>در حال دریافت نسخه <Ver v={s.version} /></> : 'در حال دریافت نسخه تازه';
     detail = 'پشت صحنه دریافت می‌شود؛ کارتان را ادامه دهید.';
     tone = 'busy';
   } else if (s.phase === 'ready') {
-    title = <>نسخهٔ <Ver v={s.version ?? ''} /> آماده است</>;
-    detail = 'دفعهٔ بعد که کلید را باز کنید، خودبه‌خود نصب می‌شود. اطلاعاتتان دست نمی‌خورد.';
+    title = <>نسخه <Ver v={s.version ?? ''} /> آماده است</>;
+    detail = 'دفعه بعد که کلید را باز کنید، خودبه‌خود نصب می‌شود. اطلاعاتتان دست نمی‌خورد.';
   } else if (s.phase === 'error') {
-    title = 'نسخهٔ تازه بررسی نشد';
+    title = 'نسخه تازه بررسی نشد';
     detail = 'احتمالاً اینترنت وصل نیست؛ کمی بعد خودش دوباره امتحان می‌کند.';
     tone = 'quiet';
   }
@@ -117,7 +117,7 @@ export function UpdateSection() {
         <div className="col sp" style={{ gap: 2, flex: '1 1 240px' }}>
           <h2 id="upd" className="t2">{title}</h2>
           <span className="mute sm" style={{ lineHeight: 1.8 }}>
-            نسخهٔ نصب‌شده: <Ver v={s.current} />
+            نسخه نصب‌شده: <Ver v={s.current} />
             {detail && <><br />{detail}</>}
           </span>
         </div>
@@ -128,18 +128,18 @@ export function UpdateSection() {
         )}
         {(s.phase === 'idle' || s.phase === 'error') && b && (
           <button type="button" className="btn btn-g" disabled={asked} onClick={() => (setAsked(true), void b.check())}>
-            {asked ? 'بررسی شد' : 'بررسی نسخهٔ تازه'}
+            {asked ? 'بررسی شد' : 'بررسی نسخه تازه'}
           </button>
         )}
       </div>
       {s.phase === 'downloading' && (
-        <span className="bar" role="progressbar" aria-label="دریافت نسخهٔ تازه" aria-valuemin={0} aria-valuemax={100} aria-valuenow={s.percent ?? 0}>
+        <span className="bar" role="progressbar" aria-label="دریافت نسخه تازه" aria-valuemin={0} aria-valuemax={100} aria-valuenow={s.percent ?? 0}>
           <span style={{ width: `${s.percent ?? 0}%`, transition: 'width .3s ease' }} />
         </span>
       )}
       {notes && (
         <div className="col soft" style={{ gap: 6, padding: '14px 16px', borderRadius: 14 }}>
-          <span className="sb">تازه‌های نسخهٔ <Ver v={(s.phase === 'ready' || s.phase === 'downloading' ? s.version : s.justUpdated?.version) ?? ''} /></span>
+          <span className="sb">تازه‌های نسخه <Ver v={(s.phase === 'ready' || s.phase === 'downloading' ? s.version : s.justUpdated?.version) ?? ''} /></span>
           <Notes text={notes} />
         </div>
       )}
