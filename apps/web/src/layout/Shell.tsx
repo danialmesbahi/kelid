@@ -168,7 +168,6 @@ export function Shell() {
 
       <main className="main">
         <div className="top">
-          <TopBack />
           <button type="button" className="gs" onClick={() => setPaletteOpen(true)}>
             <Icon name="search" />
             <span className="sp gs-long" style={{ textAlign: 'right' }}>جستجو در فایل‌ها، مشتری‌ها و کارها…</span>
@@ -189,6 +188,7 @@ export function Shell() {
         </div>
         <div className="page col" style={{ flex: 1 }}>
           <LicenseBar />
+          <TopBack />
           <Outlet />
         </div>
       </main>
@@ -206,7 +206,7 @@ export function Shell() {
 }
 
 /**
- * دکمهٔ «برگشت» نوار بالا، در همهٔ صفحه‌ها جز «امروز» که خانه است.
+ * دکمهٔ «برگشت» زیر نوار جستجو، بالای محتوای صفحه، در همهٔ صفحه‌ها جز «امروز» که خانه است.
  * صفحه‌هایی که برگشت خودشان را دارند (پروندهٔ فایل، گفتگوی پشتیبانی، پروفایل مشتری روی گوشی) دو دکمه نشان نمی‌دهند.
  */
 function TopBack() {
@@ -216,10 +216,12 @@ function TopBack() {
   const own = /^\/(files|support)\/[^/]+$/.test(pathname) || (narrow && pathname === '/clients' && !!new URLSearchParams(search).get('c'));
   if (pathname === '/' || own) return null;
   return (
-    <button type="button" className="btn btn-back top-back" aria-label="برگشت" onClick={() => goBack('/')}>
-      <Icon name="back" size="s" />
-      <span className="top-back-t">برگشت</span>
-    </button>
+    <div className="page-back">
+      <button type="button" className="btn btn-back" onClick={() => goBack('/')}>
+        <Icon name="back" size="s" />
+        برگشت
+      </button>
+    </div>
   );
 }
 

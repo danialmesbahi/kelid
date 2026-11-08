@@ -39,7 +39,8 @@ button.pcard { font: inherit; text-align: right; cursor: pointer; }
 .app .hgrid > :nth-child(n + 5) { display: none; }
 @media (min-width: 1540px) { .app .hgrid > :nth-child(5) { display: flex; } }
 @media (min-width: 1780px) { .app .hgrid > :nth-child(6) { display: flex; } }
-.top-back { height: 44px; flex: none; }
+/* برگشت زیر نوار جستجو؛ سرتیتر صفحه کمی بالا می‌آید تا فاصله دوبرابر نشود */
+.page-back { display: flex; padding: 18px 28px 0; margin-bottom: -12px; }
 .set-page { max-width: 900px; }
 /* تنظیمات روی صفحهٔ پهن دو ستونه می‌شود تا نیمی از صفحه خالی نماند */
 @media (min-width: 1360px) {
@@ -208,8 +209,7 @@ button.pcard { font: inherit; text-align: right; cursor: pointer; }
   .top { position: sticky; top: 0; z-index: 5; background: var(--paper); padding: 10px 12px; padding-top: max(10px, env(safe-area-inset-top)); gap: 8px; flex-wrap: nowrap; }
   .top .gs { flex: 1 1 auto; min-width: 0; }
   .top .gs .kbd, .top-new { display: none !important; }
-  .top-back { width: 44px; padding: 0; flex: none; justify-content: center; }
-  .top-back-t { display: none; }
+  .page-back { padding: 12px 16px 0; margin-bottom: -6px; }
   /* کش آمدن صفحه در آیفون (بالا و پایین) نوار جستجو را پایین می‌کشید و پشتش سیاه دیده می‌شد؛ صفحه سر جایش بماند */
   html, body { overscroll-behavior: none; }
   html.app, html.app.dark, body { background: var(--paper); }
