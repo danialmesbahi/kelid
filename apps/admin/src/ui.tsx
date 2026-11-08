@@ -332,7 +332,7 @@ export function Sheet({ title, onClose, children }: { title: string; onClose: ()
   );
 }
 
-export type FilterOption<T extends string> = { value: T; label: string };
+export type FilterOption<T extends string> = { value: T; label: string; count?: number };
 
 /** فیلتر فهرست: روی کامپیوتر دکمه‌های کنار هم؛ روی گوشی یک دکمهٔ کوچک که برگهٔ گزینه‌ها را باز می‌کند (بی اسکرول افقی). */
 export function Filter<T extends string>({
@@ -378,7 +378,8 @@ export function Filter<T extends string>({
                 }}
               >
                 <span className="sp">{o.label}</span>
-                {value === o.value && <Icon name="check" size="s" thick />}
+                {o.count !== undefined && <span className="ad-opt-n num">{toFaDigits(o.count)}</span>}
+                <span className="ad-opt-ck">{value === o.value && <Icon name="check" size="s" thick />}</span>
               </button>
             ))}
           </div>

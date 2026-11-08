@@ -1662,3 +1662,108 @@ button.ad-stat.on > .sm {
     background: color-mix(in srgb, var(--ink) 8%, transparent);
   }
 }
+
+/* ── گوشی: فقط چیزهای لازم در فهرست‌ها؛ جزئیات با زدن روی هر ردیف ── */
+.ad-opt-n {
+  color: var(--mute);
+  font-size: 14px;
+  font-weight: 500;
+}
+.ad-opt-ck {
+  display: inline-flex;
+  width: 18px;
+}
+@media (max-width: 767px) {
+  /* دفترها: کاشی‌های آمار نه؛ تعداد هر وضعیت در برگهٔ فیلتر است */
+  .ad-stats {
+    display: none;
+  }
+  /* هر دفتر دو خط: نام و وضعیت، زیرش پلن و روزهای مانده */
+  .ad-orow > .ad-cell-main > :nth-child(2),
+  .ad-orow > :nth-child(3) > :nth-child(2),
+  .ad-orow > :nth-child(4) > :nth-child(1),
+  .ad-orow > :nth-child(5),
+  .ad-orow > :nth-child(6) {
+    display: none !important;
+  }
+  .ad-row.ad-orow {
+    padding-block: 12px;
+    align-items: center;
+  }
+  .ad-orow > :nth-child(3) {
+    margin-inline-end: 0 !important;
+  }
+  .ad-orow > :nth-child(4)::before {
+    content: '';
+    display: inline-block;
+    width: 3px;
+    height: 3px;
+    margin-inline: 8px;
+    border-radius: 50%;
+    background: var(--mute);
+    vertical-align: middle;
+  }
+  .ad-orow > :nth-child(3) > *,
+  .ad-orow > :nth-child(4) > * {
+    font-weight: 500;
+  }
+  .ad-orow > :nth-child(n + 3) > * + *::before {
+    display: none !important;
+  }
+
+  /* پشتیبانی: نوع و دفتر و زمان، زیرش موضوع؛ متن پیام در خود تیکت */
+  .ad-tk-row > .ad-meta > .sm.mute,
+  .ad-tk-row > .ad-tk-last,
+  .ad-tk-row > .xs.mute {
+    display: none;
+  }
+  .ad-tk-row {
+    gap: 6px;
+  }
+  /* نظرها و خطاها: نوع، دفتر، زمان و خود متن (حداکثر سه خط)؛ صفحه و نسخه فقط روی کامپیوتر */
+  .ad-fb > .ad-meta:first-child > .sm.mute,
+  .ad-fb > .ad-meta:last-child > .xs.mute {
+    display: none;
+  }
+  .ad-fb-body,
+  .ad-err-msg {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    overflow: hidden;
+  }
+  .ad-fb > .ad-meta:last-child {
+    justify-content: flex-end;
+  }
+  .ad-fb > .ad-meta:last-child .btn {
+    height: 36px;
+    padding-inline: 14px;
+    font-size: 14px;
+  }
+
+  /* پلن‌ها: نام، قیمت، نفرات و تعداد دفتر؛ توضیح و ویژگی‌ها در «ویرایش» */
+  .ad-pc-blurb,
+  .ad-pc-feats,
+  .ad-pc-ft .ib:not([aria-label^='حذف']),
+  .ad-trow .ib:not([aria-label^='حذف']) {
+    display: none;
+  }
+  section > .col > .sm.mute,
+  section[aria-labelledby='pt-h'] {
+    display: none;
+  }
+
+  /* صفحهٔ دفتر: بالا فقط مدیر؛ دو نکتهٔ اصلی (پلن و اعتبار)؛ بقیه در بخش‌های پایین */
+  .ad-ohd .ad-facts-line > :not(:nth-child(2)) {
+    display: none;
+  }
+  .facts.ad-facts > div:nth-child(n + 3) {
+    display: none;
+  }
+  .facts.ad-facts > div:nth-child(-n + 2) {
+    border-bottom: 0;
+  }
+  #ad-notes ~ p.sm.mute {
+    display: none;
+  }
+}

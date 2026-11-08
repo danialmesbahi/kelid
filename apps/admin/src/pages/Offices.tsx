@@ -87,7 +87,7 @@ export function Offices() {
               />
               <kbd className="kbd">/</kbd>
             </label>
-            <Filter label="وضعیت" options={FILTERS} value={status} onChange={setStatus} />
+            <Filter label="وضعیت" options={FILTERS.map((f) => ({ ...f, count: countOf(stats.data, f.value) }))} value={status} onChange={setStatus} />
           </div>
 
           {list.error && !list.data ? (
@@ -132,7 +132,7 @@ export function Offices() {
                 {list.data.map((o) => {
                   const tag = statusTag[o.status];
                   return (
-                    <Link key={o.id} to={`/offices/${o.id}`} viewTransition className={`ad-row hov${flash.has(o.id) ? ' ad-flash' : ''}`}>
+                    <Link key={o.id} to={`/offices/${o.id}`} viewTransition className={`ad-row ad-orow hov${flash.has(o.id) ? ' ad-flash' : ''}`}>
                       <span className="col ad-cell-main">
                         <span className="rw" style={{ gap: 6, minWidth: 0 }}>
                           <span className="b ad-ell">{o.name}</span>
@@ -189,6 +189,20 @@ export function Offices() {
       </div>
     </>
   );
+}
+
+/** تعداد هر وضعیت از آمار بالای صفحه، برای برگهٔ فیلتر گوشی (که کاشی‌های آمار را ندارد). */
+function countOf(s: Stats | undefined, f: OfficeFilter | ''): number | undefined {
+  if (!s) return undefined;
+  const map: Partial<Record<OfficeFilter | '', number>> = {
+    '': s.offices,
+    active: s.active,
+    trial: s.trial,
+    ending: s.ending,
+    expired: s.expired,
+    suspended: s.suspended,
+  };
+  return map[f];
 }
 
 function StatsRow({ stats, status, onPick }: { stats: Stats | undefined; status: OfficeFilter | ''; onPick: (s: OfficeStatus | '') => void }) {
