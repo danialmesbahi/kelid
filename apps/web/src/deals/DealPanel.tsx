@@ -43,7 +43,7 @@ function Money({ label, value, onSave, hint }: { label: string; value?: number; 
 }
 
 /**
- * پروندهٔ یک معامله: مرحله‌ها، مبلغ و کمیسیون، روز محضر، چک‌لیست قرارداد و یادداشت.
+ * پروندهٔ یک معامله، پنجره‌ای وسط صفحه: مرحله‌ها بالا، مبلغ و کمیسیون و روز محضر یک طرف، چک‌لیست قرارداد طرف دیگر.
  * هر تغییر همان لحظه ذخیره می‌شود؛ دکمهٔ ذخیره ندارد.
  */
 export function DealPanel({ d, l, clients, onMove, onClose }: { d: Deal; l?: Listing; clients: Client[]; onMove: (s: DealStage) => void; onClose: () => void }) {
@@ -85,7 +85,7 @@ export function DealPanel({ d, l, clients, onMove, onClose }: { d: Deal; l?: Lis
 
   return createPortal(
     <div className="overlay dl-ov" onMouseDown={close}>
-      <aside ref={ref} role="dialog" aria-modal="true" aria-label="پروندهٔ معامله" tabIndex={-1} className="dl-panel" onMouseDown={(e) => e.stopPropagation()}>
+      <div ref={ref} role="dialog" aria-modal="true" aria-label="پروندهٔ معامله" tabIndex={-1} className={`dl-panel${items.length ? ' wide' : ''}`} onMouseDown={(e) => e.stopPropagation()}>
         <header className="dl-p-hd">
           <span className="dl-p-cover">{l && <Cover variant={l.cover} src={coverUrl(thumbs, l.id)} />}</span>
           <div className="col" style={{ minWidth: 0, flex: 1, gap: 3 }}>
@@ -116,89 +116,94 @@ export function DealPanel({ d, l, clients, onMove, onClose }: { d: Deal; l?: Lis
           </nav>
           {d.stage === 'lost' && <p className="tag warn" style={{ alignSelf: 'flex-start' }}>این معامله منصرف شده؛ با زدن یک مرحله برمی‌گردد.</p>}
 
-          <div className="lbl">
-            <span>مشتری</span>
-            <Select<string>
-              label="مشتری"
-              value={d.clientId ?? ''}
-              onChange={(v) => save({ clientId: v || undefined })}
-              options={[{ value: '', label: 'بدون مشتری' }, ...clients.map((c) => ({ value: c.id, label: c.name, hint: toFaDigits(c.phone) }))]}
-            />
-          </div>
-
-          <div className="dl-grid2">
-            <Money label={lease ? 'ودیعه' : 'قیمت توافقی'} value={d.price} onSave={(price) => save({ price })} />
-            {l?.deal === 'rent' && <Money label="اجارهٔ ماهانه" value={d.rent} onSave={(rent) => save({ rent })} />}
-          </div>
-
-          <section className="dl-box">
-            <div className="rw" style={{ gap: 10 }}>
-              <span className="t3">کمیسیون</span>
-              <span className="sp" />
-              <span className="dl-comm-total num">{dealCommission(d) ? formatToman(dealCommission(d)) : '—'}</span>
-            </div>
-            <div className="dl-grid2">
-              <Money label={lease ? 'از مستأجر' : 'از خریدار'} value={d.commissionBuyer} onSave={(commissionBuyer) => save({ commissionBuyer })} />
-              <Money label={lease ? 'از موجر' : 'از فروشنده'} value={d.commissionSeller} onSave={(commissionSeller) => save({ commissionSeller })} />
-            </div>
-            {suggestion > 0 && (suggestion !== d.commissionBuyer || suggestion !== d.commissionSeller) && (
-              <div className="dl-suggest">
-                <Icon name="spark" size="s" />
-                <span className="sp xs">
-                  پیشنهاد: <b className="num">{formatToman(suggestion)}</b> از هر طرف
-                  <span className="mute"> ({lease ? 'یک‌چهارم اجارهٔ یک ماه' : 'نیم درصد قیمت'}؛ با تعرفهٔ شهرتان تطبیق دهید)</span>
-                </span>
-                <button type="button" className="btn btn-s" style={{ height: 34, padding: '0 12px', fontSize: 13.5 }} onClick={() => save({ commissionBuyer: suggestion, commissionSeller: suggestion })}>اعمال</button>
+          <div className="dl-p-cols">
+            <div className="dl-p-main">
+              <div className="lbl">
+                <span>مشتری</span>
+                <Select<string>
+                  label="مشتری"
+                  value={d.clientId ?? ''}
+                  onChange={(v) => save({ clientId: v || undefined })}
+                  options={[{ value: '', label: 'بدون مشتری' }, ...clients.map((c) => ({ value: c.id, label: c.name, hint: toFaDigits(c.phone) }))]}
+                />
               </div>
-            )}
-          </section>
 
-          <section className="col" style={{ gap: 8 }}>
-            <div className="rw" style={{ gap: 8 }}>
-              <span className="t3">{l?.deal === 'sale' ? 'روز محضر' : 'روز امضا'}</span>
-              <span className="sp" />
-              <span className="sm b">{d.dueDay ? formatJalaliDay(d.dueDay) : 'تعیین نشده'}</span>
-            </div>
-            <div className="vd-days">
-              {[{ k: today, l: 'امروز' }, { k: addDays(today, 1), l: 'فردا' }, { k: addDays(today, 7), l: 'هفتهٔ بعد' }].map((q) => (
-                <button key={q.k} type="button" className="vd-chip" aria-pressed={d.dueDay === q.k} onClick={() => save({ dueDay: q.k })}>{q.l}</button>
-              ))}
-              <button type="button" className="vd-chip" aria-expanded={picker} onClick={() => setPicker((v) => !v)}><Icon name="cal" size="s" />تقویم</button>
-              {d.dueDay && <button type="button" className="vd-chip" onClick={() => save({ dueDay: undefined })}>بدون روز</button>}
-            </div>
-            {picker && <JalaliPicker value={d.dueDay ?? today} onChange={(k) => { save({ dueDay: k }); setPicker(false); }} label="روز محضر" />}
-            {d.dueDay && (
-              <button type="button" className="lnk sm" style={{ alignSelf: 'flex-start', border: 0, background: 'none', padding: '4px 0' }} onClick={() => setVisit(true)}>
-                + ثبت قرار امضا در تقویم
-              </button>
-            )}
-          </section>
-
-          {items.length > 0 && (
-            <section className="col" style={{ gap: 6 }}>
-              <div className="rw" style={{ gap: 10, marginBottom: 4 }}>
-                <span className="dl-ring" style={{ '--p': ring } as CSSProperties} aria-hidden="true"><span className="num">{toFaDigits(Math.round(ring * 100))}٪</span></span>
-                <span className="col">
-                  <span className="t3">چک‌لیست قرارداد</span>
-                  <span className="xs mute num">{toFaDigits(doneCount)} از {toFaDigits(items.length)} آماده است</span>
-                </span>
+              <div className="dl-grid2">
+                <Money label={lease ? 'ودیعه' : 'قیمت توافقی'} value={d.price} onSave={(price) => save({ price })} />
+                {l?.deal === 'rent' && <Money label="اجارهٔ ماهانه" value={d.rent} onSave={(rent) => save({ rent })} />}
               </div>
-              {items.map((it) => {
-                const on = d.checklist.includes(it.id);
-                return (
-                  <label key={it.id} className={`dl-check${on ? ' on' : ''}`}>
-                    <CheckBox checked={on} onChange={(v) => toggle(it.id, v)} label={it.label} size={22} />
-                    <span className="sm">{it.label}</span>
-                  </label>
-                );
-              })}
-            </section>
-          )}
 
-          <label className="lbl">
-            یادداشت
-            <textarea className="fld" rows={3} value={notes} onChange={(e) => setNotes(e.target.value)} onBlur={() => notes !== (d.notes ?? '') && save({ notes: notes.trim() || undefined })} placeholder="شرط‌ها، قول‌ها، تاریخ تحویل…" />
-          </label>
+              <section className="dl-box">
+                <div className="rw" style={{ gap: 10 }}>
+                  <span className="t3">کمیسیون</span>
+                  <span className="sp" />
+                  <span className="dl-comm-total num">{dealCommission(d) ? formatToman(dealCommission(d)) : '—'}</span>
+                </div>
+                <div className="dl-grid2">
+                  <Money label={lease ? 'از مستأجر' : 'از خریدار'} value={d.commissionBuyer} onSave={(commissionBuyer) => save({ commissionBuyer })} />
+                  <Money label={lease ? 'از موجر' : 'از فروشنده'} value={d.commissionSeller} onSave={(commissionSeller) => save({ commissionSeller })} />
+                </div>
+                {suggestion > 0 && (suggestion !== d.commissionBuyer || suggestion !== d.commissionSeller) && (
+                  <div className="dl-suggest">
+                    <Icon name="spark" size="s" />
+                    <span className="sp xs">
+                      پیشنهاد: <b className="num">{formatToman(suggestion)}</b> از هر طرف
+                      <span className="mute"> ({lease ? 'یک‌چهارم اجارهٔ یک ماه' : 'نیم درصد قیمت'}؛ با تعرفهٔ شهرتان تطبیق دهید)</span>
+                    </span>
+                    <button type="button" className="btn btn-s" style={{ height: 34, padding: '0 12px', fontSize: 13.5 }} onClick={() => save({ commissionBuyer: suggestion, commissionSeller: suggestion })}>اعمال</button>
+                  </div>
+                )}
+              </section>
+
+              <section className="col" style={{ gap: 8 }}>
+                <div className="rw" style={{ gap: 8 }}>
+                  <span className="t3">{l?.deal === 'sale' ? 'روز محضر' : 'روز امضا'}</span>
+                  <span className="sp" />
+                  <span className="sm b">{d.dueDay ? formatJalaliDay(d.dueDay) : 'تعیین نشده'}</span>
+                </div>
+                <div className="vd-days">
+                  {[{ k: today, l: 'امروز' }, { k: addDays(today, 1), l: 'فردا' }, { k: addDays(today, 7), l: 'هفتهٔ بعد' }].map((q) => (
+                    <button key={q.k} type="button" className="vd-chip" aria-pressed={d.dueDay === q.k} onClick={() => save({ dueDay: q.k })}>{q.l}</button>
+                  ))}
+                  <button type="button" className="vd-chip" aria-expanded={picker} onClick={() => setPicker((v) => !v)}><Icon name="cal" size="s" />تقویم</button>
+                  {d.dueDay && <button type="button" className="vd-chip" onClick={() => save({ dueDay: undefined })}>بدون روز</button>}
+                </div>
+                {picker && <JalaliPicker value={d.dueDay ?? today} onChange={(k) => { save({ dueDay: k }); setPicker(false); }} label="روز محضر" />}
+                {d.dueDay && (
+                  <button type="button" className="lnk sm" style={{ alignSelf: 'flex-start', border: 0, background: 'none', padding: '4px 0' }} onClick={() => setVisit(true)}>
+                    + ثبت قرار امضا در تقویم
+                  </button>
+                )}
+              </section>
+            </div>
+
+            <div className="dl-p-side">
+              {items.length > 0 && (
+                <section className="dl-p-check">
+                  <div className="rw" style={{ gap: 10, marginBottom: 4 }}>
+                    <span className="dl-ring" style={{ '--p': ring } as CSSProperties} aria-hidden="true"><span className="num">{toFaDigits(Math.round(ring * 100))}٪</span></span>
+                    <span className="col">
+                      <span className="t3">چک‌لیست قرارداد</span>
+                      <span className="xs mute num">{toFaDigits(doneCount)} از {toFaDigits(items.length)} آماده است</span>
+                    </span>
+                  </div>
+                  {items.map((it) => {
+                    const on = d.checklist.includes(it.id);
+                    return (
+                      <label key={it.id} className={`dl-check${on ? ' on' : ''}`}>
+                        <CheckBox checked={on} onChange={(v) => toggle(it.id, v)} label={it.label} size={22} />
+                        <span className="sm">{it.label}</span>
+                      </label>
+                    );
+                  })}
+                </section>
+              )}
+              <label className="lbl">
+                یادداشت
+                <textarea className="fld" rows={3} value={notes} onChange={(e) => setNotes(e.target.value)} onBlur={() => notes !== (d.notes ?? '') && save({ notes: notes.trim() || undefined })} placeholder="شرط‌ها، قول‌ها، تاریخ تحویل…" />
+              </label>
+            </div>
+          </div>
         </div>
 
         <footer className="dl-p-ft">
@@ -223,7 +228,7 @@ export function DealPanel({ d, l, clients, onMove, onClose }: { d: Deal; l?: Lis
             </button>
           )}
         </footer>
-      </aside>
+      </div>
       {visit && <VisitDialog preset={{ listingId: d.listingId, clientId: d.clientId, day: d.dueDay, time: '10:00', kind: 'signing' }} onClose={() => setVisit(false)} />}
     </div>,
     document.getElementById('root') ?? document.body,

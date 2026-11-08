@@ -1,4 +1,4 @@
-/* خط معامله: چهار ستون مرحله، کارت هر معامله، پروندهٔ معامله در پنل کناری. طلایی (brass) فقط برای پول و «تمام شد». */
+/* خط معامله: چهار ستون مرحله، کارت هر معامله، پروندهٔ معامله در پنجرهٔ وسط صفحه. طلایی (brass) فقط برای پول و «تمام شد». */
 .dlpage { display: flex; flex-direction: column; flex: 1; }
 .dl-ell { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .dl-hd { align-items: flex-end; gap: 16px; }
@@ -120,19 +120,26 @@
 .dl-tabs button[aria-selected="true"] .num { background: rgba(255, 255, 255, .18); }
 
 /* ── پروندهٔ معامله ── */
-.dl-ov { justify-content: flex-end; align-items: stretch; padding: 0; }
+/* پنجرهٔ وسط صفحه به جای پنل کناری؛ پایینش جا می‌ماند تا پیام «برگرداندن» روی دکمه‌های پایین نیفتد. */
+.dl-ov { align-items: center; padding: 32px 24px 88px; }
 .dl-panel {
-  display: flex; flex-direction: column; width: min(500px, calc(100% - 16px)); height: calc(100dvh - 16px); margin: 8px;
-  border-radius: 24px; background: var(--paper); box-shadow: var(--sh-lg), 0 0 0 1px var(--line); animation: kl-dl-in 340ms var(--ease-expo) both;
+  display: flex; flex-direction: column; width: min(560px, 100%); max-height: 100%;
+  border-radius: 24px; background: var(--paper); box-shadow: var(--sh-lg), 0 0 0 1px var(--line); animation: kl-dl-in 320ms var(--ease-out) both;
 }
+.dl-panel.wide { width: min(960px, 100%); }
 .dl-panel:focus { outline: none; }
-/* پیام پایین صفحه روی دکمه‌های پایین پرونده نیفتد؛ کنار پرونده می‌نشیند. */
-@media (min-width: 768px) { .app:has(.dl-panel) .toasts { left: calc(min(500px, 100% - 16px) + 24px); } }
-@keyframes kl-dl-in { from { opacity: 0; transform: translateX(-36px); } }
+@keyframes kl-dl-in { from { opacity: 0; transform: translateY(14px) scale(.97); } }
 .dl-p-hd { display: flex; align-items: center; gap: 12px; padding: 14px 16px 14px 12px; border-bottom: 1px solid var(--line); }
 .dl-p-cover { position: relative; flex: none; width: 60px; height: 60px; overflow: hidden; border-radius: 14px; background: var(--sunk); }
 .dl-p-cover .ph { position: absolute; inset: 0; }
-.dl-p-bd { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 20px; padding: 18px 18px 24px; }
+.dl-p-bd { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 20px; padding: 18px 20px 24px; }
+/* دو ستون: مبلغ و کمیسیون و روز محضر یک طرف، چک‌لیست قرارداد و یادداشت طرف دیگر؛ روی گوشی زیر هم به همان ترتیب قبلی */
+.dl-p-cols { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; align-items: start; }
+.dl-panel.wide .dl-p-cols { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); }
+.dl-p-main { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+.dl-p-side { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+.dl-p-check { display: flex; flex-direction: column; gap: 4px; padding: 14px 10px 10px; border: 1px solid var(--line); border-radius: 20px; background: var(--paper2); }
+.dl-p-check > .rw { padding: 0 6px; }
 .dl-p-ft { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; padding: 12px 16px; border-top: 1px solid var(--line); }
 
 .dl-stepper { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
@@ -192,7 +199,9 @@
   .dl-all-tools { grid-template-columns: 1fr 1fr; padding: 12px 16px; }
   .dl-all-tools > .dl-search { grid-column: 1 / -1; }
   .dl-all-list { padding: 0 16px 16px; }
-  .dl-panel { width: 100%; height: 100dvh; margin: 0; border-radius: 0; animation: kl-sheet-up 340ms var(--ease-out) both; padding-bottom: env(safe-area-inset-bottom); }
+  .dl-ov { padding: 0; align-items: stretch; }
+  .dl-panel, .dl-panel.wide { width: 100%; height: 100dvh; max-height: none; border-radius: 0; animation: kl-sheet-up 340ms var(--ease-out) both; padding-bottom: env(safe-area-inset-bottom); }
+  .dl-panel.wide .dl-p-cols { grid-template-columns: minmax(0, 1fr); }
   .dl-p-bd { padding: 16px 16px 24px; }
   .dl-p-ft > .btn { height: 48px; }
   .dl-p-ft > .btn-p { flex: 1 1 100%; order: -1; }
