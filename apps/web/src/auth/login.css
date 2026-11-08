@@ -81,6 +81,16 @@ html[dir="rtl"] .lg-otp { justify-content: end; }
 .lg-dev.off { opacity: .55; cursor: default; }
 .lg-dev.off:hover { border-color: var(--line2); }
 
+/* انتخاب پلن در ثبت‌نام: همان کارت‌های انتخابی، با قیمت ماهانه در لبهٔ چپ. */
+.lg-plans { max-width: 480px; }
+.lg-plan { padding-block: 16px; }
+.lg-plan .lg-dev-t b { display: flex; align-items: center; gap: 8px; }
+.lg-plan .lg-dev-t .xs { white-space: normal; line-height: 1.7; }
+.lg-plan-badge { height: 22px; padding: 0 8px; font-size: 12px; }
+.lg-plan-price { display: flex; flex-direction: column; align-items: flex-end; gap: 0; white-space: nowrap; }
+.lg-plan-price b { color: var(--ink); font-size: 16px; }
+.lg-plan.on .lg-plan-price b { color: var(--pri-text); }
+
 @media (prefers-reduced-motion: reduce) {
   .lg-otp.shake, .lg-phone.shake { animation: none; }
   .lg-cell, .lg-alt, .lg-dev, .lg-dev-ok { transition: none; }
@@ -94,4 +104,8 @@ html[dir="rtl"] .lg-otp { justify-content: end; }
   .lg-otp { gap: 7px; grid-template-columns: repeat(6, minmax(0, 1fr)); max-width: none; }
   .lg-cell { height: 60px; border-radius: 14px; font-size: 26px; }
   .lg-msg { font-size: 14px; }
+  .lg-plans { max-width: none; }
+  .lg-plan { gap: 12px; padding: 14px; }
+  /* روی گوشی «یک نفر / تا ۵ نفر» کافی است تا هر سه کارت و پیام دورهٔ رایگان در یک صفحه جا شوند. */
+  .lg-plan-blurb { display: none; }
 }

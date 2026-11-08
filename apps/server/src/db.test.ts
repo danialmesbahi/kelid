@@ -143,16 +143,30 @@ describe.skipIf(!appUrl || !ownerUrl)('database (PostgreSQL)', () => {
     a.inject({ method: 'POST', url, payload, headers: token ? { authorization: `Bearer ${token}` } : {} });
   const allowResend = (phone: string) => owner.query("update otp_codes set last_sent_at = now() - interval '2 minutes' where phone = $1", [phone]);
 
-  async function signUp(a: ReturnType<typeof newApp>, phone: string) {
+  async function signUp(a: ReturnType<typeof newApp>, phone: string, extra: object = {}) {
     expect((await post(a, '/auth/otp', { phone })).statusCode).toBe(200);
     const v = await post(a, '/auth/verify', { phone, code: codes.get(phone)!, deviceName: 'لپ‌تاپ' });
     expect(v.statusCode).toBe(200);
-    const s = await post(a, '/auth/signup', { signupToken: v.json().signupToken, name: 'علی رضایی', officeName: 'املاک پارسا', city: 'بوشهر', deviceName: 'لپ‌تاپ', password: 'parsa-1404' });
+    const s = await post(a, '/auth/signup', { signupToken: v.json().signupToken, name: 'علی رضایی', officeName: 'املاک پارسا', city: 'بوشهر', deviceName: 'لپ‌تاپ', password: 'parsa-1404', ...extra });
     expect(s.statusCode).toBe(200);
     return s.json();
   }
 
   describe('phone login', () => {
+    it('starts the free trial on the plan picked at signup', async () => {
+      const a = newApp();
+      const sub = async (office: string) =>
+        withOffice(app, office, async (db) => (await db.query("select plan, seats, trial, expires_at > now() + interval '13 days' as fresh from offices")).rows[0]);
+      const solo = await signUp(a, freshPhone(), { plan: 'solo' });
+      expect(await sub(solo.office.id)).toEqual({ plan: 'solo', seats: 1, trial: true, fresh: true });
+      const big = await signUp(a, freshPhone(), { plan: 'pro' });
+      expect(await sub(big.office.id)).toMatchObject({ plan: 'pro', seats: 10, trial: true });
+      // پلنی که دیگر فروخته نمی‌شود یا نیست: همان پیش‌فرض.
+      const old = await signUp(a, freshPhone(), { plan: 'nosuch' });
+      expect(await sub(old.office.id)).toMatchObject({ plan: 'office', seats: 5, trial: true });
+      await a.close();
+    });
+
     it('signs up a new office, then logs the same phone straight in', async () => {
       const a = newApp();
       const phone = freshPhone();

@@ -1,4 +1,4 @@
-import { cleanVoiceDraft, DEFAULT_CATALOG, encodeLicense, nextExpiry, priceOf, seatsFor, termDays, TRIAL_DAYS, type Period, type Plan, type PlanId, type Term, type VoiceDraft, type VoiceForm } from '@kelid/core';
+import { cleanVoiceDraft, DEFAULT_CATALOG, encodeLicense, nextExpiry, priceOf, seatsFor, termDays, TRIAL_DAYS, type Catalog, type Period, type Plan, type PlanId, type Term, type VoiceDraft, type VoiceForm } from '@kelid/core';
 import { phoneDigits } from './phone';
 
 // ارتباط با سرور ورود (apps/server/src/auth/routes.ts). نشانی سرور در زمان ساخت: VITE_KELID_API_URL.
@@ -210,7 +210,10 @@ export interface AuthApi {
   verify(phone: string, code: string, deviceName: string): Promise<VerifyResult>;
   /** ورودی که به سقف دستگاه خورد: دستگاه انتخاب‌شده بیرون می‌رود و همین دستگاه وارد می‌شود. */
   replaceDevice(ticket: string, deviceId: string): Promise<Session>;
-  signup(signupToken: string, name: string, officeName: string, city: string, password: string, deviceName: string): Promise<Session>;
+  /** plan: پلنی که دورهٔ آزمایشی دفتر با آن شروع می‌شود؛ خالی یا ناموجود = پیش‌فرض سرور. */
+  signup(signupToken: string, name: string, officeName: string, city: string, password: string, deviceName: string, plan?: PlanId): Promise<Session>;
+  /** پلن‌ها و مدت‌های فروشی؛ عمومی، پیش از ورود هم (برای انتخاب پلن در ثبت‌نام). */
+  plans(): Promise<Catalog>;
   /** رمز تازه؛ `current` لازم نیست اگر این دستگاه همین چند دقیقه پیش با کد پیامکی وارد شده باشد. */
   setPassword(accessToken: string, password: string, current?: string): Promise<void>;
   refresh(refreshToken: string): Promise<Session>;
@@ -307,7 +310,9 @@ export function httpApi(base: string): AuthApi {
       return 'signupToken' in r ? { signupToken: r.signupToken, invite: r.invite ?? null } : { session: r };
     },
     replaceDevice: (ticket, deviceId) => call('POST', '/auth/devices/replace', { ticket, deviceId }),
-    signup: (signupToken, name, officeName, city, password, deviceName) => call('POST', '/auth/signup', { signupToken, name, officeName, ...(city ? { city } : {}), password, deviceName }),
+    signup: (signupToken, name, officeName, city, password, deviceName, plan) =>
+      call('POST', '/auth/signup', { signupToken, name, officeName, ...(city ? { city } : {}), ...(plan ? { plan } : {}), password, deviceName }),
+    plans: () => call('GET', '/plans'),
     setPassword: (token, password, current) => call('POST', '/auth/password', { password, ...(current ? { current } : {}) }, token),
     refresh: (refreshToken) => call('POST', '/auth/refresh', { refreshToken }),
     logout: (refreshToken) => call('POST', '/auth/signout', { refreshToken }),
@@ -541,11 +546,13 @@ export function demoApi(): AuthApi {
       const office = found ? (found.office === 'o1' ? 'املاک پارسا' : (Object.values(accounts()).find((a) => a.officeId === found.office)?.office ?? '')) : '';
       return { signupToken: 'demo-ticket', invite: found ? { officeName: office, invitedBy: found.invite.invitedBy, name: found.invite.name, role: found.invite.role } : null };
     },
-    async signup(_t, name, officeName, city, password) {
+    async signup(_t, name, officeName, city, password, _d, plan) {
       await wait(500);
       if (!verified) throw new ApiError('expired');
       if (password.length < 8) throw new ApiError('bad_password');
       remember(verified, { name, office: officeName, city, password });
+      const p = demoPlan(plan ?? 'office');
+      saveSub(officeOf(verified), { plan: p.id, trial: true, expiresAt: new Date(Date.now() + TRIAL_DAYS * DAY).toISOString(), seats: p.seats, payments: [] });
       return session(verified);
     },
     async setPassword(token, password, current) {
@@ -645,6 +652,10 @@ export function demoApi(): AuthApi {
       if (m.phone === phoneOf(token)) throw new ApiError('self');
       if (m.role === 'manager' && t.members.filter((x) => x.role === 'manager').length <= 1) throw new ApiError('last_manager');
       t.members = t.members.filter((x) => x.id !== id);
+    },
+    async plans() {
+      await wait(200);
+      return structuredClone(DEFAULT_CATALOG);
     },
     async billing(token) {
       await wait(300);
