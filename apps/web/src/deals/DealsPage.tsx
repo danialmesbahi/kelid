@@ -111,16 +111,12 @@ export function DealsPage() {
           <div className="dl-tabs" role="tablist" aria-label="مرحله‌ها">
             {STAGES.map((s, i) => {
               const mine = live.filter((d) => d.stage === s.id);
-              const sum = mine.reduce((t, d) => t + dealCommission(d), 0);
               return (
                 <button key={s.id} type="button" role="tab" aria-selected={tab === s.id} onClick={() => setTab(s.id)}>
                   {tablet ? (
                     <>
                       <span className="dl-step num">{toFaDigits(i + 1)}</span>
-                      <span className="dl-tab-l">
-                        <span>{s.label} <span className="mute num">{toFaDigits(mine.length)}</span></span>
-                        <span className="xs dl-tab-h">{sum ? `کمیسیون ${formatToman(sum)}` : s.hint}</span>
-                      </span>
+                      <span className="dl-tab-l">{s.label} <span className="mute num">{toFaDigits(mine.length)}</span></span>
                     </>
                   ) : (
                     <>
