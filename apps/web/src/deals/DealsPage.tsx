@@ -97,12 +97,12 @@ export function DealsPage() {
           </span>
         </div>
         <span className="sp" />
-        {/* مثل «قرار تازه» تقویم: دکمهٔ اصلی هم‌ردیف تیتر؛ آمار ردیف خودش را دارد */}
-        <button type="button" className="btn btn-p dl-new" onClick={() => setParam('new', '')}>
-          <Icon name="plus" size="s" thick />
-          معامله تازه
-        </button>
-        <div className="dl-sum">
+        {/* سمت چپ: دکمهٔ اصلی بالا، آمار زیرش */}
+        <div className="dl-act">
+          <button type="button" className="btn btn-p dl-new" onClick={() => setParam('new', '')}>
+            <Icon name="plus" size="s" thick />
+            معامله تازه
+          </button>
           <div className="dl-stats">
             <Stat label="کمیسیون در راه" value={coming ? formatToman(coming) : '—'} />
             <Stat label={`درآمد ${MONTHS[month.m - 1]}`} value={earned ? formatToman(earned) : '—'} gold />
