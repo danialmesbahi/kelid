@@ -86,6 +86,14 @@ export function DealsPage() {
     />
   );
 
+  // معامله تازه همیشه از «مذاکره» شروع می‌شود؛ دکمه‌اش هم بالای همان ستون است
+  const add = (
+    <button type="button" className="dl-add" onClick={() => setParam('new', '')}>
+      <Icon name="plus" size="s" thick />
+      معامله تازه
+    </button>
+  );
+
   return (
     <div className="dlpage">
       <div className="hd dl-hd">
@@ -97,16 +105,9 @@ export function DealsPage() {
           </span>
         </div>
         <span className="sp" />
-        {/* آمار و دکمه یک ردیف هم‌قدند تا لبه‌هایشان هم‌تراز بماند */}
-        <div className="dl-act">
-          <div className="dl-stats">
-            <Stat label="کمیسیون در راه" value={coming ? formatToman(coming) : '—'} />
-            <Stat label={`درآمد ${MONTHS[month.m - 1]}`} value={earned ? formatToman(earned) : '—'} gold />
-          </div>
-          <button type="button" className="btn btn-p dl-new" onClick={() => setParam('new', '')}>
-            <Icon name="plus" size="s" thick />
-            معامله تازه
-          </button>
+        <div className="dl-stats">
+          <Stat label="کمیسیون در راه" value={coming ? formatToman(coming) : '—'} />
+          <Stat label={`درآمد ${MONTHS[month.m - 1]}`} value={earned ? formatToman(earned) : '—'} gold />
         </div>
       </div>
 
@@ -133,13 +134,14 @@ export function DealsPage() {
             })}
           </div>
           <div key={tab} className={`stagger ${tablet ? 'dl-tgrid' : 'col'}`} style={tablet ? undefined : { gap: 12 }}>
+            {tab === 'talking' && add}
             {live.filter((d) => d.stage === tab).slice(0, LIMIT).map(card)}
             {!live.some((d) => d.stage === tab) && <Empty stage={tab} />}
             {live.filter((d) => d.stage === tab).length > LIMIT && allLink(tab, live.filter((d) => d.stage === tab).length)}
           </div>
         </div>
       ) : (
-        <Board deals={live} onMove={onMove} render={card} more={allLink} />
+        <Board deals={live} onMove={onMove} render={card} more={allLink} add={add} />
       )}
 
       {lost.length > 0 && (
@@ -202,7 +204,7 @@ function Empty({ stage }: { stage: Live }) {
 }
 
 /** ستون‌های خط معامله؛ کارت با موس به ستون دیگر کشیده می‌شود. */
-function Board({ deals, onMove, render, more }: { deals: Deal[]; onMove: (d: Deal, s: DealStage) => Promise<void> | void; render: (d: Deal) => ReactNode; more: (s: DealStage, n: number) => ReactNode }) {
+function Board({ deals, onMove, render, more, add }: { add: ReactNode; deals: Deal[]; onMove: (d: Deal, s: DealStage) => Promise<void> | void; render: (d: Deal) => ReactNode; more: (s: DealStage, n: number) => ReactNode }) {
   // ghost: کپی کارت در دست، بیرون از ستون؛ ستون‌ها اسکرول داخلی دارند و کارت اصلی بیرون از ستون بریده می‌شد.
   const g = useRef<{ d: Deal; x0: number; y0: number; x: number; y: number; cols: Array<{ id: Live; r: DOMRect }>; moved: boolean; el: HTMLElement; ghost?: HTMLElement } | null>(null);
   // state فقط وقتی عوض می‌شود که ستون زیر موس عوض شود؛ جابه‌جایی خود کارت مستقیم روی DOM است تا هر حرکت موس کل تابلو را رندر نکند.
@@ -384,6 +386,7 @@ function Board({ deals, onMove, render, more }: { deals: Deal[]; onMove: (d: Dea
               </span>
             </header>
             <div className="dl-col-bd">
+              {s.id === 'talking' && add}
               {/* کارتی که همین الان رها شده حتی اگر از سقف بیرون بیفتد دیده می‌شود */}
               {mine.filter((d, j) => j < LIMIT || moved[d.id]).map((d) => (
                 <div key={d.id} data-deal={d.id} className={drag?.id === d.id ? 'dl-drag' : d.id === nudge ? 'dl-nudge' : undefined}>
