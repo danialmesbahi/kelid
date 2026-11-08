@@ -1,3 +1,4 @@
+import { KIND_FEATURES } from './format';
 import type { ClientTemperature, DealType, PropertyKind } from './model';
 import { spokenAmounts, spokenNumbers } from './money';
 import { normalizePhone } from './store';
@@ -31,6 +32,8 @@ export interface ListingDraft {
   ownerName?: string;
   ownerPhone?: string;
   ownerBestTime?: string;
+  /** فقط «رزرو» از صحبت می‌آید؛ فایل تازه بی آن موجود است. */
+  status?: 'active' | 'reserved';
   /** خصوصی (فقط ثبت‌کننده می‌بیند) یا عمومی (همهٔ دفتر). */
   private?: boolean;
 }
@@ -55,8 +58,9 @@ export interface ClientDraft {
 
 export type VoiceDraft<F extends VoiceForm> = F extends 'listing' ? ListingDraft : ClientDraft;
 
-/** امکاناتی که فرم فایل تیک‌شان را دارد؛ مدل بهتر است همین نام‌ها را برگرداند. */
-export const VOICE_FEATURES = ['پارکینگ', 'آسانسور', 'انباری', 'بالکن', 'لابی و نگهبان', 'استخر و سونا', 'روف گاردن'];
+/** امکاناتی که فرم فایل برای هر نوع ملک تیک‌شان را دارد؛ مدل بهتر است همین نام‌ها را برگرداند. */
+export const VOICE_FEATURES = [...new Set(Object.values(KIND_FEATURES).flat())];
+
 
 const DEALS: DealType[] = ['sale', 'rent', 'full'];
 const KINDS: PropertyKind[] = ['apartment', 'villa', 'shop', 'office', 'land'];
@@ -94,6 +98,7 @@ const LISTING: Record<keyof ListingDraft, Spec> = {
   ownerName: { t: 'text', max: 80, d: 'owner name, e.g. آقای رضایی' },
   ownerPhone: { t: 'phone', d: 'owner phone number, digits only' },
   ownerBestTime: { t: 'text', max: 80, d: 'best time to call the owner, e.g. عصرها' },
+  status: { t: 'enum', of: ['active', 'reserved'], d: 'reserved = already promised to someone / owner took a deposit («رزرو»، «رزروه»، «بیعانه گرفته»، «بیعانه دادن»، «دست یکیه»، «فعلا نگهش داشتن»); active only if said it is still available («هنوز هست»، «موجوده»); otherwise null' },
   private: { t: 'bool', d: 'who in the office may see this record. true = private, only the agent who saves it («خصوصی باشه»، «فقط برای خودم»، «کسی نبینه»، «همکارا نبینن»، «بین خودمون بمونه»); false = public, the whole office («عمومی باشه»، «همه ببینن»، «بچه‌ها هم ببینن»، «برای کل دفتر»). Only when the agent says who should see it; «حیاط خصوصی»، «ورودی خصوصی»، «مدرسهٔ خصوصی» are about the property, not this. Otherwise null' },
 };
 

@@ -47,6 +47,7 @@ export function draftChips(form: VoiceForm, d: ListingDraft | ClientDraft): stri
     push(l.ownerName && `مالک: ${l.ownerName}`);
     push(l.ownerPhone && `شمارهٔ مالک`);
     push(l.ownerBestTime && `تماس ${l.ownerBestTime}`);
+    push(l.status === 'reserved' && 'رزرو');
     push(l.private !== undefined && (l.private ? 'خصوصی' : 'عمومی'));
   } else {
     const c = d as ClientDraft;
