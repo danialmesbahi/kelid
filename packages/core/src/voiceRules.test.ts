@@ -201,3 +201,34 @@ describe('private or public', () => {
     expect(client('خانم رحیمی خرید تو ونک، فقط واسه خودم باشه')).toMatchObject({ private: true });
   });
 });
+describe('amenities of every property kind, said casually', () => {
+  it.each<[string, string[] | undefined]>([
+    ['ویلایی، حیاط داره، زیرزمینم داره', ['حیاط', 'زیرزمین']],
+    ['خونه ویلایی با حیات بزرگ', ['حیاط']],
+    ['مغازه نبش، کرکره برقی، دستشویی داره', ['نبش', 'کرکره برقی', 'سرویس بهداشتی']],
+    ['دفتر اداری، آشپزخونه و سرویس بهداشتی داره، جای ماشینم داره', ['پارکینگ', 'آشپزخانه', 'سرویس بهداشتی']],
+    ['زمین کلنگی، سند تک برگ، دیوارکشی شده، آب و برق و گاز داره، جواز ساخت گرفته', ['سند تک‌برگ', 'دیوارکشی', 'آب', 'برق', 'گاز', 'جواز ساخت']],
+    ['زمین، برق داره ولی گاز نداره', ['برق']],
+    ['آپارتمان با ایوون رو به حیاط', ['بالکن', 'حیاط']],
+    ['مغازه، جواز کسب داره', undefined],
+    ['آب و هوای خوبی داره', undefined],
+  ])('%s', (t, features) => expect(listing(t).features && [...listing(t).features!].sort()).toEqual(features && [...features].sort()));
+
+  it('does not take a basement for land', () => {
+    expect(listing('ویلایی دویست متری، زیرزمین داره').kind).toBe('villa');
+  });
+
+  it('keeps a land-only fact in the description of an apartment', () => {
+    expect(listing('آپارتمان صد متری، سند تک برگ')).toMatchObject({ description: 'سند تک‌برگ' });
+    expect(listing('آپارتمان صد متری، سند تک برگ').features).toBeUndefined();
+  });
+});
+
+describe('reservation, said casually', () => {
+  it.each<[string, 'reserved' | undefined]>([
+    ['این واحد رزروه', 'reserved'],
+    ['مالک بیعانه گرفته', 'reserved'],
+    ['رزرو نیست، هنوز هست', undefined],
+    ['صد متر، دو خواب', undefined],
+  ])('%s', (t, status) => expect(listing(t).status).toBe(status));
+});
