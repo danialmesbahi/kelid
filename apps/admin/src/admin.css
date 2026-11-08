@@ -1767,3 +1767,77 @@ button.ad-stat.on > .sm {
     display: none;
   }
 }
+
+/* ── نوار پایین گوشی به سبک iOS تازه: شناور، شیشه‌ای، گرد؛ بخش فعال یک قرص رنگی کامل ── */
+@media (max-width: 767px) {
+  .ad-shell > .main {
+    padding-bottom: calc(96px + env(safe-area-inset-bottom));
+  }
+  .ad-tabs {
+    inset-inline: 12px;
+    bottom: max(10px, env(safe-area-inset-bottom));
+    height: 66px;
+    padding: 5px;
+    gap: 2px;
+    border: 1px solid color-mix(in srgb, var(--line2) 70%, transparent);
+    border-radius: 33px;
+    background: color-mix(in srgb, var(--paper) 72%, transparent);
+    -webkit-backdrop-filter: saturate(1.8) blur(22px);
+    backdrop-filter: saturate(1.8) blur(22px);
+    box-shadow:
+      0 10px 30px -10px rgba(0, 0, 0, 0.28),
+      0 1px 0 rgba(255, 255, 255, 0.35) inset;
+  }
+  .app.dark .ad-tabs {
+    box-shadow:
+      0 10px 30px -8px rgba(0, 0, 0, 0.7),
+      0 1px 0 rgba(255, 255, 255, 0.06) inset;
+  }
+  .ad-tabs .tab {
+    justify-content: center;
+    gap: 2px;
+    padding: 0;
+    border-radius: 28px;
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--mute) !important;
+    transition:
+      background-color 0.2s var(--ease-out, ease),
+      color 0.2s;
+  }
+  .ad-tabs .tab.on {
+    background: var(--pri-tint);
+    color: var(--pri-text) !important;
+  }
+  .ad-tabs .tab:active {
+    transform: scale(0.96);
+  }
+  .ad-tab-ic {
+    padding: 0;
+    border-radius: 0;
+  }
+  .ad-tabs .tab.on .ad-tab-ic {
+    background: none;
+  }
+  /* عدد منتظر پاسخ مثل iOS قرمز است: یعنی «کار داری» */
+  .ad-tab-ic .badge {
+    top: -5px;
+    left: auto;
+    right: -10px;
+    height: 17px;
+    min-width: 17px;
+    padding: 0 4px;
+    background: var(--bad);
+    color: var(--paper) !important;
+    font-size: 10.5px;
+    box-shadow: 0 0 0 2px var(--paper);
+  }
+  .toasts {
+    bottom: calc(max(10px, env(safe-area-inset-bottom)) + 76px);
+  }
+}
+@media (max-width: 767px) and (prefers-reduced-motion: reduce) {
+  .ad-tabs .tab:active {
+    transform: none;
+  }
+}
