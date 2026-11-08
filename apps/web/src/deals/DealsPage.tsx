@@ -97,14 +97,17 @@ export function DealsPage() {
           </span>
         </div>
         <span className="sp" />
-        <div className="dl-stats">
-          <Stat label="کمیسیون در راه" value={coming ? formatToman(coming) : '—'} />
-          <Stat label={`درآمد ${MONTHS[month.m - 1]}`} value={earned ? formatToman(earned) : '—'} gold />
+        {/* آمار و دکمه یک ردیف هم‌قدند تا لبه‌هایشان هم‌تراز بماند */}
+        <div className="dl-act">
+          <div className="dl-stats">
+            <Stat label="کمیسیون در راه" value={coming ? formatToman(coming) : '—'} />
+            <Stat label={`درآمد ${MONTHS[month.m - 1]}`} value={earned ? formatToman(earned) : '—'} gold />
+          </div>
+          <button type="button" className="btn btn-p dl-new" onClick={() => setParam('new', '')}>
+            <Icon name="plus" size="s" thick />
+            معامله تازه
+          </button>
         </div>
-        <button type="button" className="btn btn-p dl-new" onClick={() => setParam('new', '')}>
-          <Icon name="plus" size="s" thick />
-          معامله تازه
-        </button>
       </div>
 
       {phone || tablet ? (
