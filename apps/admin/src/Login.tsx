@@ -3,7 +3,6 @@ import { Icon, Logo } from '@kelid/ui';
 import { toFaDigits } from '@kelid/core';
 import { api, ApiError, DEMO } from './api';
 import { useAuth } from './auth';
-import { isTouch } from './ui';
 
 function loginError(e: unknown): string {
   if (!(e instanceof ApiError)) return 'ورود انجام نشد؛ دوباره امتحان کنید.';
@@ -95,8 +94,6 @@ export function Login() {
                 onBlur={() => setPhoneBad(phone !== '' && !phoneOk(phone))}
                 aria-invalid={phoneBad || undefined}
                 aria-describedby={phoneBad ? 'ad-phone-err' : undefined}
-                // روی گوشی صفحه‌کلید خودبه‌خود باز نشود؛ کاربر خودش روی فیلد می‌زند
-                autoFocus={!isTouch()}
               />
               {phoneBad && (
                 <span id="ad-phone-err" className="hint ad-err" role="alert">

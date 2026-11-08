@@ -212,15 +212,14 @@ export function useEnter(key: string): string {
 /** صفحهٔ لمسی (گوشی، آیپد): فیلدها خودبه‌خود فوکوس نمی‌گیرند تا صفحه‌کلید ناخواسته باز نشود و صفحه نپرد. */
 export const isTouch = () => typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
 
-/** Esc و Tab داخل پنجره؛ فوکوس اول (جز روی صفحهٔ لمسی) و برگشت فوکوس بعد از بستن. */
+/** Esc و Tab داخل پنجره. هیچ فیلدی خودبه‌خود فوکوس نمی‌گیرد (خواست مهدی)؛ فقط خود پنجره، تا Tab از داخلش شروع شود. */
 function useTrap(ref: RefObject<HTMLDivElement | null>, onClose: () => void) {
   // تابع بستن تازه، بی آن‌که فوکوس با هر بار رندر دوباره جابه‌جا شود
   const close = useRef(onClose);
   close.current = onClose;
   useEffect(() => {
     const before = document.activeElement as HTMLElement | null;
-    const first = (!isTouch() && ref.current?.querySelector<HTMLElement>('[data-autofocus]')) || ref.current;
-    first?.focus({ preventScroll: true });
+    ref.current?.focus({ preventScroll: true });
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') close.current();
       if (e.key !== 'Tab' || !ref.current) return;

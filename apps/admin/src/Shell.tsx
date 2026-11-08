@@ -135,7 +135,7 @@ export function Shell() {
               برای ورود دوباره، رمز و کد دومرحله‌ای لازم است.
             </p>
             <div className="ad-dlg-ft">
-              <button type="button" className="btn btn-g" data-autofocus onClick={() => setLeaving(false)}>
+              <button type="button" className="btn btn-g" onClick={() => setLeaving(false)}>
                 می‌مانم
               </button>
               <button type="button" className="btn ad-btn-bad" onClick={() => signOut()}>

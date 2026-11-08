@@ -1278,6 +1278,13 @@ a.ad-row:focus-visible {
 .ad-err {
   color: var(--bad);
 }
+/* نوار اسکرول هیچ‌جا دیده نمی‌شود (گوشی و کامپیوتر)؛ صفحه با چرخ و انگشت مثل قبل اسکرول می‌خورد */
+* {
+  scrollbar-width: none;
+}
+*::-webkit-scrollbar {
+  display: none;
+}
 /* تا پنجره یا برگه باز است صفحهٔ زیرش تکان نمی‌خورد */
 html.ad-lock,
 html.ad-lock body {
@@ -1287,16 +1294,10 @@ html.ad-lock body {
   html {
     -webkit-tap-highlight-color: transparent;
   }
-  /* بی کش آمدن و رفرش با کشیدن؛ نوار اسکرول هم مثل برنامه‌های گوشی دیده نمی‌شود */
+  /* بی کش آمدن و رفرش با کشیدن */
   html,
   body {
     overscroll-behavior: none;
-  }
-  * {
-    scrollbar-width: none;
-  }
-  *::-webkit-scrollbar {
-    display: none;
   }
   button,
   a {
@@ -1306,10 +1307,14 @@ html.ad-lock body {
   .hov:hover {
     background: none;
   }
-  /* زیر ۱۶ پیکسل، سافاری آیفون و آیپد با لمس فیلد صفحه را بزرگ می‌کند */
+  /* زیر ۱۶ پیکسل، سافاری آیفون و آیپد با لمس فیلد صفحه را بزرگ می‌کند؛ هیچ فیلدی کوچک‌تر نمی‌شود */
+  input,
+  textarea,
+  select,
+  .fld,
   .ad-notebox .fld,
   .ad-days .fld {
-    font-size: 16px;
+    font-size: 16px !important;
   }
 }
 
