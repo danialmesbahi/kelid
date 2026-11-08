@@ -284,9 +284,7 @@ function Board({ deals, onMove, render, more }: { deals: Deal[]; onMove: (d: Dea
     if (!s) return;
     if (!s.ghost) return;
     s.ghost.style.transform = `translate3d(${s.x - s.x0}px, ${s.y - s.y0}px, 0) rotate(${rot(s)}deg)`;
-    // ستون‌ها روی تبلت دو ردیف‌اند؛ از ستون‌های هم‌راستای موس، نزدیک‌ترین به آن در ارتفاع
-    const gap = (r: DOMRect) => (s.y < r.top ? r.top - s.y : s.y > r.bottom ? s.y - r.bottom : 0);
-    const hit = s.cols.filter((c) => s.x >= c.r.left && s.x <= c.r.right).sort((a, b) => gap(a.r) - gap(b.r))[0];
+    const hit = s.cols.find((c) => s.x >= c.r.left && s.x <= c.r.right);
     const to = hit?.id ?? stageOf(s.d);
     if (dragRef.current?.id !== s.d.id || dragRef.current.to !== to) {
       dragRef.current = { id: s.d.id, to };

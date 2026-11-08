@@ -1,5 +1,5 @@
 /* خط معامله: چهار ستون مرحله، کارت هر معامله، پروندهٔ معامله در پنجرهٔ وسط صفحه. طلایی (brass) فقط برای پول و «تمام شد». */
-.dlpage { display: flex; flex-direction: column; flex: 1; container-type: inline-size; }
+.dlpage { display: flex; flex-direction: column; flex: 1; }
 .dl-ell { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .dl-hd { align-items: flex-end; gap: 16px; }
 .dl-stats { display: flex; border: 1px solid var(--line); border-radius: 16px; background: var(--paper); overflow: hidden; }
@@ -36,11 +36,6 @@
     animation: dl-fade linear both; animation-timeline: scroll(self);
     mask-image: linear-gradient(to bottom, transparent, #000 var(--dl-ft), #000 calc(100% - var(--dl-fb)), transparent);
   }
-}
-/* تبلت و پنجرهٔ باریک: چهار ستون جا نمی‌شود و کارت‌ها له می‌شدند؛ دو ستون در دو ردیف، بی اسکرول افقی */
-@container (max-width: 1000px) {
-  .dl-board { grid-template-columns: repeat(2, minmax(0, 1fr)); overflow-x: visible; }
-  .dl-col { min-height: 220px; max-height: 480px; }
 }
 .dl-drag { opacity: .35; }
 .dl-board.dragging, .dl-board.dragging .dl-card { cursor: grabbing; }
