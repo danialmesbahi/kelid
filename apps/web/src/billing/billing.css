@@ -120,13 +120,9 @@
   outline: 2px solid var(--pri-text);
   outline-offset: 2px;
 }
-.pl-card.off {
-  cursor: not-allowed;
-  background: var(--paper2);
-  transform: none;
-}
-.pl-card.off > :not(.pl-why) {
-  opacity: 0.55;
+/* پلنی که جا ندارد کم‌رنگ نمی‌شود؛ زدنش پنجرهٔ برداشتن نفرات را باز می‌کند. */
+.pl-card.off .pl-price {
+  color: var(--ink2);
 }
 .pl-ribbon {
   position: absolute;
@@ -922,4 +918,81 @@
   opacity: 0.5;
   cursor: not-allowed;
   box-shadow: none;
+}
+
+/* برداشتن نفرات اضافه برای پلن کوچک‌تر، همان‌جا در صفحهٔ پلن‌ها */
+.pl-trim {
+  gap: 10px;
+  padding: 14px;
+  border-radius: 14px;
+  background: var(--warn-tint);
+}
+.pl-trim > .pl-why {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  color: var(--warn);
+  font-size: 14px;
+  line-height: 1.8;
+}
+.pl-trim > .pl-why > svg {
+  flex: none;
+  margin-top: 3px;
+  color: var(--warn);
+}
+.pl-trim > .btn {
+  width: 100%;
+  justify-content: center;
+}
+.tr {
+  text-align: start;
+}
+.tr > .ld-ic,
+.tr > h2,
+.tr > .ld-p {
+  align-self: center;
+  text-align: center;
+}
+.tr-list {
+  width: 100%;
+  gap: 8px;
+  max-height: min(46vh, 360px);
+  overflow-y: auto;
+  margin-bottom: 6px;
+}
+.tr-row {
+  padding-block: 8px;
+  cursor: pointer;
+}
+.tr-name {
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* دکمهٔ پرداخت تیک‌های نزده را نشان می‌دهد: چند لحظه پررنگ می‌شوند. */
+.pl-agree .pl-tick {
+  transition:
+    border-color 0.15s,
+    background 0.15s,
+    box-shadow 0.3s;
+}
+.pl-agree.flash .pl-tick:not(.on) {
+  border-color: var(--warn);
+  background: var(--warn-tint);
+  box-shadow: 0 0 0 3px var(--warn-tint);
+}
+.pl-label {
+  gap: 8px;
+}
+/* پیش از تیک‌ها: نرم‌تر از دکمهٔ اصلی ولی آشکارا زدنی */
+.pl-pay .btn.pl-soon {
+  border-color: var(--pri);
+  color: var(--pri-text);
+}
+@media (prefers-reduced-motion: reduce) {
+  .pl-agree .pl-tick {
+    transition: none;
+  }
 }

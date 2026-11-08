@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { Icon } from '@kelid/ui';
 import { bestTerm, formatGrouped, forSale, monthlyOf, nextExpiry, perMonthOf, priceOf, seatsFor, termDays, toFaDigits, type Period, type Plan, type PlanId } from '@kelid/core';
@@ -10,6 +10,7 @@ import { useCatalog } from './catalog';
 import { adoptLicense, useLicense } from './license';
 import { daysLeftText, payError, phaseTag, planName, untilText, useBilling } from './useBilling';
 import { FEATURES, MySubscription } from './MySubscription';
+import { TrimDialog } from './TrimDialog';
 import './billing.css';
 
 type Flow =
@@ -62,6 +63,9 @@ export function PlansPage() {
   const [period, setPeriod] = useState<Period | null>(null);
   const [picked, setPicked] = useState<PlanId | null>(null);
   const [wantSeats, setWantSeats] = useState<number | null>(null);
+  const [trimFor, setTrimFor] = useState<Plan | null>(null);
+  const [flash, setFlash] = useState(false);
+  const agreeRef = useRef<HTMLElement>(null);
   // تیک‌های پیش از خرید به همین انتخاب بسته‌اند؛ با عوض شدن پلن، نفرات یا مدت از نو زده می‌شوند.
   const [agreed, setAgreed] = useState<{ sel: string; ids: number[] }>({ sel: '', ids: [] });
   const [flow, setFlowState] = useState<Flow>(savedFlow);
@@ -131,7 +135,10 @@ export function PlansPage() {
   // پلن با نفر اضافه: کمتر از نفرات فعلی دفتر نمی‌شود؛ پیش‌فرض همان تعدادی که الان خریده.
   const seatsOf = (p: Plan) => seatsFor(p, Math.max(used, wantSeats ?? (current?.plan === p.id ? (curSeats ?? 0) : 0)));
   const fallback = plans.find((p) => p.id === current?.plan && fits(p)) ?? plans.find((p) => !!p.badge && fits(p)) ?? plans.find(fits);
-  const plan = plans.find((p) => p.id === picked && fits(p)) ?? fallback;
+  // پلنی که جا ندارد هم انتخاب می‌شود تا کاربر ببیند چه زده؛ ولی تا نفرات کم نشده پرداخت نمی‌شود.
+  const plan = plans.find((p) => p.id === picked) ?? fallback;
+  const planFits = !!plan && fits(plan);
+  const extra = plan && !planFits ? used - (plan.extra?.max ?? plan.seats) : 0;
   const seats = plan ? seatsOf(plan) : 0;
   const term = terms.find((t) => t.id === period) ?? best;
   const amount = plan && term ? priceOf(plan, term, seats) : 0;
@@ -148,8 +155,11 @@ export function PlansPage() {
           ? 'روزهای باقی‌ماندهٔ اشتراک فعلی به آن اضافه می‌شود.'
           : 'ارزش روزهای باقی‌ماندهٔ پلن فعلی به این پلن منتقل می‌شود.';
 
+  // پلن کوچک‌تر از دستگاه‌های واردشده: بعد از پرداخت قدیمی‌ترها بیرون می‌روند (سرور)؛ پیش از پرداخت گفته می‌شود.
+  const extraDevices = plan && billing?.devices ? Math.max(0, billing.devices - seats) : 0;
+
   const pay = async () => {
-    if (!plan || !term || flow.step === 'opening' || flow.step === 'going') return;
+    if (!plan || !planFits || !term || flow.step === 'opening' || flow.step === 'going') return;
     const web = !window.kelid;
     setFlow({ step: 'opening' });
     try {
@@ -292,7 +302,18 @@ export function PlansPage() {
     setAgreed({ sel, ids: on ? [...ids, i] : ids });
   };
   const allTicked = rules.every((_, i) => ticked(i));
-  const canPay = manager && !!plan && !!term && allTicked && (billing ? billing.canPay : !failed);
+  const missing = rules.filter((_, i) => !ticked(i)).length;
+  // دکمهٔ پرداخت فقط برای مانع واقعی خاموش است؛ تیک‌های نزده را خودش نشان می‌دهد.
+  const canPay = manager && !!plan && !!term && (billing ? billing.canPay : !failed);
+  const showAgree = () => {
+    const box = agreeRef.current;
+    if (!box) return;
+    const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    box.scrollIntoView({ block: 'center', behavior: still ? 'auto' : 'smooth' });
+    box.querySelector<HTMLInputElement>('.pl-tick:not(.on) input')?.focus({ preventScroll: true });
+    setFlash(true);
+    setTimeout(() => setFlash(false), 1200);
+  };
   const payNote =
     failed && !billing ? (
       <>
@@ -373,8 +394,13 @@ export function PlansPage() {
             setWantSeats(seatsFor(p, Math.max(used, n + d)));
           };
           return (
-            <label key={p.id} className={`pl-card${on ? ' on' : ''}${ok ? '' : ' off'}${p.badge ? ' best' : ''}`}>
-              <input type="radio" name="plan" className="visually-hidden" checked={on} disabled={!ok} onChange={() => setPicked(p.id)} />
+            <label
+              key={p.id}
+              className={`pl-card${on ? ' on' : ''}${ok ? '' : ' off'}${p.badge ? ' best' : ''}`}
+              // پلنی که جا ندارد: زدن هر جای کارت (برای مدیر) همان پنجرهٔ برداشتن نفرات است.
+              onClick={!ok && manager ? () => (setPicked(p.id), setTrimFor(p)) : undefined}
+            >
+              <input type="radio" name="plan" className="visually-hidden" checked={on} onChange={() => setPicked(p.id)} />
               {isCurrent ? <span className="pl-ribbon cur">پلن فعلی شما</span> : p.badge ? <span className="pl-ribbon">{p.badge}</span> : null}
               <span className="pl-top">
                 <span className="pl-ic" aria-hidden="true">
@@ -443,11 +469,43 @@ export function PlansPage() {
                   </span>
                 </span>
               )}
-              {!ok && <span className="xs pl-why">دفتر شما {toFaDigits(used)} نفر دارد</span>}
+              {!ok && (
+                // راه چاره همین‌جا: چند نفر باید کم شود و کجا.
+                <span className="col pl-trim">
+                  <span className="pl-why">
+                    <Icon name="users" size="s" />
+                    <span>برای این پلن {toFaDigits(used - (p.extra?.max ?? p.seats))} نفر زیادی دارید</span>
+                  </span>
+                  {manager ? (
+                    <button type="button" className="btn btn-p" onClick={() => setTrimFor(p)}>
+                      برداشتن {toFaDigits(used - (p.extra?.max ?? p.seats))} نفر و انتخاب این پلن
+                    </button>
+                  ) : (
+                    <span className="xs mute">این کار با مدیر دفتر است.</span>
+                  )}
+                </span>
+              )}
             </label>
           );
         })}
       </div>
+
+      {manager && plan && planFits && (
+        <section ref={agreeRef} className={flash ? 'card pl-agree flash' : 'card pl-agree'} aria-labelledby="pl-agree">
+          <h2 id="pl-agree" className="sm sb">
+            پیش از پرداخت، این‌ها را بخوانید و تیک بزنید
+          </h2>
+          {rules.map((t, i) => (
+            <label key={i} className={ticked(i) ? 'pl-tick on' : 'pl-tick'}>
+              <input type="checkbox" className="visually-hidden" checked={ticked(i)} onChange={(e) => tick(i, e.target.checked)} />
+              <span className="pl-box" aria-hidden="true">
+                <Icon name="check" size="s" thick />
+              </span>
+              <span className="sm">{t}</span>
+            </label>
+          ))}
+        </section>
+      )}
 
       <section className="pl-incl" aria-labelledby="pl-incl">
         <h2 id="pl-incl" className="sm sb">
@@ -463,22 +521,6 @@ export function PlansPage() {
         </ul>
       </section>
 
-      {manager && plan && (
-        <section className="card pl-agree" aria-labelledby="pl-agree">
-          <h2 id="pl-agree" className="sm sb">
-            پیش از پرداخت، این‌ها را بخوانید و تیک بزنید
-          </h2>
-          {rules.map((t, i) => (
-            <label key={i} className={ticked(i) ? 'pl-tick on' : 'pl-tick'}>
-              <input type="checkbox" className="visually-hidden" checked={ticked(i)} onChange={(e) => tick(i, e.target.checked)} />
-              <span className="pl-box" aria-hidden="true">
-                <Icon name="check" size="s" thick />
-              </span>
-              <span className="sm">{t}</span>
-            </label>
-          ))}
-        </section>
-      )}
 
       <section className="pl-sum" aria-label="خلاصهٔ پرداخت">
         {manager ? (
@@ -496,20 +538,42 @@ export function PlansPage() {
                 </span>
               )}
               {carryNote && <span className="xs mute pl-carry">{carryNote}</span>}
+              {extraDevices > 0 && (
+                <span className="xs pl-why">
+                  این پلن {toFaDigits(seats)} دستگاه جا دارد؛ بعد از پرداخت همین دستگاه{seats > 1 ? ' و تازه‌ترین‌ها' : ''} وارد می‌ماند و {toFaDigits(extraDevices)} دستگاه دیگر خارج می‌شود. اطلاعاتی پاک نمی‌شود.
+                </span>
+              )}
             </div>
             <div className="col pl-pay">
-              <button type="button" className="btn btn-p btn-lg" disabled={!canPay || flow.step === 'opening'} onClick={() => void pay()}>
-                <Icon name="card" size="s" />
-                {flow.step === 'opening' ? (
-                  'در حال رفتن به بانک…'
-                ) : (
-                  <>
-                    پرداخت<span className="pl-long"> و فعال‌سازی</span>
-                  </>
-                )}
+              <button
+                type="button"
+                className={plan && (!planFits || !allTicked) && flow.step !== 'opening' ? 'btn btn-s btn-lg enter pl-soon' : 'btn btn-p btn-lg enter'}
+                disabled={!canPay || flow.step === 'opening'}
+                onClick={() => (!planFits ? plan && setTrimFor(plan) : allTicked ? void pay() : showAgree())}
+              >
+                {/* اول جا داشتن پلن، بعد تیک‌ها، بعد پرداخت؛ نوشته و کار دکمه همراه همین‌ها عوض می‌شود */}
+                <span key={flow.step === 'opening' ? 'go' : !planFits ? `x${extra}` : allTicked ? 'pay' : missing} className="rw pl-label">
+                  {flow.step === 'opening' ? (
+                    'در حال رفتن به بانک…'
+                  ) : plan && !planFits ? (
+                    <span>
+                      برداشتن {toFaDigits(extra)} نفر<span className="pl-long"> اضافه</span>
+                    </span>
+                  ) : plan && !allTicked ? (
+                    // روی گوشی جا کم است: «۲ تأیید مانده»
+                    <>
+                      <span>{toFaDigits(missing)} تأیید مانده<span className="pl-long"> تا پرداخت</span></span>
+                    </>
+                  ) : (
+                    <>
+                      <Icon name="card" size="s" />
+                      <span>پرداخت<span className="pl-long"> و فعال‌سازی</span></span>
+                    </>
+                  )}
+                </span>
               </button>
               <span className="xs mute rw pl-trust">
-                {plan && !allTicked ? 'برای پرداخت، همهٔ موارد بالا را تیک بزنید.' : payNote}
+                {payNote}
               </span>
             </div>
           </>
@@ -520,6 +584,20 @@ export function PlansPage() {
           </p>
         )}
       </section>
+      {trimFor && (
+        <TrimDialog
+          plan={trimFor}
+          onClose={() => setTrimFor(null)}
+          onDone={(n) => {
+            const p = trimFor;
+            setTrimFor(null);
+            setPicked(p.id);
+            setWantSeats(null);
+            reload();
+            toast(`${toFaDigits(n)} نفر از دفتر برداشته شد؛ حالا پلن «${p.name}» را می‌شود خرید.`);
+          }}
+        />
+      )}
     </div>
   );
 }
