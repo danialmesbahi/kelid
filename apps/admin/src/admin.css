@@ -1548,3 +1548,117 @@ html.ad-lock body {
     transition: none;
   }
 }
+
+/* ── نقش رنگ‌ها و دکمه‌ها (سبک اپل): هر رنگ یک معنا دارد ──
+   سبز پررنگ = کار اصلی صفحه (یکی) · سبز کم‌رنگ = کار فرعی · خاکستری = انصراف/خنثی · قرمز = کار خطرناک */
+.btn-s {
+  background: var(--pri-tint);
+  border-color: transparent;
+  color: var(--pri-text) !important;
+}
+.btn-s:hover:not(:disabled) {
+  filter: brightness(0.97);
+}
+.btn-g {
+  background: var(--paper);
+  border-color: var(--line2);
+  color: var(--ink) !important;
+}
+.ad-dlg .btn-g {
+  background: var(--sunk);
+  border-color: transparent;
+}
+.btn.ad-danger {
+  background: var(--bad-tint);
+  border-color: transparent;
+  color: var(--bad) !important;
+}
+.btn:disabled {
+  opacity: 0.45;
+}
+/* حذف همیشه قرمز است، نه هم‌رنگ جابه‌جایی */
+.ib.ghost[aria-label^='حذف'] {
+  color: var(--bad) !important;
+}
+/* کاشی آماری انتخاب‌شده رنگ می‌گیرد، نه فقط قاب */
+button.ad-stat.on {
+  background: var(--pri-tint);
+}
+button.ad-stat.on > .sm {
+  color: var(--pri-text);
+  font-weight: 600;
+}
+
+/* پوستهٔ تیره: لایه‌ها یک پله از هم جدا، متن کم‌رنگ خواناتر، گزینهٔ انتخاب‌شده روشن‌تر از زمینه
+   (همان مقدارهای اپ اصلی) */
+@media screen {
+  .app.dark {
+    --bg: #090a09;
+    --paper: #171a17;
+    --paper2: #1b1e1b;
+    --sunk: #222622;
+    --line: #2f332f;
+    --line2: #474c47;
+    --ink: #f0f1ed;
+    --ink2: #d3d7d2;
+    --mute: #a9afaa;
+    --faint: #8d938e;
+    --sel: #183129;
+    --sel-line: #2f5d4f;
+  }
+}
+.app.dark .seg button[aria-selected='true'],
+.app.dark .seg button[aria-pressed='true'] {
+  background: var(--line2);
+  box-shadow: none;
+}
+
+@media (max-width: 767px) {
+  /* زمینهٔ خاکستری و کارت‌های سفید (مثل تنظیمات آیفون)؛ نوار بالا و پایین سفید و جدا */
+  .ad-shell > .main {
+    background: var(--bg);
+  }
+  .ad-tools {
+    background: var(--bg);
+  }
+  .ad-top,
+  .ad-tabs {
+    background: color-mix(in srgb, var(--paper) 88%, transparent);
+    -webkit-backdrop-filter: saturate(1.8) blur(18px);
+    backdrop-filter: saturate(1.8) blur(18px);
+  }
+  /* دکمه‌های گرد بالای صفحه، تا معلوم باشد دکمه‌اند */
+  .ad-top .ib.ghost {
+    width: 38px;
+    height: 38px;
+    border-radius: 50%;
+    background: var(--sunk);
+  }
+  .ad-ohd > .btn {
+    background: var(--paper);
+  }
+  .ad-ohd > .btn.btn-s {
+    background: var(--pri-tint);
+  }
+  /* صفحه‌های تمام‌صفحهٔ فرم روی همان زمینهٔ خاکستری، با بخش‌های سفید */
+  .ad-dlg.pop:not(.small) {
+    background: var(--bg);
+  }
+  .ad-dlg:not(.small) .ad-dlg-ft {
+    background: color-mix(in srgb, var(--paper) 92%, transparent);
+    -webkit-backdrop-filter: blur(18px);
+    backdrop-filter: blur(18px);
+  }
+  .ad-sheet .ad-opts {
+    background: var(--sunk);
+  }
+}
+@media (max-width: 767px) {
+  /* روی زمینهٔ خاکستری، شیار دکمه‌های چندگزینه‌ای و برچسب خنثی یک پله تیره‌ترند تا گم نشوند */
+  .ad-shell .seg {
+    background: color-mix(in srgb, var(--ink) 8%, transparent);
+  }
+  .ad-shell .tag:not(.ok):not(.warn):not(.bad) {
+    background: color-mix(in srgb, var(--ink) 8%, transparent);
+  }
+}
