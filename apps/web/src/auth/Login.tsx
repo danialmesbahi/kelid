@@ -33,7 +33,7 @@ function errorText(e: unknown, step: Step): string {
   if (!(e instanceof ApiError)) return 'مشکلی پیش آمد. دوباره امتحان کنید.';
   switch (e.code) {
     case 'bad_phone':
-      return 'این شمارهٔ موبایل درست نیست؛ مثل ۰۹۱۲ ۳۴۵ ۶۷۸۹ بنویسید.';
+      return `این شمارهٔ موبایل درست نیست؛ مثل ${formatPhone('09123456789')} بنویسید.`;
     case 'wrong':
       if (step === 'phone') return 'شماره یا رمز عبور درست نیست.';
       if (step === 'newpass') return 'مهلت گذاشتن رمز تمام شد؛ از تنظیمات ‹حساب› رمز تازه بگذارید.';

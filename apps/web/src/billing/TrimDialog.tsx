@@ -123,8 +123,8 @@ export function TrimDialog({ plan, onClose, onDone }: { plan: Plan; onClose: () 
             <label key={p.key} className="chk tr-row">
               <input type="checkbox" checked={picked.has(p.key)} disabled={busy} onChange={(e) => toggle(p.key, e.target.checked)} />
               <span className="col" style={{ gap: 0, minWidth: 0, flex: 1 }}>
-                <span className="tr-name">{p.name || toFaDigits(formatPhone(p.phone))}</span>
-                <span className="xs mute">{p.invite ? 'دعوت‌شده، هنوز نیامده' : toFaDigits(formatPhone(p.phone))}</span>
+                <span className="tr-name">{p.name || formatPhone(p.phone)}</span>
+                <span className="xs mute">{p.invite ? 'دعوت‌شده، هنوز نیامده' : formatPhone(p.phone)}</span>
               </span>
             </label>
           ))}
