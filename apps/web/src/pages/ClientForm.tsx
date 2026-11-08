@@ -17,7 +17,7 @@ import { useCanSetPrivate, useMyId, VisibilityPick } from '../layout/Visibility'
 // همان کارت‌های فرم فایل، با زبان مشتری: او می‌خرد یا اجاره می‌کند.
 const DEALS: Array<{ value: DealType; cls: string; icon: IconName; label: string; hint: string }> = [
   { value: 'sale', cls: '', icon: 'dealSale', label: 'خرید', hint: 'دنبال ملک برای خرید' },
-  { value: 'rent', cls: 'r', icon: 'dealRent', label: 'رهن و اجاره', hint: 'ودیعه و اجارهٔ ماهانه' },
+  { value: 'rent', cls: 'r', icon: 'dealRent', label: 'رهن و اجاره', hint: 'ودیعه و اجاره ماهانه' },
   { value: 'full', cls: 'f', icon: 'dealFull', label: 'رهن کامل', hint: 'فقط ودیعه، بی اجاره' },
 ];
 
@@ -275,7 +275,7 @@ function ClientForm({ client, onSaved }: { client?: Client; onSaved: (c: Client,
               <div role="alert" className="rw sm" style={{ gap: 10, flexWrap: 'wrap', padding: '10px 14px', borderRadius: 12, background: 'var(--warn-tint)', color: 'var(--warn)' }}>
                 <Icon name="warn" size="s" />
                 <span className="sp sb">این شماره برای «{duplicate.name}» ثبت شده است.</span>
-                <Link viewTransition className="lnk" to={`/clients?c=${duplicate.id}`}>باز کردن پروندهٔ او</Link>
+                <Link viewTransition className="lnk" to={`/clients?c=${duplicate.id}`}>باز کردن پرونده او</Link>
               </div>
             )}
           </Section>
@@ -321,7 +321,7 @@ function ClientForm({ client, onSaved }: { client?: Client; onSaved: (c: Client,
               </div>
             )}
             <div className="rw" style={{ gap: 8 }}>
-              <input className="fld" value={hood} onChange={(e) => setHood(e.target.value)} placeholder={f.neighborhoods.length ? 'محلهٔ دیگر' : 'محله را بنویسید؛ خالی = فرقی ندارد'} aria-label="افزودن محله"
+              <input className="fld" value={hood} onChange={(e) => setHood(e.target.value)} placeholder={f.neighborhoods.length ? 'محله دیگر' : 'محله را بنویسید؛ خالی = فرقی ندارد'} aria-label="افزودن محله"
                 onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addHood(hood); } }} style={{ flex: 1 }} />
               <button type="button" className="btn btn-s" onClick={() => addHood(hood)} disabled={!hood.trim()}><Icon name="plus" size="s" />افزودن</button>
             </div>
@@ -348,7 +348,7 @@ function ClientForm({ client, onSaved }: { client?: Client; onSaved: (c: Client,
             {f.deal === 'rent' && (
               <div style={grid(220)}>
                 <AmountField label="حداکثر ودیعه (تومان)" value={f.budget} onChange={set('budget')} />
-                <AmountField label="حداکثر اجارهٔ ماهانه (تومان)" value={f.rent} onChange={set('rent')} />
+                <AmountField label="حداکثر اجاره ماهانه (تومان)" value={f.rent} onChange={set('rent')} />
               </div>
             )}
             {f.deal === 'full' && <AmountField label="حداکثر مبلغ رهن (تومان)" value={f.budget} onChange={set('budget')} />}
@@ -379,9 +379,9 @@ function ClientForm({ client, onSaved }: { client?: Client; onSaved: (c: Client,
         {/* مثل فرم فایل: دکمهٔ ثبت همیشه پایین فرم و زیر دست است. */}
         <footer className="lf-foot">
           <div className="lf-foot-in">
-            {error ? <span role="alert" className="tag bad">{error}</span> : <span className="xs mute lf-kbd"><span className="req" style={{ marginInlineStart: 0 }}>*</span> ضروری · ذخیرهٔ سریع: Ctrl+S</span>}
+            {error ? <span role="alert" className="tag bad">{error}</span> : <span className="xs mute lf-kbd"><span className="req" style={{ marginInlineStart: 0 }}>*</span> ضروری · ذخیره سریع: Ctrl+S</span>}
             <span className="sp" />
-            <button type="submit" className="btn btn-p btn-lg lf-save"><Icon name="check" size="s" thick />{client ? 'ذخیرهٔ تغییرات' : 'ثبت مشتری'}</button>
+            <button type="submit" className="btn btn-p btn-lg lf-save"><Icon name="check" size="s" thick />{client ? 'ذخیره تغییرات' : 'ثبت مشتری'}</button>
           </div>
         </footer>
       </form>

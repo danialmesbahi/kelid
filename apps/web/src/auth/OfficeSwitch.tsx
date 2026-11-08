@@ -33,7 +33,7 @@ export function OfficeSwitch({ pending, onCleared }: { pending: number; onCleare
         <h1 id="ofs-title" className="t2">این دستگاه اطلاعات دفتر دیگری را دارد</h1>
         <p className="ofs-p">
           برای امنیت، اطلاعات یک دفتر هیچ‌وقت در حساب دفتر دیگری دیده یا فرستاده نمی‌شود. برای ادامه با «{session?.office.name || 'دفتر شما'}»،
-          اطلاعات قبلی از این دستگاه پاک می‌شود؛ نسخهٔ آن روی سرور، در حساب دفتر خودش، سالم می‌ماند.
+          اطلاعات قبلی از این دستگاه پاک می‌شود؛ نسخه آن روی سرور، در حساب دفتر خودش، سالم می‌ماند.
         </p>
         {pending > 0 && (
           <p className="ofs-warn" role="alert">

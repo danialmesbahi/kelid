@@ -40,7 +40,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
       })),
       ...clients.map((c) => ({
         key: c.id, group: 'مشتری‌ها', to: `/clients?c=${c.id}`,
-        render: () => (<><span className="av" style={{ width: 32, height: 32, fontSize: 13 }}>{c.name.replace(/^(آقای|خانم|خانوادهٔ)\s*/, '').charAt(0)}</span><span className="col sp" style={{ lineHeight: 1.45 }}><span className="sb">{c.name}</span><span className="xs mute">{c.need.neighborhoods.join('، ')}</span></span></>),
+        render: () => (<><span className="av" style={{ width: 32, height: 32, fontSize: 13 }}>{c.name.replace(/^(آقای|خانم|خانوادهٔ?)\s*/, '').charAt(0)}</span><span className="col sp" style={{ lineHeight: 1.45 }}><span className="sb">{c.name}</span><span className="xs mute">{c.need.neighborhoods.join('، ')}</span></span></>),
       })),
       ...actions.map((a) => ({
         key: a.to, group: 'کارها', to: a.to,

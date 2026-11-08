@@ -66,7 +66,7 @@ export function DealsPage() {
 
   const allLink = (stage: DealStage, n: number) => (
     <button type="button" className="dl-more" onClick={() => setParam('all', stage)}>
-      <span className="sp">همهٔ {toFaDigits(n)} معامله</span>
+      <span className="sp">همه {toFaDigits(n)} معامله</span>
       <Icon name="chl" size="s" />
     </button>
   );
@@ -90,7 +90,7 @@ export function DealsPage() {
           <span className="eb">قراردادها</span>
           <h1 className="t1">خط معامله‌ها</h1>
           <span className="mute sm">
-            {inProgress.length ? <><b style={{ color: 'var(--ink)' }}>{toFaDigits(inProgress.length)} معامله</b> در جریان است.</> : 'معاملهٔ در جریانی ندارید.'}
+            {inProgress.length ? <><b style={{ color: 'var(--ink)' }}>{toFaDigits(inProgress.length)} معامله</b> در جریان است.</> : 'معامله در جریانی ندارید.'}
           </span>
         </div>
         <span className="sp" />
@@ -100,7 +100,7 @@ export function DealsPage() {
         </div>
         <button type="button" className="btn btn-p dl-new" onClick={() => setParam('new', '')}>
           <Icon name="plus" size="s" thick />
-          معاملهٔ تازه
+          معامله تازه
         </button>
       </div>
 
@@ -130,7 +130,7 @@ export function DealsPage() {
       {lost.length > 0 && (
         <div className="dl-lost">
           <button type="button" className="lnk sm" onClick={() => setParam('all', 'lost')}>
-            {toFaDigits(lost.length)} معاملهٔ منصرف‌شده
+            {toFaDigits(lost.length)} معامله منصرف‌شده
           </button>
         </div>
       )}
@@ -178,10 +178,10 @@ function Stat({ label, value, gold }: { label: string; value: string; gold?: boo
 
 function Empty({ stage }: { stage: Live }) {
   const text: Record<Live, string> = {
-    talking: 'معامله‌ای در مذاکره نیست. از «معاملهٔ تازه» شروع کنید.',
+    talking: 'معامله‌ای در مذاکره نیست. از «معامله تازه» شروع کنید.',
     deposit: 'هنوز بیعانه‌ای گرفته نشده.',
     signed: 'قرارداد امضاشده‌ای در راه نیست.',
-    done: 'معاملهٔ تمام‌شده‌ای نیست.',
+    done: 'معامله تمام‌شده‌ای نیست.',
   };
   return <p className="dl-empty xs mute">{text[stage]}</p>;
 }
@@ -377,7 +377,7 @@ function DealCard({ d, l, c, cover, stamped, onOpen }: { d: Deal; l?: Listing; c
         </span>
       </span>
       <span className="dl-card-mid">
-        <span className="av dl-av" aria-hidden="true">{c ? c.name.replace(/^(آقای|خانم|خانوادهٔ)\s*/, '').slice(0, 1) : '؟'}</span>
+        <span className="av dl-av" aria-hidden="true">{c ? c.name.replace(/^(آقای|خانم|خانوادهٔ?)\s*/, '').slice(0, 1) : '؟'}</span>
         <span className="sm sb dl-ell" style={{ flex: 1 }}>{c?.name ?? 'بدون مشتری'}</span>
         {commission > 0 && <span className="dl-comm num" title="کمیسیون دو طرف">{formatToman(commission)}</span>}
       </span>

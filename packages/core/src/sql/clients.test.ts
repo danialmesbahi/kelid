@@ -21,7 +21,7 @@ afterEach(() => {
 });
 
 const tenant: NewClient = {
-  name: 'خانم رضایی', phone: '۰۹۱۲ ۳۴۵ ۶۷۸۹', temperature: 'hot', waitingForNews: true, notes: 'فقط طبقهٔ بالا',
+  name: 'خانم رضایی', phone: '۰۹۱۲ ۳۴۵ ۶۷۸۹', temperature: 'hot', waitingForNews: true, notes: 'فقط طبقه بالا',
   need: { deal: 'rent', kinds: ['apartment'], neighborhoods: ['پونک'], areaMin: 75, bedroomsMin: 2, budgetMax: 1_000_000_000, rentMax: 25_000_000 },
 };
 
@@ -29,7 +29,7 @@ const tenant: NewClient = {
 async function clientScenario(store: KelidStore) {
   const c = await store.addClient(tenant);
   expect((await store.listClients()).some((x) => x.id === c.id)).toBe(true);
-  expect((await store.getClient(c.id))?.notes).toBe('فقط طبقهٔ بالا');
+  expect((await store.getClient(c.id))?.notes).toBe('فقط طبقه بالا');
 
   const edited = await store.updateClient(c.id, { name: 'خانم رضایی‌نژاد', need: { ...tenant.need, neighborhoods: ['پونک', 'شهران'] } });
   expect(edited.createdAt).toBe(c.createdAt);
@@ -83,7 +83,7 @@ describe('clients on SqlStore', () => {
     db.close();
     db = openEncrypted(Database as never, file, 'k');
     const reopened = await SqlStore.open(nodeSqliteDriver(db), seed);
-    expect((await reopened.getClient(c.id))?.notes).toBe('فقط طبقهٔ بالا');
+    expect((await reopened.getClient(c.id))?.notes).toBe('فقط طبقه بالا');
     expect((await reopened.getClient('c-1'))?.notes).toBeUndefined();
     db.close();
   });

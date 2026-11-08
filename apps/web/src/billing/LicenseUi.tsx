@@ -63,7 +63,7 @@ export function LicenseBar() {
       <span>
         {lic.daysLeft === 1
           ? 'اشتراک دفتر امروز تمام می‌شود.'
-          : `${toFaDigits(lic.daysLeft)} روز تا پایان ${lic.trial ? 'دورهٔ آزمایشی' : 'اشتراک دفتر'} مانده است.`}
+          : `${toFaDigits(lic.daysLeft)} روز تا پایان ${lic.trial ? 'دوره آزمایشی' : 'اشتراک دفتر'} مانده است.`}
         {manager ? ' برای اینکه کار دفتر نخوابد، از همین حالا تمدید کنید.' : ' به مدیر دفتر یادآوری کنید.'}
       </span>
       <span className="lic-acts">
@@ -103,7 +103,7 @@ export function PlanLine() {
   return (
     <>
       <span className="rw sm" style={{ justifyContent: 'space-between', gap: 8 }}>
-        <span className="b">{lic.trial ? 'دورهٔ آزمایشی' : `پلن ${planName(lic.plan)}`}</span>
+        <span className="b">{lic.trial ? 'دوره آزمایشی' : `پلن ${planName(lic.plan)}`}</span>
         <span className="xs num" style={{ color: tone ? `var(--${tone === 'bad' ? 'bad' : 'warn'})` : 'var(--mute)' }}>
           {lic.phase === 'suspended' ? 'معلق' : lic.phase === 'stale' ? 'نیاز به اینترنت' : daysLeftText(lic)}
         </span>

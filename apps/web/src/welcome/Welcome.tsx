@@ -129,7 +129,7 @@ export function Welcome({
                   <span className="wl-trial-ic" aria-hidden="true"><Icon name="gem" /></span>
                   <span className="col" style={{ minWidth: 0 }}>
                     <b>{toFaDigits(lic.daysLeft)} روز رایگان · پلن {planName(lic.plan)}</b>
-                    <span className="mute">تا {untilText(lic.expiresAt)} همهٔ امکانات باز است.</span>
+                    <span className="mute">تا {untilText(lic.expiresAt)} همه امکانات باز است.</span>
                   </span>
                 </div>
               )}
@@ -146,7 +146,7 @@ export function Welcome({
               <h1 id="wl-title" className="wl-h">به کلید خوش آمدید</h1>
               <p className="wl-lead">دفتر املاکتان، مرتب و همیشه دم دست؛ حتی وقتی اینترنت نیست.</p>
               <ul className="wl-points">
-                <Point icon="shield" title="اطلاعات فقط روی همین دستگاه" text="فایل‌ها و شمارهٔ مالک‌ها رمزگذاری‌شده نگه داشته می‌شوند." />
+                <Point icon="shield" title="اطلاعات فقط روی همین دستگاه" text="فایل‌ها و شماره مالک‌ها رمزگذاری‌شده نگه داشته می‌شوند." />
                 <Point icon="spark" title="مشتری جور را خودش پیدا می‌کند" text="هر فایل تازه با نیاز مشتری‌ها مقایسه می‌شود." />
                 <Point icon="cal" title="قرار و قرارداد در یک جا" text="بازدیدها، امضاها و کمیسیون‌ها از یاد نمی‌روند." />
               </ul>
@@ -157,7 +157,7 @@ export function Welcome({
             <>
               <span className="eb">آشنایی</span>
               <h1 id="wl-title" className="wl-h">شما را چه صدا کنیم؟</h1>
-              <p className="wl-lead">{phone ? 'هر وقت خواستید از تنظیمات هم عوض می‌شود.' : 'اسم شما در خوش‌آمد صفحهٔ «امروز» و اسم دفتر کنار منو می‌آید. هر وقت خواستید در تنظیمات عوضشان کنید.'}</p>
+              <p className="wl-lead">{phone ? 'هر وقت خواستید از تنظیمات هم عوض می‌شود.' : 'اسم شما در خوش‌آمد صفحه «امروز» و اسم دفتر کنار منو می‌آید. هر وقت خواستید در تنظیمات عوضشان کنید.'}</p>
               <div className="wl-fields">
                 <label className="lbl">نام شما<input className="fld wl-fld" value={name} onChange={(e) => setName(e.target.value)} onKeyDown={toOffice} enterKeyHint="next" placeholder="مثلاً علی رضایی" autoComplete="name" /></label>
                 <label className="lbl">نام دفتر<input className="fld wl-fld" value={office} onChange={(e) => setOffice(e.target.value)} enterKeyHint="next" placeholder="مثلاً املاک پارسا" autoComplete="organization" /></label>
@@ -176,12 +176,12 @@ export function Welcome({
           {step === 2 && (
             <>
               <span className="eb">{signedUp ? 'یک تنظیم کوچک' : 'راحتی چشم'}</span>
-              <h1 id="wl-title" className="wl-h">اندازهٔ نوشته و رنگ صفحه</h1>
+              <h1 id="wl-title" className="wl-h">اندازه نوشته و رنگ صفحه</h1>
               {!phone && <p className="wl-lead">هر کدام را بزنید، همین حالا روی کل برنامه دیده می‌شود. بعداً از تنظیمات هم عوض می‌شود.</p>}
-              <span className="wl-gl" id="wl-gl-size">اندازهٔ نوشته</span>
+              <span className="wl-gl" id="wl-gl-size">اندازه نوشته</span>
               <div className="wl-choices" role="radiogroup" aria-labelledby="wl-gl-size">
                 {([0, 1, 2] as TextSize[]).map((z) => (
-                  <Choice key={z} on={prefs.textSize === z} onClick={() => prefs.setTextSize(z)} label={phone ? SIZE_LABEL[z] : `نوشتهٔ ${SIZE_LABEL[z]}`}>
+                  <Choice key={z} on={prefs.textSize === z} onClick={() => prefs.setTextSize(z)} label={phone ? SIZE_LABEL[z] : `نوشته ${SIZE_LABEL[z]}`}>
                     <span className="wl-aa" style={{ fontSize: [22, 28, 34][z] }}>آ ب پ</span>
                   </Choice>
                 ))}
@@ -196,7 +196,7 @@ export function Welcome({
               </div>
               <p className="wl-picked" aria-live="polite">
                 <Icon name="check" size="s" thick />
-                انتخاب شما: نوشتهٔ <b>{SIZE_LABEL[prefs.textSize]}</b>، <b>{THEMES.find(([t]) => t === prefs.theme)?.[1]}</b>
+                انتخاب شما: نوشته <b>{SIZE_LABEL[prefs.textSize]}</b>، <b>{THEMES.find(([t]) => t === prefs.theme)?.[1]}</b>
               </p>
             </>
           )}
@@ -212,7 +212,7 @@ export function Welcome({
                     <Choice on={startTo === '/add'} onClick={() => setStartTo('/add')} label="ثبت اولین فایل" hint="کمتر از یک دقیقه؛ بقیه را بعداً کامل کنید.">
                       <Icon name="plus" size="l" />
                     </Choice>
-                    <Choice on={startTo === '/'} onClick={() => setStartTo('/')} label="اول نگاهی به برنامه" hint="صفحهٔ «امروز» و منوها را ببینید.">
+                    <Choice on={startTo === '/'} onClick={() => setStartTo('/')} label="اول نگاهی به برنامه" hint="صفحه «امروز» و منوها را ببینید.">
                       <Icon name="today" size="l" />
                     </Choice>
                   </div>
@@ -220,7 +220,7 @@ export function Welcome({
               ) : hasSample ? (
                 <>
                   <p className="wl-lead">چند فایل و مشتری نمونه گذاشته‌ایم تا برنامه را بی‌دغدغه امتحان کنید.</p>
-                  <div className="wl-choices two" role="radiogroup" aria-label="دادهٔ نمونه">
+                  <div className="wl-choices two" role="radiogroup" aria-label="داده نمونه">
                     <Choice on={keepSample} onClick={() => setKeepSample(true)} label="اول با نمونه‌ها آشنا می‌شوم" hint="هر وقت خواستید از تنظیمات پاکشان کنید.">
                       <Icon name="spark" size="l" />
                     </Choice>

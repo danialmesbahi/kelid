@@ -99,7 +99,7 @@ const LISTING: Record<keyof ListingDraft, Spec> = {
   ownerPhone: { t: 'phone', d: 'owner phone number, digits only' },
   ownerBestTime: { t: 'text', max: 80, d: 'best time to call the owner, e.g. عصرها' },
   status: { t: 'enum', of: ['active', 'reserved'], d: 'reserved = already promised to someone / owner took a deposit («رزرو»، «رزروه»، «بیعانه گرفته»، «بیعانه دادن»، «دست یکیه»، «فعلا نگهش داشتن»); active only if said it is still available («هنوز هست»، «موجوده»); otherwise null' },
-  private: { t: 'bool', d: 'who in the office may see this record. true = private, only the agent who saves it («خصوصی باشه»، «فقط برای خودم»، «کسی نبینه»، «همکارا نبینن»، «بین خودمون بمونه»); false = public, the whole office («عمومی باشه»، «همه ببینن»، «بچه‌ها هم ببینن»، «برای کل دفتر»). Only when the agent says who should see it; «حیاط خصوصی»، «ورودی خصوصی»، «مدرسهٔ خصوصی» are about the property, not this. Otherwise null' },
+  private: { t: 'bool', d: 'who in the office may see this record. true = private, only the agent who saves it («خصوصی باشه»، «فقط برای خودم»، «کسی نبینه»، «همکارا نبینن»، «بین خودمون بمونه»); false = public, the whole office («عمومی باشه»، «همه ببینن»، «بچه‌ها هم ببینن»، «برای کل دفتر»). Only when the agent says who should see it; «حیاط خصوصی»، «ورودی خصوصی»، «مدرسه خصوصی» are about the property, not this. Otherwise null' },
 };
 
 const CLIENT: Record<keyof ClientDraft, Spec> = {
@@ -116,7 +116,7 @@ const CLIENT: Record<keyof ClientDraft, Spec> = {
   temperature: { t: 'enum', of: TEMPS, d: 'hot = serious and urgent (فوری، جدی), warm = normal, cold = just looking / later' },
   waiting: { t: 'bool', d: 'true if the agent must call the customer back with news (منتظر خبر است)' },
   notes: { t: 'text', max: 2000, d: 'other useful details for the office as a short clean Persian sentence' },
-  private: { t: 'bool', d: 'who in the office may see this record. true = private, only the agent who saves it («خصوصی باشه»، «فقط برای خودم»، «کسی نبینه»، «همکارا نبینن»، «بین خودمون بمونه»); false = public, the whole office («عمومی باشه»، «همه ببینن»، «بچه‌ها هم ببینن»، «برای کل دفتر»). Only when the agent says who should see it; «حیاط خصوصی»، «ورودی خصوصی»، «مدرسهٔ خصوصی» are about the property, not this. Otherwise null' },
+  private: { t: 'bool', d: 'who in the office may see this record. true = private, only the agent who saves it («خصوصی باشه»، «فقط برای خودم»، «کسی نبینه»، «همکارا نبینن»، «بین خودمون بمونه»); false = public, the whole office («عمومی باشه»، «همه ببینن»، «بچه‌ها هم ببینن»، «برای کل دفتر»). Only when the agent says who should see it; «حیاط خصوصی»، «ورودی خصوصی»، «مدرسه خصوصی» are about the property, not this. Otherwise null' },
 };
 
 const specs = (form: VoiceForm): Record<string, Spec> => (form === 'listing' ? LISTING : CLIENT);

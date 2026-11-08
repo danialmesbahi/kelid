@@ -19,7 +19,7 @@ export type ListingFields = Omit<NewListing, 'cover' | 'photoCount'>;
 /** نوع معامله با نشانهٔ خودش؛ رنگ هر کارت همان رنگ پلاک است. */
 const DEALS: Array<{ value: DealType; cls: string; icon: IconName; hint: string }> = [
   { value: 'sale', cls: '', icon: 'dealSale', hint: 'انتقال سند به خریدار' },
-  { value: 'rent', cls: 'r', icon: 'dealRent', hint: 'ودیعه و اجارهٔ ماهانه' },
+  { value: 'rent', cls: 'r', icon: 'dealRent', hint: 'ودیعه و اجاره ماهانه' },
   { value: 'full', cls: 'f', icon: 'dealFull', hint: 'فقط ودیعه، بی اجاره' },
 ];
 
@@ -106,13 +106,13 @@ const only = (f: FormState, spec: Parameters<typeof hasSpec>[1], v: string) => (
 
 type Required = 'neighborhood' | 'area' | 'ownerPhone';
 const REQ_MSG = 'فیلدهای ستاره‌دار را پر کنید.';
-const PHONE_MSG = 'شمارهٔ مالک باید ۱۱ رقم باشد و با ۰ شروع شود؛ مثلاً ۰۹۱۲۳۴۵۶۷۸۹.';
-const PHONE_FOOT = 'شمارهٔ مالک درست نیست.';
+const PHONE_MSG = 'شماره مالک باید ۱۱ رقم باشد و با ۰ شروع شود؛ مثلاً ۰۹۱۲۳۴۵۶۷۸۹.';
+const PHONE_FOOT = 'شماره مالک درست نیست.';
 
 /** فیلدهای ضروری که خالی مانده‌اند، با پیامی که می‌گوید چه بنویسند. */
 function missing(f: FormState): Partial<Record<Required, string>> {
   const out: Partial<Record<Required, string>> = {};
-  if (!f.neighborhood.trim()) out.neighborhood = 'محلهٔ ملک را بنویسید.';
+  if (!f.neighborhood.trim()) out.neighborhood = 'محله ملک را بنویسید.';
   if (!parseNum(f.area)) out.area = 'متراژ را بنویسید.';
   // شمارهٔ مالک اختیاری است؛ ولی اگر نوشته شد باید درست باشد (موبایل یا ثابت با کد شهر: ۱۱ رقم، با ۰)
   if (f.ownerPhone && !/^0\d{10}$/.test(toEnDigits(f.ownerPhone))) out.ownerPhone = PHONE_MSG;
@@ -357,7 +357,7 @@ export function ListingForm({ listing, title, submitLabel, cancelTo, showStatus,
             {f.deal === 'rent' && (
               <div style={grid(220)}>
                 <AmountField label="ودیعه (تومان)" value={f.deposit} onChange={set('deposit')} />
-                <AmountField label="اجارهٔ ماهانه (تومان)" value={f.rent} onChange={set('rent')} />
+                <AmountField label="اجاره ماهانه (تومان)" value={f.rent} onChange={set('rent')} />
               </div>
             )}
             {f.deal === 'full' && <AmountField label="مبلغ رهن کامل (تومان)" value={f.deposit} onChange={set('deposit')} />}
@@ -369,24 +369,24 @@ export function ListingForm({ listing, title, submitLabel, cancelTo, showStatus,
 
           <Section legend="۵. توضیحات">
             <label className="lbl">
-              دربارهٔ این ملک <span className="hint">نورگیری، وضعیت ساختمان، دسترسی‌ها</span>
+              درباره این ملک <span className="hint">نورگیری، وضعیت ساختمان، دسترسی‌ها</span>
               <textarea className="fld" rows={4} value={f.description} onChange={(e) => set('description')(e.target.value)} style={{ lineHeight: 1.9 }} />
             </label>
           </Section>
 
           <Section legend="۶. مالک" boxed>
-            <span className="xs rw" style={{ gap: 6, color: 'var(--brass-text)' }}><Icon name="lock" size="s" />در حالت نمایش و برگهٔ چاپی دیده نمی‌شود</span>
+            <span className="xs rw" style={{ gap: 6, color: 'var(--brass-text)' }}><Icon name="lock" size="s" />در حالت نمایش و برگه چاپی دیده نمی‌شود</span>
             <div style={grid(200)}>
               <label className="lbl">نام مالک<input className="fld" value={f.ownerName} onChange={(e) => set('ownerName')(e.target.value)} /></label>
               {phoneLocked ? (
                 <label className="lbl">
-                  شمارهٔ مالک
+                  شماره مالک
                   <input className="fld" value="" readOnly placeholder="فقط مدیر دفتر می‌بیند" aria-describedby="phone-locked" />
                   <span id="phone-locked" className="xs mute">شماره روی سرور دفتر محفوظ است و با ویرایش شما عوض نمی‌شود.</span>
                 </label>
               ) : (
                 <label className="lbl">
-                  شمارهٔ مالک
+                  شماره مالک
                   <PhoneInput value={f.ownerPhone} onChange={set('ownerPhone')} aria-invalid={!!errs.ownerPhone} aria-describedby={errs.ownerPhone ? 'err-owner-phone' : ownerPhones ? undefined : 'phone-hidden'} />
                   <FieldError id="err-owner-phone" text={errs.ownerPhone} />
                   {!ownerPhones && <span id="phone-hidden" className="xs mute">بعد از ثبت، شماره فقط برای مدیر دفتر دیده می‌شود.</span>}
@@ -412,7 +412,7 @@ export function ListingForm({ listing, title, submitLabel, cancelTo, showStatus,
         {/* دکمهٔ ثبت همیشه پایین فرم و زیر دست است، همان‌جا که چشم بعد از پر کردن فرم می‌رسد. */}
         <footer className="lf-foot">
           <div className="lf-foot-in">
-            {error ? <span role="alert" className="tag bad">{error}</span> : <span className="xs mute lf-kbd"><span className="req" style={{ marginInlineStart: 0 }}>*</span> ضروری · ذخیرهٔ سریع: Ctrl+S</span>}
+            {error ? <span role="alert" className="tag bad">{error}</span> : <span className="xs mute lf-kbd"><span className="req" style={{ marginInlineStart: 0 }}>*</span> ضروری · ذخیره سریع: Ctrl+S</span>}
             <span className="sp" />
             <button type="submit" className="btn btn-p btn-lg lf-save"><Icon name="check" size="s" thick />{submitLabel}</button>
           </div>

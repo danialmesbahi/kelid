@@ -112,12 +112,12 @@ const Places = memo(function Places({ data, hood, street, onHood, onStreet, hood
   const quickStreets = hoodIx >= 0 && !street.trim() ? hoodStreets.slice(0, QUICK_STREETS) : [];
 
   const hoodTabs = useMemo<SheetTab[]>(
-    () => (data ? [{ key: 'all', label: 'همهٔ مناطق', pool: allHoods }, ...data.zones.map((z, i) => ({ key: String(i), label: z.name, pool: z.hoods }))] : []),
+    () => (data ? [{ key: 'all', label: 'همه مناطق', pool: allHoods }, ...data.zones.map((z, i) => ({ key: String(i), label: z.name, pool: z.hoods }))] : []),
     [data, allHoods],
   );
   const streetTabs = useMemo<SheetTab[]>(() => {
     if (!data) return [];
-    const all = { key: 'all', label: `همهٔ ${data.name}`, pool: data.streets.map((_, i) => i) };
+    const all = { key: 'all', label: `همه ${data.name}`, pool: data.streets.map((_, i) => i) };
     return hoodIx >= 0 && hoodStreets.length ? [{ key: 'hood', label: data.hoods[hoodIx]!, pool: hoodStreets }, all] : [all];
   }, [data, hoodIx, hoodStreets]);
 
@@ -144,7 +144,7 @@ const Places = memo(function Places({ data, hood, street, onHood, onStreet, hood
             describedBy={hoodError ? 'err-hood' : undefined}
             openOnEmpty={false}
             onPhoneOpen={data ? () => setSheet('hood') : undefined}
-            trailing={data ? listBtn('hood', 'فهرست همهٔ محله‌ها') : undefined}
+            trailing={data ? listBtn('hood', 'فهرست همه محله‌ها') : undefined}
             empty={data && hood.trim() && hoodIx < 0 ? <>«{hood.trim()}» در فهرست نیست؛ همین نوشته ثبت می‌شود.</> : undefined}
           />
           <FieldError id="err-hood" text={hoodError} />
@@ -155,7 +155,7 @@ const Places = memo(function Places({ data, hood, street, onHood, onStreet, hood
               ))}
               {zoneHoods.length > QUICK_HOODS && (
                 <button type="button" className="loc-chip more" onClick={() => setSheet('hood')}>
-                  <Icon name="search" size="s" />همهٔ {fa(zoneHoods.length)} محله
+                  <Icon name="search" size="s" />همه {fa(zoneHoods.length)} محله
                 </button>
               )}
             </div>
@@ -187,7 +187,7 @@ const Places = memo(function Places({ data, hood, street, onHood, onStreet, hood
               })}
               {hoodStreets.length > QUICK_STREETS && (
                 <button type="button" className="loc-chip more" onClick={() => setSheet('street')}>
-                  <Icon name="search" size="s" />همهٔ {fa(hoodStreets.length)} خیابان
+                  <Icon name="search" size="s" />همه {fa(hoodStreets.length)} خیابان
                 </button>
               )}
             </div>
@@ -255,7 +255,7 @@ function Areas({ data, zone, onZone }: { data: CityPlaces; zone: number | null; 
             const on = zone === z;
             return (
               <button key={z ?? 'all'} type="button" role="radio" aria-checked={on} className="loc-tile" onClick={() => onZone(z)}>
-                <span className="loc-tile-n">{z === null ? 'همهٔ شهر' : data.zones[z]!.name}</span>
+                <span className="loc-tile-n">{z === null ? 'همه شهر' : data.zones[z]!.name}</span>
                 <span className="loc-tile-c">{fa(z === null ? data.hoods.length : data.zones[z]!.hoods.length)} محله</span>
               </button>
             );
@@ -267,7 +267,7 @@ function Areas({ data, zone, onZone }: { data: CityPlaces; zone: number | null; 
             value={zone === null ? 'all' : String(zone)}
             label="منطقه"
             options={[
-              { value: 'all', label: 'همهٔ مناطق', hint: `${fa(data.hoods.length)} محله` },
+              { value: 'all', label: 'همه مناطق', hint: `${fa(data.hoods.length)} محله` },
               ...data.zones.map((z, i) => ({ value: String(i), label: z.name, hint: `${fa(z.hoods.length)} محله` })),
             ]}
             onChange={(v) => onZone(v === 'all' ? null : Number(v))}

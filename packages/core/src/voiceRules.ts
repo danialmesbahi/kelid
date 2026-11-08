@@ -813,7 +813,7 @@ export function ruleDraft<F extends VoiceForm>(form: F, transcript: string, hint
     if (/(?<!\S)(رزرو|بیعانه|بیعونه)(?!\S* (نیست|نشده|نداره|نگرفته|ندادن|نداده))/.test(t)) raw.status = 'reserved';
     // شماره‌ای که کامل شنیده نشد گم نشود؛ مشاور خودش درستش می‌کند. نکته‌ای که خودش تیک امکانات شد تکرار نمی‌شود.
     notes.push(...extras.filter((x) => !features.includes(x)));
-    if (phone?.raw) notes.push(`شمارهٔ گفته‌شده (کامل شنیده نشد): ${toFaDigits(phone.raw)}`);
+    if (phone?.raw) notes.push(`شماره گفته‌شده (کامل شنیده نشد): ${toFaDigits(phone.raw)}`);
     if (notes.length) raw.description = notes.join('، ');
     Object.assign(raw, shortPrices(t, nums, false, raw.deal !== 'rent' && raw.deal !== 'full'));
     // «متری هشتاد، صد متر»: قیمت هر متر بی «میلیون» و متراژ بعدش آمده.
@@ -824,7 +824,7 @@ export function ruleDraft<F extends VoiceForm>(form: F, transcript: string, hint
     raw.phone = phone?.phone;
     // مشتری فیلد زمان تماس ندارد؛ در یادداشت می‌ماند تا گم نشود.
     const time = bestTimeOf(t);
-    raw.notes = [...wishesOf(t), time && `بهترین زمان تماس: ${time}`, phone?.raw && `شمارهٔ گفته‌شده (کامل شنیده نشد): ${toFaDigits(phone.raw)}`].filter(Boolean).join('، ') || undefined;
+    raw.notes = [...wishesOf(t), time && `بهترین زمان تماس: ${time}`, phone?.raw && `شماره گفته‌شده (کامل شنیده نشد): ${toFaDigits(phone.raw)}`].filter(Boolean).join('، ') || undefined;
     const kinds = kindsOf(t);
     if (kinds.length) raw.kinds = kinds;
     const wanted = [...places, ...hoods];

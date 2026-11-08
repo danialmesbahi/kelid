@@ -808,10 +808,10 @@ function demoTickets(): TicketThread[] {
   const at = (h: number) => new Date(Date.now() - h * 3_600_000).toISOString();
   return [
     {
-      ticket: { id: 'demo-ticket-1', topic: 'question', subject: 'چاپ برگهٔ فایل برای مشتری', status: 'answered', unread: true, createdAt: at(26), updatedAt: at(3), last: { body: 'سلام، در صفحهٔ هر فایل دکمهٔ «چاپ» بالای صفحه است.', from: 'support' } },
+      ticket: { id: 'demo-ticket-1', topic: 'question', subject: 'چاپ برگه فایل برای مشتری', status: 'answered', unread: true, createdAt: at(26), updatedAt: at(3), last: { body: 'سلام، در صفحه هر فایل دکمه «چاپ» بالای صفحه است.', from: 'support' } },
       messages: [
-        { id: 'demo-ticket-1', body: 'سلام، چطور برگهٔ یک فایل را برای مشتری چاپ کنم؟', from: 'user', createdAt: at(26), files: [] },
-        { id: 'demo-ticket-1-a', body: 'سلام، در صفحهٔ هر فایل دکمهٔ «چاپ» بالای صفحه است. اگر عکس‌ها را هم بخواهید، گزینهٔ «با عکس» را بزنید.', from: 'support', createdAt: at(3), files: [] },
+        { id: 'demo-ticket-1', body: 'سلام، چطور برگه یک فایل را برای مشتری چاپ کنم؟', from: 'user', createdAt: at(26), files: [] },
+        { id: 'demo-ticket-1-a', body: 'سلام، در صفحه هر فایل دکمه «چاپ» بالای صفحه است. اگر عکس‌ها را هم بخواهید، گزینه «با عکس» را بزنید.', from: 'support', createdAt: at(3), files: [] },
       ],
     },
   ];
@@ -860,7 +860,7 @@ export function apiFromEnv(): AuthApi | null {
 
 /** نامی که در فهرست «دستگاه‌های وارد شده» دیده می‌شود. */
 export function deviceLabel(): string {
-  if (typeof window !== 'undefined' && window.kelid) return 'کامپیوتر (برنامهٔ ویندوز)';
+  if (typeof window !== 'undefined' && window.kelid) return 'کامپیوتر (برنامه ویندوز)';
   const ua = typeof navigator === 'undefined' ? '' : navigator.userAgent;
   if (/iPhone/.test(ua)) return 'آیفون';
   if (/iPad/.test(ua)) return 'آیپد';

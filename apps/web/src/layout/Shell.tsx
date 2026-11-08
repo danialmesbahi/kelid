@@ -55,7 +55,7 @@ function useActiveTab(): string | undefined {
   return tabByEntry.get(key);
 }
 
-const storageLabel = { desktop: 'ذخیرهٔ رمزگذاری‌شده روی این سیستم', browser: 'ذخیره روی همین مرورگر', memory: 'این مرورگر حافظهٔ ماندگار ندارد', locked: 'کلید در تب دیگری باز است' } as const;
+const storageLabel = { desktop: 'ذخیره رمزگذاری‌شده روی این سیستم', browser: 'ذخیره روی همین مرورگر', memory: 'این مرورگر حافظه ماندگار ندارد', locked: 'کلید در تب دیگری باز است' } as const;
 
 // هر دعوت یک بار در هر اجرای برنامه خبر داده می‌شود؛ خود دعوت در تنظیمات می‌ماند.
 let toldInvite = '';

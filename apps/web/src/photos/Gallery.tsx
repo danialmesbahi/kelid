@@ -375,7 +375,7 @@ function Lightbox({ photos, start, onClose }: { photos: PhotoThumb[]; start: num
         )}
       </div>
       {n > 1 && (
-        <div ref={stripRef} className="lb-strip" aria-label="همهٔ عکس‌ها">
+        <div ref={stripRef} className="lb-strip" aria-label="همه عکس‌ها">
           {photos.map((p, k) => (
             <button key={p.id} type="button" className="lb-th" aria-current={k === idx} aria-label={`عکس ${toFaDigits(k + 1)}`} onClick={() => go(k)}>
               <img src={thumbSrc(p)} alt="" draggable={false} loading="lazy" />

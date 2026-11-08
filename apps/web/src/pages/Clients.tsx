@@ -18,7 +18,7 @@ import { inScope, type Scope } from '../layout/Visibility';
 type Kind = 'all' | 'buy' | 'rent';
 
 export function initial(name: string): string {
-  return name.replace(/^(آقای|خانم|خانوادهٔ)\s*/, '').charAt(0);
+  return name.replace(/^(آقای|خانم|خانوادهٔ?)\s*/, '').charAt(0);
 }
 
 // مشتریِ فایل فروشی خریدار است؛ «فروش» برای او برعکس خوانده می‌شود.
@@ -107,7 +107,7 @@ export function ClientsPage() {
               onChange={setKind}
               options={(['all', 'buy', 'rent'] as Kind[]).map((k) => ({
                 value: k,
-                label: k === 'all' ? 'همهٔ درخواست‌ها' : k === 'buy' ? 'خرید' : 'اجاره و رهن',
+                label: k === 'all' ? 'همه درخواست‌ها' : k === 'buy' ? 'خرید' : 'اجاره و رهن',
                 hint: `${toFaDigits(scoped.filter((c) => k === 'all' || (k === 'buy' ? c.need.deal === 'sale' : c.need.deal !== 'sale')).length)} مشتری`,
                 lead: k === 'all' ? undefined : <span className={`fl-dot ${k === 'buy' ? 'sale' : 'rent'}`} aria-hidden="true" />,
               }))}
@@ -158,14 +158,14 @@ export function ClientsPage() {
       {data.clients.length > 0 && scoped.length === 0 && (
         <div className="col" style={{ padding: '64px 16px', textAlign: 'center', gap: 6, alignItems: 'center' }}>
           <span className="t2">{scope === 'private' ? 'مشتری خصوصی ندارید' : 'مشتری عمومی ندارید'}</span>
-          <span className="mute sm">{scope === 'private' ? 'مشتری‌ای که موقع ثبت «خصوصی» شود فقط برای خودتان اینجا می‌آید.' : 'مشتری‌های عمومی را همهٔ همکاران دفتر می‌بینند.'}</span>
+          <span className="mute sm">{scope === 'private' ? 'مشتری‌ای که موقع ثبت «خصوصی» شود فقط برای خودتان اینجا می‌آید.' : 'مشتری‌های عمومی را همه همکاران دفتر می‌بینند.'}</span>
           <button type="button" className="btn btn-g" onClick={() => setScope(scope === 'private' ? 'public' : 'private')} style={{ marginTop: 10 }}>{scope === 'private' ? 'مشتری‌های عمومی' : 'مشتری‌های خصوصی'}</button>
         </div>
       )}
       {scoped.length > 0 && list.length === 0 && (
         <div className="col" style={{ padding: '64px 16px', textAlign: 'center', gap: 6, alignItems: 'center' }}>
           <span className="t2">{kind === 'buy' ? 'مشتری خرید ندارید' : 'مشتری اجاره ندارید'}</span>
-          <button type="button" className="btn btn-g" onClick={() => setKind('all')} style={{ marginTop: 10 }}>نمایش همهٔ مشتری‌ها</button>
+          <button type="button" className="btn btn-g" onClick={() => setKind('all')} style={{ marginTop: 10 }}>نمایش همه مشتری‌ها</button>
         </div>
       )}
 

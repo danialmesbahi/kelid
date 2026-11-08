@@ -31,7 +31,7 @@ export function EditListingPage() {
       listing={l}
       showStatus
       title={`ویرایش فایل ${formatPlaque(l.plaque)}`}
-      submitLabel="ذخیرهٔ تغییرات"
+      submitLabel="ذخیره تغییرات"
       cancelTo={`/files/${l.id}`}
       onSubmit={async (_fields, edited) => {
         await store.updateListing(l.id, edited);

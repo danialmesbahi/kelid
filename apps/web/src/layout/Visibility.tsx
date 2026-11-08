@@ -6,7 +6,7 @@ export type Scope = 'public' | 'private';
 export const inScope = (r: { private?: boolean }, scope: Scope) => (scope === 'private') === !!r.private;
 
 const OPTIONS: Array<{ value: boolean; icon: IconName; label: string; hint: string }> = [
-  { value: false, icon: 'users', label: 'عمومی', hint: 'همهٔ همکاران دفتر می‌بینند' },
+  { value: false, icon: 'users', label: 'عمومی', hint: 'همه همکاران دفتر می‌بینند' },
   { value: true, icon: 'lock', label: 'خصوصی', hint: 'فقط خودتان می‌بینید' },
 ];
 

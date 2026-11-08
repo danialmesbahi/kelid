@@ -66,7 +66,7 @@ export function NewDealDialog({ data, listingId, onClose, onCreated }: { data: {
       <div ref={ref} role="dialog" aria-modal="true" aria-labelledby="nd-title" tabIndex={-1} className="vd pop" onMouseDown={(e) => e.stopPropagation()}>
         <form onSubmit={submit} className="vd-form">
           <div className="vd-hd rw" style={{ gap: 10 }}>
-            <h2 id="nd-title" className="t2 sp">معاملهٔ تازه</h2>
+            <h2 id="nd-title" className="t2 sp">معامله تازه</h2>
             <button type="button" className="ib ghost" aria-label="بستن" onClick={onClose}><Icon name="x" /></button>
           </div>
           <div className="vd-bd col">
@@ -104,7 +104,7 @@ export function NewDealDialog({ data, listingId, onClose, onCreated }: { data: {
                   </span>
                   <button type="button" className="btn btn-g" style={{ height: 36, padding: '0 10px', fontSize: 14 }} onClick={() => setPick('')}>عوض کردن</button>
                 </div>
-                {taken.has(l.id) && <p className="tag warn" style={{ alignSelf: 'flex-start' }}>این فایل یک معاملهٔ در جریان دارد.</p>}
+                {taken.has(l.id) && <p className="tag warn" style={{ alignSelf: 'flex-start' }}>این فایل یک معامله در جریان دارد.</p>}
 
                 {matches.length > 0 && (
                   <div className="col" style={{ gap: 8 }}>
@@ -112,7 +112,7 @@ export function NewDealDialog({ data, listingId, onClose, onCreated }: { data: {
                     <div className="dl-matches">
                       {matches.map(({ c, score }) => (
                         <button key={c.id} type="button" className="dl-match" aria-pressed={clientId === c.id} onClick={() => setClientId(clientId === c.id ? '' : c.id)}>
-                          <span className="av" aria-hidden="true">{c.name.replace(/^(آقای|خانم|خانوادهٔ)\s*/, '').slice(0, 1)}</span>
+                          <span className="av" aria-hidden="true">{c.name.replace(/^(آقای|خانم|خانوادهٔ?)\s*/, '').slice(0, 1)}</span>
                           <span className="col" style={{ minWidth: 0, textAlign: 'right' }}>
                             <span className="sm sb">{c.name}</span>
                             <span className="xs num" style={{ color: 'var(--pri-text)' }}>{toFaDigits(score)}٪ جور</span>
@@ -131,7 +131,7 @@ export function NewDealDialog({ data, listingId, onClose, onCreated }: { data: {
                     options={[{ value: '', label: 'بعداً انتخاب می‌کنم' }, ...data.clients.map((c) => ({ value: c.id, label: c.name, hint: toFaDigits(c.phone) }))]}
                   />
                 </div>
-                <p className="hint">مبلغ از قیمت فایل و کمیسیون از تعرفهٔ پیشنهادی پر می‌شود؛ در پروندهٔ معامله عوضشان کنید.</p>
+                <p className="hint">مبلغ از قیمت فایل و کمیسیون از تعرفه پیشنهادی پر می‌شود؛ در پرونده معامله عوضشان کنید.</p>
               </>
             )}
           </div>
