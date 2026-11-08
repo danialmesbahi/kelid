@@ -1771,11 +1771,12 @@ button.ad-stat.on > .sm {
 /* ── نوار پایین گوشی به سبک iOS تازه: شناور، شیشه‌ای، گرد؛ بخش فعال یک قرص رنگی کامل ── */
 @media (max-width: 767px) {
   .ad-shell > .main {
-    padding-bottom: calc(96px + env(safe-area-inset-bottom));
+    padding-bottom: calc(80px + env(safe-area-inset-bottom));
   }
   .ad-tabs {
     inset-inline: 12px;
-    bottom: max(10px, env(safe-area-inset-bottom));
+    /* مثل iOS تا نزدیک خط خانه پایین می‌آید؛ فاصلهٔ کامل امن، نوار را زیادی بالا می‌برد */
+    bottom: max(6px, calc(env(safe-area-inset-bottom) - 16px));
     height: 66px;
     padding: 5px;
     gap: 2px;
@@ -1833,7 +1834,7 @@ button.ad-stat.on > .sm {
     box-shadow: 0 0 0 2px var(--paper);
   }
   .toasts {
-    bottom: calc(max(10px, env(safe-area-inset-bottom)) + 76px);
+    bottom: calc(max(6px, calc(env(safe-area-inset-bottom) - 16px)) + 76px);
   }
 }
 @media (max-width: 767px) and (prefers-reduced-motion: reduce) {
