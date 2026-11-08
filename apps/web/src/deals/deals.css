@@ -8,6 +8,8 @@
 .dl-stat .num { font-size: 22px; font-weight: 300; line-height: 1.35; white-space: nowrap; }
 .dl-stat.gold { position: relative; background: linear-gradient(to bottom, color-mix(in srgb, var(--brass) 10%, var(--paper)), var(--paper)); }
 .dl-stat.gold .num { color: var(--brass-text); font-weight: 600; }
+.dl-act { display: flex; align-items: center; gap: 12px; }
+.dl-new { height: 46px; padding: 0 18px; }
 
 /* ── ستون‌ها ── */
 /* ستون‌ها تا پایین صفحه می‌آیند تا زیر تخته جای خالی نماند و همهٔ ستون‌ها جای رها کردن کارت باشند */
@@ -64,9 +66,6 @@
   transition: background-color var(--t-fast) ease, border-color var(--t-fast) ease;
 }
 .dl-more:hover { background: var(--sunk); border-color: var(--line2); }
-.dl-add { display: flex; align-items: center; justify-content: center; gap: 8px; flex: none; width: 100%; height: 48px; border: 1.5px dashed color-mix(in srgb, var(--pri-text) 45%, transparent); border-radius: 14px; background: var(--pri-tint); color: var(--pri-text); font: inherit; font-size: 14.5px; font-weight: 700; cursor: pointer; transition: background-color var(--t-fast) ease, border-color var(--t-fast) ease; }
-.dl-add:hover { border-style: solid; border-color: var(--pri-text); }
-.dl-add:focus-visible { outline: 2px solid var(--pri-text); outline-offset: 2px; }
 .dl-empty { margin: 4px 6px; padding: 14px 12px; border: 1.5px dashed var(--line2); border-radius: 14px; text-align: center; line-height: 1.7; }
 
 /* ── کارت معامله ── */
@@ -146,7 +145,7 @@
 .dl-tab .dl-tabs .dl-tab-l .num { display: inline; min-width: 0; height: auto; padding: 0; background: none !important; font-weight: 500; }
 .dl-tabs button[aria-selected="true"] .mute { color: inherit; opacity: .75; }
 .dl-tgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 14px; align-items: start; }
-.dl-tgrid > .dl-empty, .dl-tgrid > .dl-more, .dl-tgrid > .dl-add { grid-column: 1 / -1; }
+.dl-tgrid > .dl-empty, .dl-tgrid > .dl-more { grid-column: 1 / -1; }
 .dl-tab .dl-card { cursor: pointer; }
 
 /* ── پروندهٔ معامله ── */
@@ -222,9 +221,14 @@
 
 @media (max-width: 767px) {
   .dl-hd { gap: 12px; }
-  .dl-stats { width: 100%; }
+  /* گوشی: دکمه کوچک کنار عنوان، آمار تمام‌عرض زیرشان */
+  .dl-act { display: contents; }
+  .dl-hd > .col { flex: 1 1 0; min-width: 0; }
+  .dl-hd > .sp { display: none; }
+  .dl-stats { order: 2; width: 100%; }
   .dl-stat { flex: 1; min-width: 0; padding: 10px 14px; }
   .dl-stat .num { font-size: 19px; }
+  .dl-new { order: 1; align-self: center; height: 40px; padding: 0 14px; font-size: 14.5px; }
   .dl-card { cursor: pointer; }
   .dl-lost { padding: 0 16px 24px; }
   .dl-all { height: calc(100dvh - max(24px, env(safe-area-inset-top))); }
