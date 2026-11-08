@@ -162,6 +162,14 @@
   letter-spacing: 0.35em;
   text-align: center;
 }
+/* راهنمای خالی فیلد کد: نوشتهٔ آرام فارسی، نه شش صفرِ فاصله‌دار */
+.ad-code::placeholder {
+  direction: rtl;
+  font-size: 15px;
+  font-weight: 400;
+  letter-spacing: 0;
+  color: var(--faint);
+}
 .ad-note {
   display: flex;
   align-items: flex-start;

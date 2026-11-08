@@ -132,7 +132,7 @@ export function Login() {
                 dir="ltr"
                 autoComplete="one-time-code"
                 maxLength={6}
-                placeholder="000000"
+                placeholder="کد شش‌رقمی"
                 value={code}
                 onChange={(e) => setCode(digits(e.target.value).replace(/\D/g, '').slice(0, 6))}
               />
