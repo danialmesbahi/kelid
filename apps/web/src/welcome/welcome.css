@@ -63,7 +63,7 @@ html:has(.wl:not(.out)) { overflow: hidden; }
 .lg .lg-plans { max-width: none; }
 /* آشنایی روی کامپیوتر هم مثل ورود: محتوا و دکمه‌ها با هم وسط صفحه‌اند، دکمه‌ها درست زیر محتوا */
 @media (min-width: 768px) {
-  .wl .wl-body { flex: 0 1 auto; min-height: 0; margin-top: auto; }
+  .wl .wl-body { flex: 0 0 auto; margin-top: auto; }
   .wl .wl-ft { margin-bottom: auto; padding-top: 8px; }
 }
 
