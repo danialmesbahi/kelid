@@ -57,6 +57,8 @@ export interface Billing {
   seats: number;
   /** همکاران + دعوت‌های باز */
   used: number;
+  /** دستگاه‌های وارد دفتر؛ سرور قدیمی ندارد. */
+  devices?: number;
   /** پلن‌های فروشی (و پلن خود دفتر با hidden اگر دیگر فروخته نمی‌شود)؛ از پنل کلید عوض می‌شوند. */
   plans: Plan[];
   /** مدت‌های خرید؛ سرور قدیمی ندارد. */
@@ -662,7 +664,7 @@ export function demoApi(): AuthApi {
       const { phone, office } = userOf(token);
       const s = subOf(office);
       const t = teamOf(phone);
-      return { ...s, used: t.members.length + t.invites.length, ...structuredClone(DEFAULT_CATALOG), canPay: true, payments: s.payments, license: demoLicense(office) };
+      return { ...s, used: t.members.length + t.invites.length, devices: devices.length, ...structuredClone(DEFAULT_CATALOG), canPay: true, payments: s.payments, license: demoLicense(office) };
     },
     async checkout(token, plan, period, seats) {
       await wait(500);

@@ -247,6 +247,33 @@ export function teamRoutes(app: FastifyInstance, pool: Pool, requireAuth: preHan
   });
 }
 
+/** دستگاه‌های وارد دفتر (همکاران فعلی)؛ صفحهٔ خرید با آن می‌گوید پلن کوچک‌تر چند دستگاه را بیرون می‌کند. */
+export async function liveDevices(db: Db, officeId: string): Promise<number> {
+  const { rows } = await db.query<{ n: number }>(
+    'select count(*)::int as n from devices d join users u on u.id = d.user_id where u.office_id = $1 and u.removed_at is null and d.revoked_at is null',
+    [officeId],
+  );
+  return rows[0]?.n ?? 0;
+}
+
+/**
+ * بعد از خرید پلن کوچک‌تر: دستگاه‌های بیش از نفرات اشتراک بیرون می‌روند و تازه‌ترین‌ها (همان که تازه پرداخت کرد) می‌مانند،
+ * همان قاعدهٔ migration 13. سقف ورود فقط برای ورود تازه چک می‌شد، پس بی این، تک‌نفره روی چند دستگاه می‌ماند. اطلاعات دفتر دست نمی‌خورد.
+ */
+export async function trimDevices(db: Db, officeId: string, seats: number): Promise<number> {
+  const d = await db.query<{ id: string }>(
+    `update devices d set revoked_at = now()
+       from (select d2.id, row_number() over (order by d2.last_seen_at desc, d2.id desc) as n
+               from devices d2 join users u on u.id = d2.user_id
+              where u.office_id = $1 and u.removed_at is null and d2.revoked_at is null) r
+      where r.id = d.id and r.n > $2
+      returning d.id`,
+    [officeId, seats],
+  );
+  for (const r of d.rows) await kickDevice(db, r.id);
+  return d.rows.length;
+}
+
 async function managers(db: Db, officeId: string): Promise<number> {
   const { rows } = await db.query<{ n: number }>("select count(*)::int as n from users where office_id = $1 and removed_at is null and role = 'manager'", [officeId]);
   return rows[0]?.n ?? 0;
