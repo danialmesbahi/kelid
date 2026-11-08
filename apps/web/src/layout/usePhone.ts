@@ -5,6 +5,9 @@ const PHONE = '(max-width: 767px)';
 /** گوشی و آیپد عمودی: جا برای فهرست و جزئیات کنار هم نیست (همان مرز منوی باریک در app.css). */
 const NARROW = '(max-width: 1024px)';
 
+/** تبلت: صفحهٔ لمسی یا باریک‌تر از لپ‌تاپ (آیپد عمودی و افقی)؛ چیدمان‌هایی که با موس کار می‌کنند اینجا جایگزین دارند. */
+const TABLET = '(pointer: coarse), (max-width: 1024px)';
+
 function useMedia(q: string): boolean {
   return useSyncExternalStore(
     (onChange) => {
@@ -25,4 +28,11 @@ export function usePhone(): boolean {
 /** آیا فهرست و جزئیات باید جدا (صفحه به صفحه) باشند، نه کنار هم؟ گوشی و آیپد عمودی. */
 export function useNarrow(): boolean {
   return useMedia(NARROW);
+}
+
+/** آیا صفحه تبلت است (لمسی یا باریک، ولی بزرگ‌تر از گوشی)؟ */
+export function useTablet(): boolean {
+  const tablet = useMedia(TABLET);
+  const phone = useMedia(PHONE);
+  return tablet && !phone;
 }

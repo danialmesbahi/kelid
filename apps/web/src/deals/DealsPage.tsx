@@ -9,7 +9,7 @@ import {
 import { useQuery, useSlow } from '../data';
 import { dealsQuery } from '../queries';
 import { PageSkeleton } from '../layout/PageSkeleton';
-import { usePhone } from '../layout/usePhone';
+import { usePhone, useTablet } from '../layout/usePhone';
 import { coverUrl, useCoverThumbs } from '../photos/photos';
 import { dayName } from '../calendar/time';
 import { STAGES, STAGE_LABEL, useMoveDeal } from './actions';
@@ -28,6 +28,8 @@ export function DealsPage() {
   const data = useQuery(dealsQuery.key, dealsQuery.fn);
   const slow = useSlow(!data);
   const phone = usePhone();
+  // تبلت: کشیدن کارت با انگشت کار نمی‌کند و چهار ستون جا نمی‌شود؛ زبانهٔ مرحله و شبکهٔ کارت‌ها
+  const tablet = useTablet();
   const [params, setParams] = useSearchParams();
   const [tab, setTab] = useState<Live>('talking');
   // کارتی که تازه به «تمام شد» رسیده مهر می‌خورد
@@ -104,20 +106,33 @@ export function DealsPage() {
         </button>
       </div>
 
-      {phone ? (
-        <div className="bd" style={{ paddingTop: 0 }}>
+      {phone || tablet ? (
+        <div className={`bd${tablet ? ' dl-tab' : ''}`} style={{ paddingTop: 0 }}>
           <div className="dl-tabs" role="tablist" aria-label="مرحله‌ها">
-            {STAGES.map((s) => {
-              const n = live.filter((d) => d.stage === s.id).length;
+            {STAGES.map((s, i) => {
+              const mine = live.filter((d) => d.stage === s.id);
+              const sum = mine.reduce((t, d) => t + dealCommission(d), 0);
               return (
                 <button key={s.id} type="button" role="tab" aria-selected={tab === s.id} onClick={() => setTab(s.id)}>
-                  {s.label}
-                  <span className="num">{toFaDigits(n)}</span>
+                  {tablet ? (
+                    <>
+                      <span className="dl-step num">{toFaDigits(i + 1)}</span>
+                      <span className="dl-tab-l">
+                        <span>{s.label} <span className="mute num">{toFaDigits(mine.length)}</span></span>
+                        <span className="xs dl-tab-h">{sum ? `کمیسیون ${formatToman(sum)}` : s.hint}</span>
+                      </span>
+                    </>
+                  ) : (
+                    <>
+                      {s.label}
+                      <span className="num">{toFaDigits(mine.length)}</span>
+                    </>
+                  )}
                 </button>
               );
             })}
           </div>
-          <div key={tab} className="col stagger" style={{ gap: 12 }}>
+          <div key={tab} className={`stagger ${tablet ? 'dl-tgrid' : 'col'}`} style={tablet ? undefined : { gap: 12 }}>
             {live.filter((d) => d.stage === tab).slice(0, LIMIT).map(card)}
             {!live.some((d) => d.stage === tab) && <Empty stage={tab} />}
             {live.filter((d) => d.stage === tab).length > LIMIT && allLink(tab, live.filter((d) => d.stage === tab).length)}

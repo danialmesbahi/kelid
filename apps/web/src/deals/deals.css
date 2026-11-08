@@ -124,6 +124,19 @@
 .dl-tabs button[aria-selected="true"] { background: var(--ink); border-color: transparent; color: var(--paper); }
 .dl-tabs button[aria-selected="true"] .num { background: rgba(255, 255, 255, .18); }
 
+/* ── تبلت: زبانهٔ مرحله مثل سرستون تخته، کارت‌ها در شبکه؛ لمسی است و کشیدن ندارد ── */
+.dl-tab .dl-tabs { gap: 10px; padding: 6px 0 0; }
+.dl-tab .dl-tabs button { justify-content: flex-start; gap: 10px; height: auto; min-height: 64px; padding: 10px 12px; border-radius: 18px; text-align: right; }
+.dl-tab .dl-tabs button .dl-step { min-width: 0; height: 28px; padding: 0; border-radius: 50%; }
+.dl-tab .dl-tabs button[aria-selected="true"] .dl-step { background: transparent; border-color: color-mix(in srgb, currentColor 35%, transparent); color: inherit; }
+.dl-tab-l { display: flex; flex-direction: column; gap: 2px; min-width: 0; font-size: 15px; font-weight: 700; }
+.dl-tab .dl-tabs .dl-tab-l .num { display: inline; min-width: 0; height: auto; padding: 0; background: none !important; font-weight: 500; }
+.dl-tab-h { overflow: hidden; text-overflow: ellipsis; color: var(--mute); font-weight: 500; }
+.dl-tabs button[aria-selected="true"] .dl-tab-h, .dl-tabs button[aria-selected="true"] .mute { color: inherit; opacity: .75; }
+.dl-tgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 14px; align-items: start; }
+.dl-tgrid > .dl-empty, .dl-tgrid > .dl-more { grid-column: 1 / -1; }
+.dl-tab .dl-card { cursor: pointer; }
+
 /* ── پروندهٔ معامله ── */
 /* پنجرهٔ وسط صفحه به جای پنل کناری؛ پایینش جا می‌ماند تا پیام «برگرداندن» روی دکمه‌های پایین نیفتد. */
 .dl-ov { align-items: center; padding: 32px 24px 88px; }
