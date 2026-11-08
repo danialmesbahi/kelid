@@ -129,13 +129,13 @@ export function Shell() {
         ))}
       </nav>
       {leaving && (
-        <Dialog title="از پنل خارج می‌شوید؟" onClose={() => setLeaving(false)}>
+        <Dialog title="از پنل خارج می‌شوید؟" onClose={() => setLeaving(false)} small>
           <div className="ad-dlg-bd">
             <p className="sm mute" style={{ margin: 0, lineHeight: 1.9 }}>
               برای ورود دوباره، رمز و کد دومرحله‌ای لازم است.
             </p>
             <div className="ad-dlg-ft">
-              <button type="button" className="btn btn-g" data-autofocus onClick={() => setLeaving(false)}>
+              <button type="button" className="btn btn-g" onClick={() => setLeaving(false)}>
                 می‌مانم
               </button>
               <button type="button" className="btn ad-btn-bad" onClick={() => signOut()}>

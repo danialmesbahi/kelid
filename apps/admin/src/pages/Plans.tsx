@@ -231,7 +231,7 @@ function PriceTable({ plans, terms }: { plans: Plan[]; terms: Term[] }) {
               <tr key={p.id}>
                 <th scope="row">{p.name}</th>
                 {terms.map((t) => (
-                  <td key={t.id}>
+                  <td key={t.id} data-term={t.name}>
                     <span className="num b">{formatGrouped(priceOf(p, t))}</span>
                     <span className="xs mute">ماهی {formatGrouped(perMonthOf(p, t))}</span>
                   </td>
@@ -252,11 +252,11 @@ const digits = (v: string, max = 12) =>
     .replace(/\D/g, '')
     .slice(0, max);
 
-function Num({ label, value, onChange, hint, max, autoFocus }: { label: string; value: string; onChange: (v: string) => void; hint?: ReactNode; max?: number; autoFocus?: boolean }) {
+function Num({ label, value, onChange, hint, max }: { label: string; value: string; onChange: (v: string) => void; hint?: ReactNode; max?: number }) {
   return (
     <label className="lbl">
       {label}
-      <input className="fld num" inputMode="numeric" value={value} onChange={(e) => onChange(digits(e.target.value, max))} data-autofocus={autoFocus || undefined} />
+      <input className="fld num" inputMode="numeric" value={value} onChange={(e) => onChange(digits(e.target.value, max))} />
       {hint && <span className="xs mute ad-hint">{hint}</span>}
     </label>
   );
@@ -327,7 +327,7 @@ function PlanDialog({ plan, terms, onClose, onSave }: { plan: Plan | null; terms
         <div className="ad-grid2">
           <label className="lbl">
             نام پلن
-            <input className="fld" value={name} maxLength={40} onChange={(e) => setName(e.target.value)} placeholder="مثلاً «دفتر»" data-autofocus />
+            <input className="fld" value={name} maxLength={40} onChange={(e) => setName(e.target.value)} placeholder="مثلاً «دفتر»" />
           </label>
           <label className="lbl">
             برچسب کارت برجسته
@@ -425,7 +425,7 @@ function TermDialog({ term, plan, onClose, onSave }: { term: Term | null; plan: 
       <form className="ad-dlg-bd" onSubmit={submit}>
         <label className="lbl">
           نام مدت
-          <input className="fld" value={name} maxLength={30} onChange={(e) => setName(e.target.value)} placeholder="مثلاً «سه‌ماهه»" data-autofocus />
+          <input className="fld" value={name} maxLength={30} onChange={(e) => setName(e.target.value)} placeholder="مثلاً «سه‌ماهه»" />
         </label>
         <div className="ad-grid3">
           <Num label="ماه‌های پولی" value={months} onChange={setMonths} max={2} />

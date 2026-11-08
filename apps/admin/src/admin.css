@@ -162,6 +162,14 @@
   letter-spacing: 0.35em;
   text-align: center;
 }
+/* راهنمای خالی فیلد کد: نوشتهٔ آرام فارسی، نه شش صفرِ فاصله‌دار */
+.ad-code::placeholder {
+  direction: rtl;
+  font-size: 15px;
+  font-weight: 400;
+  letter-spacing: 0;
+  color: var(--faint);
+}
 .ad-note {
   display: flex;
   align-items: flex-start;
@@ -304,17 +312,25 @@ a.ad-row:focus-visible {
 }
 
 /* صفحهٔ دفتر */
+/* «برگشت» شکل دکمه دارد تا روی گوشی هم پیدا شود، نه یک نوشتهٔ کم‌رنگ */
 .ad-back {
   display: inline-flex;
   align-items: center;
   gap: 4px;
   align-self: flex-start;
+  height: 36px;
   margin-bottom: 4px;
-  color: var(--mute) !important;
+  padding-inline: 10px 14px;
+  border-radius: 99px;
+  border: 1px solid var(--line);
+  background: var(--sunk);
+  color: var(--ink) !important;
+  font-size: 14px;
   font-weight: 600;
+  white-space: nowrap;
 }
 .ad-back:hover {
-  color: var(--ink) !important;
+  background: var(--line);
 }
 .ad-facts-line {
   display: flex;
@@ -1259,5 +1275,570 @@ a.ad-row:focus-visible {
   .ad-grid2,
   .ad-grid3 {
     grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* ── گوشی و آیپد: حس برنامه، نه سایت ─────── */
+.ad-pill,
+.ad-dlg-back {
+  display: none;
+}
+.ad-err {
+  color: var(--bad);
+}
+/* نوار اسکرول هیچ‌جا دیده نمی‌شود (گوشی و کامپیوتر)؛ صفحه با چرخ و انگشت مثل قبل اسکرول می‌خورد */
+* {
+  scrollbar-width: none;
+}
+*::-webkit-scrollbar {
+  display: none;
+}
+/* تا پنجره یا برگه باز است صفحهٔ زیرش تکان نمی‌خورد */
+html.ad-lock,
+html.ad-lock body {
+  overflow: hidden;
+}
+@media (pointer: coarse) {
+  html {
+    -webkit-tap-highlight-color: transparent;
+  }
+  /* بی کش آمدن و رفرش با کشیدن */
+  html,
+  body {
+    overscroll-behavior: none;
+  }
+  button,
+  a {
+    touch-action: manipulation;
+  }
+  /* روی صفحهٔ لمسی «هاور» بعد از لمس می‌ماند و ردیف بی‌دلیل انتخاب‌شده دیده می‌شد */
+  .hov:hover {
+    background: none;
+  }
+  /* زیر ۱۶ پیکسل، سافاری آیفون و آیپد با لمس فیلد صفحه را بزرگ می‌کند؛ هیچ فیلدی کوچک‌تر نمی‌شود */
+  input,
+  textarea,
+  select,
+  .fld,
+  .ad-notebox .fld,
+  .ad-days .fld {
+    font-size: 16px !important;
+  }
+}
+
+/* برگهٔ گزینه‌ها از پایین (فیلترهای گوشی) */
+.ad-ov.ad-sheet-ov {
+  align-items: flex-end;
+  padding: 0;
+}
+.ad-sheet {
+  width: 100%;
+  max-width: 520px;
+  margin-inline: auto;
+  max-height: 85dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: var(--paper);
+  border-radius: 22px 22px 0 0;
+  padding-bottom: calc(12px + env(safe-area-inset-bottom));
+  box-shadow: var(--sh-lg);
+  animation: kl-sheet-up 320ms var(--ease-out) both;
+  transition: transform 0.22s var(--ease-out);
+}
+.ad-sheet.dragging {
+  transition: none;
+}
+.ad-sheet:focus {
+  outline: none;
+}
+.ad-sheet-hd {
+  position: sticky;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 16px 8px;
+  background: var(--paper);
+  touch-action: none;
+  cursor: grab;
+}
+.ad-sheet-hd h2 {
+  margin: 0;
+  font-size: 16px;
+}
+.ad-grab {
+  width: 38px;
+  height: 5px;
+  border-radius: 99px;
+  background: var(--line2);
+}
+.ad-opts {
+  display: flex;
+  flex-direction: column;
+  margin: 4px 16px 0;
+  border-radius: 14px;
+  background: var(--sunk);
+  overflow: hidden;
+}
+.ad-opts button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 52px;
+  padding: 0 16px;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: 16px;
+  text-align: start;
+}
+.ad-opts button:last-child {
+  border-bottom: 0;
+}
+.ad-opts button[aria-selected='true'] {
+  color: var(--pri-text);
+  font-weight: 700;
+}
+
+@media (max-width: 767px) {
+  /* فیلتر: یک دکمهٔ کوچک به جای ردیف دکمه‌هایی که به پهلو اسکرول می‌خورد */
+  .ad-fseg {
+    display: none !important;
+  }
+  .ad-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    flex: none;
+    height: 42px;
+    padding-inline: 14px 12px;
+    border-radius: 99px;
+    border: 1px solid var(--line2);
+    background: var(--paper);
+    color: var(--ink);
+    font: inherit;
+    font-size: 14px;
+    font-weight: 600;
+  }
+  .ad-pill-k {
+    color: var(--mute);
+    font-weight: 500;
+  }
+  .ad-pill.on {
+    border-color: var(--pri-text);
+    background: var(--pri-tint);
+    color: var(--pri-text);
+  }
+  .ad-pill.on .ad-pill-k {
+    color: inherit;
+  }
+  .ad-tools {
+    flex-wrap: nowrap;
+  }
+  .ad-tools > .sm {
+    min-width: 0;
+  }
+  .ad-search {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+
+  /* فرم‌ها روی گوشی تمام‌صفحه‌اند، با «برگشت» بالا و دکمه‌ها همیشه پایین صفحه */
+  .ad-ov:not(.small):not(.ad-sheet-ov) {
+    align-items: stretch;
+  }
+  .ad-dlg.pop:not(.small) {
+    display: flex;
+    flex-direction: column;
+    height: 100dvh;
+    max-height: none;
+    border-radius: 0;
+    padding-bottom: 0;
+    box-shadow: none;
+    overscroll-behavior: contain;
+  }
+  .ad-dlg:not(.small) .ad-dlg-hd {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    padding: max(10px, env(safe-area-inset-top)) 12px 10px;
+    background: var(--paper);
+    border-bottom: 1px solid var(--line);
+  }
+  .ad-dlg:not(.small) .ad-dlg-hd .t2 {
+    font-size: 17px;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .ad-dlg:not(.small) .ad-dlg-back {
+    display: inline-flex;
+    margin: 0;
+  }
+  .ad-dlg:not(.small) .ad-dlg-x {
+    display: none;
+  }
+  .ad-dlg:not(.small) .ad-dlg-bd {
+    flex: 1 0 auto;
+    padding-top: 16px;
+    padding-bottom: 0;
+  }
+  .ad-dlg:not(.small) .ad-dlg-ft {
+    position: sticky;
+    bottom: 0;
+    margin-top: auto;
+    margin-inline: -16px;
+    padding: 10px 16px calc(10px + env(safe-area-inset-bottom));
+    background: var(--paper);
+    border-top: 1px solid var(--line);
+  }
+
+  /* جدول قیمت‌ها: هر پلن یک بلوک، هر مدت یک ردیف؛ دیگر به پهلو اسکرول نمی‌خورد */
+  .ad-ptable-wrap {
+    overflow-x: visible;
+  }
+  .ad-ptable,
+  .ad-ptable tbody,
+  .ad-ptable tr,
+  .ad-ptable th {
+    display: block;
+  }
+  .ad-ptable thead {
+    display: none;
+  }
+  .ad-ptable tr {
+    padding: 12px 16px 4px;
+    border-bottom: 1px solid var(--line);
+  }
+  .ad-ptable tr:last-child {
+    border-bottom: 0;
+  }
+  .ad-ptable tbody th {
+    padding: 0 0 6px;
+    border: 0;
+    font-size: 16px;
+    font-weight: 700;
+  }
+  .ad-ptable td {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: baseline;
+    column-gap: 10px;
+    padding: 9px 0;
+    border: 0;
+    border-top: 1px solid var(--line);
+    white-space: normal;
+  }
+  .ad-ptable td::before {
+    content: attr(data-term);
+    grid-row: 1 / span 2;
+    color: var(--ink2);
+  }
+  .ad-ptable td > span {
+    text-align: end;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ad-sheet {
+    animation: none;
+    transition: none;
+  }
+}
+
+/* ── نقش رنگ‌ها و دکمه‌ها (سبک اپل): هر رنگ یک معنا دارد ──
+   سبز پررنگ = کار اصلی صفحه (یکی) · سبز کم‌رنگ = کار فرعی · خاکستری = انصراف/خنثی · قرمز = کار خطرناک */
+.btn-s {
+  background: var(--pri-tint);
+  border-color: transparent;
+  color: var(--pri-text) !important;
+}
+.btn-s:hover:not(:disabled) {
+  filter: brightness(0.97);
+}
+.btn-g {
+  background: var(--paper);
+  border-color: var(--line2);
+  color: var(--ink) !important;
+}
+.ad-dlg .btn-g {
+  background: var(--sunk);
+  border-color: transparent;
+}
+.btn.ad-danger {
+  background: var(--bad-tint);
+  border-color: transparent;
+  color: var(--bad) !important;
+}
+.btn:disabled {
+  opacity: 0.45;
+}
+/* حذف همیشه قرمز است، نه هم‌رنگ جابه‌جایی */
+.ib.ghost[aria-label^='حذف'] {
+  color: var(--bad) !important;
+}
+/* کاشی آماری انتخاب‌شده رنگ می‌گیرد، نه فقط قاب */
+button.ad-stat.on {
+  background: var(--pri-tint);
+}
+button.ad-stat.on > .sm {
+  color: var(--pri-text);
+  font-weight: 600;
+}
+
+/* پوستهٔ تیره: لایه‌ها یک پله از هم جدا، متن کم‌رنگ خواناتر، گزینهٔ انتخاب‌شده روشن‌تر از زمینه
+   (همان مقدارهای اپ اصلی) */
+@media screen {
+  .app.dark {
+    --bg: #090a09;
+    --paper: #171a17;
+    --paper2: #1b1e1b;
+    --sunk: #222622;
+    --line: #2f332f;
+    --line2: #474c47;
+    --ink: #f0f1ed;
+    --ink2: #d3d7d2;
+    --mute: #a9afaa;
+    --faint: #8d938e;
+    --sel: #183129;
+    --sel-line: #2f5d4f;
+  }
+}
+.app.dark .seg button[aria-selected='true'],
+.app.dark .seg button[aria-pressed='true'] {
+  background: var(--line2);
+  box-shadow: none;
+}
+
+@media (max-width: 767px) {
+  /* زمینهٔ خاکستری و کارت‌های سفید (مثل تنظیمات آیفون)؛ نوار بالا و پایین سفید و جدا */
+  .ad-shell > .main {
+    background: var(--bg);
+  }
+  .ad-tools {
+    background: var(--bg);
+  }
+  .ad-top,
+  .ad-tabs {
+    background: color-mix(in srgb, var(--paper) 88%, transparent);
+    -webkit-backdrop-filter: saturate(1.8) blur(18px);
+    backdrop-filter: saturate(1.8) blur(18px);
+  }
+  /* دکمه‌های گرد بالای صفحه، تا معلوم باشد دکمه‌اند */
+  .ad-top .ib.ghost {
+    width: 38px;
+    height: 38px;
+    border-radius: 50%;
+    background: var(--sunk);
+  }
+  .ad-ohd > .btn {
+    background: var(--paper);
+  }
+  .ad-ohd > .btn.btn-s {
+    background: var(--pri-tint);
+  }
+  /* صفحه‌های تمام‌صفحهٔ فرم روی همان زمینهٔ خاکستری، با بخش‌های سفید */
+  .ad-dlg.pop:not(.small) {
+    background: var(--bg);
+  }
+  .ad-dlg:not(.small) .ad-dlg-ft {
+    background: color-mix(in srgb, var(--paper) 92%, transparent);
+    -webkit-backdrop-filter: blur(18px);
+    backdrop-filter: blur(18px);
+  }
+  .ad-sheet .ad-opts {
+    background: var(--sunk);
+  }
+}
+@media (max-width: 767px) {
+  /* روی زمینهٔ خاکستری، شیار دکمه‌های چندگزینه‌ای و برچسب خنثی یک پله تیره‌ترند تا گم نشوند */
+  .ad-shell .seg {
+    background: color-mix(in srgb, var(--ink) 8%, transparent);
+  }
+  .ad-shell .tag:not(.ok):not(.warn):not(.bad) {
+    background: color-mix(in srgb, var(--ink) 8%, transparent);
+  }
+}
+
+/* ── گوشی: فقط چیزهای لازم در فهرست‌ها؛ جزئیات با زدن روی هر ردیف ── */
+.ad-opt-n {
+  color: var(--mute);
+  font-size: 14px;
+  font-weight: 500;
+}
+.ad-opt-ck {
+  display: inline-flex;
+  width: 18px;
+}
+@media (max-width: 767px) {
+  /* دفترها: کاشی‌های آمار نه؛ تعداد هر وضعیت در برگهٔ فیلتر است */
+  .ad-stats {
+    display: none;
+  }
+  /* هر دفتر دو خط: نام و وضعیت، زیرش پلن و روزهای مانده */
+  .ad-orow > .ad-cell-main > :nth-child(2),
+  .ad-orow > :nth-child(3) > :nth-child(2),
+  .ad-orow > :nth-child(4) > :nth-child(1),
+  .ad-orow > :nth-child(5),
+  .ad-orow > :nth-child(6) {
+    display: none !important;
+  }
+  .ad-row.ad-orow {
+    padding-block: 12px;
+    align-items: center;
+  }
+  .ad-orow > :nth-child(3) {
+    margin-inline-end: 0 !important;
+  }
+  .ad-orow > :nth-child(4)::before {
+    content: '';
+    display: inline-block;
+    width: 3px;
+    height: 3px;
+    margin-inline: 8px;
+    border-radius: 50%;
+    background: var(--mute);
+    vertical-align: middle;
+  }
+  .ad-orow > :nth-child(3) > *,
+  .ad-orow > :nth-child(4) > * {
+    font-weight: 500;
+  }
+  .ad-orow > :nth-child(n + 3) > * + *::before {
+    display: none !important;
+  }
+
+  /* پشتیبانی: نوع و دفتر و زمان، زیرش موضوع؛ متن پیام در خود تیکت */
+  .ad-tk-row > .ad-meta > .sm.mute,
+  .ad-tk-row > .ad-tk-last,
+  .ad-tk-row > .xs.mute {
+    display: none;
+  }
+  .ad-tk-row {
+    gap: 6px;
+  }
+  /* نظرها و خطاها: نوع، دفتر، زمان و خود متن (حداکثر سه خط)؛ صفحه و نسخه فقط روی کامپیوتر */
+  .ad-fb > .ad-meta:first-child > .sm.mute,
+  .ad-fb > .ad-meta:last-child > .xs.mute {
+    display: none;
+  }
+  .ad-fb-body,
+  .ad-err-msg {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    overflow: hidden;
+  }
+  .ad-fb > .ad-meta:last-child {
+    justify-content: flex-end;
+  }
+  .ad-fb > .ad-meta:last-child .btn {
+    height: 36px;
+    padding-inline: 14px;
+    font-size: 14px;
+  }
+
+  /* پلن‌ها: نام، قیمت، نفرات و تعداد دفتر؛ توضیح و ویژگی‌ها در «ویرایش» */
+  .ad-pc-blurb,
+  .ad-pc-feats,
+  .ad-pc-ft .ib:not([aria-label^='حذف']),
+  .ad-trow .ib:not([aria-label^='حذف']) {
+    display: none;
+  }
+  section > .col > .sm.mute,
+  section[aria-labelledby='pt-h'] {
+    display: none;
+  }
+
+  /* صفحهٔ دفتر: بالا فقط مدیر؛ دو نکتهٔ اصلی (پلن و اعتبار)؛ بقیه در بخش‌های پایین */
+  .ad-ohd .ad-facts-line > :not(:nth-child(2)) {
+    display: none;
+  }
+  .facts.ad-facts > div:nth-child(n + 3) {
+    display: none;
+  }
+  .facts.ad-facts > div:nth-child(-n + 2) {
+    border-bottom: 0;
+  }
+  #ad-notes ~ p.sm.mute {
+    display: none;
+  }
+}
+
+/* ── نوار پایین گوشی به سبک iOS تازه: شناور، شیشه‌ای، گرد؛ بخش فعال یک قرص رنگی کامل ── */
+@media (max-width: 767px) {
+  .ad-shell > .main {
+    padding-bottom: calc(80px + env(safe-area-inset-bottom));
+  }
+  .ad-tabs {
+    inset-inline: 12px;
+    /* مثل iOS تا نزدیک خط خانه پایین می‌آید؛ فاصلهٔ کامل امن، نوار را زیادی بالا می‌برد */
+    bottom: max(6px, calc(env(safe-area-inset-bottom) - 16px));
+    height: 66px;
+    padding: 5px;
+    gap: 2px;
+    border: 1px solid color-mix(in srgb, var(--line2) 70%, transparent);
+    border-radius: 33px;
+    background: color-mix(in srgb, var(--paper) 72%, transparent);
+    -webkit-backdrop-filter: saturate(1.8) blur(22px);
+    backdrop-filter: saturate(1.8) blur(22px);
+    box-shadow:
+      0 10px 30px -10px rgba(0, 0, 0, 0.28),
+      0 1px 0 rgba(255, 255, 255, 0.35) inset;
+  }
+  .app.dark .ad-tabs {
+    box-shadow:
+      0 10px 30px -8px rgba(0, 0, 0, 0.7),
+      0 1px 0 rgba(255, 255, 255, 0.06) inset;
+  }
+  .ad-tabs .tab {
+    justify-content: center;
+    gap: 2px;
+    padding: 0;
+    border-radius: 28px;
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--mute) !important;
+    transition:
+      background-color 0.2s var(--ease-out, ease),
+      color 0.2s;
+  }
+  .ad-tabs .tab.on {
+    background: var(--pri-tint);
+    color: var(--pri-text) !important;
+  }
+  .ad-tabs .tab:active {
+    transform: scale(0.96);
+  }
+  .ad-tab-ic {
+    padding: 0;
+    border-radius: 0;
+  }
+  .ad-tabs .tab.on .ad-tab-ic {
+    background: none;
+  }
+  /* عدد منتظر پاسخ مثل iOS قرمز است: یعنی «کار داری» */
+  .ad-tab-ic .badge {
+    top: -5px;
+    left: auto;
+    right: -10px;
+    height: 17px;
+    min-width: 17px;
+    padding: 0 4px;
+    background: var(--bad);
+    color: var(--paper) !important;
+    font-size: 10.5px;
+    box-shadow: 0 0 0 2px var(--paper);
+  }
+  .toasts {
+    bottom: calc(max(6px, calc(env(safe-area-inset-bottom) - 16px)) + 76px);
+  }
+}
+@media (max-width: 767px) and (prefers-reduced-motion: reduce) {
+  .ad-tabs .tab:active {
+    transform: none;
   }
 }

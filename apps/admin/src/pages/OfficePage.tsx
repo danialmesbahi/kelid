@@ -467,7 +467,6 @@ function ExtendDialog({ data, onClose, onDone }: { data: OfficeDetail; onClose: 
             value={note}
             onChange={(e) => setNote(e.target.value)}
             placeholder="مثلاً «کارت به کارت ۱۲ مهر، رسید ۴۵۲۱» یا «جبران قطعی سرور»"
-            data-autofocus
           />
         </label>
 
@@ -535,7 +534,6 @@ function SuspendDialog({ data, onClose, onDone }: { data: OfficeDetail; onClose:
             value={reason}
             onChange={(e) => setReason(e.target.value)}
             placeholder="مثلاً «پرداخت برگشت خورد» یا «درخواست خود مدیر دفتر»"
-            data-autofocus
           />
         </label>
         {error && (

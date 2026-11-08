@@ -9,11 +9,13 @@ const root = path.join(__dirname, '..');
 const font = fs.readFileSync(path.join(root, 'node_modules/vazirmatn/fonts/webfonts/Vazirmatn-Black.woff2')).toString('base64');
 const EMERALD = '#0E4D3F';
 const logo = fs.readFileSync(path.join(root, 'packages/ui/src/logo.svg'), 'utf8');
+// پنل فروشنده: همان نشان روی زمینهٔ زغالی، تا روی صفحهٔ گوشی با برنامهٔ دفترها اشتباه نشود.
+const adminLogo = logo.replace('#17654F', '#3A3F3A').replace('#0E4D3F', '#232723').replace('#0A3A30', '#121412');
 
 /** نشان «کلید شمسه» از روی packages/ui/src/logo.svg. full: زمینه تا لبه (maskable/apple)، safe: اندازهٔ نشان داخل زمینه. */
-function plaque(s, { full = false, safe = 1 } = {}) {
+function plaque(s, { full = false, safe = 1, src = logo } = {}) {
   const off = 32 - 32 * safe;
-  const svg = logo
+  const svg = src
     .replace('rx="15"', `rx="${full ? 0 : 15}"`)
     .replace(/(<rect[^>]*\/>)([\s\S]*)<\/svg>/, `$1<g transform="translate(${off} ${off}) scale(${safe})">$2</g></svg>`);
   return `<img width="${s}" height="${s}" style="display:block" src="data:image/svg+xml;base64,${Buffer.from(svg).toString('base64')}">`;
@@ -136,5 +138,12 @@ app.whenReady().then(async () => {
   // maskable: پس‌زمینه تا لبه، نشان داخل دایرهٔ امن ۸۰٪
   write('apps/web/public/icons/maskable-512.png', (await render(plaque(512, { full: true, safe: 0.72 }), 512)).toPNG());
   write('apps/web/public/icons/apple-touch-icon.png', (await render(plaque(180, { full: true, safe: 0.86 }), 180)).toPNG());
+  // آیکون نصب پنل فروشنده روی گوشی (apps/admin/public/manifest.webmanifest)
+  const a = { src: adminLogo };
+  write('apps/admin/public/icons/favicon-32.png', (await render(plaque(32, a), 32)).toPNG());
+  write('apps/admin/public/icons/icon-192.png', (await render(plaque(192, a), 192)).toPNG());
+  write('apps/admin/public/icons/icon-512.png', (await render(plaque(512, a), 512)).toPNG());
+  write('apps/admin/public/icons/maskable-512.png', (await render(plaque(512, { ...a, full: true, safe: 0.72 }), 512)).toPNG());
+  write('apps/admin/public/icons/apple-touch-icon.png', (await render(plaque(180, { ...a, full: true, safe: 0.86 }), 180)).toPNG());
   app.exit(0);
 });

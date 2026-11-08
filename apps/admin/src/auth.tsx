@@ -1,7 +1,8 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { api, ApiError, type Admin, type AdminApi } from './api';
 
-// ورود فقط برای همین برگهٔ مرورگر (sessionStorage): با بستن برگه یا بعد از هشت ساعت دوباره رمز و کد لازم است.
+// ورود روی همین دستگاه می‌ماند (localStorage) تا بستن و باز کردن برنامهٔ گوشی دوباره رمز نخواهد (خواست مهدی)؛
+// عمر توکن را سرور می‌دهد (هشت ساعت) و بعدش، یا با «خروج»، دوباره رمز و کد لازم است.
 const KEY = 'kelid.admin.session';
 
 interface Stored {
@@ -25,7 +26,7 @@ const Ctx = createContext<AuthValue | null>(null);
 
 function read(): Stored | null {
   try {
-    const s = JSON.parse(sessionStorage.getItem(KEY) ?? 'null') as Stored | null;
+    const s = JSON.parse(localStorage.getItem(KEY) ?? 'null') as Stored | null;
     return s && s.exp > Date.now() ? s : null;
   } catch {
     return null;
@@ -38,9 +39,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const signOut = useCallback((why?: string) => {
     try {
-      sessionStorage.removeItem(KEY);
+      localStorage.removeItem(KEY);
     } catch {
-      /* فقط حافظهٔ همین صفحه */
+      /* حافظهٔ مرورگر در دسترس نیست */
     }
     setSession(null);
     setReason(why ?? null);
@@ -58,7 +59,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const r = await api.login(phone, password, code);
     const s = { token: r.token, admin: r.admin, exp: Date.now() + r.expiresIn * 1000 - 30_000 };
     try {
-      sessionStorage.setItem(KEY, JSON.stringify(s));
+      localStorage.setItem(KEY, JSON.stringify(s));
     } catch {
       /* بدون حافظه هم تا بستن صفحه کار می‌کند */
     }

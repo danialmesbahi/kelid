@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import { Icon } from '@kelid/ui';
 import { DEFAULT_CATALOG, formatDate, formatGrouped, toFaDigits } from '@kelid/core';
@@ -209,15 +209,19 @@ export function useEnter(key: string): string {
   return key === first ? 'stagger' : '';
 }
 
-/** پنجرهٔ روی صفحه: Esc و کلیک بیرون می‌بندند، فوکوس داخلش می‌ماند و بعد از بستن برمی‌گردد. */
-export function Dialog({ title, onClose, children, wide = false }: { title: string; onClose: () => void; children: ReactNode; wide?: boolean }) {
-  const ref = useRef<HTMLDivElement>(null);
+/** صفحهٔ لمسی (گوشی، آیپد): فیلدها خودبه‌خود فوکوس نمی‌گیرند تا صفحه‌کلید ناخواسته باز نشود و صفحه نپرد. */
+export const isTouch = () => typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
+
+/** Esc و Tab داخل پنجره. هیچ فیلدی خودبه‌خود فوکوس نمی‌گیرد (خواست مهدی)؛ فقط خود پنجره، تا Tab از داخلش شروع شود. */
+function useTrap(ref: RefObject<HTMLDivElement | null>, onClose: () => void) {
+  // تابع بستن تازه، بی آن‌که فوکوس با هر بار رندر دوباره جابه‌جا شود
+  const close = useRef(onClose);
+  close.current = onClose;
   useEffect(() => {
     const before = document.activeElement as HTMLElement | null;
-    const first = ref.current?.querySelector<HTMLElement>('[data-autofocus]') ?? ref.current;
-    first?.focus();
+    ref.current?.focus({ preventScroll: true });
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape') close.current();
       if (e.key !== 'Tab' || !ref.current) return;
       const f = [...ref.current.querySelectorAll<HTMLElement>('button:not(:disabled), input:not(:disabled), textarea, select, a[href]')];
       if (!f.length) return;
@@ -230,25 +234,51 @@ export function Dialog({ title, onClose, children, wide = false }: { title: stri
       }
     };
     document.addEventListener('keydown', onKey);
+    // صفحهٔ زیر پنجره تکان نخورد
+    document.documentElement.classList.add('ad-lock');
     return () => {
       document.removeEventListener('keydown', onKey);
-      before?.focus?.();
+      document.documentElement.classList.remove('ad-lock');
+      if (!isTouch()) before?.focus?.({ preventScroll: true });
     };
-  }, [onClose]);
+  }, [ref]);
+}
+
+/** پنجرهٔ روی صفحه: Esc و کلیک بیرون می‌بندند، فوکوس داخلش می‌ماند و بعد از بستن برمی‌گردد.
+ *  روی گوشی فرم‌ها تمام‌صفحه‌اند با دکمهٔ «برگشت»؛ small (مثل تأیید خروج) برگهٔ کوچک پایین می‌ماند. */
+export function Dialog({
+  title,
+  onClose,
+  children,
+  wide = false,
+  small = false,
+}: {
+  title: string;
+  onClose: () => void;
+  children: ReactNode;
+  wide?: boolean;
+  small?: boolean;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  useTrap(ref, onClose);
   return createPortal(
-    <div className="overlay ad-ov" onMouseDown={onClose}>
+    <div className={`overlay ad-ov${small ? ' small' : ''}`} onMouseDown={onClose}>
       <div
         ref={ref}
         role="dialog"
         aria-modal="true"
         aria-label={title}
         tabIndex={-1}
-        className={`ad-dlg pop${wide ? ' wide' : ''}`}
+        className={`ad-dlg pop${wide ? ' wide' : ''}${small ? ' small' : ''}`}
         onMouseDown={(e) => e.stopPropagation()}
       >
         <div className="ad-dlg-hd">
+          <button type="button" className="ad-back ad-dlg-back" onClick={onClose}>
+            <Icon name="chr" size="s" />
+            برگشت
+          </button>
           <h2 className="t2 sp">{title}</h2>
-          <button type="button" className="ib ghost" aria-label="بستن" onClick={onClose}>
+          <button type="button" className="ib ghost ad-dlg-x" aria-label="بستن" onClick={onClose}>
             <Icon name="x" />
           </button>
         </div>
@@ -256,6 +286,106 @@ export function Dialog({ title, onClose, children, wide = false }: { title: stri
       </div>
     </div>,
     document.body,
+  );
+}
+
+/** برگهٔ پایین صفحه برای فهرست گزینه‌ها (مثل iOS): با کشیدن دستگیره یا عنوان به پایین بسته می‌شود. */
+export function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const drag = useRef<{ y: number; dy: number } | null>(null);
+  useTrap(ref, onClose);
+  const move = (dy: number) => {
+    if (ref.current) ref.current.style.transform = dy > 0 ? `translateY(${dy}px)` : '';
+  };
+  return createPortal(
+    <div className="overlay ad-ov ad-sheet-ov" onMouseDown={onClose}>
+      <div ref={ref} role="dialog" aria-modal="true" aria-label={title} tabIndex={-1} className="ad-sheet" onMouseDown={(e) => e.stopPropagation()}>
+        <div
+          className="ad-sheet-hd"
+          onPointerDown={(e) => {
+            drag.current = { y: e.clientY, dy: 0 };
+            e.currentTarget.setPointerCapture(e.pointerId);
+            ref.current?.classList.add('dragging');
+          }}
+          onPointerMove={(e) => {
+            if (!drag.current) return;
+            drag.current.dy = e.clientY - drag.current.y;
+            move(drag.current.dy);
+          }}
+          onPointerUp={() => {
+            const dy = drag.current?.dy ?? 0;
+            drag.current = null;
+            ref.current?.classList.remove('dragging');
+            // بیش از یک‌چهارم قد برگه پایین کشیده شد: بسته شود؛ وگرنه سر جایش برگردد
+            if (dy > Math.min(120, (ref.current?.offsetHeight ?? 400) / 4)) onClose();
+            else move(0);
+          }}
+          onPointerCancel={() => ((drag.current = null), ref.current?.classList.remove('dragging'), move(0))}
+        >
+          <span className="ad-grab" aria-hidden="true" />
+          <h2 className="b">{title}</h2>
+        </div>
+        {children}
+      </div>
+    </div>,
+    document.body,
+  );
+}
+
+export type FilterOption<T extends string> = { value: T; label: string; count?: number };
+
+/** فیلتر فهرست: روی کامپیوتر دکمه‌های کنار هم؛ روی گوشی یک دکمهٔ کوچک که برگهٔ گزینه‌ها را باز می‌کند (بی اسکرول افقی). */
+export function Filter<T extends string>({
+  label,
+  options,
+  value,
+  onChange,
+}: {
+  label: string;
+  options: FilterOption<T>[];
+  value: T;
+  onChange: (v: T) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const close = useCallback(() => setOpen(false), []);
+  const cur = options.find((o) => o.value === value) ?? options[0];
+  return (
+    <>
+      <div className="seg ad-fseg" role="tablist" aria-label={label}>
+        {options.map((o) => (
+          <button key={o.value} type="button" role="tab" aria-selected={value === o.value} onClick={() => onChange(o.value)}>
+            {o.label}
+          </button>
+        ))}
+      </div>
+      <button type="button" className={`ad-pill${value !== options[0]?.value ? ' on' : ''}`} aria-haspopup="dialog" onClick={() => setOpen(true)}>
+        <span className="ad-pill-k">{label}:</span>
+        {cur?.label}
+        <Icon name="down" size="s" />
+      </button>
+      {open && (
+        <Sheet title={label} onClose={close}>
+          <div className="ad-opts" role="listbox" aria-label={label}>
+            {options.map((o) => (
+              <button
+                key={o.value}
+                type="button"
+                role="option"
+                aria-selected={value === o.value}
+                onClick={() => {
+                  onChange(o.value);
+                  close();
+                }}
+              >
+                <span className="sp">{o.label}</span>
+                {o.count !== undefined && <span className="ad-opt-n num">{toFaDigits(o.count)}</span>}
+                <span className="ad-opt-ck">{value === o.value && <Icon name="check" size="s" thick />}</span>
+              </button>
+            ))}
+          </div>
+        </Sheet>
+      )}
+    </>
   );
 }
 

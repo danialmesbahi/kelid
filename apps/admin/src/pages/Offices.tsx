@@ -4,7 +4,7 @@ import { Icon, Skeleton } from '@kelid/ui';
 import { formatGrouped, toFaDigits } from '@kelid/core';
 import type { OfficeFilter, OfficeStatus, Stats } from '../api';
 import { useFlash } from '../live';
-import { ago, dateText, errorText, leftText, Phone, statusTag, toListTop, useEnter, useLoad, useNames, useSlow } from '../ui';
+import { ago, dateText, errorText, Filter, leftText, Phone, statusTag, toListTop, useEnter, useLoad, useNames, useSlow } from '../ui';
 
 const FILTERS: Array<{ value: OfficeFilter | ''; label: string }> = [
   { value: '', label: 'همه' },
@@ -87,13 +87,7 @@ export function Offices() {
               />
               <kbd className="kbd">/</kbd>
             </label>
-            <div className="seg" role="tablist" aria-label="وضعیت دفتر">
-              {FILTERS.map((f) => (
-                <button key={f.value} type="button" role="tab" aria-selected={status === f.value} onClick={() => setStatus(f.value)}>
-                  {f.label}
-                </button>
-              ))}
-            </div>
+            <Filter label="وضعیت" options={FILTERS.map((f) => ({ ...f, count: countOf(stats.data, f.value) }))} value={status} onChange={setStatus} />
           </div>
 
           {list.error && !list.data ? (
@@ -138,7 +132,7 @@ export function Offices() {
                 {list.data.map((o) => {
                   const tag = statusTag[o.status];
                   return (
-                    <Link key={o.id} to={`/offices/${o.id}`} viewTransition className={`ad-row hov${flash.has(o.id) ? ' ad-flash' : ''}`}>
+                    <Link key={o.id} to={`/offices/${o.id}`} viewTransition className={`ad-row ad-orow hov${flash.has(o.id) ? ' ad-flash' : ''}`}>
                       <span className="col ad-cell-main">
                         <span className="rw" style={{ gap: 6, minWidth: 0 }}>
                           <span className="b ad-ell">{o.name}</span>
@@ -195,6 +189,20 @@ export function Offices() {
       </div>
     </>
   );
+}
+
+/** تعداد هر وضعیت از آمار بالای صفحه، برای برگهٔ فیلتر گوشی (که کاشی‌های آمار را ندارد). */
+function countOf(s: Stats | undefined, f: OfficeFilter | ''): number | undefined {
+  if (!s) return undefined;
+  const map: Partial<Record<OfficeFilter | '', number>> = {
+    '': s.offices,
+    active: s.active,
+    trial: s.trial,
+    ending: s.ending,
+    expired: s.expired,
+    suspended: s.suspended,
+  };
+  return map[f];
 }
 
 function StatsRow({ stats, status, onPick }: { stats: Stats | undefined; status: OfficeFilter | ''; onPick: (s: OfficeStatus | '') => void }) {

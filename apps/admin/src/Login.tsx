@@ -15,6 +15,13 @@ function loginError(e: unknown): string {
 
 const digits = (s: string) => s.replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 0x06f0)).replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660));
 
+/** شمارهٔ موبایل: فقط رقم، حداکثر ۱۱ رقم؛ «۹۱۲…» بی صفر اول، خودش صفر می‌گیرد. */
+const phoneDigits = (s: string) => {
+  const d = digits(s).replace(/\D/g, '');
+  return (d.startsWith('9') ? `0${d}` : d).slice(0, 11);
+};
+const phoneOk = (s: string) => /^09\d{9}$/.test(s);
+
 /** ورود تیم کلید: شماره، رمز و کد شش‌رقمی برنامهٔ دومرحله‌ای. حساب فقط از خط فرمان سرور ساخته می‌شود. */
 export function Login() {
   const { signIn, reason } = useAuth();
@@ -24,10 +31,16 @@ export function Login() {
   const [show, setShow] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [phoneBad, setPhoneBad] = useState(false);
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     if (busy) return;
+    if (phone && !phoneOk(phone)) {
+      setPhoneBad(true);
+      setError('');
+      return;
+    }
     if (!phone || !password || code.length !== 6) {
       setError(code.length !== 6 && phone && password ? 'کد شش‌رقمی برنامهٔ دومرحله‌ای را وارد کنید.' : 'شماره، رمز و کد را کامل کنید.');
       return;
@@ -35,7 +48,7 @@ export function Login() {
     setBusy(true);
     setError('');
     try {
-      await signIn(digits(phone), password, code);
+      await signIn(phone, password, code);
     } catch (err) {
       setError(loginError(err));
       setCode('');
@@ -74,11 +87,19 @@ export function Login() {
                 inputMode="numeric"
                 dir="ltr"
                 autoComplete="username"
-                placeholder="0912 345 6789"
+                placeholder="09123456789"
+                maxLength={11}
                 value={phone}
-                onChange={(e) => setPhone(e.target.value)}
-                autoFocus
+                onChange={(e) => (setPhone(phoneDigits(e.target.value)), setPhoneBad(false))}
+                onBlur={() => setPhoneBad(phone !== '' && !phoneOk(phone))}
+                aria-invalid={phoneBad || undefined}
+                aria-describedby={phoneBad ? 'ad-phone-err' : undefined}
               />
+              {phoneBad && (
+                <span id="ad-phone-err" className="hint ad-err" role="alert">
+                  شمارهٔ موبایل ۱۱ رقم است و با ۰۹ شروع می‌شود.
+                </span>
+              )}
             </label>
             <label className="lbl">
               رمز
@@ -111,7 +132,7 @@ export function Login() {
                 dir="ltr"
                 autoComplete="one-time-code"
                 maxLength={6}
-                placeholder="000000"
+                placeholder="کد شش‌رقمی"
                 value={code}
                 onChange={(e) => setCode(digits(e.target.value).replace(/\D/g, '').slice(0, 6))}
               />
