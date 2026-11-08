@@ -4,7 +4,7 @@ import { useEffect, useRef } from 'react';
 const files = import.meta.glob<string>('./art/*.{avif,webp}', { eager: true, query: '?url', import: 'default' });
 const WIDTHS = [640, 1024];
 const SIZES = '44vw';
-// روی گوشی عکس پنهان است؛ این منبع خالی نمی‌گذارد مرورگر بی‌خود دانلودش کند.
+// در پنجره‌های باریک‌تر از ۱۱۰۰ عکس پنهان است؛ این منبع خالی نمی‌گذارد مرورگر بی‌خود دانلودش کند.
 const BLANK = 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==';
 const set = (ext: 'avif' | 'webp') => WIDTHS.map((w) => `${files[`./art/login-${w}.${ext}`]} ${w}w`).join(', ');
 
@@ -39,7 +39,7 @@ export function WelcomeHero({ office }: { office: string }) {
   return (
     <aside ref={ref} className="wl-hero" aria-hidden="true">
       <picture className="wl-art">
-        <source media="(max-width: 767px)" srcSet={BLANK} />
+        <source media="(max-width: 1099px)" srcSet={BLANK} />
         <source type="image/avif" srcSet={set('avif')} sizes={SIZES} />
         <img
           src={files['./art/login-1024.webp']}
