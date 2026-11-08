@@ -11,8 +11,8 @@ describe('phone input', () => {
   ])('%s → %s', (input, want) => expect(phoneDigits(input)).toBe(want));
 
   it('groups like a business card, in Persian digits', () => {
-    expect(formatPhone('09123456789')).toBe('۰۹۱۲ ۳۴۵ ۶۷۸۹');
-    expect(formatPhone('0912')).toBe('۰۹۱۲');
+    expect(formatPhone('09123456789')).toBe('\u2066۰۹۱۲ ۳۴۵ ۶۷۸۹\u2069');
+    expect(formatPhone('0912')).toBe('\u2066۰۹۱۲\u2069');
     expect(formatPhone('')).toBe('');
   });
 

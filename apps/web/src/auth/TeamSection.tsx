@@ -25,7 +25,7 @@ function failText(e: unknown): string {
     case 'offline':
       return 'برای این کار اینترنت لازم است.';
     case 'bad_phone':
-      return 'شمارهٔ موبایل درست نیست؛ مثل ۰۹۱۲ ۳۴۵ ۶۷۸۹ بنویسید.';
+      return `شمارهٔ موبایل درست نیست؛ مثل ${formatPhone('09123456789')} بنویسید.`;
     case 'bad_name':
       return 'نام همکار را بنویسید.';
     case 'member':
