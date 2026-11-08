@@ -26,7 +26,9 @@ export function NewDealDialog({ data, listingId, onClose, onCreated }: { data: {
 
   useEffect(() => {
     const prev = document.activeElement as HTMLElement | null;
-    ref.current?.querySelector<HTMLInputElement>('input')?.focus();
+    // روی گوشی صفحه‌کلید خودبه‌خود باز نشود
+    if (matchMedia('(pointer: fine)').matches) ref.current?.querySelector<HTMLInputElement>('input')?.focus();
+    else ref.current?.focus();
     return () => prev?.focus();
   }, []);
 

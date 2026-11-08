@@ -2,6 +2,7 @@ import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent
 import { createPortal } from 'react-dom';
 import { Icon } from '@kelid/ui';
 import { normalizeForSearch, toFaDigits } from '@kelid/core';
+import { usePhone } from './usePhone';
 import './picker.css';
 
 export type SelectOption<T extends string> = { value: T; label: string; hint?: string; lead?: ReactNode };
@@ -16,8 +17,11 @@ export function usePopoverPlace(open: boolean, anchor: React.RefObject<HTMLEleme
     const update = () => {
       const r = anchor.current?.getBoundingClientRect();
       if (!r) return;
-      const below = innerHeight - r.bottom - 12;
-      const above = r.top - 12;
+      // صفحه‌کلید گوشی پایین صفحه را می‌پوشاند؛ جای واقعی همان بخش دیده‌شده (visualViewport) است
+      const vv = window.visualViewport;
+      const top0 = vv?.offsetTop ?? 0;
+      const below = (vv ? top0 + vv.height : innerHeight) - r.bottom - 12;
+      const above = r.top - top0 - 12;
       const up = below < need && above > below;
       const width = Math.max(r.width, minWidth);
       // راست‌به‌چپ: لبهٔ راست فهرست با لبهٔ راست فیلد یکی است و از صفحه بیرون نمی‌زند
@@ -28,12 +32,125 @@ export function usePopoverPlace(open: boolean, anchor: React.RefObject<HTMLEleme
     update();
     addEventListener('resize', update);
     addEventListener('scroll', update, true);
+    visualViewport?.addEventListener('resize', update);
     return () => {
       removeEventListener('resize', update);
       removeEventListener('scroll', update, true);
+      visualViewport?.removeEventListener('resize', update);
     };
   }, [open, anchor, minWidth, need]);
   return open ? place : null;
+}
+
+/** بخشی از صفحه که واقعاً دیده می‌شود (بالای صفحه‌کلید گوشی)؛ برگهٔ پایین همیشه درست بالای صفحه‌کلید می‌نشیند. */
+// top: چقدر از بالای صفحه بیرون از دید است؛ below: چقدر از پایین زیر صفحه‌کلید پنهان است
+const readBox = () => {
+  const vv = visualViewport;
+  const full = document.documentElement.clientHeight;
+  const top = vv?.offsetTop ?? 0;
+  return { top, below: Math.max(0, full - top - (vv?.height ?? full)) };
+};
+function useVisibleBox() {
+  const [box, setBox] = useState(readBox);
+  useLayoutEffect(() => {
+    const vv = visualViewport;
+    if (!vv) return;
+    // یک بار در هر فریم، و فقط وقتی واقعاً عوض شده؛ به‌روزرسانی پشت‌سرهم وسط حرکت صفحه برگه را می‌لرزاند
+    let raf = 0;
+    const update = () => {
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(() => {
+        const n = readBox();
+        setBox((o) => (Math.abs(o.top - n.top) < 2 && Math.abs(o.below - n.below) < 2 ? o : n));
+      });
+    };
+    vv.addEventListener('resize', update);
+    vv.addEventListener('scroll', update);
+    // تا برگه باز است صفحهٔ زیرین تکان نخورد؛ iOS با فوکوس جعبهٔ نوشتن صفحه را جابه‌جا می‌کند.
+    // جای اسکرول صفحه و هر قاب اسکرول‌خور دور فیلد را نگه می‌داریم و بعد از بستن همان‌جا برمی‌گردانیم.
+    const html = document.documentElement;
+    const was = html.style.overflow;
+    const winY = scrollY;
+    const frames: Array<[Element, number]> = [];
+    for (let el = document.activeElement?.parentElement; el; el = el.parentElement) if (el.scrollTop > 0) frames.push([el, el.scrollTop]);
+    html.style.overflow = 'hidden';
+    return () => {
+      cancelAnimationFrame(raf);
+      vv.removeEventListener('resize', update);
+      vv.removeEventListener('scroll', update);
+      html.style.overflow = was;
+      const back = () => {
+        scrollTo({ top: winY, behavior: 'instant' });
+        for (const [el, top] of frames) el.scrollTop = top;
+      };
+      back();
+      // صفحه‌کلید iOS بعد از بسته شدن یک بار دیگر صفحه را جابه‌جا می‌کند
+      requestAnimationFrame(back);
+      setTimeout(back, 350);
+    };
+  }, []);
+  return box;
+}
+
+/**
+ * برگهٔ پایین گوشی برای فهرست‌ها، به سبک iOS.
+ * «tall» برای فهرست‌های جستجودار: قد برگه ثابت است و با تایپ کوتاه و بلند نمی‌شود، و همیشه بالای صفحه‌کلید می‌ماند.
+ */
+export function PhoneSheet({ label, tall, typing, onClose, onKeyDown, action, children }: { label: string; tall?: boolean; /** جعبهٔ نوشتن همان اول فوکوس می‌گیرد */ typing?: boolean; onClose: () => void; onKeyDown?: (e: KeyboardEvent) => void; action?: ReactNode; children: ReactNode }) {
+  const box = useVisibleBox();
+  const sheet = useRef<HTMLDivElement>(null);
+  const drag = useRef<{ y: number; t: number; dy: number } | null>(null);
+  // کشیدن برگه به پایین با انگشت (از دستگیره یا عنوان)، مثل برگه‌های iOS؛ کمی که پایین برود یا تند کشیده شود بسته می‌شود
+  const onDown = (e: React.PointerEvent) => {
+    if ((e.target as HTMLElement).closest('button')) return;
+    drag.current = { y: e.clientY, t: e.timeStamp, dy: 0 };
+    e.currentTarget.setPointerCapture(e.pointerId);
+    if (sheet.current) sheet.current.style.transition = 'none';
+  };
+  const onMove = (e: React.PointerEvent) => {
+    const d = drag.current;
+    if (!d || !sheet.current) return;
+    d.dy = Math.max(0, e.clientY - d.y);
+    sheet.current.style.transform = `translateY(${d.dy}px)`;
+  };
+  const onUp = (e: React.PointerEvent) => {
+    const d = drag.current;
+    drag.current = null;
+    const el = sheet.current;
+    if (!d || !el) return;
+    const fast = d.dy / Math.max(1, e.timeStamp - d.t) > 0.6;
+    el.style.transition = 'transform 220ms var(--ease-out)';
+    if (d.dy > 110 || (fast && d.dy > 30)) {
+      el.style.transform = 'translateY(100%)';
+      setTimeout(onClose, 200);
+    } else el.style.transform = '';
+  };
+  return createPortal(
+    // لایهٔ تیره همهٔ صفحه را می‌پوشاند؛ خود برگه تا زیر صفحه‌کلید ادامه دارد (پشت صفحه‌کلید هم رنگ برگه است، نه صفحهٔ زیرین)
+    // و فقط محتوایش با padding بالای صفحه‌کلید می‌ماند
+    <div className="kp-ov" onClick={onClose}>
+      <div
+        ref={sheet}
+        className={`kp-sheet${tall ? ' tall' : ''}${typing ? ' typing' : ''}`}
+        style={{ paddingBottom: box.below ? box.below : undefined, height: tall ? `calc(100% - ${box.top + 10}px - env(safe-area-inset-top))` : undefined }}
+        role="dialog" aria-modal="true" aria-label={label} onClick={(e) => e.stopPropagation()} onKeyDown={onKeyDown}
+        // مثل فهرست‌های iOS: با کشیدن فهرست صفحه‌کلید پایین می‌رود؛ وگرنه iOS کل صفحه را زیر برگه جابه‌جا می‌کند و برگه می‌پرد
+        onTouchMove={(e) => {
+          const a = document.activeElement;
+          if (a instanceof HTMLInputElement && sheet.current?.contains(a) && !(e.target as Element).closest('.kp-search, .ps-search')) a.blur();
+        }}>
+        <div className="kp-drag" onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}>
+          <span className="kp-grab" aria-hidden="true" />
+          <div className="kp-sheet-top">
+            <b className="kp-sheet-t">{label}</b>
+            {action ?? <button type="button" className="kp-x" onClick={onClose} aria-label="بستن"><Icon name="x" size="s" /></button>}
+          </div>
+        </div>
+        {children}
+      </div>
+    </div>,
+    document.getElementById('root') ?? document.body,
+  );
 }
 
 /**
@@ -49,7 +166,9 @@ export function Select<T extends string>({ value, options, onChange, label, plac
   const list = useRef<HTMLDivElement>(null);
   const search = useRef<HTMLInputElement>(null);
   const id = useId();
-  const place = usePopoverPlace(open, btn, 240);
+  // روی گوشی فهرست برگه‌ای از پایین است، نه کشوی زیر فیلد: با باز شدن صفحه‌کلید جابه‌جا نمی‌شود و زیر انگشت می‌ماند
+  const phone = usePhone();
+  const place = usePopoverPlace(open && !phone, btn, 240);
   const cur = options.find((o) => o.value === value);
   const searchable = options.length > 7;
   const nq = normalizeForSearch(q);
@@ -62,25 +181,27 @@ export function Select<T extends string>({ value, options, onChange, label, plac
   };
   const close = (focus = true) => {
     setOpen(false);
-    if (focus) btn.current?.focus();
+    if (focus) btn.current?.focus({ preventScroll: true });
   };
   const choose = (o: SelectOption<T>) => {
     onChange(o.value);
     close();
   };
 
-  const ready = !!place;
+  const ready = phone ? open : !!place;
   useEffect(() => {
     if (!ready) return;
-    if (searchable) search.current?.focus();
-    else list.current?.focus();
+    // روی گوشی جستجو خودش فوکوس نمی‌گیرد تا صفحه‌کلید بی‌خواسته باز نشود و فهرست را نپوشاند
+    if (searchable && !phone) search.current?.focus();
+    else list.current?.focus({ preventScroll: true });
+    if (phone) return;
     const away = (e: PointerEvent) => {
       const t = e.target as Node;
       if (!list.current?.parentElement?.contains(t) && !btn.current?.contains(t)) close(false);
     };
     addEventListener('pointerdown', away, true);
     return () => removeEventListener('pointerdown', away, true);
-  }, [ready, searchable]);
+  }, [ready, searchable, phone]);
 
   // گزینهٔ فعال همیشه در دید بماند
   useEffect(() => {
@@ -105,6 +226,37 @@ export function Select<T extends string>({ value, options, onChange, label, plac
     } else if (e.key === 'Tab') close(false);
   };
 
+  const searchBox = searchable && (
+    <div className="kp-search">
+      <Icon name="search" size="s" />
+      <input ref={search} value={q} onChange={(e) => { setQ(e.target.value); setActive(0); }} placeholder="جستجو…" aria-label={`جستجو در ${label}`} aria-controls={id} aria-activedescendant={shown[active] ? `${id}-${active}` : undefined} />
+    </div>
+  );
+  const listBox = (
+    <div ref={list} id={id} role="listbox" aria-label={label} tabIndex={-1} className="kp-list" aria-activedescendant={shown[active] ? `${id}-${active}` : undefined}>
+      {shown.map((o, i) => (
+        <div
+          key={o.value}
+          id={`${id}-${i}`}
+          data-i={i}
+          role="option"
+          aria-selected={o.value === value}
+          className={`kp-opt${i === active ? ' on' : ''}`}
+          onPointerMove={() => i !== active && setActive(i)}
+          onClick={() => choose(o)}
+        >
+          {o.lead}
+          <span className="col" style={{ minWidth: 0, flex: 1 }}>
+            <span className="kp-ol">{o.label}</span>
+            {o.hint && <span className="xs mute kp-ol">{o.hint}</span>}
+          </span>
+          {o.value === value && <Icon name="check" size="s" thick />}
+        </div>
+      ))}
+      {shown.length === 0 && <div className="kp-none xs mute">چیزی با «{toFaDigits(q)}» پیدا نشد.</div>}
+    </div>
+  );
+
   return (
     <>
       <button
@@ -128,36 +280,16 @@ export function Select<T extends string>({ value, options, onChange, label, plac
         <span className={`kp-val${cur ? '' : ' faint'}`}>{cur?.label ?? placeholder}</span>
         <span className={`kp-chev${open ? ' up' : ''}`} aria-hidden="true"><Icon name="down" size="s" /></span>
       </button>
-      {place && createPortal(
+      {open && phone && (
+        <PhoneSheet label={label} tall={searchable} onClose={() => close()} onKeyDown={onKey}>
+          {searchBox}
+          {listBox}
+        </PhoneSheet>
+      )}
+      {open && !phone && place && createPortal(
         <div className={`kp-pop${place.up ? ' up' : ''} ${popClass}`} style={{ top: place.top, left: place.left, width: place.width, maxHeight: Math.min(place.max, searchable ? 410 : 362) }} onKeyDown={onKey}>
-          {searchable && (
-            <div className="kp-search">
-              <Icon name="search" size="s" />
-              <input ref={search} value={q} onChange={(e) => { setQ(e.target.value); setActive(0); }} placeholder="جستجو…" aria-label={`جستجو در ${label}`} aria-controls={id} aria-activedescendant={shown[active] ? `${id}-${active}` : undefined} />
-            </div>
-          )}
-          <div ref={list} id={id} role="listbox" aria-label={label} tabIndex={-1} className="kp-list" aria-activedescendant={shown[active] ? `${id}-${active}` : undefined}>
-            {shown.map((o, i) => (
-              <div
-                key={o.value}
-                id={`${id}-${i}`}
-                data-i={i}
-                role="option"
-                aria-selected={o.value === value}
-                className={`kp-opt${i === active ? ' on' : ''}`}
-                onPointerMove={() => i !== active && setActive(i)}
-                onClick={() => choose(o)}
-              >
-                {o.lead}
-                <span className="col" style={{ minWidth: 0, flex: 1 }}>
-                  <span className="kp-ol">{o.label}</span>
-                  {o.hint && <span className="xs mute kp-ol">{o.hint}</span>}
-                </span>
-                {o.value === value && <Icon name="check" size="s" thick />}
-              </div>
-            ))}
-            {shown.length === 0 && <div className="kp-none xs mute">چیزی با «{toFaDigits(q)}» پیدا نشد.</div>}
-          </div>
+          {searchBox}
+          {listBox}
         </div>,
         document.getElementById('root') ?? document.body,
       )}

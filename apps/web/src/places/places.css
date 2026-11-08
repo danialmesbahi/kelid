@@ -39,6 +39,10 @@ fieldset:has(> .loc) { min-inline-size: 0; }
 .loc-combo .fld { width: 100%; }
 /* دکمهٔ «فهرست کامل» داخل فیلد، سمت چپ */
 .loc-combo.has-tr .fld { padding-left: 52px; }
+.loc-combo:has(> .loc-chev) .fld { padding-left: 44px; }
+/* پیکان فقط نشانه است؛ لمسش به خود فیلد می‌رسد */
+.loc-chev { position: absolute; left: 8px; top: 0; bottom: 0; margin: auto 0; pointer-events: none; }
+.loc-combo .fld:disabled ~ .loc-chev { opacity: .5; }
 .loc-all {
   position: absolute; left: 6px; top: 50%; transform: translateY(-50%);
   display: grid; place-items: center; width: 38px; height: 38px; border: 0; border-radius: 10px;
@@ -176,3 +180,11 @@ fieldset:has(> .loc) { min-inline-size: 0; }
 .loc-pc .fld:disabled, .loc-pc .kp-trigger:disabled { background: var(--sunk); border-style: dashed; color: var(--faint); cursor: not-allowed; }
 .loc-pc .fld:disabled::placeholder { color: var(--faint); }
 .ps-pop { z-index: 120; }
+
+/* گوشی: فهرست کامل محله و خیابان درون برگهٔ مشترک (kp-sheet) */
+.kp-sheet .ps-sub { padding: 0 18px 8px; margin-top: -4px; }
+.kp-sheet .ps-search { margin: 0 16px; }
+.kp-sheet .ps-tabs, .kp-sheet .ps-tabsel { padding-inline: 16px; }
+.kp-sheet .ps-body { padding: 6px 16px 16px; }
+.kp-sheet .ps-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.kp-sheet .ps-foot { padding: 10px 16px; }

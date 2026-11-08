@@ -22,7 +22,7 @@
 .app.dark .kp-pop { box-shadow: 0 24px 48px -18px rgba(0, 0, 0, .7); }
 
 .kp-search { flex: none; display: flex; align-items: center; gap: 8px; padding: 0 14px; height: 48px; border-bottom: 1px solid var(--line); color: var(--mute); }
-.kp-search input { flex: 1; min-width: 0; height: 100%; border: 0; outline: none; background: transparent; font: inherit; font-size: 15px; color: var(--ink); }
+.kp-search input { flex: 1; min-width: 0; height: 100%; border: 0; outline: none; background: transparent; font: inherit; font-size: 16px; color: var(--ink); }
 /* حلقهٔ فوکوس روی خود جعبهٔ جستجو کج می‌افتاد؛ خط زیر جعبه همان نقش را بازی می‌کند */
 .app .kp-search input:focus-visible, .app .kp-list:focus-visible { outline: none; }
 .kp-search:focus-within { color: var(--pri-text); border-bottom-color: var(--pri-text); }
@@ -56,3 +56,38 @@
   .kp-tp-l { width: 52px; }
   .kp-chip { height: 44px; }
 }
+
+/* ── گوشی: فهرست کشویی به شکل برگه‌ای از پایین ── */
+/* کشوی زیر فیلد روی گوشی با باز شدن صفحه‌کلید و اسکرول جابه‌جا می‌شد و لمس گزینه به جای دیگری می‌خورد */
+.kp-ov { position: fixed; inset: 0; z-index: 130; display: flex; align-items: flex-end; background: rgba(0, 0, 0, .38); animation: kl-fadein 180ms ease both; }
+.kp-sheet {
+  display: flex; flex-direction: column; width: 100%; max-height: 78dvh; overflow: hidden;
+  border-radius: 22px 22px 0 0; background: var(--paper); box-shadow: 0 -18px 40px -20px rgba(0, 0, 0, .5);
+  padding-bottom: env(safe-area-inset-bottom); animation: kl-kp-up 280ms var(--ease-out) both;
+}
+@keyframes kl-kp-up { from { transform: translateY(100%); } }
+.kp-grab { flex: none; width: 40px; height: 5px; margin: 8px auto 0; border-radius: 99px; background: var(--line2); }
+.kp-sheet-top { flex: none; display: flex; align-items: center; gap: 10px; padding: 10px 18px 8px; }
+.kp-sheet-t { flex: 1; font-size: 18px; font-weight: 800; }
+.kp-x { display: grid; place-items: center; width: 44px; height: 44px; border: 0; border-radius: 99px; background: var(--sunk); color: var(--ink); }
+.kp-sheet .kp-search { margin: 0 16px 6px; height: 50px; border: 1px solid var(--line2); border-radius: 14px; }
+.kp-sheet .kp-search input { font-size: 16px; }
+.kp-sheet .kp-list { padding: 4px 10px 12px; }
+.kp-sheet .kp-opt { min-height: 54px; font-size: 16.5px; }
+@media (prefers-reduced-motion: reduce) { .kp-ov, .kp-sheet, .kp-sheet.typing { animation: none; } }
+/* فهرست جستجودار: برگهٔ بلند با قد ثابت، درست بالای صفحه‌کلید؛ با تایپ جمع نمی‌شود و جای گزینه‌ها زیر انگشت عوض نمی‌شود */
+.kp-sheet.tall { max-height: none; }
+/* برگهٔ نوشتنی از پایین سُر نمی‌خورد: اگر جعبهٔ نوشتن موقع فوکوس پایین صفحه باشد iOS صفحه را بالا می‌کشد و برگه دو بار می‌پرد */
+.kp-sheet.typing { animation: kl-kp-fade 180ms var(--ease-out) both; }
+@keyframes kl-kp-fade { from { opacity: 0; } }
+.kp-drag { flex: none; touch-action: none; cursor: grab; }
+/* لایهٔ تیره و برگه خودشان اسکرول نمی‌خورند؛ فقط فهرست‌ها، تا انگشت صفحهٔ پشت را تکان ندهد */
+.kp-ov { touch-action: none; }
+.kp-sheet .kp-list, .kp-sheet .ps-body, .kp-sheet .ps-tabs { touch-action: pan-y; }
+.kp-done { height: 40px; padding: 0 18px; border-radius: 99px; font-size: 15px; }
+.kp-clear { flex: none; display: grid; place-items: center; width: 28px; height: 28px; border: 0; border-radius: 99px; background: var(--line2); color: var(--ink); }
+/* روی گوشی گزینهٔ انتخاب‌شده فقط تیک و رنگ می‌گیرد، مثل فهرست‌های iOS؛ خانهٔ پررنگ گوشی را شلوغ می‌کرد */
+.kp-sheet .kp-opt.on { background: none; }
+.kp-sheet .kp-opt + .kp-opt, .kp-sheet .loc-optwrap + .loc-optwrap { border-top: 1px solid var(--line); }
+.kp-sheet .kp-opt { border-radius: 0; padding: 8px 8px; }
+.kp-sheet .kp-opt:active { background: var(--sunk); }

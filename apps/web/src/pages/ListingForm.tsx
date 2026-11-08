@@ -2,13 +2,14 @@ import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'rea
 import { useBlocker } from 'react-router';
 import { useGoBack } from '../layout/useGoBack';
 import { LeaveDialog } from '../layout/LeaveDialog';
-import { amountText, FieldError, onlyAmount, onlyDigits, Req } from '../layout/Field';
+import { amountText, FieldError, onlyAmount, onlyDigits, phoneDigits, PhoneInput, Req } from '../layout/Field';
 import { useMember } from '../auth/AuthContext';
 import { useCanSetPrivate, VisibilityPick } from '../layout/Visibility';
 import { PlaceFields } from '../places/PlaceFields';
-import { CheckBox, Cover, Icon, Segmented, type IconName } from '@kelid/ui';
+import { CheckBox, Icon, Segmented, type IconName } from '@kelid/ui';
 import { dealLabel, featuresFor, hasBedrooms, hasSpec, formatToman, toEnDigits, KIND_FEATURES, type DealType, type Listing, type ListingDraft, type ListingStatus, type NewListing, type PropertyKind } from '@kelid/core';
 import { VoiceFill } from '../voice/VoiceFill';
+import { PhotoPick } from '../photos/PhotoPick';
 
 /** همهٔ فیلدهای فرم؛ کاور و تعداد عکس جدا مدیریت می‌شوند. */
 export type ListingFields = Omit<NewListing, 'cover' | 'photoCount'>;
@@ -68,7 +69,7 @@ function toState(l?: Listing): FormState {
     area: numText(l?.area), bedrooms: numText(l?.bedrooms), floor: numText(l?.floor), floorsTotal: numText(l?.floorsTotal), unit: numText(l?.unit), yearBuilt: numText(l?.yearBuilt),
     features: l?.features ?? [],
     total: amountText(l?.price.total), deposit: amountText(l?.price.deposit), rent: amountText(l?.price.monthlyRent), negotiable: l?.negotiable ?? false,
-    description: l?.description ?? '', ownerName: l?.owner.name === '—' ? '' : l?.owner.name ?? '', ownerPhone: l?.owner.phone ?? '', ownerBestTime: l?.owner.bestTime ?? '',
+    description: l?.description ?? '', ownerName: l?.owner.name === '—' ? '' : l?.owner.name ?? '', ownerPhone: phoneDigits(l?.owner.phone ?? ''), ownerBestTime: l?.owner.bestTime ?? '',
     private: l?.private ?? false,
   };
 }
@@ -93,7 +94,7 @@ function withDraft(f: FormState, d: ListingDraft): FormState {
   if (!d.deal && d.deposit && !d.rent && n.deal === 'sale') n.deal = 'full';
   if (d.rent) n.rent = amountText(d.rent);
   if (d.negotiable !== undefined) n.negotiable = d.negotiable;
-  if (d.ownerPhone) n.ownerPhone = toEnDigits(d.ownerPhone);
+  if (d.ownerPhone) n.ownerPhone = phoneDigits(d.ownerPhone);
   if (d.status) n.status = d.status;
   if (d.private !== undefined) n.private = d.private;
   const more = [d.description, extra.length ? `امکانات دیگر: ${extra.join('، ')}` : ''].filter((x): x is string => !!x && !f.description.includes(x));
@@ -103,14 +104,18 @@ function withDraft(f: FormState, d: ListingDraft): FormState {
 
 const only = (f: FormState, spec: Parameters<typeof hasSpec>[1], v: string) => (hasSpec(f.kind, spec) ? parseNum(v) : undefined);
 
-type Required = 'neighborhood' | 'area';
+type Required = 'neighborhood' | 'area' | 'ownerPhone';
 const REQ_MSG = 'فیلدهای ستاره‌دار را پر کنید.';
+const PHONE_MSG = 'شمارهٔ مالک باید ۱۱ رقم باشد و با ۰ شروع شود؛ مثلاً ۰۹۱۲۳۴۵۶۷۸۹.';
+const PHONE_FOOT = 'شمارهٔ مالک درست نیست.';
 
 /** فیلدهای ضروری که خالی مانده‌اند، با پیامی که می‌گوید چه بنویسند. */
 function missing(f: FormState): Partial<Record<Required, string>> {
   const out: Partial<Record<Required, string>> = {};
   if (!f.neighborhood.trim()) out.neighborhood = 'محلهٔ ملک را بنویسید.';
   if (!parseNum(f.area)) out.area = 'متراژ را بنویسید.';
+  // شمارهٔ مالک اختیاری است؛ ولی اگر نوشته شد باید درست باشد (موبایل یا ثابت با کد شهر: ۱۱ رقم، با ۰)
+  if (f.ownerPhone && !/^0\d{10}$/.test(toEnDigits(f.ownerPhone))) out.ownerPhone = PHONE_MSG;
   return out;
 }
 
@@ -173,7 +178,8 @@ const grid = (min: number) => ({ display: 'grid', gridTemplateColumns: `repeat(a
 export function ListingForm({ listing, title, submitLabel, cancelTo, showStatus, photoNote, onSubmit }: {
   listing?: Listing; title: string; submitLabel: string; cancelTo: string; showStatus?: boolean; photoNote?: boolean;
   /** `edited` فقط فیلدهای عوض‌شده نسبت به فایلی است که فرم با آن باز شد؛ ویرایش باید همین را بفرستد. */
-  onSubmit: (fields: ListingFields, edited: Partial<ListingFields>) => Promise<void>;
+  /** photos: عکس‌های اختیاری فایل تازه (فقط با photoNote). */
+  onSubmit: (fields: ListingFields, edited: Partial<ListingFields>, photos: File[]) => Promise<void>;
 }) {
   const [f, setF] = useState(() => toState(listing));
   // مشاورِ بی‌اجازه شمارهٔ مالکِ فایل ثبت‌شده را ندارد که ببیند یا عوض کند؛ در فایل تازه می‌نویسدش.
@@ -188,9 +194,10 @@ export function ListingForm({ listing, title, submitLabel, cancelTo, showStatus,
   const [errs, setErrs] = useState<Partial<Record<Required, string>>>({});
   // همهٔ فیلدهای ضروری که پر شد، پیام پایین فرم هم می‌رود
   useEffect(() => {
-    if (!Object.keys(errs).length) setError((x) => (x === REQ_MSG ? '' : x));
+    if (!Object.keys(errs).length) setError((x) => (x === REQ_MSG || x === PHONE_FOOT ? '' : x));
   }, [errs]);
   const [custom, setCustom] = useState('');
+  const [photos, setPhotos] = useState<File[]>([]);
   const saving = useRef(false);
   const formRef = useRef<HTMLFormElement>(null);
   const goBack = useGoBack();
@@ -199,7 +206,7 @@ export function ListingForm({ listing, title, submitLabel, cancelTo, showStatus,
     // با نوشتن در فیلد، پیام خطای همان فیلد می‌رود
     if (k in errs) setErrs((e) => { const n = { ...e }; delete n[k as Required]; return n; });
   };
-  const dirty = JSON.stringify(f) !== initial;
+  const dirty = JSON.stringify(f) !== initial || photos.length > 0;
 
   const blocker = useBlocker(({ currentLocation, nextLocation }) => dirty && !saving.current && currentLocation.pathname !== nextLocation.pathname);
 
@@ -229,7 +236,7 @@ export function ListingForm({ listing, title, submitLabel, cancelTo, showStatus,
     const miss = missing(f);
     if (Object.keys(miss).length) {
       setErrs(miss);
-      setError(REQ_MSG);
+      setError(miss.neighborhood || miss.area ? REQ_MSG : PHONE_FOOT);
       // اولین فیلد خالی دیده و آمادهٔ نوشتن شود
       requestAnimationFrame(() => {
         const el = formRef.current?.querySelector<HTMLInputElement>('[aria-invalid="true"]');
@@ -246,7 +253,7 @@ export function ListingForm({ listing, title, submitLabel, cancelTo, showStatus,
     setError('');
     saving.current = true;
     try {
-      await onSubmit(fields, editedFields(start, fields));
+      await onSubmit(fields, editedFields(start, fields), photos);
     } catch (err) {
       saving.current = false;
       setError(err instanceof Error ? err.message : 'ذخیره نشد؛ دوباره امتحان کنید.');
@@ -262,11 +269,11 @@ export function ListingForm({ listing, title, submitLabel, cancelTo, showStatus,
   };
 
   return (
-    <div style={{ padding: 8, minHeight: '100vh', display: 'flex', background: 'var(--bg)' }}>
-      <form ref={formRef} onSubmit={submit} noValidate className="col" style={{ flex: 1, minWidth: 0, background: 'var(--paper)', border: '1px solid var(--line)', borderRadius: 20 }}>
-        <header className="top" style={{ position: 'sticky', top: 0, background: 'var(--paper)', borderRadius: '20px 20px 0 0', zIndex: 2 }}>
-          <button type="button" className="btn btn-g" onClick={() => goBack(cancelTo)} style={{ padding: '0 12px' }}><Icon name="x" size="s" />بستن</button>
-          <span className="b" style={{ fontSize: 18 }}>{title}</span>
+    <div className="lf-page">
+      <form ref={formRef} onSubmit={submit} noValidate className="col lf-card">
+        <header className="top lf-top">
+          <button type="button" className="btn btn-back" onClick={() => goBack(cancelTo)}><Icon name="back" size="s" />برگشت</button>
+          <span className="b lf-title">{title}</span>
         </header>
         {blocker.state === 'blocked' && <LeaveDialog onStay={() => blocker.reset()} onLeave={() => blocker.proceed()} />}
 
@@ -380,7 +387,8 @@ export function ListingForm({ listing, title, submitLabel, cancelTo, showStatus,
               ) : (
                 <label className="lbl">
                   شمارهٔ مالک
-                  <input className="fld num" inputMode="tel" value={f.ownerPhone} onChange={(e) => set('ownerPhone')(onlyDigits(e.target.value))} style={{ direction: 'ltr', textAlign: 'right' }} aria-describedby={ownerPhones ? undefined : 'phone-hidden'} />
+                  <PhoneInput value={f.ownerPhone} onChange={set('ownerPhone')} aria-invalid={!!errs.ownerPhone} aria-describedby={errs.ownerPhone ? 'err-owner-phone' : ownerPhones ? undefined : 'phone-hidden'} />
+                  <FieldError id="err-owner-phone" text={errs.ownerPhone} />
                   {!ownerPhones && <span id="phone-hidden" className="xs mute">بعد از ثبت، شماره فقط برای مدیر دفتر دیده می‌شود.</span>}
                 </label>
               )}
@@ -395,10 +403,9 @@ export function ListingForm({ listing, title, submitLabel, cancelTo, showStatus,
           )}
 
           {photoNote && (
-            <div className="rw sm mute" style={{ gap: 10 }}>
-              <Cover variant="f" style={{ width: 64, height: 48, borderRadius: 10, flex: 'none' }} />
-              بعد از ثبت، عکس‌ها را در صفحهٔ همین فایل اضافه کنید (با گوشی یا از روی کامپیوتر).
-            </div>
+            <Section legend={`${canSetPrivate ? '۸' : '۷'}. عکس‌ها (اختیاری)`}>
+              <PhotoPick files={photos} onChange={setPhotos} />
+            </Section>
           )}
         </div>
 

@@ -7,7 +7,8 @@ import { filesQuery } from '../queries';
 import { PageSkeleton } from '../layout/PageSkeleton';
 import { FullPhotoLayer } from '../photos/Gallery';
 import { coverUrl, useCoverThumbs } from '../photos/photos';
-import { usePhone } from '../layout/usePhone';
+import { useNarrow, usePhone } from '../layout/usePhone';
+import { Select } from '../layout/Select';
 import { useProgressive } from '../layout/useProgressive';
 import { useFirstVisit } from '../layout/useFirstVisit';
 import { ListingCardContent } from '../layout/ListingCard';
@@ -25,8 +26,10 @@ export function FilesPage() {
   const [selId, setSelId] = useState<string>();
   const navigate = useNavigate();
   const phone = usePhone();
+  // آیپد عمودی هم مثل گوشی: لمس فایل صفحهٔ خودش را باز می‌کند، چون جای ستون کناری نیست
+  const narrow = useNarrow();
   // روی گوشی پیش‌نمایش کناری جا ندارد؛ یک لمس مستقیم پرونده را باز می‌کند.
-  const open = (id: string) => (phone ? navigate(`/files/${id}`, { viewTransition: true }) : setSelId(id));
+  const open = (id: string) => (narrow ? navigate(`/files/${id}`, { viewTransition: true }) : setSelId(id));
   // ردیف‌ها memo هستند؛ با دستگیرهٔ ثابت، انتخاب یک فایل فقط دو ردیف را دوباره می‌سازد نه همه را.
   const openRef = useRef(open);
   openRef.current = open;
@@ -66,12 +69,41 @@ export function FilesPage() {
           value={view}
           onChange={setView}
           options={[
-            { value: 'list', label: <><Icon name="list" size="s" />فهرست</> },
-            { value: 'cards', label: <><Icon name="grid" size="s" />کارت</> },
+            { value: 'list', label: <><Icon name="list" size="s" />{phone ? <span className="visually-hidden">فهرست</span> : 'فهرست'}</> },
+            { value: 'cards', label: <><Icon name="grid" size="s" />{phone ? <span className="visually-hidden">کارت</span> : 'کارت'}</> },
           ]}
         />
       </div>
 
+      {/* گوشی: مثل منوهای iOS دو دکمهٔ کوچک کشویی در یک ردیف؛ گزینه‌ها با تعدادشان در برگهٔ پایین باز می‌شوند */}
+      {phone ? (
+        <div className="fl-bar">
+          <Select<DealFilter>
+            label="نوع معامله"
+            className={`fl-pill${deal !== 'all' ? ' on' : ''}`}
+            value={deal}
+            onChange={setDeal}
+            options={(['all', 'sale', 'rent', 'full'] as DealFilter[]).map((d) => ({
+              value: d,
+              label: d === 'all' ? 'همهٔ معامله‌ها' : dealLabel[d],
+              hint: `${count(d)} فایل`,
+              lead: d === 'all' ? undefined : <span className={`fl-dot ${d}`} aria-hidden="true" />,
+            }))}
+          />
+          <Select<Scope>
+            label="دسترسی فایل"
+            className={`fl-pill${scope !== 'public' ? ' on' : ''}`}
+            value={scope}
+            onChange={setScope}
+            options={(['public', 'private'] as Scope[]).map((s) => ({
+              value: s,
+              label: s === 'public' ? 'عمومی' : 'خصوصی',
+              hint: `${scopeCount(s)} فایل${s === 'public' ? ' · همکاران هم می‌بینند' : ' · فقط خودتان می‌بینید'}`,
+              lead: <Icon name={s === 'public' ? 'users' : 'lock'} size="s" />,
+            }))}
+          />
+        </div>
+      ) : (
       <div className="rw" style={{ flexWrap: 'wrap', gap: 8, padding: '0 28px 16px', borderBottom: '1px solid var(--line)' }}>
         <Segmented<Scope>
           label="فایل‌های عمومی یا خصوصی"
@@ -94,6 +126,7 @@ export function FilesPage() {
           ]}
         />
       </div>
+      )}
 
       <div style={{ flex: 1, display: 'flex', flexWrap: 'wrap', alignItems: 'stretch' }}>
         <section aria-label="نتایج" style={{ flex: '999 1 520px', minWidth: 0 }}>
@@ -123,11 +156,13 @@ export function FilesPage() {
           {view === 'list' && list.length > 0 && (
             <div style={{ padding: '8px 16px 24px', overflowX: 'auto' }}>
               <div className={first ? 'stagger filelist' : 'filelist'}>
-                <div className="listgrid xs faint sb" style={{ padding: '10px 12px' }}>
-                  <span>پلاک</span><span>ملک</span><span>متراژ</span><span>خواب</span><span>قیمت</span>
-                </div>
+                {!phone && (
+                  <div className="listgrid xs faint sb" style={{ padding: '10px 12px' }}>
+                    <span>پلاک</span><span>ملک</span><span>متراژ</span><span>خواب</span><span>قیمت</span>
+                  </div>
+                )}
                 {list.slice(0, shown).map((l) => (
-                  <FileRow key={l.id} l={l} selected={l.id === sel?.id} cover={coverUrl(thumbs, l.id)} onOpen={onOpen} onEnter={onEnter} />
+                  <FileRow key={l.id} l={l} selected={!narrow && l.id === sel?.id} cover={coverUrl(thumbs, l.id)} onOpen={onOpen} onEnter={onEnter} />
                 ))}
               </div>
             </div>
@@ -136,13 +171,13 @@ export function FilesPage() {
           {view === 'cards' && (
             <div className={first ? 'fgrid stagger' : 'fgrid'}>
               {list.slice(0, shown).map((l) => (
-                <FileCard key={l.id} l={l} selected={l.id === sel?.id} cover={coverUrl(thumbs, l.id)} onOpen={onOpen} onEnter={onEnter} />
+                <FileCard key={l.id} l={l} selected={!narrow && l.id === sel?.id} cover={coverUrl(thumbs, l.id)} onOpen={onOpen} onEnter={onEnter} />
               ))}
             </div>
           )}
         </section>
 
-        {sel && !phone && (
+        {sel && !narrow && (
           <aside key={sel.id} aria-label="پیش‌نمایش فایل" className="col enter" style={{ flex: '1 1 360px', minWidth: 0, maxWidth: '100%', borderRight: '1px solid var(--line)', padding: '20px 22px 26px', gap: 16, background: 'var(--paper2)', borderRadius: '0 0 0 20px' }}>
             <span className="vt-cover" style={{ display: 'block', borderRadius: 16, overflow: 'hidden', position: 'relative', viewTransitionName: `cover-${sel.id}` }}>
               <Cover variant={sel.cover} src={coverUrl(thumbs, sel.id)} style={{ height: 200 }}>

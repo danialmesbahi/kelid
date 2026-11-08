@@ -6,6 +6,7 @@ import { useStore } from '../data';
 import { useToast } from '../layout/Toasts';
 import { usePhone } from '../layout/usePhone';
 import { WelcomeHero } from '../welcome/WelcomeHero';
+import { StepBar } from '../welcome/StepBar';
 import { CityField } from '../places/CityField';
 import { ApiError, deviceLabel, type DeviceLimit, type InviteInfo, type Session } from './api';
 import { seen } from './AccountSection';
@@ -18,7 +19,12 @@ export type AuthMode = 'login' | 'signup' | 'join';
 /** password: شماره و رمز (راه اصلی). code: ورود با کد پیامکی یا فراموشی رمز. signup: دفتر تازه. */
 type Flow = 'password' | 'code' | 'signup';
 /** join: شماره‌ای که دفتری دعوتش کرده، بعد از کد درست. devices: دستگاه‌های دفتر به سقف نفرات اشتراک رسیده. */
-type Step = 'phone' | 'otp' | 'details' | 'code' | 'nouser' | 'newpass' | 'join' | 'devices';
+/** ثبت‌نام سه قدم کوتاه است تا روی گوشی هیچ قدمی اسکرول نخورد: details (نام‌ها)، place (شهر)، account (شماره و رمز). */
+type Step = 'phone' | 'otp' | 'details' | 'place' | 'account' | 'code' | 'nouser' | 'newpass' | 'join' | 'devices';
+const STEP_LABEL: Record<Step, string> = {
+  phone: 'ورود', otp: 'شمارهٔ موبایل', details: 'نام شما و دفتر', place: 'شهر دفتر', account: 'شماره و رمز عبور',
+  code: 'کد پیامکی', nouser: 'شماره', newpass: 'رمز تازه', join: 'پیوستن به دفتر', devices: 'دستگاه‌ها',
+};
 const LEN = 6;
 const MIN_PASSWORD = 8;
 
@@ -46,7 +52,7 @@ function errorText(e: unknown, step: Step): string {
     case 'offline':
       return 'به اینترنت وصل نیستید. اولین ورود اینترنت می‌خواهد؛ بعد از آن کلید بدون اینترنت هم کار می‌کند.';
     case 'bad_name':
-      return step === 'join' ? 'نامتان را بنویسید.' : 'نام شما، نام دفتر، استان و شهر دفتر را بنویسید.';
+      return step === 'join' ? 'نامتان را بنویسید.' : step === 'details' ? 'نام خودتان و نام دفتر را بنویسید.' : step === 'place' ? 'استان و شهر دفتر را انتخاب کنید.' : 'نام شما، نام دفتر، استان و شهر دفتر را بنویسید.';
     case 'no_seat':
       return 'در این دفتر جای خالی نمانده. به مدیر دفتر بگویید یک جا آزاد کند، بعد دوباره امتحان کنید.';
     case 'not_found':
@@ -110,7 +116,7 @@ export function Login({ onDone }: { onDone: (mode: AuthMode) => void }) {
   const codeRef = useRef<HTMLInputElement>(null);
   const passRef = useRef<HTMLInputElement>(null);
 
-  const order: Step[] = ['phone', 'otp', 'details', 'code', 'nouser', 'newpass', 'join', 'devices'];
+  const order: Step[] = ['phone', 'otp', 'details', 'place', 'account', 'code', 'nouser', 'newpass', 'join', 'devices'];
   const go = (s: Step, f: Flow = flow) => {
     setDir(order.indexOf(s) >= order.indexOf(step) ? 1 : -1);
     setError('');
@@ -118,9 +124,10 @@ export function Login({ onDone }: { onDone: (mode: AuthMode) => void }) {
     setStep(s);
   };
 
-  // هر قدم تازه، فیلد اصلی‌اش فوکوس می‌گیرد (روی گوشی هم، تا صفحه‌کلید همان لحظه باز شود).
+  // هر قدم تازه، فیلد اصلی‌اش فوکوس می‌گیرد؛ روی گوشی نه، تا صفحه‌کلید بی‌خواسته باز نشود و صفحه را جابه‌جا نکند.
   useEffect(() => {
-    bodyRef.current?.querySelector<HTMLInputElement>('input:not([readonly])')?.focus({ preventScroll: isPhone });
+    if (isPhone) return;
+    bodyRef.current?.querySelector<HTMLInputElement>('input:not([readonly])')?.focus();
   }, [step, flow, isPhone]);
 
   // شمارش معکوس فقط تا وقتی لازم است؛ بعدش هیچ تایمری نمی‌ماند.
@@ -348,7 +355,13 @@ export function Login({ onDone }: { onDone: (mode: AuthMode) => void }) {
     e.preventDefault();
     if (step === 'phone') void logIn();
     else if (step === 'otp') void sendCode();
-    else if (step === 'details') void submitDetails();
+    else if (step === 'details') {
+      if (name.trim() && office.trim()) go('place');
+      else fail(new ApiError('bad_name'));
+    } else if (step === 'place') {
+      if (city.trim()) go('account');
+      else fail(new ApiError('bad_name'));
+    } else if (step === 'account') void submitDetails();
     else if (step === 'code') void verify();
     else if (step === 'newpass') void saveNewPassword();
     else if (step === 'join') void (invite ? joinOffice() : go('details', 'signup'));
@@ -378,11 +391,11 @@ export function Login({ onDone }: { onDone: (mode: AuthMode) => void }) {
     step === 'devices'
       ? []
       : step === 'join'
-      ? flow === 'signup' ? ['details', 'code', 'join'] : ['otp', 'code', 'join']
-      : flow === 'signup' ? ['details', 'code'] : flow === 'code' ? (forgot || step === 'newpass' ? ['otp', 'code', 'newpass'] : ['otp', 'code']) : [];
+      ? flow === 'signup' ? ['details', 'place', 'account', 'code', 'join'] : ['otp', 'code', 'join']
+      : flow === 'signup' ? (ticket ? ['details', 'place', 'account'] : ['details', 'place', 'account', 'code']) : flow === 'code' ? (forgot || step === 'newpass' ? ['otp', 'code', 'newpass'] : ['otp', 'code']) : [];
   const idx = step === 'nouser' ? 1 : steps.indexOf(step);
   const back: Step | null =
-    step === 'devices' ? (flow === 'password' ? 'phone' : 'otp') : step === 'code' ? (flow === 'signup' ? 'details' : 'otp') : step === 'otp' ? 'phone' : step === 'nouser' ? 'otp' : step === 'details' && ticket ? (invite ? 'join' : 'nouser') : null;
+    step === 'devices' ? (flow === 'password' ? 'phone' : 'otp') : step === 'code' ? (flow === 'signup' ? 'account' : 'otp') : step === 'account' ? 'place' : step === 'place' ? 'details' : step === 'otp' ? 'phone' : step === 'nouser' ? 'otp' : step === 'details' && ticket ? (invite ? 'join' : 'nouser') : null;
   const backFlow = (s: Step): Flow => (s === 'phone' ? 'password' : s === 'otp' || s === 'nouser' ? 'code' : flow);
   const isMobile = (n: string) => /گوشی|آیفون|تبلت|آیپد/.test(n);
 
@@ -422,12 +435,8 @@ export function Login({ onDone }: { onDone: (mode: AuthMode) => void }) {
         <header className="wl-top">
           <Logo size={34} word className="lg-brand" />
           <span className="sp" />
-          {steps.length > 0 && (
-            <ol className="wl-dots" aria-label={`قدم ${toFaDigits(idx + 1)} از ${toFaDigits(steps.length)}`}>
-              {steps.map((s, i) => <li key={s} className={i === idx ? 'on' : i < idx ? 'past' : ''} aria-current={i === idx ? 'step' : undefined} />)}
-            </ol>
-          )}
         </header>
+        {steps.length > 0 && <StepBar at={idx} total={steps.length} label={STEP_LABEL[step]} />}
 
         <div ref={bodyRef} key={`${flow}-${step}`} className={`wl-body ${dir > 0 ? 'fwd' : 'back'}`}>
           {step === 'phone' && (
@@ -487,12 +496,36 @@ export function Login({ onDone }: { onDone: (mode: AuthMode) => void }) {
             <>
               <span className="eb">ثبت‌نام دفتر تازه</span>
               <h1 id="lg-title" className="wl-h">دفترتان را در کلید بسازیم</h1>
-              <p className="wl-lead">همین چند مورد کافی است. نام‌ها را بعداً از تنظیمات هم می‌شود عوض کرد.</p>
+              <p className="wl-lead">اول نام خودتان و دفترتان. بعداً از تنظیمات هم عوض می‌شوند.</p>
               <div className="wl-fields">
-                <label className="lbl">نام شما<input className="fld wl-fld" value={name} onChange={(e) => setName(e.target.value)} maxLength={100} enterKeyHint="next" placeholder="مثلاً علی رضایی" autoComplete="name" /></label>
-                <label className="lbl">نام دفتر<input className="fld wl-fld" value={office} onChange={(e) => setOffice(e.target.value)} maxLength={200} enterKeyHint="next" placeholder="مثلاً املاک پارسا" autoComplete="organization" /></label>
+                <label className="lbl">نام شما<input className="fld wl-fld" value={name} onChange={(e) => { setName(e.target.value); if (error) setError(''); }} maxLength={100} enterKeyHint="next" placeholder="مثلاً علی رضایی" autoComplete="name" aria-invalid={!!error && !name.trim()} /></label>
+                <label className="lbl">نام دفتر<input className="fld wl-fld" value={office} onChange={(e) => { setOffice(e.target.value); if (error) setError(''); }} maxLength={200} enterKeyHint="next" placeholder="مثلاً املاک پارسا" autoComplete="organization" aria-invalid={!!error && !office.trim()} /></label>
               </div>
-              <CityField value={city} onChange={setCity} className="wl-fld" hint="محله‌ها و خیابان‌های پیشنهادی فایل‌ها از همین شهر می‌آیند." />
+              <Message id="lg-msg" error={error} />
+              {!ticket && (
+                <p className="lg-switch">
+                  حساب دارید؟
+                  <button type="button" className="lnk lg-link" onClick={() => switchTo('password')}>ورود</button>
+                </p>
+              )}
+            </>
+          )}
+
+          {step === 'place' && (
+            <>
+              <span className="eb">ثبت‌نام دفتر تازه</span>
+              <h1 id="lg-title" className="wl-h">دفترتان در کدام شهر است؟</h1>
+              <p className="wl-lead">محله‌ها و خیابان‌های پیشنهادی فایل‌ها از همین شهر می‌آیند.</p>
+              <CityField value={city} onChange={(v) => { setCity(v); if (error) setError(''); }} className="wl-fld" invalid={!!error && !city.trim()} />
+              <Message id="lg-msg" error={error} />
+            </>
+          )}
+
+          {step === 'account' && (
+            <>
+              <span className="eb">ثبت‌نام دفتر تازه</span>
+              <h1 id="lg-title" className="wl-h">شماره و رمز ورود</h1>
+              <p className="wl-lead">با همین شماره و رمز روی هر دستگاهی وارد دفترتان می‌شوید.</p>
               {phoneField}
               <PasswordField
                 inputRef={passRef}
@@ -513,22 +546,16 @@ export function Login({ onDone }: { onDone: (mode: AuthMode) => void }) {
                   <><Icon name="shield" size="s" />برای تأیید شماره یک کد پیامک می‌کنیم.</>
                 )}
               </Message>
-              {!ticket && (
-                <p className="lg-switch">
-                  حساب دارید؟
-                  <button type="button" className="lnk lg-link" onClick={() => switchTo('password')}>ورود</button>
-                </p>
-              )}
             </>
           )}
 
           {step === 'code' && (
             <>
-              <span className="eb">{flow === 'signup' ? 'ثبت‌نام · قدم ۲' : forgot ? 'فراموشی رمز · قدم ۲' : 'ورود با کد · قدم ۲'}</span>
+              <span className="eb">{flow === 'signup' ? 'ثبت‌نام دفتر تازه' : forgot ? 'فراموشی رمز' : 'ورود با کد'}</span>
               <h1 id="lg-title" className="wl-h">کد پیامک‌شده را بنویسید</h1>
               <p className="wl-lead">
                 به <b className="lg-num" dir="ltr">{formatPhone(phone)}</b> فرستادیم.{' '}
-                <button type="button" className="lnk lg-link" onClick={() => go(flow === 'signup' ? 'details' : 'otp')}>تغییر شماره</button>
+                <button type="button" className="lnk lg-link" onClick={() => go(flow === 'signup' ? 'account' : 'otp')}>تغییر شماره</button>
               </p>
               <div className={`lg-otp${error ? ' bad' : ''}${busy ? ' busy' : ''}${shake ? ' shake' : ''}`} onAnimationEnd={() => setShake(false)} onClick={() => codeRef.current?.focus()}>
                 <input
@@ -650,7 +677,7 @@ export function Login({ onDone }: { onDone: (mode: AuthMode) => void }) {
 
           {step === 'newpass' && (
             <>
-              <span className="eb">{forgot ? 'فراموشی رمز · قدم ۳' : 'وارد شدید'}</span>
+              <span className="eb">{forgot ? 'فراموشی رمز' : 'وارد شدید'}</span>
               <h1 id="lg-title" className="wl-h">{forgot ? 'رمز تازه بگذارید' : 'یک رمز عبور بگذارید'}</h1>
               <p className="wl-lead">از این به بعد با شماره و همین رمز، بی‌معطلیِ پیامک وارد می‌شوید.</p>
               <PasswordField
@@ -676,16 +703,18 @@ export function Login({ onDone }: { onDone: (mode: AuthMode) => void }) {
         </div>
 
         <footer className="wl-ft">
-          {back && <button type="button" className="btn btn-g btn-lg" onClick={() => go(back, backFlow(back))} disabled={busy}>{step === 'nouser' ? 'شمارهٔ دیگر' : 'قبلی'}</button>}
-          {step === 'newpass' && <button type="button" className="btn btn-g btn-lg" onClick={() => void saveNewPassword(true)} disabled={busy}>بعداً</button>}
-          {step === 'join' && invite && <button type="button" className="btn btn-g btn-lg" onClick={() => go('details', 'signup')} disabled={busy}>دفتر جدا می‌سازم</button>}
+          {back && <button type="button" className="btn btn-back btn-lg" onClick={() => go(back, backFlow(back))} disabled={busy}><Icon name="back" size="s" />{step === 'nouser' ? 'شمارهٔ دیگر' : 'قبلی'}</button>}
+          {step === 'newpass' && <button type="button" className="btn btn-back btn-lg" onClick={() => void saveNewPassword(true)} disabled={busy}>بعداً</button>}
+          {step === 'join' && invite && <button type="button" className="btn btn-back btn-lg" onClick={() => go('details', 'signup')} disabled={busy}>دفتر جدا می‌سازم</button>}
           <span className="sp" />
           <button type="submit" className="btn btn-p btn-lg wl-primary" disabled={busy || (step === 'code' && code.length < LEN) || (step === 'devices' && !pick)} aria-busy={busy}>
             {busy
-              ? step === 'otp' || (step === 'details' && !ticket) ? 'در حال فرستادن…' : 'لحظه‌ای صبر کنید…'
+              ? step === 'otp' || (step === 'account' && !ticket) ? 'در حال فرستادن…' : 'لحظه‌ای صبر کنید…'
               : step === 'phone' ? 'ورود'
               : step === 'otp' ? 'دریافت کد'
-              : step === 'details' ? (ticket ? 'ساختن دفتر و ورود' : 'دریافت کد')
+              : step === 'details' ? 'بعدی: شهر دفتر'
+              : step === 'place' ? 'بعدی: شماره و رمز'
+              : step === 'account' ? (ticket ? 'ساختن دفتر و ورود' : 'دریافت کد تأیید')
               : step === 'code' ? (flow === 'signup' ? 'ساختن دفتر' : 'ورود')
               : step === 'newpass' ? 'ذخیره و ورود'
               : step === 'join' && invite ? 'پیوستن به دفتر'

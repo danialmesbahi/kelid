@@ -13,6 +13,7 @@ import { statusOptions } from './ListingForm';
 import { PhotoGallery } from '../photos/Gallery';
 import { cachedListing } from '../queries';
 import { useGoBack } from '../layout/useGoBack';
+import { usePhone } from '../layout/usePhone';
 
 export function FileDetailPage() {
   const { id = '' } = useParams();
@@ -22,6 +23,7 @@ export function FileDetailPage() {
   const store = useStore();
   const toast = useToast();
   const goBack = useGoBack();
+  const phone = usePhone();
   const { officeName } = usePrefsContext();
   const data = useQuery(`file:${id}`, async (s) => ({ l: await s.getListing(id), clients: await s.listClients() }), () => cachedListing(id));
 
@@ -46,7 +48,7 @@ export function FileDetailPage() {
     <div className="bd" style={{ paddingTop: 22 }}>
       <div className="rw np" style={{ flexWrap: 'wrap', gap: 10 }}>
         {/* برگشت به همان صفحه‌ای که فایل از آن باز شد (امروز، مشتری، تقویم…)، نه همیشه فهرست فایل‌ها */}
-        <button type="button" className="btn btn-g" onClick={() => goBack('/files')} style={{ padding: '0 12px' }}><Icon name="back" size="s" />برگشت</button>
+        <button type="button" className="btn btn-back" onClick={() => goBack('/files')}><Icon name="back" size="s" />برگشت</button>
         <span className="sp" />
         <button
           type="button"
@@ -60,11 +62,16 @@ export function FileDetailPage() {
         >
           <Icon name="x" />
         </button>
-        <button type="button" className="ib ghost" aria-label="چاپ برگهٔ فایل" onClick={() => window.print()}><Icon name="print" /></button>
+        {/* چاپ برگهٔ فایل کار کامپیوتر است؛ روی گوشی فقط جا می‌گرفت */}
+        {!phone && <button type="button" className="ib ghost" aria-label="چاپ برگهٔ فایل" onClick={() => window.print()}><Icon name="print" /></button>}
         <Link viewTransition className="btn btn-s" to={`/files/${l.id}/edit`}><Icon name="edit" size="s" />ویرایش</Link>
-        <button type="button" className="btn btn-s" onClick={() => void shareListing(l, officeName, toast)}><Icon name="send" size="s" />ارسال برای مشتری</button>
-        <button type="button" className="btn btn-s" onClick={() => setVisitOpen(true)}><Icon name="cal" size="s" />ثبت بازدید</button>
-        <Link viewTransition className="btn btn-p" to={`/show?f=${l.id}`}><Icon name="show" size="s" />نمایش به مشتری</Link>
+        {!phone && (
+          <>
+            <button type="button" className="btn btn-s" onClick={() => void shareListing(l, officeName, toast)}><Icon name="send" size="s" />ارسال برای مشتری</button>
+            <button type="button" className="btn btn-s" onClick={() => setVisitOpen(true)}><Icon name="cal" size="s" />ثبت بازدید</button>
+            <Link viewTransition className="btn btn-p" to={`/show?f=${l.id}`}><Icon name="show" size="s" />نمایش به مشتری</Link>
+          </>
+        )}
       </div>
 
       <div className="rw" style={{ flexWrap: 'wrap', gap: 18 }}>
@@ -76,6 +83,7 @@ export function FileDetailPage() {
             <span>{dealLabel[l.deal]}</span>
           </span>
         </div>
+        <span className="fd-status">
         <Segmented
           label="وضعیت فایل"
           value={l.status}
@@ -88,11 +96,24 @@ export function FileDetailPage() {
             toast(`وضعیت فایل: ${label}`, { label: 'برگرداندن', run: () => void store.updateListing(l.id, { status: prev }) });
           }}
         />
-        <Link viewTransition className="btn btn-s" to={`/deals?new=${l.id}`}>
-          <Icon name="deal" size="s" />
-          شروع معامله
-        </Link>
+        </span>
+        {!phone && (
+          <Link viewTransition className="btn btn-s" to={`/deals?new=${l.id}`}>
+            <Icon name="deal" size="s" />
+            شروع معامله
+          </Link>
+        )}
       </div>
+
+      {/* گوشی: یک دکمهٔ اصلی پهن و سه کار دیگر کنار هم، به جای چند ردیف دکمهٔ درهم */}
+      {phone && (
+        <div className="fd-acts np">
+          <Link viewTransition className="btn btn-p btn-lg fd-show" to={`/show?f=${l.id}`}><Icon name="show" size="s" />نمایش به مشتری</Link>
+          <button type="button" className="fd-act" aria-label="ارسال برای مشتری" onClick={() => void shareListing(l, officeName, toast)}><Icon name="send" />ارسال فایل</button>
+          <button type="button" className="fd-act" onClick={() => setVisitOpen(true)}><Icon name="cal" />ثبت بازدید</button>
+          <Link viewTransition className="fd-act" to={`/deals?new=${l.id}`}><Icon name="deal" />شروع معامله</Link>
+        </div>
+      )}
 
       {/* بدون عکس، جای خالی و «عکس‌ها را اینجا بکشید» روی برگهٔ چاپی معنایی ندارد. */}
       <div className={l.photoCount ? undefined : 'np'}><PhotoGallery listing={l} /></div>

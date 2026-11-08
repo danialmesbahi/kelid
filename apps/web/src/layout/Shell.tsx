@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react';
-import { createPortal } from 'react-dom';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router';
 import { Icon, Kbd, Logo, iconPaths, type IconName } from '@kelid/ui';
 import { toFaDigits } from '@kelid/core';
@@ -11,6 +10,7 @@ import { usePrefsContext } from '../App';
 import { useUpdatedToast } from '../updates';
 import { useAuth } from '../auth/AuthContext';
 import { useToast } from './Toasts';
+import { PhoneSheet } from './Select';
 import { LicenseBar, PlanLine } from '../billing/LicenseUi';
 import { useSupportUnread, useSupportUnreadSync } from '../support/unread';
 
@@ -166,14 +166,19 @@ export function Shell() {
 
       <main className="main">
         <div className="top">
-          <span className="mbrand"><Logo size={32} word /></span>
           <button type="button" className="gs" onClick={() => setPaletteOpen(true)}>
             <Icon name="search" />
-            <span className="sp" style={{ textAlign: 'right' }}>جستجو در فایل‌ها، مشتری‌ها و کارها…</span>
+            <span className="sp gs-long" style={{ textAlign: 'right' }}>جستجو در فایل‌ها، مشتری‌ها و کارها…</span>
+            <span className="sp gs-short" style={{ textAlign: 'right' }}>جستجوی فایل، مشتری و کار</span>
             <Kbd>Ctrl K</Kbd>
           </button>
           <span className="sp" />
-          <button type="button" className="ib ghost mset" aria-label={unread > 0 ? 'بیشتر، پاسخ تازه از پشتیبانی' : 'بیشتر'} aria-expanded={more} onClick={() => setMore(true)}><Icon name="more" />{unread > 0 && <span className="mset-dot" aria-hidden="true" />}</button>
+          {/* روی گوشی: دکمهٔ «منو» با نوشته، نه فقط آیکون، تا هر کسی بفهمد قراردادها و تنظیمات کجاست */}
+          <button type="button" className="mset" aria-label={unread > 0 ? 'منو، پاسخ تازه از پشتیبانی' : undefined} aria-expanded={more} onClick={() => setMore(true)}>
+            <Icon name="grid" size="s" />
+            منو
+            {unread > 0 && <span className="mset-dot" aria-hidden="true" />}
+          </button>
           <Link className="btn btn-p top-new" to="/add" viewTransition>
             <Icon name="plus" size="s" thick />
             فایل جدید
@@ -192,7 +197,7 @@ export function Shell() {
       </nav>
 
       {paletteOpen && <CommandPalette onClose={() => setPaletteOpen(false)} />}
-      {more && <MoreSheet onClose={() => setMore(false)} support={signedIn} unread={unread} />}
+      {more && <MoreSheet onClose={() => setMore(false)} support={signedIn} unread={unread} office={officeName} user={userName} />}
     </div>
   );
 }
@@ -212,31 +217,41 @@ function TabLink({ to, icon, label, on }: { to: string; icon: IconName; label: s
   );
 }
 
-/** برگهٔ «بیشتر» روی گوشی: بخش‌هایی که در نوار پایین جا نشده‌اند. */
-function MoreSheet({ onClose, support, unread }: { onClose: () => void; support: boolean; unread: number }) {
+/** منوی گوشی: بخش‌هایی که در نوار پایین جا نشده‌اند، هر کدام با یک خط توضیح که معلوم باشد چه چیزی کجاست. */
+function MoreSheet({ onClose, support, unread, office, user }: { onClose: () => void; support: boolean; unread: number; office: string; user: string }) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [onClose]);
-  return createPortal(
-    <div className="overlay vd-ov" onMouseDown={onClose}>
-      <nav className="vd pop more-sheet" aria-label="بیشتر" onMouseDown={(e) => e.stopPropagation()}>
-        {[{ to: '/deals', icon: 'deal' as const, label: 'قراردادها' }, { to: '/settings', icon: 'set' as const, label: 'تنظیمات' }].map((n) => (
-          <NavLink key={n.to} to={n.to} className={({ isActive }) => (isActive ? 'nav on' : 'nav')} onClick={onClose}>
-            <Icon name={n.icon} />
-            {n.label}
+  const items: Array<{ to: string; icon: IconName; label: string; hint: string; badge?: number }> = [
+    { to: '/deals', icon: 'deal', label: 'قراردادها', hint: 'امضاها، کمیسیون و پرداخت‌ها' },
+    ...(support ? [{ to: '/support', icon: 'msg' as const, label: 'پشتیبانی', hint: 'پرسش و پیام به تیم کلید', badge: unread }] : []),
+    { to: '/plans', icon: 'card', label: 'اشتراک', hint: 'پلن دفتر و تمدید' },
+    { to: '/settings', icon: 'set', label: 'تنظیمات', hint: 'دفتر، همکاران، نوشته و رنگ صفحه' },
+  ];
+  return (
+    <PhoneSheet label="منو" onClose={onClose}>
+      <div className="mm-who">
+        <Logo size={40} />
+        <span className="col" style={{ minWidth: 0 }}>
+          <b className="mm-ell">{office || 'دفتر املاک'}</b>
+          {user && <span className="xs mute mm-ell">{user}</span>}
+        </span>
+      </div>
+      <nav className="mm-list" aria-label="منو">
+        {items.map((n) => (
+          <NavLink key={n.to} to={n.to} viewTransition className={({ isActive }) => (isActive ? 'mm-row on' : 'mm-row')} onClick={onClose}>
+            <span className="mm-ic"><Icon name={n.icon} /></span>
+            <span className="col" style={{ minWidth: 0, flex: 1 }}>
+              <b>{n.label}</b>
+              <span className="xs mute">{n.hint}</span>
+            </span>
+            {!!n.badge && <span className="badge num" aria-label={`${toFaDigits(n.badge)} پاسخ تازه`}>{toFaDigits(n.badge)}</span>}
+            <Icon name="chl" size="s" />
           </NavLink>
         ))}
-        {support && (
-          <NavLink to="/support" className={({ isActive }) => (isActive ? 'nav on' : 'nav')} onClick={onClose}>
-            <Icon name="msg" />
-            پشتیبانی
-            {unread > 0 && <span className="badge num" aria-label={`${toFaDigits(unread)} پاسخ تازه`}>{toFaDigits(unread)}</span>}
-          </NavLink>
-        )}
       </nav>
-    </div>,
-    document.getElementById('root') ?? document.body,
+    </PhoneSheet>
   );
 }

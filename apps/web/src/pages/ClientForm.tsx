@@ -10,7 +10,7 @@ import { PageSkeleton } from '../layout/PageSkeleton';
 import { useToast } from '../layout/Toasts';
 import { useGoBack } from '../layout/useGoBack';
 import { LeaveDialog } from '../layout/LeaveDialog';
-import { amountText, FieldError, onlyAmount, onlyDigits, Req } from '../layout/Field';
+import { amountText, FieldError, onlyAmount, onlyDigits, phoneDigits, PhoneInput, Req } from '../layout/Field';
 import { VoiceFill } from '../voice/VoiceFill';
 import { useCanSetPrivate, useMyId, VisibilityPick } from '../layout/Visibility';
 
@@ -53,7 +53,7 @@ type FormState = {
 
 function toState(c?: Client): FormState {
   return {
-    name: c?.name ?? '', phone: c?.phone ?? '', deal: c?.need.deal ?? 'sale', kinds: c?.need.kinds ?? ['apartment'], neighborhoods: c?.need.neighborhoods ?? [],
+    name: c?.name ?? '', phone: phoneDigits(c?.phone ?? ''), deal: c?.need.deal ?? 'sale', kinds: c?.need.kinds ?? ['apartment'], neighborhoods: c?.need.neighborhoods ?? [],
     areaMin: numText(c?.need.areaMin), areaMax: numText(c?.need.areaMax), bedroomsMin: numText(c?.need.bedroomsMin),
     budget: amountText(c?.need.budgetMax), rent: amountText(c?.need.rentMax),
     temperature: c?.temperature ?? 'warm', waiting: c?.waitingForNews ?? false, notes: c?.notes ?? '',
@@ -65,7 +65,7 @@ function toState(c?: Client): FormState {
 function withDraft(f: FormState, d: ClientDraft): FormState {
   const n = { ...f };
   if (d.name) n.name = d.name;
-  if (d.phone) n.phone = toEnDigits(d.phone);
+  if (d.phone) n.phone = phoneDigits(d.phone);
   if (d.deal) n.deal = d.deal;
   if (d.kinds) n.kinds = d.kinds;
   if (d.neighborhoods) {
@@ -83,9 +83,13 @@ function withDraft(f: FormState, d: ClientDraft): FormState {
 }
 
 const NAME_MSG = 'نام مشتری را بنویسید.';
+// همان قاعدهٔ شمارهٔ مالک: اختیاری، ولی اگر نوشته شد ۱۱ رقم و با ۰ (موبایل یا ثابت با کد شهر)
+const PHONE_MSG = 'شماره باید ۱۱ رقم باشد و با ۰ شروع شود؛ مثلاً ۰۹۱۲۳۴۵۶۷۸۹.';
+const phoneOk = (p: string) => !p.trim() || /^0\d{10}$/.test(normalizePhone(p));
 
 function toClient(f: FormState): NewClient | string {
   if (!f.name.trim()) return NAME_MSG;
+  if (!phoneOk(f.phone)) return PHONE_MSG;
   return {
     name: f.name.trim(),
     phone: normalizePhone(f.phone),
@@ -134,6 +138,7 @@ function ClientForm({ client, onSaved }: { client?: Client; onSaved: (c: Client,
   const [hood, setHood] = useState('');
   const [error, setError] = useState('');
   const [nameErr, setNameErr] = useState(false);
+  const [phoneErr, setPhoneErr] = useState(false);
   const saving = useRef(false);
   const formRef = useRef<HTMLFormElement>(null);
   const goBack = useGoBack();
@@ -179,8 +184,9 @@ function ClientForm({ client, onSaved }: { client?: Client; onSaved: (c: Client,
     const input = toClient(f);
     if (typeof input === 'string') {
       setError(input);
-      if (input === NAME_MSG) {
-        setNameErr(true);
+      if (input === NAME_MSG || input === PHONE_MSG) {
+        if (input === NAME_MSG) setNameErr(true);
+        else setPhoneErr(true);
         requestAnimationFrame(() => {
           const el = formRef.current?.querySelector<HTMLInputElement>('[aria-invalid="true"]');
           el?.focus({ preventScroll: true });
@@ -203,11 +209,11 @@ function ClientForm({ client, onSaved }: { client?: Client; onSaved: (c: Client,
   const toggleKind = (k: PropertyKind, on: boolean) => set('kinds')(on ? [...f.kinds, k] : f.kinds.filter((x) => x !== k));
 
   return (
-    <div style={{ padding: 8, minHeight: '100vh', display: 'flex', background: 'var(--bg)' }}>
-      <form ref={formRef} onSubmit={submit} noValidate className="col" style={{ flex: 1, minWidth: 0, background: 'var(--paper)', border: '1px solid var(--line)', borderRadius: 20 }}>
-        <header className="top" style={{ position: 'sticky', top: 0, background: 'var(--paper)', borderRadius: '20px 20px 0 0', zIndex: 2 }}>
-          <button type="button" className="btn btn-g" onClick={() => goBack(client ? `/clients?c=${client.id}` : '/clients')} style={{ padding: '0 12px' }}><Icon name="x" size="s" />بستن</button>
-          <span className="b" style={{ fontSize: 18 }}>{client ? `ویرایش ${client.name}` : 'مشتری جدید'}</span>
+    <div className="lf-page">
+      <form ref={formRef} onSubmit={submit} noValidate className="col lf-card">
+        <header className="top lf-top">
+          <button type="button" className="btn btn-back" onClick={() => goBack(client ? `/clients?c=${client.id}` : '/clients')}><Icon name="back" size="s" />برگشت</button>
+          <span className="b lf-title">{client ? `ویرایش ${client.name}` : 'مشتری جدید'}</span>
         </header>
         {blocker.state === 'blocked' && <LeaveDialog onStay={() => blocker.reset()} onLeave={() => blocker.proceed()} />}
 
@@ -249,7 +255,20 @@ function ClientForm({ client, onSaved }: { client?: Client; onSaved: (c: Client,
               </label>
               <label className="lbl">
                 شماره تماس
-                <input className="fld num" inputMode="tel" value={f.phone} onChange={(e) => set('phone')(onlyDigits(e.target.value))} style={{ direction: 'ltr', textAlign: 'right' }} />
+                <PhoneInput
+                  value={f.phone}
+                  onChange={(d) => {
+                    set('phone')(d);
+                    // خطا همین که شماره درست شد برود، نه با دکمهٔ ذخیره
+                    if (phoneErr && phoneOk(d)) {
+                      setPhoneErr(false);
+                      setError('');
+                    }
+                  }}
+                  aria-invalid={phoneErr}
+                  aria-describedby={phoneErr ? 'err-phone' : undefined}
+                />
+                <FieldError id="err-phone" text={phoneErr ? PHONE_MSG : undefined} />
               </label>
             </div>
             {duplicate && (

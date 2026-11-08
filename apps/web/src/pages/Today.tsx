@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { Link, useViewTransitionState } from 'react-router';
 import { CheckBox, Icon, Plaque } from '@kelid/ui';
-import { listingPlace, formatLongDate, formatTime, toFaDigits, type Client, type Listing, type Visit } from '@kelid/core';
+import { listingPlace, formatLongDate, formatTime, toFaDigits, type Client, type Listing, type Todo, type Visit } from '@kelid/core';
 import { useQuery, useStore } from '../data';
 import { todayQuery } from '../queries';
 import { useFirstVisit } from '../layout/useFirstVisit';
@@ -13,6 +13,7 @@ import { VisitDialog } from '../visits/VisitDialog';
 import { coverUrl, useCoverThumbs } from '../photos/photos';
 import { usePrefsContext } from '../App';
 import { callName } from '../prefs';
+import { usePhone } from '../layout/usePhone';
 
 
 function greeting(d: Date): string {
@@ -33,6 +34,7 @@ export function TodayPage() {
   const first = useFirstVisit('today');
   const thumbs = useCoverThumbs();
   const who = callName(usePrefsContext().userName);
+  const phone = usePhone();
 
   if (!data) return <PageSkeleton aside />;
   const { visits, todos, listings, clients } = data;
@@ -68,6 +70,12 @@ export function TodayPage() {
       </div>
 
       <div className={first ? 'bd enter' : 'bd'}>
+        {phone ? (
+          <div className="col" style={{ gap: 16 }}>
+            <PhoneAgenda visits={visits} next={nextVisit} byId={byId} clients={clients} now={now} onNew={() => setDialog({})} onEdit={(v) => setDialog({ visit: v })} />
+            <PhoneTodos todos={todos} />
+          </div>
+        ) : (
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 24, alignItems: 'flex-start' }}>
           <section aria-labelledby="ag" className="card" style={{ flex: '3 1 480px', minWidth: 0, padding: '20px 22px' }}>
             <div className="rw" style={{ gap: 10, marginBottom: 8 }}>
@@ -120,6 +128,7 @@ export function TodayPage() {
             </form>
           </section>
         </div>
+        )}
 
         <section aria-labelledby="nf" className="col" style={{ gap: 12 }}>
           <div className="rw" style={{ gap: 12 }}>
@@ -142,6 +151,145 @@ export function TodayPage() {
       </div>
       {dialog && <VisitDialog visit={dialog.visit} onClose={() => setDialog(null)} />}
     </>
+  );
+}
+
+/**
+ * برنامهٔ امروز روی گوشی: قرار بعدی بزرگ و با دکمه‌هایش، بقیه یک خط ساده؛ قرارهای گذشته جمع می‌شوند تا صفحه شلوغ نشود.
+ */
+function PhoneAgenda({ visits, next, byId, clients, now, onNew, onEdit }: {
+  visits: Visit[]; next?: Visit; byId: Map<string, Listing>; clients: Client[]; now: Date; onNew: () => void; onEdit: (v: Visit) => void;
+}) {
+  const [showPast, setShowPast] = useState(false);
+  const iso = now.toISOString();
+  const past = visits.filter((v) => v.id !== next?.id && (v.done || v.endsAt <= iso));
+  const later = visits.filter((v) => v.id !== next?.id && !past.includes(v));
+  const clientOf = (v: Visit) => (v.clientId ? clients.find((c) => c.id === v.clientId) : undefined);
+  const listingOf = (v: Visit) => (v.listingId ? byId.get(v.listingId) : undefined);
+
+  return (
+    <section aria-labelledby="ag" className="card tp-card">
+      <div className="tp-hd">
+        <h2 id="ag" className="t2">برنامهٔ امروز</h2>
+        {visits.length > 0 && <span className="tp-count num">{toFaDigits(visits.length)} قرار</span>}
+        <span className="sp" />
+        <button type="button" className="btn btn-s tp-add" onClick={onNew}><Icon name="plus" size="s" />قرار تازه</button>
+      </div>
+      {visits.length === 0 && <p className="mute tp-empty">برای امروز قراری ثبت نشده.</p>}
+      {next && (() => {
+        const l = listingOf(next);
+        const c = clientOf(next);
+        return (
+          <div className="tp-next">
+            <button type="button" className="tp-next-main" onClick={() => onEdit(next)} aria-label={`ویرایش قرار: ${next.title}`}>
+              <span className="tp-next-when num">قرار بعدی · ساعت {formatTime(next.startsAt)}</span>
+              <span className="tp-next-t">{next.title}</span>
+              {l && <span className="tp-place xs mute"><Plaque value={l.plaque} deal={l.deal} size="s" />{listingPlace(l)}</span>}
+            </button>
+            <div className="tp-next-act">
+              <Link viewTransition className="btn btn-p" to={l ? `/show?f=${l.id}` : '/show'}><Icon name="show" size="s" />آماده‌سازی نمایش</Link>
+              {c?.phone && <CallLink className="ib" phone={c.phone} label={`تماس با ${c.name}`}><Icon name="phone" size="s" /></CallLink>}
+            </div>
+          </div>
+        );
+      })()}
+      {later.map((v) => <PhoneVisit key={v.id} v={v} listing={listingOf(v)} client={clientOf(v)} onEdit={() => onEdit(v)} />)}
+      {past.length > 0 && (
+        <>
+          <button type="button" className="tp-fold" aria-expanded={showPast} onClick={() => setShowPast((x) => !x)}>
+            <Icon name="check" size="s" />
+            {toFaDigits(past.length)} قرار گذشته
+            <span className="sp" />
+            <Icon name="down" size="s" className={showPast ? 'tp-up' : undefined} />
+          </button>
+          {showPast && past.map((v) => <PhoneVisit key={v.id} v={v} listing={listingOf(v)} client={clientOf(v)} onEdit={() => onEdit(v)} faded />)}
+        </>
+      )}
+    </section>
+  );
+}
+
+function PhoneVisit({ v, listing, client, onEdit, faded }: { v: Visit; listing?: Listing; client?: Client; onEdit: () => void; faded?: boolean }) {
+  return (
+    <div className={`tp-row${faded ? ' faded' : ''}`}>
+      <span className="tp-time num">{formatTime(v.startsAt)}</span>
+      <button type="button" className="tp-row-main" onClick={onEdit} aria-label={`ویرایش قرار: ${v.title}`}>
+        <span className="tp-row-t">{v.title}</span>
+        {listing && <span className="tp-place xs mute">{listingPlace(listing)}</span>}
+      </button>
+      {client?.phone && !faded && <CallLink className="ib ghost tp-call" phone={client.phone} label={`تماس با ${client.name}`}><Icon name="phone" size="s" /></CallLink>}
+    </div>
+  );
+}
+
+/** کارهای امروز روی گوشی: فقط کارهای مانده؛ انجام‌شده‌ها جمع می‌شوند و فیلد کار تازه با یک دکمه باز می‌شود. */
+function PhoneTodos({ todos }: { todos: Todo[] }) {
+  const store = useStore();
+  const toast = useToast();
+  const [showDone, setShowDone] = useState(false);
+  const [adding, setAdding] = useState(false);
+  const [text, setText] = useState('');
+  const open = todos.filter((t) => !t.done);
+  const done = todos.filter((t) => t.done);
+
+  const add = async (e: FormEvent) => {
+    e.preventDefault();
+    const title = text.trim();
+    if (!title) return setAdding(false);
+    await store.addTodo({ title });
+    setText('');
+  };
+  const row = (t: Todo) => (
+    <div key={t.id} className={`tp-todo${t.done ? ' done' : ''}`}>
+      <CheckBox checked={t.done} label={`انجام شد: ${t.title}`} onChange={(v) => { void store.setTodoDone(t.id, v); if (v) toast('آفرین؛ یک کار کمتر', { label: 'برگرداندن', run: () => void store.setTodoDone(t.id, false) }); }} />
+      <span className="tp-todo-t">
+        <span>{t.title}</span>
+        {t.detail && !t.done && <span className="xs mute">{t.detail}</span>}
+      </span>
+      <button
+        type="button"
+        className="ib ghost tp-del"
+        aria-label={`حذف کار: ${t.title}`}
+        onClick={async () => {
+          await store.deleteTodo(t.id);
+          toast('کار حذف شد', { label: 'برگرداندن', run: () => void store.restoreTodo(t.id) });
+        }}
+      >
+        <Icon name="x" size="s" />
+      </button>
+    </div>
+  );
+
+  return (
+    <section aria-labelledby="td" className="card tp-card">
+      <div className="tp-hd">
+        <h2 id="td" className="t2">کارهای امروز</h2>
+        {todos.length > 0 && <span className="tp-count num">{toFaDigits(open.length)} کار مانده</span>}
+      </div>
+      {todos.length > 0 && <span className="bar tp-bar" aria-hidden="true"><span style={{ width: `${(done.length / todos.length) * 100}%` }} /></span>}
+      {open.length === 0 && todos.length > 0 && <p className="mute tp-empty">همهٔ کارهای امروز انجام شد.</p>}
+      {open.map(row)}
+      {adding ? (
+        <form onSubmit={add} className="tp-new">
+          {/* کاربر خودش «کار تازه» را زد؛ صفحه‌کلید همین‌جا باز شود */}
+          <input className="fld" value={text} onChange={(e) => setText(e.target.value)} onBlur={() => !text.trim() && setAdding(false)} placeholder="مثلاً زنگ به آقای کریمی" aria-label="کار تازه" enterKeyHint="done" autoFocus />
+          <button type="submit" className="btn btn-p" disabled={!text.trim()}>افزودن</button>
+        </form>
+      ) : (
+        <button type="button" className="tp-addrow" onClick={() => setAdding(true)}><Icon name="plus" size="s" />کار تازه</button>
+      )}
+      {done.length > 0 && (
+        <>
+          <button type="button" className="tp-fold" aria-expanded={showDone} onClick={() => setShowDone((x) => !x)}>
+            <Icon name="check" size="s" />
+            {toFaDigits(done.length)} کار انجام شد
+            <span className="sp" />
+            <Icon name="down" size="s" className={showDone ? 'tp-up' : undefined} />
+          </button>
+          {showDone && done.map(row)}
+        </>
+      )}
+    </section>
   );
 }
 

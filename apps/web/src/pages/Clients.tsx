@@ -10,7 +10,8 @@ import { useGoBack } from '../layout/useGoBack';
 import { CallLink } from '../layout/CallLink';
 import { VisitDialog } from '../visits/VisitDialog';
 import { coverUrl, useCoverThumbs } from '../photos/photos';
-import { usePhone } from '../layout/usePhone';
+import { useNarrow, usePhone } from '../layout/usePhone';
+import { Select } from '../layout/Select';
 import { useProgressive } from '../layout/useProgressive';
 import { inScope, type Scope } from '../layout/Visibility';
 
@@ -57,6 +58,8 @@ export function ClientsPage() {
   const toast = useToast();
   const [visitFor, setVisitFor] = useState<string | null>(null);
   const phone = usePhone();
+  // آیپد عمودی هم مثل گوشی: یا فهرست یا پروفایل، چون کنار هم جا نمی‌شوند
+  const narrow = useNarrow();
   const data = useQuery(clientsQuery.key, clientsQuery.fn);
   const thumbs = useCoverThumbs();
   const setParamsRef = useRef(setParams);
@@ -79,29 +82,70 @@ export function ClientsPage() {
   const pickedIds = matches.filter((m) => picked[m.listing.id]).map((m) => m.listing.id);
   // روی گوشی یا فهرست دیده می‌شود یا پروفایل یک مشتری، نه هر دو زیر هم.
   const chosen = !!params.get('c');
-  const showList = !phone || !chosen;
-  const showProfile = !phone || chosen;
+  const showList = !narrow || !chosen;
+  const showProfile = !narrow || chosen;
+  const waiting = data.clients.filter((c) => c.waitingForNews).length;
 
   return (
     <>
-      <div className="hd" style={{ paddingBottom: 16, borderBottom: '1px solid var(--line)' }}>
-        <div className="col" style={{ gap: 2 }}>
-          <h1 className="t1">مشتری‌ها</h1>
-          <span className="mute sm">{toFaDigits(data.clients.length)} مشتری در جستجو · {toFaDigits(data.clients.filter((c) => c.waitingForNews).length)} نفر منتظر خبر شما</span>
+      {/* گوشی: همان چیدمان صفحهٔ فایل‌ها؛ عنوان و دکمهٔ افزودن، زیرش دو دکمهٔ کوچک کشویی */}
+      {phone ? (
+        !chosen && <>
+          <div className="hd" style={{ paddingBottom: 14 }}>
+            <div className="col" style={{ gap: 2 }}>
+              <h1 className="t1">مشتری‌ها</h1>
+              <span className="mute sm">{toFaDigits(list.length)} مشتری{waiting > 0 ? ` · ${toFaDigits(waiting)} نفر منتظر خبر` : ''}</span>
+            </div>
+            <span className="sp" />
+            <Link viewTransition className="ib fl-add" to="/clients/new" aria-label="مشتری جدید"><Icon name="plus" thick /></Link>
+          </div>
+          <div className="fl-bar">
+            <Select<Kind>
+              label="نوع درخواست"
+              className={`fl-pill${kind !== 'all' ? ' on' : ''}`}
+              value={kind}
+              onChange={setKind}
+              options={(['all', 'buy', 'rent'] as Kind[]).map((k) => ({
+                value: k,
+                label: k === 'all' ? 'همهٔ درخواست‌ها' : k === 'buy' ? 'خرید' : 'اجاره و رهن',
+                hint: `${toFaDigits(scoped.filter((c) => k === 'all' || (k === 'buy' ? c.need.deal === 'sale' : c.need.deal !== 'sale')).length)} مشتری`,
+                lead: k === 'all' ? undefined : <span className={`fl-dot ${k === 'buy' ? 'sale' : 'rent'}`} aria-hidden="true" />,
+              }))}
+            />
+            <Select<Scope>
+              label="دسترسی مشتری"
+              className={`fl-pill${scope !== 'public' ? ' on' : ''}`}
+              value={scope}
+              onChange={setScope}
+              options={(['public', 'private'] as Scope[]).map((s) => ({
+                value: s,
+                label: s === 'public' ? 'عمومی' : 'خصوصی',
+                hint: `${toFaDigits(data.clients.filter((c) => inScope(c, s)).length)} مشتری${s === 'public' ? ' · همکاران هم می‌بینند' : ' · فقط خودتان می‌بینید'}`,
+                lead: <Icon name={s === 'public' ? 'users' : 'lock'} size="s" />,
+              }))}
+            />
+          </div>
+        </>
+      ) : (
+        <div className="hd" style={{ paddingBottom: 16, borderBottom: '1px solid var(--line)' }}>
+          <div className="col" style={{ gap: 2 }}>
+            <h1 className="t1">مشتری‌ها</h1>
+            <span className="mute sm">{toFaDigits(data.clients.length)} مشتری در جستجو · {toFaDigits(data.clients.filter((c) => c.waitingForNews).length)} نفر منتظر خبر شما</span>
+          </div>
+          <span className="sp" />
+          <Segmented<Scope>
+            label="مشتری‌های عمومی یا خصوصی"
+            value={scope}
+            onChange={setScope}
+            options={[
+              { value: 'public', label: <><Icon name="users" size="s" />عمومی <span className="num faint" style={{ fontWeight: 500 }}>{toFaDigits(data.clients.filter((c) => !c.private).length)}</span></> },
+              { value: 'private', label: <><Icon name="lock" size="s" />خصوصی <span className="num faint" style={{ fontWeight: 500 }}>{toFaDigits(data.clients.filter((c) => c.private).length)}</span></> },
+            ]}
+          />
+          <Segmented<Kind> label="نوع درخواست" value={kind} onChange={setKind} options={[{ value: 'all', label: 'همه' }, { value: 'buy', label: 'خرید' }, { value: 'rent', label: 'اجاره' }]} />
+          <Link viewTransition className="btn btn-p" to="/clients/new"><Icon name="plus" size="s" thick />مشتری جدید</Link>
         </div>
-        <span className="sp" />
-        <Segmented<Scope>
-          label="مشتری‌های عمومی یا خصوصی"
-          value={scope}
-          onChange={setScope}
-          options={[
-            { value: 'public', label: <><Icon name="users" size="s" />عمومی <span className="num faint" style={{ fontWeight: 500 }}>{toFaDigits(data.clients.filter((c) => !c.private).length)}</span></> },
-            { value: 'private', label: <><Icon name="lock" size="s" />خصوصی <span className="num faint" style={{ fontWeight: 500 }}>{toFaDigits(data.clients.filter((c) => c.private).length)}</span></> },
-          ]}
-        />
-        <Segmented<Kind> label="نوع درخواست" value={kind} onChange={setKind} options={[{ value: 'all', label: 'همه' }, { value: 'buy', label: 'خرید' }, { value: 'rent', label: 'اجاره' }]} />
-        <Link viewTransition className="btn btn-p" to="/clients/new"><Icon name="plus" size="s" thick />مشتری جدید</Link>
-      </div>
+      )}
 
       {data.clients.length === 0 && (
         <div className="col" style={{ padding: '64px 16px', textAlign: 'center', gap: 6, alignItems: 'center' }}>
@@ -126,14 +170,14 @@ export function ClientsPage() {
       )}
 
       <div style={{ flex: 1, display: 'flex', flexWrap: 'wrap' }}>
-        {showList && <section aria-label="فهرست مشتری‌ها" className="col" style={{ flex: '1 1 340px', minWidth: 0, borderLeft: '1px solid var(--line)', padding: '12px 10px 24px', gap: 2 }}>
-          {list.slice(0, shown).map((c) => <ClientRow key={c.id} c={c} on={c.id === cur?.id} onPick={pick} />)}
+        {showList && <section aria-label="فهرست مشتری‌ها" className="col cl-list" style={{ flex: '1 1 340px', minWidth: 0, borderLeft: '1px solid var(--line)', padding: '12px 10px 24px', gap: 2 }}>
+          {list.slice(0, shown).map((c) => <ClientRow key={c.id} c={c} on={!narrow && c.id === cur?.id} onPick={pick} />)}
         </section>}
 
         {cur && showProfile && (
           <section key={cur.id} aria-label="پروفایل مشتری" className="col enter" style={{ flex: '999 1 520px', minWidth: 0, padding: '24px 30px 36px', gap: 24 }}>
-            {phone && (
-              <button type="button" className="btn btn-g" onClick={() => goBack('/clients')} style={{ alignSelf: 'flex-start', padding: '0 12px' }}>
+            {narrow && (
+              <button type="button" className="btn btn-back" onClick={() => goBack('/clients')} style={{ alignSelf: 'flex-start' }}>
                 <Icon name="back" size="s" />برگشت
               </button>
             )}
