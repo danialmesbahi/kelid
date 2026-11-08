@@ -13,6 +13,8 @@ import { useToast } from './Toasts';
 import { PhoneSheet } from './Select';
 import { LicenseBar, PlanLine } from '../billing/LicenseUi';
 import { useSupportUnread, useSupportUnreadSync } from '../support/unread';
+import { useGoBack } from './useGoBack';
+import { useNarrow } from './usePhone';
 
 const NAV: Array<{ to: string; icon: IconName; label: string }> = [
   { to: '/', icon: 'today', label: 'امروز' },
@@ -166,6 +168,7 @@ export function Shell() {
 
       <main className="main">
         <div className="top">
+          <TopBack />
           <button type="button" className="gs" onClick={() => setPaletteOpen(true)}>
             <Icon name="search" />
             <span className="sp gs-long" style={{ textAlign: 'right' }}>جستجو در فایل‌ها، مشتری‌ها و کارها…</span>
@@ -199,6 +202,24 @@ export function Shell() {
       {paletteOpen && <CommandPalette onClose={() => setPaletteOpen(false)} />}
       {more && <MoreSheet onClose={() => setMore(false)} support={signedIn} unread={unread} office={officeName} user={userName} />}
     </div>
+  );
+}
+
+/**
+ * دکمهٔ «برگشت» نوار بالا، در همهٔ صفحه‌ها جز «امروز» که خانه است.
+ * صفحه‌هایی که برگشت خودشان را دارند (پروندهٔ فایل، گفتگوی پشتیبانی، پروفایل مشتری روی گوشی) دو دکمه نشان نمی‌دهند.
+ */
+function TopBack() {
+  const { pathname, search } = useLocation();
+  const narrow = useNarrow();
+  const goBack = useGoBack();
+  const own = /^\/(files|support)\/[^/]+$/.test(pathname) || (narrow && pathname === '/clients' && !!new URLSearchParams(search).get('c'));
+  if (pathname === '/' || own) return null;
+  return (
+    <button type="button" className="btn btn-back top-back" aria-label="برگشت" onClick={() => goBack('/')}>
+      <Icon name="back" size="s" />
+      <span className="top-back-t">برگشت</span>
+    </button>
   );
 }
 

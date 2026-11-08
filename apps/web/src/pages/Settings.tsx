@@ -44,7 +44,7 @@ export function SettingsPage() {
   };
 
   return (
-    <div className={first ? 'bd enter' : 'bd'} style={{ paddingTop: 26, maxWidth: 900 }}>
+    <div className={first ? 'bd set-page enter' : 'bd set-page'} style={{ paddingTop: 26 }}>
       <h1 className="t1">تنظیمات</h1>
 
       <section aria-labelledby="me" className="col" style={{ gap: 14 }}>

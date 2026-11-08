@@ -23,6 +23,7 @@ type Live = Exclude<DealStage, 'lost'>;
 const MONTHS = ['فروردین', 'اردیبهشت', 'خرداد', 'تیر', 'مرداد', 'شهریور', 'مهر', 'آبان', 'آذر', 'دی', 'بهمن', 'اسفند'];
 // هر ستون فقط تازه‌ترین‌ها را نشان می‌دهد؛ بقیه در «همه» با جستجو و فیلتر پیدا می‌شوند.
 const LIMIT = 8;
+const HINT_KEY = 'kelid.dealDragHint';
 
 export function DealsPage() {
   const data = useQuery(dealsQuery.key, dealsQuery.fn);
@@ -200,6 +201,23 @@ function Board({ deals, onMove, render, more }: { deals: Deal[]; onMove: (d: Dea
   const frame = useRef(0);
   const boardRef = useRef<HTMLDivElement>(null);
   const swallow = useRef(false);
+  // تا کاربر یک بار کارتی را نکشیده، یک کارت تکان می‌خورد و یک خط راهنما هست که بفهمد کارت‌ها کشیدنی‌اند.
+  const [hint, setHint] = useState(() => {
+    try {
+      return localStorage.getItem(HINT_KEY) !== '1';
+    } catch {
+      return true;
+    }
+  });
+  const learned = () => {
+    if (!hint) return;
+    setHint(false);
+    try {
+      localStorage.setItem(HINT_KEY, '1');
+    } catch {
+      // حافظهٔ مرورگر در دسترس نیست؛ فقط در همین اجرا پنهان می‌ماند
+    }
+  };
 
   useEffect(() => {
     // کلیکی که پایان کشیدن است کارت را باز نکند
@@ -310,6 +328,7 @@ function Board({ deals, onMove, render, more }: { deals: Deal[]; onMove: (d: Dea
     setTimeout(() => (swallow.current = false), 0);
     const last = dragRef.current;
     if (last && last.to !== stageOf(s.d)) {
+      learned();
       const id = s.d.id;
       setMoved((m) => ({ ...m, [id]: last.to }));
       // ذخیره نشد (مثلاً اشتراک تمام شده): کارت به جای واقعی‌اش برمی‌گردد
@@ -325,7 +344,18 @@ function Board({ deals, onMove, render, more }: { deals: Deal[]; onMove: (d: Dea
     setDrag(null);
   };
 
+  // کارتی که تکان می‌خورد: اولین کارتی که هنوز مرحلهٔ بعدی دارد
+  const nudge = hint && !drag ? deals.find((d) => stageOf(d) !== 'done')?.id : undefined;
+
   return (
+    <>
+    {hint && deals.length > 0 && (
+      <p className="dl-hint xs">
+        <Icon name="fwd" size="s" />
+        <span className="sp">کارت هر معامله را با موس بگیرید و در ستون بعدی رها کنید تا مرحله‌اش عوض شود.</span>
+        <button type="button" className="ib ghost" aria-label="بستن راهنما" onClick={learned}><Icon name="x" size="s" /></button>
+      </p>
+    )}
     <div className={`dl-board${drag ? ' dragging' : ''}`} ref={boardRef} onPointerDown={down} onPointerMove={moveP} onPointerUp={up} onPointerCancel={reset}>
       {STAGES.map((s, i) => {
         const mine = deals.filter((d) => stageOf(d) === s.id);
@@ -342,7 +372,7 @@ function Board({ deals, onMove, render, more }: { deals: Deal[]; onMove: (d: Dea
             <div className="dl-col-bd">
               {/* کارتی که همین الان رها شده حتی اگر از سقف بیرون بیفتد دیده می‌شود */}
               {mine.filter((d, j) => j < LIMIT || moved[d.id]).map((d) => (
-                <div key={d.id} data-deal={d.id} className={drag?.id === d.id ? 'dl-drag' : undefined}>
+                <div key={d.id} data-deal={d.id} className={drag?.id === d.id ? 'dl-drag' : d.id === nudge ? 'dl-nudge' : undefined}>
                   {render(d)}
                 </div>
               ))}
@@ -353,6 +383,7 @@ function Board({ deals, onMove, render, more }: { deals: Deal[]; onMove: (d: Dea
         );
       })}
     </div>
+    </>
   );
 }
 

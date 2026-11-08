@@ -42,7 +42,8 @@ export function TodayPage() {
   const nextVisit = visits.find((v) => !v.done && v.endsAt > now.toISOString());
   const left = todos.filter((t) => !t.done).length;
   const visitCount = visits.filter((v) => v.kind === 'visit').length;
-  const recent = listings.slice(0, 4);
+  // روی صفحهٔ پهن تا شش کارت در یک ردیف جا می‌شود (app.css کارت‌های اضافه را روی صفحهٔ کوچک‌تر پنهان می‌کند)
+  const recent = listings.slice(0, 6);
 
   const addTodo = async (e: FormEvent) => {
     e.preventDefault();
