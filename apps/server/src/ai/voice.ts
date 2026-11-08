@@ -76,6 +76,7 @@ export function voicePrompt(form: VoiceForm, hints: string[], year = thisYear())
     '- «رهن» alone with no rent means full mortgage (full); «رهن و اجاره» / «ودیعه و اجاره» means rent; «فروش» / «فروشی» / «خرید» means sale.',
     '- «همکف» is floor 0. «n طبقه» about the building means floorsTotal. «n خوابه» means bedrooms.',
     '- «واحد n» / «واحدش n» / «شماره واحد n» / «واحد nم» is the unit number (unit). «n واحدی» / «n واحد در هر طبقه» is how many units the building has: not the unit number.',
+    '- The agent talks casually, in everyday spoken Persian (خودمونی، عامیانه): «داره»، «میخواد»، «خونه»، «تومن»، «یه»، «دیگه»، half-finished sentences and fillers. Understand what is meant, not only formal words: «جای ماشین داره» = پارکینگ، «ایوون» = بالکن، «دستشویی» = سرویس بهداشتی، «آب و برق و گاز داره» = آب، برق، گاز.',
     '- Text values are Persian script, short and clean; fix obvious speech-recognition misspellings. Do not repeat in notes/description what already has its own field.',
     hints.length ? `- Neighbourhoods this office already uses (prefer this exact spelling when the spoken name sounds the same): ${hints.join('، ')}` : '',
   ]
@@ -85,7 +86,7 @@ export function voicePrompt(form: VoiceForm, hints: string[], year = thisYear())
 
 /** واژه‌های این کار به مدل گفتار کمک می‌کند نام محله و اصطلاح‌ها را درست بنویسد. */
 function transcribeHint(hints: string[]): string {
-  return `مشاور املاک مشخصات ملک یا مشتری را می‌گوید: متراژ، خواب، طبقه، رهن، اجاره، ودیعه، میلیون، میلیارد تومان، پارکینگ، آسانسور، انباری. ${hints.join('، ')}`.slice(0, 900);
+  return `مشاور املاک مشخصات ملک یا مشتری را می‌گوید: متراژ، خواب، طبقه، رهن، اجاره، ودیعه، میلیون، میلیارد تومان، پارکینگ، آسانسور، انباری، حیاط، زیرزمین، نبش، کرکره برقی، سند تک‌برگ، رزرو، خصوصی، عمومی. ${hints.join('، ')}`.slice(0, 900);
 }
 
 /** درخواست به سرویس؛ متن خطای سرویس فقط به لاگ سرور می‌رود، نه به کاربر. */
