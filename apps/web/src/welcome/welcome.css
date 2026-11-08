@@ -45,6 +45,11 @@ html:has(.wl:not(.out)) { overflow: hidden; }
 .lg .wl-primary { flex: 1; }
 .lg .wl-ft .sp { display: none; }
 .lg .lg-plans { max-width: none; }
+/* آشنایی روی کامپیوتر هم مثل ورود: محتوا و دکمه‌ها با هم وسط صفحه‌اند، دکمه‌ها درست زیر محتوا */
+@media (min-width: 768px) {
+  .wl .wl-body { flex: 0 1 auto; min-height: 0; margin-top: auto; }
+  .wl .wl-ft { margin-bottom: auto; padding-top: 8px; }
+}
 
 /* ── قدم‌ها ── */
 .wl-main { order: 1; flex: 1; min-width: 0; display: flex; flex-direction: column; padding: 26px clamp(24px, 5vw, 72px) 28px; overflow-y: auto; }
