@@ -8,8 +8,8 @@
 .dl-stat .num { font-size: 22px; font-weight: 300; line-height: 1.35; white-space: nowrap; }
 .dl-stat.gold { position: relative; background: linear-gradient(to bottom, color-mix(in srgb, var(--brass) 10%, var(--paper)), var(--paper)); }
 .dl-stat.gold .num { color: var(--brass-text); font-weight: 600; }
-.dl-act { display: flex; align-items: center; gap: 12px; }
 .dl-new { height: 46px; padding: 0 18px; }
+.dl-sum { flex-basis: 100%; display: flex; }
 
 /* ── ستون‌ها ── */
 /* ستون‌ها تا پایین صفحه می‌آیند تا زیر تخته جای خالی نماند و همهٔ ستون‌ها جای رها کردن کارت باشند */
@@ -221,14 +221,12 @@
 
 @media (max-width: 767px) {
   .dl-hd { gap: 12px; }
-  /* گوشی: دکمه کوچک کنار عنوان، آمار تمام‌عرض زیرشان */
-  .dl-act { display: contents; }
   .dl-hd > .col { flex: 1 1 0; min-width: 0; }
   .dl-hd > .sp { display: none; }
-  .dl-stats { order: 2; width: 100%; }
+  .dl-stats { width: 100%; }
   .dl-stat { flex: 1; min-width: 0; padding: 10px 14px; }
   .dl-stat .num { font-size: 19px; }
-  .dl-new { order: 1; align-self: center; height: 40px; padding: 0 14px; font-size: 14.5px; }
+  .dl-new { align-self: center; height: 40px; padding: 0 14px; font-size: 14.5px; }
   .dl-card { cursor: pointer; }
   .dl-lost { padding: 0 16px 24px; }
   .dl-all { height: calc(100dvh - max(24px, env(safe-area-inset-top))); }
