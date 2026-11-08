@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode, type RefObject } from 'react';
 import { Icon, Logo } from '@kelid/ui';
-import { toEnDigits, toFaDigits } from '@kelid/core';
+import { forSale, formatDate, formatToman, toEnDigits, toFaDigits, TRIAL_DAYS, TRIAL_PLAN, type Plan, type PlanId } from '@kelid/core';
 import { usePrefsContext } from '../App';
 import { useStore } from '../data';
 import { useToast } from '../layout/Toasts';
@@ -12,6 +12,7 @@ import { ApiError, deviceLabel, type DeviceLimit, type InviteInfo, type Session 
 import { seen } from './AccountSection';
 import { formatPhone, phoneDigits, phoneInputText } from './phone';
 import { useAuth } from './AuthContext';
+import { keepCatalog, useCatalog } from '../billing/catalog';
 import '../welcome/welcome.css';
 import './login.css';
 
@@ -19,10 +20,10 @@ export type AuthMode = 'login' | 'signup' | 'join';
 /** password: شماره و رمز (راه اصلی). code: ورود با کد پیامکی یا فراموشی رمز. signup: دفتر تازه. */
 type Flow = 'password' | 'code' | 'signup';
 /** join: شماره‌ای که دفتری دعوتش کرده، بعد از کد درست. devices: دستگاه‌های دفتر به سقف نفرات اشتراک رسیده. */
-/** ثبت‌نام سه قدم کوتاه است تا روی گوشی هیچ قدمی اسکرول نخورد: details (نام‌ها)، place (شهر)، account (شماره و رمز). */
-type Step = 'phone' | 'otp' | 'details' | 'place' | 'account' | 'code' | 'nouser' | 'newpass' | 'join' | 'devices';
+/** ثبت‌نام چند قدم کوتاه است تا روی گوشی هیچ قدمی اسکرول نخورد: plan (پلن دورهٔ رایگان)، details (نام‌ها)، place (شهر)، account (شماره و رمز). */
+type Step = 'phone' | 'otp' | 'plan' | 'details' | 'place' | 'account' | 'code' | 'nouser' | 'newpass' | 'join' | 'devices';
 const STEP_LABEL: Record<Step, string> = {
-  phone: 'ورود', otp: 'شمارهٔ موبایل', details: 'نام شما و دفتر', place: 'شهر دفتر', account: 'شماره و رمز عبور',
+  phone: 'ورود', otp: 'شمارهٔ موبایل', plan: 'پلن دفتر', details: 'نام شما و دفتر', place: 'شهر دفتر', account: 'شماره و رمز عبور',
   code: 'کد پیامکی', nouser: 'شماره', newpass: 'رمز تازه', join: 'پیوستن به دفتر', devices: 'دستگاه‌ها',
 };
 const LEN = 6;
@@ -101,6 +102,9 @@ export function Login({ onDone }: { onDone: (mode: AuthMode) => void }) {
   const [name, setName] = useState('');
   const [office, setOffice] = useState('');
   const [city, setCity] = useState('');
+  // پلنی که دورهٔ رایگان دفتر تازه با آن شروع می‌شود.
+  const [plan, setPlan] = useState<PlanId>(TRIAL_PLAN);
+  const catalog = useCatalog();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   // کدام فیلد قرمز شود: رمز اشتباه نباید شماره را هم اشتباه نشان دهد.
@@ -116,13 +120,21 @@ export function Login({ onDone }: { onDone: (mode: AuthMode) => void }) {
   const codeRef = useRef<HTMLInputElement>(null);
   const passRef = useRef<HTMLInputElement>(null);
 
-  const order: Step[] = ['phone', 'otp', 'details', 'place', 'account', 'code', 'nouser', 'newpass', 'join', 'devices'];
+  const order: Step[] = ['phone', 'otp', 'plan', 'details', 'place', 'account', 'code', 'nouser', 'newpass', 'join', 'devices'];
   const go = (s: Step, f: Flow = flow) => {
     setDir(order.indexOf(s) >= order.indexOf(step) ? 1 : -1);
     setError('');
     setFlow(f);
     setStep(s);
   };
+
+  // ثبت‌نام: فهرست تازهٔ پلن‌ها و قیمت‌ها از سرور؛ بی‌اینترنت همان که روی دستگاه مانده (یا پیش‌فرض).
+  const wantsPlans = flow === 'signup' || step === 'nouser' || step === 'join';
+  useEffect(() => {
+    if (wantsPlans && api) api.plans().then(keepCatalog, () => {});
+  }, [wantsPlans, api]);
+  const plans = forSale(catalog).plans;
+  const chosen: Plan | undefined = plans.find((p) => p.id === plan) ?? plans.find((p) => p.id === TRIAL_PLAN) ?? plans[0];
 
   // هر قدم تازه، فیلد اصلی‌اش فوکوس می‌گیرد؛ روی گوشی نه، تا صفحه‌کلید بی‌خواسته باز نشود و صفحه را جابه‌جا نکند.
   useEffect(() => {
@@ -237,7 +249,7 @@ export function Login({ onDone }: { onDone: (mode: AuthMode) => void }) {
   const createOffice = async (t: string) => {
     if (!api) return;
     try {
-      await finish(await api.signup(t, name.trim(), office.trim(), city.trim(), password, deviceLabel()), 'signup');
+      await finish(await api.signup(t, name.trim(), office.trim(), city.trim(), password, deviceLabel(), chosen?.id), 'signup');
     } catch (e) {
       // شماره از قبل حساب داشت و آن حساب روی دستگاه دیگری باز است.
       if (!askDevice(e, (s) => finish(s, 'login'))) throw e;
@@ -364,9 +376,10 @@ export function Login({ onDone }: { onDone: (mode: AuthMode) => void }) {
     } else if (step === 'account') void submitDetails();
     else if (step === 'code') void verify();
     else if (step === 'newpass') void saveNewPassword();
-    else if (step === 'join') void (invite ? joinOffice() : go('details', 'signup'));
+    else if (step === 'join') void (invite ? joinOffice() : go(flow === 'signup' ? 'details' : 'plan', 'signup'));
     else if (step === 'devices') void replaceDevice();
-    else go('details', 'signup');
+    else if (step === 'plan') go('details', 'signup');
+    else go('plan', 'signup');
   };
 
   const onCode = (raw: string) => {
@@ -383,7 +396,7 @@ export function Login({ onDone }: { onDone: (mode: AuthMode) => void }) {
     setCode('');
     setForgot(isForgot);
     if (f !== 'code') setPassword('');
-    go(f === 'password' ? 'phone' : f === 'code' ? 'otp' : 'details', f);
+    go(f === 'password' ? 'phone' : f === 'code' ? 'otp' : 'plan', f);
   };
 
   // ورود با رمز یک صفحه است و نقطهٔ قدم ندارد.
@@ -391,11 +404,11 @@ export function Login({ onDone }: { onDone: (mode: AuthMode) => void }) {
     step === 'devices'
       ? []
       : step === 'join'
-      ? flow === 'signup' ? ['details', 'place', 'account', 'code', 'join'] : ['otp', 'code', 'join']
-      : flow === 'signup' ? (ticket ? ['details', 'place', 'account'] : ['details', 'place', 'account', 'code']) : flow === 'code' ? (forgot || step === 'newpass' ? ['otp', 'code', 'newpass'] : ['otp', 'code']) : [];
+      ? flow === 'signup' ? ['plan', 'details', 'place', 'account', 'code', 'join'] : ['otp', 'code', 'join']
+      : flow === 'signup' ? (ticket ? ['plan', 'details', 'place', 'account'] : ['plan', 'details', 'place', 'account', 'code']) : flow === 'code' ? (forgot || step === 'newpass' ? ['otp', 'code', 'newpass'] : ['otp', 'code']) : [];
   const idx = step === 'nouser' ? 1 : steps.indexOf(step);
   const back: Step | null =
-    step === 'devices' ? (flow === 'password' ? 'phone' : 'otp') : step === 'code' ? (flow === 'signup' ? 'account' : 'otp') : step === 'account' ? 'place' : step === 'place' ? 'details' : step === 'otp' ? 'phone' : step === 'nouser' ? 'otp' : step === 'details' && ticket ? (invite ? 'join' : 'nouser') : null;
+    step === 'devices' ? (flow === 'password' ? 'phone' : 'otp') : step === 'code' ? (flow === 'signup' ? 'account' : 'otp') : step === 'account' ? 'place' : step === 'place' ? 'details' : step === 'otp' ? 'phone' : step === 'nouser' ? 'otp' : step === 'details' ? 'plan' : step === 'plan' && ticket ? (invite ? 'join' : 'nouser') : null;
   const backFlow = (s: Step): Flow => (s === 'phone' ? 'password' : s === 'otp' || s === 'nouser' ? 'code' : flow);
   const isMobile = (n: string) => /گوشی|آیفون|تبلت|آیپد/.test(n);
 
@@ -502,6 +515,42 @@ export function Login({ onDone }: { onDone: (mode: AuthMode) => void }) {
                 <label className="lbl">نام دفتر<input className="fld wl-fld" value={office} onChange={(e) => { setOffice(e.target.value); if (error) setError(''); }} maxLength={200} enterKeyHint="next" placeholder="مثلاً املاک پارسا" autoComplete="organization" aria-invalid={!!error && !office.trim()} /></label>
               </div>
               <Message id="lg-msg" error={error} />
+            </>
+          )}
+
+          {step === 'plan' && (
+            <>
+              <span className="eb">ثبت‌نام دفتر تازه</span>
+              <h1 id="lg-title" className="wl-h">دفترتان چند نفره است؟</h1>
+              <p className="wl-lead">پلنی را که به کارتان می‌آید انتخاب کنید. {toFaDigits(TRIAL_DAYS)} روز اول رایگان است و کارت بانکی لازم نیست.</p>
+              <div className="lg-devs lg-plans" role="radiogroup" aria-label="پلن دفتر">
+                {plans.map((p) => (
+                  <label key={p.id} className={`lg-dev lg-plan${chosen?.id === p.id ? ' on' : ''}`}>
+                    <input type="radio" name="lg-plan" value={p.id} checked={chosen?.id === p.id} onChange={() => setPlan(p.id)} />
+                    <Icon name={p.seats <= 1 ? 'user' : p.seats <= 5 ? 'users' : 'kindOffice'} />
+                    <span className="lg-dev-t">
+                      <b>
+                        {p.name}
+                        {p.badge && <span className="tag ok lg-plan-badge">{p.badge}</span>}
+                      </b>
+                      <span className="xs mute">
+                        {seatsText(p)}
+                        <span className="lg-plan-blurb"> · {p.blurb}</span>
+                      </span>
+                    </span>
+                    <span className="lg-plan-price">
+                      <b>{toFaDigits(formatToman(p.monthly))}</b>
+                      <span className="xs mute">تومان در ماه</span>
+                    </span>
+                  </label>
+                ))}
+              </div>
+              <Message id="lg-msg" error={error}>
+                <Icon name="gem" size="s" />
+                {chosen
+                  ? <>تا {formatDate(new Date(Date.now() + TRIAL_DAYS * 86_400_000))} همهٔ امکانات پلن «{chosen.name}» رایگان است. پلن را بعداً هم می‌شود عوض کرد.</>
+                  : <>{toFaDigits(TRIAL_DAYS)} روز همهٔ امکانات رایگان است.</>}
+              </Message>
               {!ticket && (
                 <p className="lg-switch">
                   حساب دارید؟
@@ -705,13 +754,14 @@ export function Login({ onDone }: { onDone: (mode: AuthMode) => void }) {
         <footer className="wl-ft">
           {back && <button type="button" className="btn btn-back btn-lg" onClick={() => go(back, backFlow(back))} disabled={busy}><Icon name="back" size="s" />{step === 'nouser' ? 'شمارهٔ دیگر' : 'قبلی'}</button>}
           {step === 'newpass' && <button type="button" className="btn btn-back btn-lg" onClick={() => void saveNewPassword(true)} disabled={busy}>بعداً</button>}
-          {step === 'join' && invite && <button type="button" className="btn btn-back btn-lg" onClick={() => go('details', 'signup')} disabled={busy}>دفتر جدا می‌سازم</button>}
+          {step === 'join' && invite && <button type="button" className="btn btn-back btn-lg" onClick={() => go(flow === 'signup' ? 'details' : 'plan', 'signup')} disabled={busy}>دفتر جدا می‌سازم</button>}
           <span className="sp" />
           <button type="submit" className="btn btn-p btn-lg wl-primary" disabled={busy || (step === 'code' && code.length < LEN) || (step === 'devices' && !pick)} aria-busy={busy}>
             {busy
               ? step === 'otp' || (step === 'account' && !ticket) ? 'در حال فرستادن…' : 'لحظه‌ای صبر کنید…'
               : step === 'phone' ? 'ورود'
               : step === 'otp' ? 'دریافت کد'
+              : step === 'plan' ? 'بعدی: نام دفتر'
               : step === 'details' ? 'بعدی: شهر دفتر'
               : step === 'place' ? 'بعدی: شماره و رمز'
               : step === 'account' ? (ticket ? 'ساختن دفتر و ورود' : 'دریافت کد تأیید')
@@ -774,6 +824,12 @@ function PasswordField(props: {
       </span>
     </div>
   );
+}
+
+/** «یک نفر»، «تا ۵ نفر»، یا «۱۰ نفر و بیشتر» برای پلنی که نفر اضافه می‌گیرد. */
+function seatsText(p: Plan): string {
+  if (p.seats <= 1) return 'یک نفر';
+  return p.extra ? `${toFaDigits(p.seats)} نفر و بیشتر` : `تا ${toFaDigits(p.seats)} نفر`;
 }
 
 function Message({ id, error, children }: { id: string; error: string; children?: ReactNode }) {

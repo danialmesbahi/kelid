@@ -8,10 +8,12 @@ import { usePhone } from '../layout/usePhone';
 import { callName, greetingNow, type TextSize, type ThemePref } from '../prefs';
 import { WelcomeHero } from './WelcomeHero';
 import { StepBar } from './StepBar';
+import { useLicense } from '../billing/license';
+import { planName, untilText } from '../billing/useBilling';
 import './welcome.css';
 
 const STEPS = ['خوش آمدید', 'نام شما و دفتر', 'نوشته و رنگ صفحه', 'شروع کار'] as const;
-// بعد از ثبت‌نام نام و دفتر را صفحهٔ ثبت‌نام گرفته؛ خوش‌آمد با «مسیر پیش رو»، راحتی چشم، شروع. قدم نام‌ها جا می‌افتد.
+// بعد از ثبت‌نام نام و دفتر را صفحهٔ ثبت‌نام گرفته؛ خوش‌آمد کوتاه (دفتر ساخته شد + دورهٔ رایگان)، راحتی چشم، شروع. قدم نام‌ها جا می‌افتد.
 const SIGNUP_STEPS = [0, 2, 3];
 const SIZE_LABEL = ['معمولی', 'درشت', 'خیلی درشت'] as const;
 const THEMES: Array<[ThemePref, string]> = [['light', 'تم روشن'], ['dark', 'تم تیره'], ['auto', 'خودکار، مثل گوشی']];
@@ -27,7 +29,7 @@ export function Welcome({
 }: {
   /** همین الان از صفحهٔ ثبت‌نام آمده؛ صحنه دوباره بازی نمی‌شود. */
   continued?: boolean;
-  /** دفتر با ثبت‌نام ساخته شده؛ نام و دفتر دیگر پرسیده نمی‌شوند و به جای نمونه‌ها، مسیر پیش رو نشان داده می‌شود. */
+  /** دفتر با ثبت‌نام ساخته شده؛ نام و دفتر دیگر پرسیده نمی‌شوند و به جای نمونه‌ها، دورهٔ رایگان دفتر نشان داده می‌شود. */
   signedUp?: boolean;
   /** آخر آشنایی: کجا برود (ثبت اولین فایل یا صفحهٔ امروز). */
   onStart?: (to: '/' | '/add') => void;
@@ -36,6 +38,8 @@ export function Welcome({
   const store = useStore();
   const phone = usePhone();
   const hasSample = useQuery('has-sample', (s) => s.hasSampleData());
+  // اشتراک آزمایشی دفتر تازه (پلنی که در ثبت‌نام انتخاب شد)؛ تا از سرور نیامده، کارتش نیست.
+  const lic = useLicense();
   const order = signedUp ? SIGNUP_STEPS : [0, 1, 2, 3];
   const [step, setStep] = useState(0);
   const [startTo, setStartTo] = useState<'/' | '/add'>('/add');
@@ -115,20 +119,23 @@ export function Welcome({
         <div ref={bodyRef} key={step} className={`wl-body ${dir > 0 ? 'fwd' : 'back'}`}>
           {step === 0 && signedUp && (
             <>
-              <span className="eb">دفترتان ساخته شد</span>
-              <h1 id="wl-title" className="wl-h">{who ? `${who}، به کلید خوش آمدید` : 'به کلید خوش آمدید'}</h1>
+              <span className="wl-done pop-in" aria-hidden="true"><Icon name="check" size="l" thick /></span>
+              <h1 id="wl-title" className="wl-h">{who ? `${who}، خوش آمدید` : 'به کلید خوش آمدید'}</h1>
               <p className="wl-lead">
-                دفتر <b>«{office.trim() || 'شما'}»</b> آماده است. این مسیری است که پیش رو دارید:
+                دفتر <b>«{office.trim() || 'شما'}»</b> ساخته شد و آماده است.
               </p>
-              <ol className="wl-path">
-                <PathStep n={1} icon="files" title="فایل‌ها را ثبت کنید" text="فروش، اجاره یا رهن کامل؛ با عکس و مشخصات. هر فایل پلاک خودش را می‌گیرد." />
-                <PathStep n={2} icon="users" title="مشتری‌ها و نیازشان" text="کلید خودش فایل‌های جور را برای هر مشتری پیدا می‌کند." />
-                <PathStep n={3} icon="cal" title="بازدیدها و کارهای روز" text="قرارها در تقویم و صفحهٔ «امروز» یادتان می‌مانند." />
-                <PathStep n={4} icon="mobile" title="روی هر دستگاهی" text="با همین شماره و رمز روی گوشی یا کامپیوتر دیگر وارد شوید؛ همه‌چیز همگام است." />
-              </ol>
-              <p className="wl-safe">
-                <Icon name="shield" size="s" />
-                <span>اطلاعات روی همین دستگاه رمزگذاری‌شده ذخیره می‌شود و هر وقت اینترنت باشد با سرور کلید همگام می‌شود. بی‌اینترنت هم کار کنید؛ چیزی گم نمی‌شود.</span>
+              {lic?.trial && lic.daysLeft > 0 && (
+                <div className="wl-trial">
+                  <span className="wl-trial-ic" aria-hidden="true"><Icon name="gem" /></span>
+                  <span className="col" style={{ minWidth: 0 }}>
+                    <b>{toFaDigits(lic.daysLeft)} روز رایگان · پلن {planName(lic.plan)}</b>
+                    <span className="mute">تا {untilText(lic.expiresAt)} همهٔ امکانات باز است.</span>
+                  </span>
+                </div>
+              )}
+              <p className="wl-note">
+                <Icon name="mobile" size="s" />
+                <span>روی گوشی یا کامپیوتر دیگر هم با همین شماره و رمز وارد شوید.</span>
               </p>
             </>
           )}
@@ -250,18 +257,6 @@ export function Welcome({
         </footer>
       </form>
     </div>
-  );
-}
-
-function PathStep({ n, icon, title, text }: { n: number; icon: IconName; title: string; text: string }) {
-  return (
-    <li>
-      <span className="wl-pn" aria-hidden="true">{toFaDigits(n)}</span>
-      <span className="col" style={{ minWidth: 0 }}>
-        <b><Icon name={icon} size="s" />{title}</b>
-        <span className="mute">{text}</span>
-      </span>
-    </li>
   );
 }
 

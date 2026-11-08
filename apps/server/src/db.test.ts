@@ -143,16 +143,30 @@ describe.skipIf(!appUrl || !ownerUrl)('database (PostgreSQL)', () => {
     a.inject({ method: 'POST', url, payload, headers: token ? { authorization: `Bearer ${token}` } : {} });
   const allowResend = (phone: string) => owner.query("update otp_codes set last_sent_at = now() - interval '2 minutes' where phone = $1", [phone]);
 
-  async function signUp(a: ReturnType<typeof newApp>, phone: string) {
+  async function signUp(a: ReturnType<typeof newApp>, phone: string, extra: object = {}) {
     expect((await post(a, '/auth/otp', { phone })).statusCode).toBe(200);
     const v = await post(a, '/auth/verify', { phone, code: codes.get(phone)!, deviceName: 'لپ‌تاپ' });
     expect(v.statusCode).toBe(200);
-    const s = await post(a, '/auth/signup', { signupToken: v.json().signupToken, name: 'علی رضایی', officeName: 'املاک پارسا', city: 'بوشهر', deviceName: 'لپ‌تاپ', password: 'parsa-1404' });
+    const s = await post(a, '/auth/signup', { signupToken: v.json().signupToken, name: 'علی رضایی', officeName: 'املاک پارسا', city: 'بوشهر', deviceName: 'لپ‌تاپ', password: 'parsa-1404', ...extra });
     expect(s.statusCode).toBe(200);
     return s.json();
   }
 
   describe('phone login', () => {
+    it('starts the free trial on the plan picked at signup', async () => {
+      const a = newApp();
+      const sub = async (office: string) =>
+        withOffice(app, office, async (db) => (await db.query("select plan, seats, trial, expires_at > now() + interval '13 days' as fresh from offices")).rows[0]);
+      const solo = await signUp(a, freshPhone(), { plan: 'solo' });
+      expect(await sub(solo.office.id)).toEqual({ plan: 'solo', seats: 1, trial: true, fresh: true });
+      const big = await signUp(a, freshPhone(), { plan: 'pro' });
+      expect(await sub(big.office.id)).toMatchObject({ plan: 'pro', seats: 10, trial: true });
+      // پلنی که دیگر فروخته نمی‌شود یا نیست: همان پیش‌فرض.
+      const old = await signUp(a, freshPhone(), { plan: 'nosuch' });
+      expect(await sub(old.office.id)).toMatchObject({ plan: 'office', seats: 5, trial: true });
+      await a.close();
+    });
+
     it('signs up a new office, then logs the same phone straight in', async () => {
       const a = newApp();
       const phone = freshPhone();
@@ -1003,6 +1017,27 @@ describe.skipIf(!appUrl || !ownerUrl)('database (PostgreSQL)', () => {
       // بعد از لغو، «OK» ساختگی هم چیزی را عوض نمی‌کند.
       expect((await get(a, `/billing/callback?o=${s.office.id}&p=${id}&Authority=${authority}&Status=OK`)).body).toContain('پرداخت لغو شد');
       expect((await get(a, '/billing', s.accessToken)).json()).toMatchObject({ trial: true, payments: [] });
+      await a.close();
+    });
+
+    it('signs out the extra devices when a smaller plan is bought', async () => {
+      const a = billApp();
+      const phone = freshPhone();
+      const s = await signUp(a, phone);
+      // همان مدیر روی دستگاه دوم و سوم هم وارد است (دورهٔ آزمایشی دفتر ۵ نفر جا دارد).
+      const second = (await post(a, '/auth/login', { phone, password: 'parsa-1404', deviceName: 'گوشی' })).json();
+      const third = (await post(a, '/auth/login', { phone, password: 'parsa-1404', deviceName: 'تبلت' })).json();
+      expect((await get(a, '/billing', third.accessToken)).json().devices).toBe(3);
+      const { payUrl } = (await post(a, '/billing/checkout', { plan: 'solo', period: 'month' }, third.accessToken)).json();
+      const gate = await get(a, local(payUrl));
+      const ok = gate.body.match(/href="([^"]+Status=OK)"/)![1]!.replace(/&#38;/g, '&');
+      expect((await get(a, local(ok))).body).toContain('پرداخت انجام شد');
+      // فقط یک دستگاه می‌ماند: تازه‌ترین، همان که پرداخت کرد.
+      expect((await post(a, '/auth/refresh', { refreshToken: s.refreshToken })).statusCode).toBe(401);
+      expect((await post(a, '/auth/refresh', { refreshToken: second.refreshToken })).statusCode).toBe(401);
+      const kept = await post(a, '/auth/refresh', { refreshToken: third.refreshToken });
+      expect(kept.statusCode).toBe(200);
+      expect((await get(a, '/billing', kept.json().accessToken)).json()).toMatchObject({ plan: 'solo', seats: 1, devices: 1 });
       await a.close();
     });
 

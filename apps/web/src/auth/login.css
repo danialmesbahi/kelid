@@ -3,17 +3,18 @@
 .lg-field { max-width: 440px; }
 .lg-one { grid-template-columns: minmax(0, 1fr); max-width: 440px; }
 .lg-phone {
-  position: relative; display: flex; align-items: center; gap: 12px; height: 66px; padding: 0 18px;
+  position: relative; display: flex; align-items: center; gap: 12px; height: 56px; padding: 0 16px;
   border: 1.5px solid var(--line2); border-radius: 18px; background: var(--paper); color: var(--mute);
   transition: border-color var(--t-fast) ease, box-shadow var(--t-med) ease;
 }
 .lg-phone:focus-within { border-color: var(--pri-text); box-shadow: 0 0 0 5px var(--pri-tint); color: var(--pri-text); }
 .lg-phone .lg-input {
   flex: 1; min-width: 0; height: 100%; border: 0; outline: 0; background: none; padding: 0;
-  font-size: 26px; font-weight: 700; letter-spacing: 1.5px; color: var(--ink); text-align: left; font-variant-numeric: tabular-nums;
+  font-size: 18px; font-weight: 600; letter-spacing: .5px; color: var(--ink); text-align: left; font-variant-numeric: tabular-nums;
 }
 .lg-phone .lg-input:focus-visible { outline: none; }
-.lg-input::placeholder { color: var(--faint); font-weight: 500; opacity: .55; }
+/* اندازهٔ استاندارد فرم‌ها؛ راهنما هم‌اندازهٔ نوشته، فقط کم‌رنگ‌تر */
+.lg-input::placeholder { color: var(--faint); font-weight: 400; letter-spacing: 0; }
 .lg-num { font-variant-numeric: tabular-nums; unicode-bidi: isolate; white-space: nowrap; }
 .lg-link { display: inline-flex; align-items: center; gap: 6px; padding: 4px 0; border: 0; background: none; font-size: inherit; }
 .lg-link:disabled { opacity: .5; cursor: default; }
@@ -49,8 +50,8 @@ html[dir="rtl"] .lg-otp { justify-content: end; }
 .lg-lblrow { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
 .lg-lblrow .lg-link { font-size: 13.5px; font-weight: 600; }
 .lg-pass { padding-inline-end: 8px; }
-.lg-pass .lg-input { font-size: 20px; letter-spacing: 1px; font-weight: 600; }
-.lg-pass .lg-input[type="password"] { letter-spacing: 3px; }
+.lg-pass .lg-input { font-size: 16px; letter-spacing: 0; font-weight: 500; }
+.lg-pass .lg-input[type="password"] { letter-spacing: 2px; }
 .lg-eye { flex: none; color: var(--mute); }
 /* راه دوم ورود: یک ردیف آرام زیر رمز، نه دکمهٔ هم‌وزن «ورود». */
 .lg-alt {
@@ -81,6 +82,16 @@ html[dir="rtl"] .lg-otp { justify-content: end; }
 .lg-dev.off { opacity: .55; cursor: default; }
 .lg-dev.off:hover { border-color: var(--line2); }
 
+/* انتخاب پلن در ثبت‌نام: همان کارت‌های انتخابی، با قیمت ماهانه در لبهٔ چپ. */
+.lg-plans { max-width: 480px; }
+.lg-plan { padding-block: 16px; }
+.lg-plan .lg-dev-t b { display: flex; align-items: center; gap: 8px; }
+.lg-plan .lg-dev-t .xs { white-space: normal; line-height: 1.7; }
+.lg-plan-badge { height: 22px; padding: 0 8px; font-size: 12px; }
+.lg-plan-price { display: flex; flex-direction: column; align-items: flex-end; gap: 0; white-space: nowrap; }
+.lg-plan-price b { color: var(--ink); font-size: 16px; }
+.lg-plan.on .lg-plan-price b { color: var(--pri-text); }
+
 @media (prefers-reduced-motion: reduce) {
   .lg-otp.shake, .lg-phone.shake { animation: none; }
   .lg-cell, .lg-alt, .lg-dev, .lg-dev-ok { transition: none; }
@@ -88,10 +99,12 @@ html[dir="rtl"] .lg-otp { justify-content: end; }
 
 @media (max-width: 767px) {
   .lg-brand { display: none; }
-  .lg-phone { height: 60px; border-radius: 16px; }
-  .lg-phone .lg-input { font-size: 23px; }
-  .lg-pass .lg-input { font-size: 18px; }
+  .lg-phone { height: 52px; border-radius: 14px; }
   .lg-otp { gap: 7px; grid-template-columns: repeat(6, minmax(0, 1fr)); max-width: none; }
   .lg-cell { height: 60px; border-radius: 14px; font-size: 26px; }
   .lg-msg { font-size: 14px; }
+  .lg-plans { max-width: none; }
+  .lg-plan { gap: 12px; padding: 14px; }
+  /* روی گوشی «یک نفر / تا ۵ نفر» کافی است تا هر سه کارت و پیام دورهٔ رایگان در یک صفحه جا شوند. */
+  .lg-plan-blurb { display: none; }
 }

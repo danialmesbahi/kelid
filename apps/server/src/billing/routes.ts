@@ -4,6 +4,7 @@ import { formatDate, formatGrouped } from '@kelid/core/format';
 import { toFaDigits } from '@kelid/core/persian';
 import { CATALOG_ID, forSale, nextExpiry, priceOf, seatsFor, termDays, type Period, type PlanId } from '@kelid/core/plans';
 import { authGuard } from '../auth/routes';
+import { liveDevices, trimDevices } from '../auth/team';
 import { RateLimiter } from '../auth/rateLimit';
 import { withOffice, type Db, type Pool } from '../db';
 import type { PaymentGateway } from './gateway';
@@ -90,7 +91,7 @@ export async function billingRoutes(app: FastifyInstance, o: BillingOptions) {
       const sub = await readSubscription(db, off);
       const pays = await db.query<PaymentRow>(`select ${PAYMENT_COLS} from payments where status = 'paid' order by paid_at desc limit 24`);
       const cat = await readCatalog(db);
-      return { sub, cat, used: await seatsUsed(db, off), payments: pays.rows.map((p) => receipt(p, cat)) };
+      return { sub, cat, used: await seatsUsed(db, off), devices: await liveDevices(db, off), payments: pays.rows.map((p) => receipt(p, cat)) };
     });
     if (!r.sub) throw new Error('office row missing');
     // فهرست فروشی، و پلن خود دفتر حتی اگر دیگر فروخته نشود (صفحهٔ «اشتراک دفتر شما» نامش را می‌خواهد).
@@ -103,6 +104,7 @@ export async function billingRoutes(app: FastifyInstance, o: BillingOptions) {
       seats: r.sub.seats,
       suspended: r.sub.suspended,
       used: r.used,
+      devices: r.devices,
       plans: mine ? [...sale.plans, { ...mine, deleted: undefined, hidden: true }] : sale.plans,
       terms: sale.terms,
       canPay: !!gateway,
@@ -337,6 +339,8 @@ export async function billingRoutes(app: FastifyInstance, o: BillingOptions) {
       const until = new Date(nextExpiry(was, cat.plans.find((x) => x.id === c.plan), plan, days, Date.now(), seats));
       await db.query('update offices set plan = $2, trial = false, seats = $3, expires_at = $4 where id = $1', [office, plan.id, seats, until]);
       await db.query("update payments set status = 'paid', ref_id = $2, card = $3, paid_at = now(), expires_at = $4 where id = $1", [id, refId, card, until]);
+      // پلن کوچک‌تر: دستگاه‌های اضافه همین‌جا بیرون می‌روند (صفحهٔ خرید پیش از پرداخت گفته بود).
+      await trimDevices(db, office, seats);
       return 'paid';
     });
   }

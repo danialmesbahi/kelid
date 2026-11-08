@@ -192,12 +192,12 @@ export async function authRoutes(app: FastifyInstance, { pool, sms, jwtSecret, d
     '/auth/signup',
     {
       schema: bodySchema(
-        { signupToken: { type: 'string', maxLength: 100 }, name: { type: 'string', maxLength: 100 }, officeName: { type: 'string', maxLength: 200 }, city: { type: 'string', maxLength: 60 }, deviceName, password },
+        { signupToken: { type: 'string', maxLength: 100 }, name: { type: 'string', maxLength: 100 }, officeName: { type: 'string', maxLength: 200 }, city: { type: 'string', maxLength: 60 }, plan: { type: 'string', maxLength: 20 }, deviceName, password },
         ['signupToken', 'name', 'officeName', 'deviceName', 'password'],
       ),
     },
     async (req, reply) => {
-      const body = req.body as { signupToken: string; name: string; officeName: string; city?: string; deviceName: string; password: string };
+      const body = req.body as { signupToken: string; name: string; officeName: string; city?: string; plan?: string; deviceName: string; password: string };
       const name = body.name.trim();
       const officeName = body.officeName.trim();
       if (!name || !officeName) return reply.status(400).send({ error: 'bad_name' });
@@ -213,7 +213,13 @@ export async function authRoutes(app: FastifyInstance, { pool, sms, jwtSecret, d
         if (old && !old.removed) return startSession(db, old.id, old.office_id, body.deviceName, true);
         const officeId = randomUUID();
         await db.query("select set_config('kelid.office_id', $1, true)", [officeId]);
-        await db.query('insert into offices (id, name, city) values ($1, $2, $3)', [officeId, officeName, body.city?.trim() || null]);
+        // دورهٔ آزمایشی با پلنی که در ثبت‌نام انتخاب کرد؛ پلن ناموجود یا پنهان (فهرست کهنه روی دستگاه) = همان پیش‌فرض دفترها.
+        const picked = body.plan
+          ? (await db.query<{ id: string; seats: number }>('select id, seats from plans where id = $1 and not hidden and deleted_at is null', [body.plan])).rows[0]
+          : undefined;
+        const city = body.city?.trim() || null;
+        if (picked) await db.query('insert into offices (id, name, city, plan, seats) values ($1, $2, $3, $4, $5)', [officeId, officeName, city, picked.id, picked.seats]);
+        else await db.query('insert into offices (id, name, city) values ($1, $2, $3)', [officeId, officeName, city]);
         const userId = await placeUser(db, old?.id ?? null, { officeId, phone, name, hash, role: 'manager', seeOwnerPhones: true });
         // دفتر خودش را ساخت: دعوت‌های دیگر یعنی «نه، ممنون».
         await db.query('delete from invites where phone = $1', [phone]);

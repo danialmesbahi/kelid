@@ -138,22 +138,17 @@ html:has(.wl:not(.out)) { overflow: hidden; }
 .wl-points b { font-size: 17px; }
 .wl-pi { display: grid; place-items: center; flex: none; width: 50px; height: 50px; border-radius: 16px; background: var(--pri-tint); color: var(--pri-text); }
 
-/* مسیر پیش رو بعد از ثبت‌نام: چهار قدم شماره‌دار با یک خط باریک که آن‌ها را به هم وصل می‌کند. */
-.wl-path { position: relative; display: flex; flex-direction: column; gap: 14px; margin: 2px 0 0; padding: 0; list-style: none; counter-reset: none; }
-.wl-path::before { content: ''; position: absolute; inset-block: 20px; inset-inline-start: 19px; width: 2px; border-radius: 2px; background: var(--line); }
-.wl-path li { position: relative; display: flex; align-items: flex-start; gap: 14px; font-size: 15px; line-height: 1.7; }
-.wl-path b { display: inline-flex; align-items: center; gap: 7px; font-size: 16.5px; }
-.wl-path b .ic { color: var(--pri-text); }
-.wl-pn {
-  display: grid; place-items: center; flex: none; width: 40px; height: 40px; border-radius: 50%;
-  background: var(--paper); border: 2px solid color-mix(in srgb, var(--pri-text) 45%, var(--line)); color: var(--pri-text); font-weight: 800; font-size: 16px;
-}
-.wl-path li:first-child .wl-pn { background: var(--pri-tint); border-color: var(--pri-text); }
-.wl-safe { display: flex; align-items: flex-start; gap: 10px; margin: 4px 0 0; padding: 12px 14px; border-radius: 14px; background: color-mix(in srgb, var(--pri-tint) 45%, var(--paper2)); color: var(--ink2); font-size: 14px; line-height: 1.8; }
-.wl-safe > .ic { flex: none; margin-top: 4px; color: var(--pri-text); }
+/* خوش‌آمد بعد از ثبت‌نام: نشان تأیید، یک جمله، کارت دورهٔ رایگان و یک یادداشت کوچک؛ عمداً کم‌نوشته. */
+.wl-done { display: grid; place-items: center; width: 64px; height: 64px; border-radius: 50%; background: var(--pri-tint); color: var(--pri-text); }
+.wl-trial { display: flex; align-items: center; gap: 14px; max-width: 460px; padding: 16px 18px; border: 1.5px solid color-mix(in srgb, var(--pri-text) 30%, var(--line)); border-radius: 18px; background: color-mix(in srgb, var(--pri-tint) 35%, var(--paper)); font-size: 15px; line-height: 1.7; }
+.wl-trial b { font-size: 17px; color: var(--ink); }
+.wl-trial-ic { display: grid; place-items: center; flex: none; width: 46px; height: 46px; border-radius: 14px; background: var(--paper); color: var(--pri-text); }
+.wl-note { display: flex; align-items: center; gap: 8px; margin: 0; color: var(--mute); font-size: 14.5px; line-height: 1.7; }
+.wl-note > .ic { flex: none; color: var(--pri-text); }
 
 .wl-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; }
-.wl-fld { height: 58px; font-size: 18px; }
+.wl-fld { height: 52px; font-size: 16px; }
+.wl-fld::placeholder { font-weight: 400; }
 .wl-preview { display: inline-flex; align-items: center; gap: 12px; align-self: flex-start; max-width: 100%; padding: 12px 16px 12px 22px; border: 1px solid var(--line); border-radius: 16px; background: var(--paper2); box-shadow: var(--sh); }
 
 .wl-choices { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
@@ -206,8 +201,6 @@ html:has(.wl:not(.out)) { overflow: hidden; }
   .wl-top .lg-brand { display: none; }
   .wl-top:not(:has(button)) { display: none; }
   .wl-prog { margin-top: 4px; }
-  .wl-path li { align-items: center; }
-  .wl-path li .mute { display: none; }
   .wl-city { inset: auto -3% 0; height: 100%; }
   .wl-hero::after { height: 40%; }
   .wl-stage { place-items: start center; padding: 0; }
@@ -243,12 +236,11 @@ html:has(.wl:not(.out)) { overflow: hidden; }
   .wl-points li .mute { display: none; }
   .wl-points b { font-size: 16px; }
   .wl-pi { width: 42px; height: 42px; border-radius: 14px; }
-  .wl-path { gap: 10px; }
-  .wl-path::before { inset-inline-start: 16px; }
-  .wl-path li { font-size: 14px; line-height: 1.65; }
-  .wl-path b { font-size: 15.5px; }
-  .wl-pn { width: 34px; height: 34px; font-size: 14.5px; }
-  .wl-safe { font-size: 13px; padding: 10px 12px; }
+  .wl-done { width: 52px; height: 52px; }
+  .wl-trial { gap: 12px; padding: 12px 14px; font-size: 14px; }
+  .wl-trial b { font-size: 15.5px; }
+  .wl-trial-ic { width: 40px; height: 40px; border-radius: 12px; }
+  .wl-note { font-size: 13.5px; }
   .wl-preview { display: none; }
   .wl-choices { gap: 8px; }
   .wl-choices.two { grid-template-columns: minmax(0, 1fr); }
@@ -267,7 +259,7 @@ html:has(.wl:not(.out)) { overflow: hidden; }
 }
 /* گوشی‌های کوتاه: توضیح زیر تیتر می‌رود تا قدم بی‌اسکرول جا شود */
 @media (max-width: 767px) and (max-height: 640px) {
-  .wl-lead, .wl-safe { display: none; }
+  .wl-lead, .wl-note { display: none; }
   .wl-h { font-size: 23px; }
   .wl-choice { gap: 4px; padding: 10px 6px 8px; }
   .wl-choice-art { min-height: 36px; }
