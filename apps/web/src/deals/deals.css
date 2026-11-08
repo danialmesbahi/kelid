@@ -38,9 +38,9 @@
   }
 }
 /* تبلت و پنجرهٔ باریک: چهار ستون جا نمی‌شود و کارت‌ها له می‌شدند؛ دو ستون در دو ردیف، بی اسکرول افقی */
-@container (max-width: 1120px) {
+@container (max-width: 1000px) {
   .dl-board { grid-template-columns: repeat(2, minmax(0, 1fr)); overflow-x: visible; }
-  .dl-col { min-height: 220px; }
+  .dl-col { min-height: 220px; max-height: 480px; }
 }
 .dl-drag { opacity: .35; }
 .dl-board.dragging, .dl-board.dragging .dl-card { cursor: grabbing; }
