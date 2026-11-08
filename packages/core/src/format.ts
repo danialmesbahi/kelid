@@ -39,7 +39,7 @@ export function secondaryPrice(l: Listing): string {
 }
 
 export function listingTitle(l: Listing): string {
-  const kind = l.kind === 'villa' ? 'خانهٔ ویلایی' : l.kind === 'shop' ? 'مغازه' : l.kind === 'office' ? 'دفتر کار' : l.kind === 'land' ? 'زمین' : 'آپارتمان';
+  const kind = l.kind === 'villa' ? 'خانه ویلایی' : l.kind === 'shop' ? 'مغازه' : l.kind === 'office' ? 'دفتر کار' : l.kind === 'land' ? 'زمین' : 'آپارتمان';
   return `${kind} ${toFaDigits(l.area)} متری`;
 }
 

@@ -51,7 +51,7 @@ export function SubscriptionSection() {
             {tag && <span className={`tag ${tag.tone}`}>{tag.label}</span>}
           </span>
           <span className="mute sm sub-facts">
-            {plan ? <span>{trial ? `دورهٔ آزمایشی (پلن ${plan.name})` : `پلن ${plan.name}`}</span> : <span>در حال خواندن وضعیت…</span>}
+            {plan ? <span>{trial ? `دوره آزمایشی (پلن ${plan.name})` : `پلن ${plan.name}`}</span> : <span>در حال خواندن وضعیت…</span>}
             {seats !== undefined && <span>تا {toFaDigits(seats)} نفر</span>}
             {expires && (
               <span>

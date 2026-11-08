@@ -23,7 +23,7 @@ type Flow = 'password' | 'code' | 'signup';
 /** ثبت‌نام چند قدم کوتاه است تا روی گوشی هیچ قدمی اسکرول نخورد: plan (پلن دورهٔ رایگان)، details (نام‌ها)، place (شهر)، account (شماره و رمز). */
 type Step = 'phone' | 'otp' | 'plan' | 'details' | 'place' | 'account' | 'code' | 'nouser' | 'newpass' | 'join' | 'devices';
 const STEP_LABEL: Record<Step, string> = {
-  phone: 'ورود', otp: 'شمارهٔ موبایل', plan: 'پلن دفتر', details: 'نام شما و دفتر', place: 'شهر دفتر', account: 'شماره و رمز عبور',
+  phone: 'ورود', otp: 'شماره موبایل', plan: 'پلن دفتر', details: 'نام شما و دفتر', place: 'شهر دفتر', account: 'شماره و رمز عبور',
   code: 'کد پیامکی', nouser: 'شماره', newpass: 'رمز تازه', join: 'پیوستن به دفتر', devices: 'دستگاه‌ها',
 };
 const LEN = 6;
@@ -33,7 +33,7 @@ function errorText(e: unknown, step: Step): string {
   if (!(e instanceof ApiError)) return 'مشکلی پیش آمد. دوباره امتحان کنید.';
   switch (e.code) {
     case 'bad_phone':
-      return `این شمارهٔ موبایل درست نیست؛ مثل ${formatPhone('09123456789')} بنویسید.`;
+      return `این شماره موبایل درست نیست؛ مثل ${formatPhone('09123456789')} بنویسید.`;
     case 'wrong':
       if (step === 'phone') return 'شماره یا رمز عبور درست نیست.';
       if (step === 'newpass') return 'مهلت گذاشتن رمز تمام شد؛ از تنظیمات ‹حساب› رمز تازه بگذارید.';
@@ -314,7 +314,7 @@ export function Login({ onDone }: { onDone: (mode: AuthMode) => void }) {
     setError('');
     try {
       await api.setPassword(pending.accessToken, password);
-      toast('رمز تازه ذخیره شد؛ دفعهٔ بعد با همین رمز وارد شوید');
+      toast('رمز تازه ذخیره شد؛ دفعه بعد با همین رمز وارد شوید');
       await finish({ ...pending, user: { ...pending.user, hasPassword: true } }, 'login');
     } catch (e) {
       fail(e);
@@ -416,7 +416,7 @@ export function Login({ onDone }: { onDone: (mode: AuthMode) => void }) {
   const passBad = !!error && errCode !== 'bad_phone' && errCode !== 'bad_name';
   const phoneField = (
     <label className="lbl lg-field">
-      شمارهٔ موبایل
+      شماره موبایل
       <span className={`lg-phone${phoneBad ? ' bad' : ''}${shake && phoneBad ? ' shake' : ''}${ticket ? ' done' : ''}`} onAnimationEnd={() => setShake(false)}>
         <Icon name={ticket ? 'check' : 'mobile'} />
         <input
@@ -456,7 +456,7 @@ export function Login({ onDone }: { onDone: (mode: AuthMode) => void }) {
             <>
               <span className="eb">ورود</span>
               <h1 id="lg-title" className="wl-h">به دفترتان خوش برگشتید</h1>
-              <p className="wl-lead">با شمارهٔ موبایل و رمز عبورتان وارد شوید.</p>
+              <p className="wl-lead">با شماره موبایل و رمز عبورتان وارد شوید.</p>
               {phoneField}
               <PasswordField
                 inputRef={passRef}
@@ -482,7 +482,7 @@ export function Login({ onDone }: { onDone: (mode: AuthMode) => void }) {
                 دفترتان هنوز در کلید حساب ندارد؟
                 <button type="button" className="lnk lg-link" onClick={() => switchTo('signup')}>ثبت‌نام دفتر تازه</button>
               </p>
-              {api?.demoCode && <span className="lg-demo">پیش‌نمایش: شمارهٔ <b className="lg-num" dir="ltr">{formatPhone('09120000000')}</b> با رمز <b className="lg-num">۱۲۳۴۵۶۷۸</b></span>}
+              {api?.demoCode && <span className="lg-demo">پیش‌نمایش: شماره <b className="lg-num" dir="ltr">{formatPhone('09120000000')}</b> با رمز <b className="lg-num">۱۲۳۴۵۶۷۸</b></span>}
             </>
           )}
 
@@ -491,7 +491,7 @@ export function Login({ onDone }: { onDone: (mode: AuthMode) => void }) {
               <span className="eb">{forgot ? 'فراموشی رمز' : 'ورود با کد پیامکی'}</span>
               <h1 id="lg-title" className="wl-h">{forgot ? 'با یک کد پیامکی وارد شوید' : 'ورود بدون رمز'}</h1>
               <p className="wl-lead">
-                {forgot ? 'شماره‌تان را بزنید؛ کدی پیامک می‌کنیم و بعد از ورود، همان‌جا رمز تازه می‌گذارید.' : 'شمارهٔ موبایلتان را بزنید؛ یک کد کوتاه پیامک می‌کنیم.'}
+                {forgot ? 'شماره‌تان را بزنید؛ کدی پیامک می‌کنیم و بعد از ورود، همان‌جا رمز تازه می‌گذارید.' : 'شماره موبایلتان را بزنید؛ یک کد کوتاه پیامک می‌کنیم.'}
               </p>
               {phoneField}
               <Message id="lg-msg" error={error}>
@@ -548,8 +548,8 @@ export function Login({ onDone }: { onDone: (mode: AuthMode) => void }) {
               <Message id="lg-msg" error={error}>
                 <Icon name="gem" size="s" />
                 {chosen
-                  ? <>تا {formatDate(new Date(Date.now() + TRIAL_DAYS * 86_400_000))} همهٔ امکانات پلن «{chosen.name}» رایگان است. پلن را بعداً هم می‌شود عوض کرد.</>
-                  : <>{toFaDigits(TRIAL_DAYS)} روز همهٔ امکانات رایگان است.</>}
+                  ? <>تا {formatDate(new Date(Date.now() + TRIAL_DAYS * 86_400_000))} همه امکانات پلن «{chosen.name}» رایگان است. پلن را بعداً هم می‌شود عوض کرد.</>
+                  : <>{toFaDigits(TRIAL_DAYS)} روز همه امکانات رایگان است.</>}
               </Message>
               {!ticket && (
                 <p className="lg-switch">
@@ -638,7 +638,7 @@ export function Login({ onDone }: { onDone: (mode: AuthMode) => void }) {
                   </button>
                 )}
               </Message>
-              {(devCode || api?.demoCode) && <span className="lg-demo">نسخهٔ آزمایشی (پیامک واقعی فرستاده نمی‌شود): کد <b className="lg-num">{toFaDigits(devCode || api?.demoCode || '')}</b></span>}
+              {(devCode || api?.demoCode) && <span className="lg-demo">نسخه آزمایشی (پیامک واقعی فرستاده نمی‌شود): کد <b className="lg-num">{toFaDigits(devCode || api?.demoCode || '')}</b></span>}
             </>
           )}
 
@@ -698,7 +698,7 @@ export function Login({ onDone }: { onDone: (mode: AuthMode) => void }) {
           {step === 'devices' && limit && (
             <>
               <span className="eb">دستگاه‌های دفتر پر است</span>
-              <h1 id="lg-title" className="wl-h">همهٔ دستگاه‌های دفتر وارد شده‌اند</h1>
+              <h1 id="lg-title" className="wl-h">همه دستگاه‌های دفتر وارد شده‌اند</h1>
               <p className="wl-lead">
                 اشتراک دفترتان برای {toFaDigits(limit.seats)} نفر است و همین تعداد دستگاه در کلید وارد شده. برای ورود از این‌جا، یکی را خارج کنید؛ فایل‌ها و اطلاعات دفتر سر جایشان می‌مانند.
               </p>
@@ -752,7 +752,7 @@ export function Login({ onDone }: { onDone: (mode: AuthMode) => void }) {
         </div>
 
         <footer className="wl-ft">
-          {back && <button type="button" className="btn btn-back btn-lg" onClick={() => go(back, backFlow(back))} disabled={busy}><Icon name="back" size="s" />{step === 'nouser' ? 'شمارهٔ دیگر' : 'قبلی'}</button>}
+          {back && <button type="button" className="btn btn-back btn-lg" onClick={() => go(back, backFlow(back))} disabled={busy}><Icon name="back" size="s" />{step === 'nouser' ? 'شماره دیگر' : 'قبلی'}</button>}
           {step === 'newpass' && <button type="button" className="btn btn-back btn-lg" onClick={() => void saveNewPassword(true)} disabled={busy}>بعداً</button>}
           {step === 'join' && invite && <button type="button" className="btn btn-back btn-lg" onClick={() => go(flow === 'signup' ? 'details' : 'plan', 'signup')} disabled={busy}>دفتر جدا می‌سازم</button>}
           <span className="sp" />

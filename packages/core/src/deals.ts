@@ -22,11 +22,11 @@ export const DEAL_CHECKLIST: Record<'sale' | 'lease', Array<{ id: string; label:
   ],
   lease: [
     { id: 'ids', label: 'مدارک شناسایی موجر و مستأجر' },
-    { id: 'deed', label: 'کپی سند یا وکالت‌نامهٔ مالک' },
+    { id: 'deed', label: 'کپی سند یا وکالت‌نامه مالک' },
     { id: 'contract', label: 'اجاره‌نامه و کد رهگیری' },
     { id: 'payment', label: 'رسید ودیعه' },
     { id: 'bills', label: 'قبض‌ها و شارژ تا روز تحویل' },
-    { id: 'handover', label: 'صورت‌جلسهٔ تحویل و کلید' },
+    { id: 'handover', label: 'صورت‌جلسه تحویل و کلید' },
   ],
 };
 

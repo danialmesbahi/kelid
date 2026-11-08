@@ -34,7 +34,7 @@ export function draftChips(form: VoiceForm, d: ListingDraft | ClientDraft): stri
     push(l.address && 'نشانی کامل');
     push(l.area !== undefined && `${fa(l.area)} متر`);
     push(l.bedrooms !== undefined && `${fa(l.bedrooms)} خواب`);
-    push(l.floor !== undefined && (l.floor === 0 ? 'همکف' : `طبقهٔ ${fa(l.floor)}`));
+    push(l.floor !== undefined && (l.floor === 0 ? 'همکف' : `طبقه ${fa(l.floor)}`));
     push(l.floorsTotal !== undefined && `${fa(l.floorsTotal)} طبقه`);
     push(l.unit !== undefined && `واحد ${fa(l.unit)}`);
     push(l.yearBuilt !== undefined && `ساخت ${fa(l.yearBuilt)}`);
@@ -45,7 +45,7 @@ export function draftChips(form: VoiceForm, d: ListingDraft | ClientDraft): stri
     push(l.negotiable !== undefined && (l.negotiable ? 'قابل مذاکره' : 'قیمت مقطوع'));
     push(l.description && 'توضیحات');
     push(l.ownerName && `مالک: ${l.ownerName}`);
-    push(l.ownerPhone && `شمارهٔ مالک`);
+    push(l.ownerPhone && `شماره مالک`);
     push(l.ownerBestTime && `تماس ${l.ownerBestTime}`);
     push(l.status === 'reserved' && 'رزرو');
     push(l.private !== undefined && (l.private ? 'خصوصی' : 'عمومی'));
@@ -76,11 +76,11 @@ type Phase =
   | { s: 'error'; text: string };
 
 function errorText(e: unknown): string {
-  if (e instanceof DOMException && (e.name === 'NotAllowedError' || e.name === 'SecurityError')) return 'اجازهٔ میکروفون داده نشد. از تنظیمات مرورگر اجازه دهید و دوباره بزنید.';
+  if (e instanceof DOMException && (e.name === 'NotAllowedError' || e.name === 'SecurityError')) return 'اجازه میکروفون داده نشد. از تنظیمات مرورگر اجازه دهید و دوباره بزنید.';
   if (e instanceof DOMException && e.name === 'NotFoundError') return 'میکروفونی به این دستگاه وصل نیست.';
   if (e instanceof ApiError) {
     // خطای شبکه با اینترنت وصل یعنی سرور کلید در دسترس نبود یا جواب دیر آمد.
-    if (e.code === 'offline') return navigator.onLine ? 'به سرور کلید وصل نشد؛ چند لحظهٔ دیگر دوباره امتحان کنید.' : 'اینترنت وصل نیست؛ برای پر کردن با صدا اینترنت لازم است.';
+    if (e.code === 'offline') return navigator.onLine ? 'به سرور کلید وصل نشد؛ چند لحظه دیگر دوباره امتحان کنید.' : 'اینترنت وصل نیست؛ برای پر کردن با صدا اینترنت لازم است.';
     if (e.code === 'no_ai') return 'پر کردن با صدا هنوز روی سرور کلید روشن نشده است.';
     if (e.code === 'too_many') return 'کمی صبر کنید و دوباره امتحان کنید.';
     if (e.code === 'bad_audio') return 'صدا درست ضبط نشد؛ دوباره بگویید.';
@@ -323,7 +323,7 @@ export function VoiceFill<F extends VoiceForm>({ form, onDraft }: { form: F; onD
             <span className="b">{phase.s === 'error' ? phase.text : 'به جای نوشتن، بگویید'}</span>
             <span className="xs mute">
               {form === 'listing'
-                ? 'مثلاً: «آپارتمان فروشی در سعادت‌آباد، ۱۲۰ متر، دو خواب، طبقهٔ سوم، هشت و نیم میلیارد، مالک آقای رضایی…»'
+                ? 'مثلاً: «آپارتمان فروشی در سعادت‌آباد، ۱۲۰ متر، دو خواب، طبقه سوم، هشت و نیم میلیارد، مالک آقای رضایی…»'
                 : 'مثلاً: «خانم احمدی، دنبال رهن و اجاره در ونک، ۸۰ تا ۱۰۰ متر، تا ۵۰۰ میلیون ودیعه…»'}
             </span>
           </div>

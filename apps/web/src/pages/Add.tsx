@@ -26,9 +26,9 @@ export function AddPage() {
           void savePhotoFiles(store, listing.id, photos).then(
             ({ saved, failed }) => {
               if (saved) toast(`${toFaDigits(saved)} عکس اضافه شد`);
-              if (failed) toast(`${toFaDigits(failed)} عکس خوانده نشد؛ از صفحهٔ فایل دوباره اضافه کنید`);
+              if (failed) toast(`${toFaDigits(failed)} عکس خوانده نشد؛ از صفحه فایل دوباره اضافه کنید`);
             },
-            () => toast('ذخیرهٔ عکس‌ها انجام نشد؛ از صفحهٔ فایل دوباره اضافه کنید'),
+            () => toast('ذخیره عکس‌ها انجام نشد؛ از صفحه فایل دوباره اضافه کنید'),
           );
         }
       }}

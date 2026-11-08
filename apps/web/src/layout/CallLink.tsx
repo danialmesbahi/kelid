@@ -24,7 +24,7 @@ export function CallLink({ phone, label, className, style, children }: { phone: 
       onClick={() => {
         if (matchMedia('(pointer: coarse)').matches) return;
         void navigator.clipboard?.writeText(href.slice(4)).catch(() => undefined);
-        toast(`شمارهٔ ${toFaDigits(href.slice(4))} کپی شد`);
+        toast(`شماره ${toFaDigits(href.slice(4))} کپی شد`);
       }}
     >
       {children}

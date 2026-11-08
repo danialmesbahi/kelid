@@ -23,7 +23,7 @@ test('back and close return to the exact previous page', async ({ page }) => {
   // ویرایش و ذخیره، بعد برگشت: یک بار برگشت باید به «امروز» برسد، نه دوباره به همین فایل
   await page.getByRole('link', { name: 'ویرایش' }).click();
   await page.getByLabel('خیابان').fill('فرشته');
-  await page.getByRole('button', { name: 'ذخیرهٔ تغییرات' }).click();
+  await page.getByRole('button', { name: 'ذخیره تغییرات' }).click();
   await expect(page.getByRole('heading', { name: 'آپارتمان ۱۲۰ متری' })).toBeVisible();
   await page.getByRole('button', { name: 'برگشت' }).click();
   await expect(page).toHaveURL(/:4173\/(#\/)?$/);

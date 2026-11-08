@@ -55,7 +55,7 @@ export function WelcomeHero({ office }: { office: string }) {
       </picture>
       <div className="wl-hero-ft">
         <b>{office.trim() || 'دفتر املاک شما'}</b>
-        <span>همهٔ فایل‌ها و مشتری‌ها، مرتب و دم دست</span>
+        <span>همه فایل‌ها و مشتری‌ها، مرتب و دم دست</span>
       </div>
     </aside>
   );

@@ -13,7 +13,7 @@ test('start a deal from a file and move it along', async ({ page }) => {
 
   await page.getByRole('link', { name: 'شروع معامله' }).click();
   await page.getByRole('button', { name: 'شروع معامله' }).click();
-  const panel = page.getByRole('dialog', { name: 'پروندهٔ معامله' });
+  const panel = page.getByRole('dialog', { name: 'پرونده معامله' });
   await expect(panel.getByRole('heading', { name: 'آپارتمان ۱۴۰ متری' })).toBeVisible();
   // کمیسیون پیشنهادی: نیم درصد از هر طرف
   await expect(panel.getByText('۳۰۰ میلیون')).toBeVisible();

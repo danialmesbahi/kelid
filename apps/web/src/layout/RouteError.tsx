@@ -22,7 +22,7 @@ export function RouteError({ full = false }: { full?: boolean }) {
       <span className="rterr-i"><Icon name={notFound ? 'search' : 'warn'} /></span>
       <h1 className="t2" style={{ margin: 0 }}>{notFound ? 'این صفحه پیدا نشد' : 'این صفحه درست باز نشد'}</h1>
       <p className="mute" style={{ margin: 0 }}>
-        {notFound ? 'شاید نشانی عوض شده باشد. از صفحهٔ امروز ادامه دهید.' : 'اطلاعات شما سر جایش است. یک بار دیگر امتحان کنید؛ اگر باز تکرار شد، گزارشش برای ما آمده است.'}
+        {notFound ? 'شاید نشانی عوض شده باشد. از صفحه امروز ادامه دهید.' : 'اطلاعات شما سر جایش است. یک بار دیگر امتحان کنید؛ اگر باز تکرار شد، گزارشش برای ما آمده است.'}
       </p>
       <div className="rw" style={{ gap: 10, flexWrap: 'wrap', justifyContent: 'center' }}>
         {!notFound && (
