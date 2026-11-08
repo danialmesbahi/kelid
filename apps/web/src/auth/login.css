@@ -13,7 +13,8 @@
   font-size: 26px; font-weight: 700; letter-spacing: 1.5px; color: var(--ink); text-align: left; font-variant-numeric: tabular-nums;
 }
 .lg-phone .lg-input:focus-visible { outline: none; }
-.lg-input::placeholder { color: var(--faint); font-weight: 500; opacity: .55; }
+/* راهنمای داخل خانه هم‌اندازهٔ متن عادی فرم؛ نه به درشتی شمارهٔ تایپ‌شده */
+.lg-input::placeholder { color: var(--faint); font-size: 17px; font-weight: 400; letter-spacing: 0; opacity: .7; }
 .lg-num { font-variant-numeric: tabular-nums; unicode-bidi: isolate; white-space: nowrap; }
 .lg-link { display: inline-flex; align-items: center; gap: 6px; padding: 4px 0; border: 0; background: none; font-size: inherit; }
 .lg-link:disabled { opacity: .5; cursor: default; }
