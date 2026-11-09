@@ -49,3 +49,4 @@
 @media (prefers-reduced-motion: reduce) {
   .tm-meter > span { transition: none; }
 }
+.tm-up-ic { background: var(--pri-tint); color: var(--pri-text); }
