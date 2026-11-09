@@ -3,6 +3,7 @@ import type { DealType } from '@kelid/core';
 import { formatPlaque } from '@kelid/core';
 import { iconPaths, type IconName } from './icons';
 import logoUrl from './logo.svg';
+import { CoverArt, type CoverVariant } from './art';
 
 export function Icon({ name, size = 'm', thick = false, className = '' }: { name: IconName; size?: 's' | 'm' | 'l'; thick?: boolean; className?: string }) {
   const cls = ['ic', size === 's' ? 's' : size === 'l' ? 'l' : '', thick ? 'th' : '', className].filter(Boolean).join(' ');
@@ -28,23 +29,12 @@ export function Plaque({ value, deal, size = 'm', className = '' }: { value: num
   return <span className={['plq', dealClass[deal], sz, className].filter(Boolean).join(' ')}>{formatPlaque(value)}</span>;
 }
 
-/** عکس ملک؛ تا وقتی عکس واقعی (`src`) نیامده، تصویرسازی معماری جای آن نمایش داده می‌شود. */
-export function Cover({ variant, src, alt = '', className = '', style, children }: { variant: 'f' | 'g' | 'i' | 'j'; src?: string; alt?: string; className?: string; style?: CSSProperties; children?: ReactNode }) {
+/** عکس ملک؛ تا وقتی کاربر عکسی نگذاشته، عکس پیش‌فرضِ هم‌رنگ برنامه جای آن نمایش داده می‌شود.
+ * `sizes` پهنای نمایش است تا برای بندانگشتی فایل کوچک و برای تمام‌صفحه فایل بزرگ بار شود. */
+export function Cover({ variant, src, alt = '', sizes = '120px', eager = false, className = '', style, children }: { variant: CoverVariant; src?: string; alt?: string; sizes?: string; eager?: boolean; className?: string; style?: CSSProperties; children?: ReactNode }) {
   return (
     <span className={`ph ph-${variant} ${className}`} style={style}>
-      {src ? (
-        <img className="photo" src={src} alt={alt} draggable={false} decoding="async" />
-      ) : (
-        <>
-          <i className="y t2" />
-          <i className="y t1" />
-          <i className="y gd" />
-          <i className="x fl" />
-          <i className="x w" />
-          <i className="x lt" />
-          <i className="x so" />
-        </>
-      )}
+      {src ? <img className="photo" src={src} alt={alt} draggable={false} decoding="async" /> : <CoverArt variant={variant} sizes={sizes} eager={eager} />}
       {children}
     </span>
   );
