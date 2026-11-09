@@ -485,6 +485,10 @@ export const migrations: readonly string[] = [
   alter table payments add constraint payments_period_check check (period ~ '^[a-z]{2,20}$');
   alter table payments add column days int check (days between 1 and 1200);
   `,
+  // دستگاهی که پرداخت کرد؛ اگر پلن تازه دستگاه کمتری بدهد، همین یکی بیرون نمی‌رود.
+  `
+  alter table payments add column device_id uuid;
+  `,
 ];
 
 /** migrationهای اجرانشده را در یک تراکنش اجرا می‌کند؛ قفل advisory دو نمونهٔ هم‌زمان سرور را پشت هم می‌گذارد. */

@@ -8,7 +8,7 @@ import { liveDevices, trimDevices } from '../auth/team';
 import { RateLimiter } from '../auth/rateLimit';
 import { withOffice, type Db, type Pool } from '../db';
 import type { PaymentGateway } from './gateway';
-import { FONT_PATH, fontFile, page } from './pages';
+import { FONT_PATH, fontFile, page, type PageTheme } from './pages';
 import { live, readCatalog, type FullCatalog } from './catalog';
 import { licenseOf, readSubscription } from './subscription';
 
@@ -57,6 +57,7 @@ const callbackQuery = {
     Authority: { type: 'string', maxLength: 64 },
     Status: { type: 'string', maxLength: 10 },
     b: { type: 'string', maxLength: 200 },
+    t: { type: 'string', enum: ['light', 'dark'] },
   },
 } as const;
 
@@ -70,8 +71,9 @@ export async function billingRoutes(app: FastifyInstance, o: BillingOptions) {
   const checkoutsByOffice = new RateLimiter(20, 60 * 60_000);
   const appOrigins = new Set((o.appOrigins ?? []).filter((x) => x !== 'null'));
   // b = برنامهٔ وبی که کاربر از آن آمده؛ نسخهٔ ویندوز آن را نمی‌فرستد چون درگاه در مرورگر سیستم باز می‌شود و برگشتی ندارد.
-  const callbackUrl = (office: string, id: string, back?: string | null) =>
-    `${o.publicUrl}/billing/callback?o=${office}&p=${id}${back ? `&b=${encodeURIComponent(back)}` : ''}`;
+  // t = پوستهٔ برنامه، تا صفحهٔ برگشت از درگاه همان روشن یا تیره باشد.
+  const callbackUrl = (office: string, id: string, back?: string | null, theme?: PageTheme) =>
+    `${o.publicUrl}/billing/callback?o=${office}&p=${id}${back ? `&b=${encodeURIComponent(back)}` : ''}${theme ? `&t=${theme}` : ''}`;
   // نشانی برگشت از خود درخواست می‌آید؛ فقط مبدأهای فهرست‌شده، وگرنه این صفحه کاربر را به هر سایتی می‌فرستاد.
   const backTo = (b: string | undefined) => (b && appOrigins.has(b) ? b : null);
 
@@ -127,14 +129,15 @@ export async function billingRoutes(app: FastifyInstance, o: BillingOptions) {
             period: { type: 'string', pattern: CATALOG_ID.source },
             seats: { type: 'integer', minimum: 1, maximum: 500 },
             back: { type: 'string', maxLength: 200 },
+            theme: { type: 'string', enum: ['light', 'dark'] },
           },
         },
       },
     },
     async (req, reply) => {
       if (!gateway) return reply.status(503).send({ error: 'no_gateway' });
-      const body = req.body as { plan: PlanId; period: Period; seats?: number; back?: string };
-      const { off, sub } = req.auth!;
+      const body = req.body as { plan: PlanId; period: Period; seats?: number; back?: string; theme?: PageTheme };
+      const { off, sub, dev } = req.auth!;
       const wait = checkoutsByOffice.take(off);
       if (wait) return reply.status(429).header('retry-after', String(wait)).send({ error: 'too_many', retryAfter: wait });
       // فقط پلن و مدتی که الان فروشی است؛ برنامه‌ای که فهرست کهنه دارد دوباره می‌خواند.
@@ -152,7 +155,7 @@ export async function billingRoutes(app: FastifyInstance, o: BillingOptions) {
         if ((await readSubscription(db, off))?.suspended) return 'suspended' as const;
         // پلنی که جای همکاران فعلی را ندارد خریدنی نیست؛ اول باید کسی برداشته شود.
         if (seats < (await seatsUsed(db, off))) return null;
-        await db.query('insert into payments (id, plan, period, seats, amount, days, gateway, created_by) values ($1, $2, $3, $4, $5, $6, $7, $8)', [
+        await db.query('insert into payments (id, plan, period, seats, amount, days, gateway, created_by, device_id) values ($1, $2, $3, $4, $5, $6, $7, $8, $9)', [
           id,
           plan.id,
           term.id,
@@ -161,6 +164,7 @@ export async function billingRoutes(app: FastifyInstance, o: BillingOptions) {
           termDays(term),
           gateway.name,
           sub,
+          dev,
         ]);
         const u = await db.query<{ phone: string }>('select phone from users where id = $1', [sub]);
         return { phone: u.rows[0]?.phone };
@@ -174,7 +178,7 @@ export async function billingRoutes(app: FastifyInstance, o: BillingOptions) {
         started = await gateway.request({
           amount,
           description: `اشتراک کلید، پلن ${plan.name}${seats > plan.seats ? ` برای ${seats} نفر` : ''} (${term.name})`,
-          callbackUrl: callbackUrl(off, id, backTo(body.back)),
+          callbackUrl: callbackUrl(off, id, backTo(body.back), body.theme),
           mobile: made.phone,
         });
       } catch (e) {
@@ -202,7 +206,7 @@ export async function billingRoutes(app: FastifyInstance, o: BillingOptions) {
 
   /** درگاه کاربر را این‌جا برمی‌گرداند. فقط خبر است: پرداخت با verify خود درگاه ثابت می‌شود. */
   app.get('/billing/callback', { schema: { querystring: callbackQuery } }, async (req, reply) => {
-    const q = req.query as { o: string; p: string; Authority?: string; Status?: string; b?: string };
+    const q = req.query as { o: string; p: string; Authority?: string; Status?: string; b?: string; t?: PageTheme };
     const html = (status: number, body: string) => reply.status(status).header('content-type', 'text/html; charset=utf-8').send(body);
     // وب: کاربر در همان برگه به درگاه رفته و برمی‌گردد به صفحهٔ اشتراک؛ آن‌جا خودش رسید را از سرور می‌گیرد.
     // ویندوز: درگاه در مرورگر سیستم باز شده و کلید سر جایش منتظر است؛ پیوند «برگشت» یک کلید دوم باز می‌کرد.
@@ -221,7 +225,7 @@ export async function billingRoutes(app: FastifyInstance, o: BillingOptions) {
     if (!row || !row.authority || row.authority !== q.Authority) {
       return html(
         404,
-        page({ tone: 'bad', title: 'پرداخت پیدا نشد', lines: ['این نشانی پرداخت معتبر نیست.', refund], actions: homeAction, note: closeNote }),
+        page({ theme: q.t, tone: 'bad', title: 'پرداخت پیدا نشد', lines: ['این نشانی پرداخت معتبر نیست.', refund], actions: homeAction, note: closeNote }),
       );
     }
 
@@ -240,6 +244,7 @@ export async function billingRoutes(app: FastifyInstance, o: BillingOptions) {
           return html(
             503,
             page({
+              theme: q.t,
               tone: 'wait',
               title: 'در حال بررسی پرداخت',
               lines: ['پاسخ بانک هنوز نرسیده است.', 'این صفحه را نبندید؛ چند ثانیهٔ دیگر خودش دوباره بررسی می‌کند.'],
@@ -258,6 +263,7 @@ export async function billingRoutes(app: FastifyInstance, o: BillingOptions) {
       return html(
         200,
         page({
+          theme: q.t,
           tone: 'ok',
           title: 'پرداخت انجام شد',
           lines: [`اشتراک پلن ${r.planName} تا ${formatDate(new Date(r.expiresAt!))} فعال است.`],
@@ -275,6 +281,7 @@ export async function billingRoutes(app: FastifyInstance, o: BillingOptions) {
     return html(
       200,
       page({
+        theme: q.t,
         tone: 'bad',
         title: status === 'canceled' ? 'پرداخت لغو شد' : 'پرداخت انجام نشد',
         lines: ['اشتراک تغییری نکرد.', refund],
@@ -287,7 +294,7 @@ export async function billingRoutes(app: FastifyInstance, o: BillingOptions) {
   // درگاه آزمایشی سرور محلی: به جای بانک، همین صفحه «پرداخت» یا «انصراف» را می‌پرسد.
   if (gateway?.name === 'dev') {
     app.get('/billing/dev-pay', { schema: { querystring: callbackQuery } }, async (req, reply) => {
-      const q = req.query as { o: string; p: string; Authority?: string; b?: string };
+      const q = req.query as { o: string; p: string; Authority?: string; b?: string; t?: PageTheme };
       const row = await withOffice(
         pool,
         q.o,
@@ -295,12 +302,13 @@ export async function billingRoutes(app: FastifyInstance, o: BillingOptions) {
       );
       const html = (status: number, body: string) => reply.status(status).header('content-type', 'text/html; charset=utf-8').send(body);
       if (!row || !row.authority || row.authority !== q.Authority || row.status !== 'pending')
-        return html(404, page({ tone: 'bad', title: 'پرداخت پیدا نشد', lines: ['این پرداخت دیگر در انتظار نیست.'], dev: true }));
+        return html(404, page({ theme: q.t, tone: 'bad', title: 'پرداخت پیدا نشد', lines: ['این پرداخت دیگر در انتظار نیست.'], dev: true }));
       const r = receipt(row, await readCatalog(pool));
-      const back = `${callbackUrl(q.o, q.p, backTo(q.b))}&Authority=${encodeURIComponent(row.authority)}`;
+      const back = `${callbackUrl(q.o, q.p, backTo(q.b), q.t)}&Authority=${encodeURIComponent(row.authority)}`;
       return html(
         200,
         page({
+          theme: q.t,
           tone: 'info',
           title: 'درگاه آزمایشی',
           lines: [`پلن ${r.planName}، ${r.termName}`, 'این صفحه فقط روی سرور توسعه است و پولی جابه‌جا نمی‌شود.'],
@@ -317,8 +325,8 @@ export async function billingRoutes(app: FastifyInstance, o: BillingOptions) {
 
   async function applyPayment(office: string, id: string, refId: string, card: string | null): Promise<Status> {
     return withOffice(pool, office, async (db) => {
-      const p = await db.query<{ status: Status; plan: string; period: Period; seats: number | null; days: number | null }>(
-        'select status, plan, period, seats, days from payments where id = $1 for update',
+      const p = await db.query<{ status: Status; plan: string; period: Period; seats: number | null; days: number | null; device_id: string | null }>(
+        'select status, plan, period, seats, days, device_id from payments where id = $1 for update',
         [id],
       );
       const row = p.rows[0]!;
@@ -340,7 +348,8 @@ export async function billingRoutes(app: FastifyInstance, o: BillingOptions) {
       await db.query('update offices set plan = $2, trial = false, seats = $3, expires_at = $4 where id = $1', [office, plan.id, seats, until]);
       await db.query("update payments set status = 'paid', ref_id = $2, card = $3, paid_at = now(), expires_at = $4 where id = $1", [id, refId, card, until]);
       // پلن کوچک‌تر: دستگاه‌های اضافه همین‌جا بیرون می‌روند (صفحهٔ خرید پیش از پرداخت گفته بود).
-      await trimDevices(db, office, seats);
+      // دستگاهی که پرداخت کرد همیشه می‌ماند؛ وگرنه برنامهٔ دیگری که تازه‌تر دیده شده جایش را می‌گرفت و خریدار بیرون می‌افتاد.
+      await trimDevices(db, office, seats, row.device_id);
       return 'paid';
     });
   }

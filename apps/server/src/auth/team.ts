@@ -260,15 +260,15 @@ export async function liveDevices(db: Db, officeId: string): Promise<number> {
  * بعد از خرید پلن کوچک‌تر: دستگاه‌های بیش از نفرات اشتراک بیرون می‌روند و تازه‌ترین‌ها (همان که تازه پرداخت کرد) می‌مانند،
  * همان قاعدهٔ migration 13. سقف ورود فقط برای ورود تازه چک می‌شد، پس بی این، تک‌نفره روی چند دستگاه می‌ماند. اطلاعات دفتر دست نمی‌خورد.
  */
-export async function trimDevices(db: Db, officeId: string, seats: number): Promise<number> {
+export async function trimDevices(db: Db, officeId: string, seats: number, keep?: string | null): Promise<number> {
   const d = await db.query<{ id: string }>(
     `update devices d set revoked_at = now()
-       from (select d2.id, row_number() over (order by d2.last_seen_at desc, d2.id desc) as n
+       from (select d2.id, row_number() over (order by (d2.id = $3::uuid) is true desc, d2.last_seen_at desc, d2.id desc) as n
                from devices d2 join users u on u.id = d2.user_id
               where u.office_id = $1 and u.removed_at is null and d2.revoked_at is null) r
       where r.id = d.id and r.n > $2
       returning d.id`,
-    [officeId, seats],
+    [officeId, seats, keep ?? null],
   );
   for (const r of d.rows) await kickDevice(db, r.id);
   return d.rows.length;

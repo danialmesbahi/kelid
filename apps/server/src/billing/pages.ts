@@ -36,6 +36,15 @@ const icon = (name: keyof typeof ICON, cls = '') => `<svg class="ic${cls}" viewB
 // نشان کلید (packages/ui/src/logo.svg).
 const LOGO = `<svg class="logo" viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="kg" x1="0" y1="0" x2=".6" y2="1"><stop offset="0" stop-color="#17654F"/><stop offset=".55" stop-color="#0E4D3F"/><stop offset="1" stop-color="#0A3A30"/></linearGradient></defs><rect width="64" height="64" rx="15" fill="url(#kg)"/><path fill="#fff" fill-rule="evenodd" d="M32 8.42L35.98 12.4L41.6 12.4L41.6 18.02L45.58 22L41.6 25.98L41.6 31.6L35.98 31.6L32 35.58L28.02 31.6L22.4 31.6L22.4 25.98L18.42 22L22.4 18.02L22.4 12.4L28.02 12.4ZM26.4 22a5.6 5.6 0 1 0 11.2 0a5.6 5.6 0 1 0-11.2 0Z"/><circle cx="32" cy="22" r="2.9" fill="#C9A86F"/><path fill="#fff" d="M29 31.5H35V43.4H41.6V47.6H35V49.2H39.8V53.4H31.6A2.6 2.6 0 0 1 29 50.8Z"/></svg>`;
 
+// رنگ‌های روشن و تیرهٔ برنامه (packages/ui/src/kelid.css).
+const LIGHT = '--bg:#EFEEEA;--paper:#fff;--sunk:#F2F1ED;--line:#E6E5E0;--line2:#D3D1CA;--ink:#121412;--ink2:#383D3A;--mute:#5C625E;--faint:#737874;--pri:#0E4D3F;--pri-ink:#fff;--pri-tint:#E5EFEA;--pri-text:#0E4D3F;--brass:#A7834A;--bad:#B42318;--bad-tint:#FBEAE8;--sh:0 1px 2px rgba(18,20,18,.05),0 24px 48px -28px rgba(18,20,18,.28);color-scheme:light';
+const DARK = '--bg:#0B0C0B;--paper:#141614;--sunk:#1D201D;--line:#262926;--line2:#383C38;--ink:#ECEDE9;--ink2:#C9CDC8;--mute:#9DA39E;--faint:#858B86;--pri:#3A9A7F;--pri-ink:#04110D;--pri-tint:#15302A;--pri-text:#7DD0B5;--brass:#C9A86F;--bad:#F2867B;--bad-tint:#2E1715;--sh:0 1px 2px rgba(0,0,0,.4),0 24px 48px -28px rgba(0,0,0,.8);color-scheme:dark';
+
+/** پوستهٔ صفحه: همانی که برنامه هنگام خرید داشت؛ بی آن، پوستهٔ سیستم. */
+export type PageTheme = 'light' | 'dark';
+const palette = (t?: PageTheme) =>
+  t ? `:root{${t === 'dark' ? DARK : LIGHT}}` : `:root{${LIGHT}}\n@media (prefers-color-scheme:dark){:root{${DARK}}}`;
+
 export function page(p: {
   tone: 'ok' | 'bad' | 'info' | 'wait';
   title: string;
@@ -48,6 +57,8 @@ export function page(p: {
   refresh?: { seconds: number; url?: string; text: string };
   /** درگاه آزمایشی زرین‌پال نیست. */
   dev?: boolean;
+  /** پوستهٔ برنامه‌ای که کاربر از آن آمده. */
+  theme?: PageTheme;
 }): string {
   const mark = p.tone === 'ok' ? icon('check', ' thick') : p.tone === 'bad' ? icon('x', ' thick') : icon('card');
   const actions = (p.actions ?? []).map((a) => `<a class="btn${a.primary ? ' p' : ''}" href="${esc(a.href)}">${esc(a.label)}</a>`).join('');
@@ -64,8 +75,7 @@ ${r ? `<meta http-equiv="refresh" content="${r.seconds}${r.url ? `;url=${esc(r.u
 <title>${esc(p.title)} — کلید</title>
 <style>
 @font-face{font-family:'Vazirmatn';src:url('${FONT_PATH}') format('woff2');font-weight:100 900;font-display:swap}
-:root{--bg:#EFEEEA;--paper:#fff;--sunk:#F2F1ED;--line:#E6E5E0;--line2:#D3D1CA;--ink:#121412;--ink2:#383D3A;--mute:#5C625E;--faint:#737874;--pri:#0E4D3F;--pri-ink:#fff;--pri-tint:#E5EFEA;--pri-text:#0E4D3F;--brass:#A7834A;--bad:#B42318;--bad-tint:#FBEAE8;--sh:0 1px 2px rgba(18,20,18,.05),0 24px 48px -28px rgba(18,20,18,.28);color-scheme:light}
-@media (prefers-color-scheme:dark){:root{--bg:#0B0C0B;--paper:#141614;--sunk:#1D201D;--line:#262926;--line2:#383C38;--ink:#ECEDE9;--ink2:#C9CDC8;--mute:#9DA39E;--faint:#858B86;--pri:#3A9A7F;--pri-ink:#04110D;--pri-tint:#15302A;--pri-text:#7DD0B5;--brass:#C9A86F;--bad:#F2867B;--bad-tint:#2E1715;--sh:0 1px 2px rgba(0,0,0,.4),0 24px 48px -28px rgba(0,0,0,.8);color-scheme:dark}}
+${palette(p.theme)}
 *{box-sizing:border-box}
 body{margin:0;min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:28px 16px;background:var(--bg) radial-gradient(120% 60% at 50% -10%,var(--pri-tint),transparent 60%) no-repeat;color:var(--ink);font:15px/1.6 Vazirmatn,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
 .brand{display:flex;align-items:center;gap:10px;font-size:20px;font-weight:800;color:var(--ink)}
