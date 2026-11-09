@@ -100,6 +100,8 @@ export function TodayPage() {
               <span className="sp" />
               <span className="xs mute num">{toFaDigits(todos.length - left)} از {toFaDigits(todos.length)} انجام شد</span>
             </div>
+            {/* فهرست بلند داخل خودش اسکرول می‌شود تا کارت تا پایین صفحه کش نیاید */}
+            <div className="td-list">
             {todos.map((t) => (
               <div key={t.id} className="row hov" style={{ alignItems: 'flex-start', padding: '10px 6px', borderTop: '1px solid var(--line)', borderRadius: 0 }}>
                 <span style={{ marginTop: 2 }}>
@@ -107,7 +109,7 @@ export function TodayPage() {
                 </span>
                 <span className="col" style={{ flex: 1, minWidth: 0, opacity: t.done ? 0.55 : 1, transition: 'opacity .25s ease' }}>
                   <span className="sb" style={{ textDecoration: t.done ? 'line-through' : 'none' }}>{t.title}</span>
-                  <span className="xs mute">{t.detail}</span>
+                  {t.detail && <span className="xs mute">{t.detail}</span>}
                 </span>
                 <button
                   type="button"
@@ -123,6 +125,7 @@ export function TodayPage() {
                 </button>
               </div>
             ))}
+            </div>
             <form onSubmit={addTodo} className="rw" style={{ gap: 8, paddingTop: 10, borderTop: '1px solid var(--line)' }}>
               <input className="fld" value={newTodo} onChange={(e) => setNewTodo(e.target.value)} placeholder="کار تازه… (Enter)" aria-label="کار تازه" style={{ height: 44, flex: 1 }} />
               <button type="submit" className="ib" aria-label="افزودن کار" disabled={!newTodo.trim()}><Icon name="plus" size="s" /></button>

@@ -38,6 +38,8 @@ button.pcard { font: inherit; text-align: right; cursor: pointer; }
 /* روی صفحهٔ پهن کارت بیشتری در همان یک ردیف می‌آید، نه اینکه نصف ردیف خالی بماند */
 /* auto-fill: ستون‌های خالی سر جایشان می‌مانند تا یک یا دو فایل تنها کش نیایند و کل صفحه را نگیرند */
 .hgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 20px; }
+/* کارهای امروز: حدود شش کار دیده می‌شود، بقیه با اسکرول داخل همان کارت */
+.td-list { max-height: 360px; overflow-y: auto; overscroll-behavior: contain; }
 .app .hgrid > :nth-child(n + 5) { display: none; }
 @media (min-width: 1540px) { .app .hgrid > :nth-child(5) { display: flex; } }
 @media (min-width: 1780px) { .app .hgrid > :nth-child(6) { display: flex; } }
