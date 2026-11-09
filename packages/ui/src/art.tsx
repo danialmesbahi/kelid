@@ -32,7 +32,6 @@ export function Art({ name, sizes, alt = '', className = '', eager = false }: { 
   );
 }
 
-
 // عکس پیش‌فرض هر نوع ملک در سه پهنا: بندانگشتی، کارت، و نمایش تمام‌صفحه.
 const COVER_WIDTHS = [320, 640, 1280];
 
