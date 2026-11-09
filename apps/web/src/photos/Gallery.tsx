@@ -102,7 +102,7 @@ function PhotoGrid({ listing, photos, loaded, onOpen, onPick }: { listing: Listi
     // تا فهرست عکس‌ها برسد، کاور کوچکِ آماده نشان داده می‌شود تا عکسِ در حال پرواز جای خالی نبیند.
     return (
       <div className="pgal-empty vt-cover" style={{ viewTransitionName: `cover-${listing.id}` }}>
-        <Cover variant={listing.cover} src={loaded ? undefined : coverUrl(thumbs, listing.id)} style={{ height: '100%' }} />
+        <Cover variant={listing.cover} src={loaded ? undefined : coverUrl(thumbs, listing.id)} sizes="(max-width: 600px) 100vw, 640px" style={{ height: '100%' }} />
         {loaded && (
           <button type="button" onClick={onPick} className="col" style={{ position: 'absolute', inset: 0, border: 0, background: 'color-mix(in srgb, var(--deep) 58%, transparent)', color: '#FFFFFF', alignItems: 'center', justifyContent: 'center', gap: 6, textAlign: 'center', padding: 16 }}>
             <Icon name="cam" size="l" />

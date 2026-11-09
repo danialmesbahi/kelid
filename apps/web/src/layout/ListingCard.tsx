@@ -11,7 +11,7 @@ export function ListingCardContent({ l, cover, badge, flyName }: { l: Listing; c
       <span className="pcard-media">
         {/* فقط خود عکس پرواز می‌کند؛ برچسب‌ها بیرون از آن‌اند تا وسط راه بزرگ و کش نیایند */}
         <span className="pcard-ph vt-cover" style={{ viewTransitionName: flyName }}>
-          <Cover variant={l.cover} src={cover} />
+          <Cover variant={l.cover} src={cover} sizes="(max-width: 600px) 100vw, 360px" />
         </span>
         <span className="pcard-tags">
           <Plaque value={l.plaque} deal={l.deal} />
