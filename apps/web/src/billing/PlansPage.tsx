@@ -163,7 +163,9 @@ export function PlansPage() {
     const web = !window.kelid;
     setFlow({ step: 'opening' });
     try {
-      const r = await withToken((t) => api.checkout(t, plan.id, term.id, plan.extra ? seats : undefined, web ? location.origin : undefined));
+      // صفحهٔ نتیجهٔ درگاه همان پوسته‌ای را می‌گیرد که الان روی برنامه است (روشن یا تیره)، نه پوستهٔ سیستم.
+      const theme = document.documentElement.classList.contains('dark') ? 'dark' : 'light';
+      const r = await withToken((t) => api.checkout(t, plan.id, term.id, plan.extra ? seats : undefined, web ? location.origin : undefined, theme));
       const waiting: Flow = { step: 'waiting', id: r.id, payUrl: r.payUrl, at: Date.now() };
       if (r.payUrl && web) {
         // رفتن به بانک بیرون از برنامه است، نه جابه‌جایی صفحه‌های کلید؛ پرداخت در انتظار در حافظهٔ برگه می‌ماند تا برگشت.

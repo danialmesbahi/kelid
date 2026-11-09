@@ -987,6 +987,18 @@ describe.skipIf(!appUrl || !ownerUrl)('database (PostgreSQL)', () => {
       const home = `https://app.kelid.test/#/plans?pay=${web.id}`;
       expect(paid.body).toContain(`http-equiv="refresh" content="6;url=${home}"`);
       expect(paid.body).toContain(`href="${home}"`);
+      // بی پوستهٔ برنامه، صفحه پوستهٔ سیستم را دنبال می‌کند.
+      expect(paid.body).toContain('prefers-color-scheme:dark');
+
+      // پوستهٔ برنامه تا صفحهٔ نتیجه می‌رسد، هر چه پوستهٔ سیستم باشد.
+      for (const theme of ['light', 'dark'] as const) {
+        const t = (await post(a, '/billing/checkout', { plan: 'office', period: 'month', back: 'https://app.kelid.test', theme }, s.accessToken)).json();
+        const g = await get(a, local(t.payUrl));
+        expect(g.body).not.toContain('prefers-color-scheme');
+        const done = await get(a, local(g.body.match(/href="([^"]+Status=OK)"/)![1]!.replace(/&#38;/g, '&')));
+        expect(done.body).not.toContain('prefers-color-scheme');
+        expect(done.body).toContain(theme === 'dark' ? 'color-scheme:dark' : 'color-scheme:light');
+      }
 
       // مبدأ ناشناس، چه در خرید چه دستکاری‌شده در نشانی برگشت، نادیده گرفته می‌شود.
       const evil = (await post(a, '/billing/checkout', { plan: 'office', period: 'month', back: 'https://evil.test' }, s.accessToken)).json();
@@ -1028,14 +1040,16 @@ describe.skipIf(!appUrl || !ownerUrl)('database (PostgreSQL)', () => {
       const second = (await post(a, '/auth/login', { phone, password: 'parsa-1404', deviceName: 'گوشی' })).json();
       const third = (await post(a, '/auth/login', { phone, password: 'parsa-1404', deviceName: 'تبلت' })).json();
       expect((await get(a, '/billing', third.accessToken)).json().devices).toBe(3);
-      const { payUrl } = (await post(a, '/billing/checkout', { plan: 'solo', period: 'month' }, third.accessToken)).json();
+      // دستگاه دوم پرداخت می‌کند؛ وقتی کاربر در درگاه است، دستگاه سوم (مثلاً برنامهٔ ویندوز) تازه‌تر دیده می‌شود.
+      const { payUrl } = (await post(a, '/billing/checkout', { plan: 'solo', period: 'month' }, second.accessToken)).json();
+      const later = (await post(a, '/auth/refresh', { refreshToken: third.refreshToken })).json();
       const gate = await get(a, local(payUrl));
       const ok = gate.body.match(/href="([^"]+Status=OK)"/)![1]!.replace(/&#38;/g, '&');
       expect((await get(a, local(ok))).body).toContain('پرداخت انجام شد');
-      // فقط یک دستگاه می‌ماند: تازه‌ترین، همان که پرداخت کرد.
+      // فقط یک دستگاه می‌ماند: همان که پرداخت کرد، نه تازه‌ترین.
       expect((await post(a, '/auth/refresh', { refreshToken: s.refreshToken })).statusCode).toBe(401);
-      expect((await post(a, '/auth/refresh', { refreshToken: second.refreshToken })).statusCode).toBe(401);
-      const kept = await post(a, '/auth/refresh', { refreshToken: third.refreshToken });
+      expect((await post(a, '/auth/refresh', { refreshToken: later.refreshToken })).statusCode).toBe(401);
+      const kept = await post(a, '/auth/refresh', { refreshToken: second.refreshToken });
       expect(kept.statusCode).toBe(200);
       expect((await get(a, '/billing', kept.json().accessToken)).json()).toMatchObject({ plan: 'solo', seats: 1, devices: 1 });
       await a.close();
