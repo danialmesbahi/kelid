@@ -1,10 +1,11 @@
 /* تنظیم‌های مخصوص برنامه که در سیستم طراحی نیست. */
 #root { zoom: var(--zoom, 1); }
-.main { min-height: calc(100vh - 16px); }
-.side { position: sticky; top: 0; height: 100vh; }
-@media (max-width: 900px) {
-  .side { position: static; height: auto; }
-}
+/* zoom (اندازهٔ نوشته) واحد vh را هم بزرگ می‌کند؛ بدون تقسیم، با «نوشتهٔ درشت» پایین منو (تنظیمات) از صفحه بیرون می‌افتاد.
+   dvh: در سافاری آیپد 100vh از ارتفاع دیده‌شده بلندتر است و پایین منو زیر نوار مرورگر می‌رفت. */
+.main { min-height: calc(100vh / var(--zoom, 1) - 16px); min-height: calc(100dvh / var(--zoom, 1) - 16px); }
+.side { position: sticky; top: 0; height: calc(100vh / var(--zoom, 1)); height: calc(100dvh / var(--zoom, 1)); }
+/* منو همیشه کنار محتوا؛ با نوشتهٔ درشت در پنجره‌های ۱۰۲۵ تا ۱۱۲۰ پیکسل منو به بالای صفحه می‌شکست */
+@media (min-width: 768px) { .shell { flex-wrap: nowrap; } }
 .listgrid {
   display: grid;
   grid-template-columns: 64px minmax(0, 2.6fr) 70px 54px minmax(0, 1.4fr);
@@ -474,17 +475,21 @@ button.nav { border: 0; background: none; width: 100%; text-align: right; font-f
   .filelist > .listgrid.hov:first-child { border-top: 0 !important; }
 }
 
-/* ── آیپد عمودی و پنجره‌های میانه (۷۶۸ تا ۱۰۲۴): منوی کناری باریک کنار محتوا، نه پهن بالای صفحه ── */
-/* قبلاً منو با عرض کامل بالای محتوا می‌افتاد و محتوا زیرش می‌رفت. حالا مثل نوار کناری جمع‌شدهٔ iPadOS: آیکون و نام کوتاه زیرش. */
+/* ── آیپد و پنجره‌های میانه (۷۶۸ تا ۱۰۲۴): همان منوی کامل، فقط باریک‌تر؛ نوشته کنار آیکون می‌ماند ── */
 @media (min-width: 768px) and (max-width: 1024px) {
-  .shell { flex-wrap: nowrap; }
-  .side { flex: 0 0 88px; position: sticky; top: 0; height: 100vh; padding: 14px 6px; gap: 10px; overflow-y: auto; }
-  .side .brand { justify-content: center; padding: 2px 0 6px; }
-  /* کارت اشتراک استایل درون‌خطی دارد، پس important لازم است */
-  .side .brand > .col, .side .lic-card { display: none !important; }
-  .side .nav { flex-direction: column; justify-content: center; gap: 2px; height: 44px; padding: 0 2px; font-size: 11px; line-height: 1.2; text-align: center; }
-  .side .nav .cnt { display: none; }
-  .side .nav .badge { position: absolute; top: 0; left: 10px; height: 18px; padding: 0 6px; font-size: 11px; }
-  .side .nav-indicator::before { right: -6px; }
+  .side { flex: 0 0 188px; padding: 14px 8px 12px; gap: 12px; overflow-y: auto; overscroll-behavior: contain; }
+  .side .brand { gap: 8px; padding: 2px 6px 4px; }
+  .side .nav { gap: 10px; padding: 0 10px; font-size: 15px; white-space: nowrap; }
+  .side .nav-indicator::before { right: -8px; }
+  .side .lic-card { padding: 10px 12px !important; }
   .main { flex: 1 1 auto; }
+  /* نوار بالا یک خط می‌ماند؛ «فایل جدید» به خط دوم نمی‌رود */
+  .top { flex-wrap: nowrap; }
+  .top .gs { min-width: 0; }
+  .gs > .sp { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .gs-long { display: none; }
+  .gs-short { display: block; }
+  /* برنامهٔ امروز در عرض کم: دکمهٔ «آماده‌سازی نمایش» به خط بعد می‌رود تا عنوان قرار له نشود */
+  section[aria-labelledby="ag"] .row { flex-wrap: wrap; row-gap: 10px; }
+  section[aria-labelledby="ag"] .row > button.col { flex: 1 1 140px !important; }
 }
