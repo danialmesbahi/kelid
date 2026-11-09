@@ -412,7 +412,7 @@ function DealCard({ d, l, c, cover, stamped, onOpen }: { d: Deal; l?: Listing; c
     <button type="button" className={`dl-card${d.stage === 'done' ? ' is-done' : ''}`} onClick={onOpen} aria-label={`${l ? listingTitle(l) : 'فایل'}، ${c?.name ?? 'بدون مشتری'}، ${STAGE_LABEL[d.stage]}`}>
       <span className="dl-grip" aria-hidden="true" />
       <span className="dl-card-top">
-        <span className="dl-thumb">{l && <Cover variant={l.cover} src={cover} />}</span>
+        <span className="dl-thumb">{l && <Cover kind={l.kind} src={cover} />}</span>
         <span className="col" style={{ minWidth: 0, gap: 3, flex: 1 }}>
           <span className="rw" style={{ gap: 6 }}>
             {l && <Plaque value={l.plaque} deal={l.deal} size="s" />}

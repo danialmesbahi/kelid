@@ -116,7 +116,7 @@ export function ShowPage() {
             <SwipeTrack photos={slides} pi={pi} listingId={p.id} alt={listingTitle(p)} onPick={pick} onTap={() => setViewer(true)} />
           ) : (
             <div className="shm-slide">
-              {thumb ? <><img className="sh-bg" src={thumb} alt="" aria-hidden /><img className="sh-img" src={full ?? thumb} alt={listingTitle(p)} /></> : <Cover variant={p.cover} sizes="100vw" eager className="sh-cover" />}
+              {thumb ? <><img className="sh-bg" src={thumb} alt="" aria-hidden /><img className="sh-img" src={full ?? thumb} alt={listingTitle(p)} /></> : <Cover kind={p.kind} sizes="100vw" eager className="sh-cover" />}
             </div>
           )}
           <div className="shm-top">
@@ -209,7 +209,7 @@ export function ShowPage() {
                 <img key={`im:${ph?.id ?? p.id}`} className="sh-img fade" src={full ?? thumb} alt={`${listingTitle(p)}، عکس ${toFaDigits(pi + 1)}`} draggable={false} />
               </>
             ) : (
-              <Cover key={p.id} variant={p.cover} sizes="100vw" eager className="sh-cover fade" />
+              <Cover key={p.id} kind={p.kind} sizes="100vw" eager className="sh-cover fade" />
             )}
             {pn > 1 && (
               <>
@@ -255,7 +255,7 @@ export function ShowPage() {
 function NextCard({ l, src, onClick }: { l: Listing; src: string | undefined; onClick: () => void }) {
   return (
     <button type="button" className="sh-next" onClick={onClick}>
-      <Cover variant={l.cover} src={src} className="sh-next-ph" />
+      <Cover kind={l.kind} src={src} className="sh-next-ph" />
       <span className="col" style={{ minWidth: 0, flex: 1, gap: 2 }}>
         <small>ملک بعدی</small>
         <b>{listingTitle(l)}</b>

@@ -1,3 +1,4 @@
+import type { PropertyKind } from '@kelid/core';
 // تصویرهای اختصاصی برنامه (صفحه‌های خالی): AVIF برای مرورگرهای تازه و WebP برای بقیه، هر کدام در دو پهنا.
 // فقط نشانی فایل‌ها در باندل است؛ خود تصویر تنبل و تنها وقتی دیده شود بار می‌شود.
 const files = import.meta.glob<string>('./art/*.{avif,webp}', { eager: true, query: '?url', import: 'default' });
@@ -31,23 +32,22 @@ export function Art({ name, sizes, alt = '', className = '', eager = false }: { 
   );
 }
 
-export type CoverVariant = 'f' | 'g' | 'i' | 'j';
 
-// عکس پیش‌فرض فایل‌ها در سه پهنا: بندانگشتی، کارت، و نمایش تمام‌صفحه.
+// عکس پیش‌فرض هر نوع ملک در سه پهنا: بندانگشتی، کارت، و نمایش تمام‌صفحه.
 const COVER_WIDTHS = [320, 640, 1280];
 
-function coverSet(v: CoverVariant, ext: 'avif' | 'webp') {
+function coverSet(v: PropertyKind, ext: 'avif' | 'webp') {
   return COVER_WIDTHS.map((w) => `${covers[`./art/covers/cover-${v}-${w}.${ext}`]} ${w}w`).join(', ');
 }
 
 /** عکس پیش‌فرض وقتی کاربر برای فایل عکسی نگذاشته؛ همیشه قاب پدر را پر می‌کند. */
-export function CoverArt({ variant, sizes, eager = false }: { variant: CoverVariant; sizes: string; eager?: boolean }) {
+export function CoverArt({ kind, sizes, eager = false }: { kind: PropertyKind; sizes: string; eager?: boolean }) {
   return (
     <picture className="ph-art">
-      <source type="image/avif" srcSet={coverSet(variant, 'avif')} sizes={sizes} />
+      <source type="image/avif" srcSet={coverSet(kind, 'avif')} sizes={sizes} />
       <img
-        src={covers[`./art/covers/cover-${variant}-640.webp`]}
-        srcSet={coverSet(variant, 'webp')}
+        src={covers[`./art/covers/cover-${kind}-640.webp`]}
+        srcSet={coverSet(kind, 'webp')}
         sizes={sizes}
         width={1280}
         height={853}
