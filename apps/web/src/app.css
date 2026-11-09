@@ -42,6 +42,8 @@ button.pcard { font: inherit; text-align: right; cursor: pointer; }
 @media (min-width: 1780px) { .app .hgrid > :nth-child(6) { display: flex; } }
 /* برگشت زیر نوار جستجو؛ سرتیتر صفحه کمی بالا می‌آید تا فاصله دوبرابر نشود */
 .page-back { display: flex; padding: 18px 28px 0; margin-bottom: -12px; }
+/* سرتیتر صفحه با همان حاشیهٔ منفی روی پایین دکمه می‌افتاد و کلیک آن قسمت به دکمه نمی‌رسید؛ دکمه روی آن می‌ماند */
+.page-back .btn-back { position: relative; z-index: 1; }
 .set-page { max-width: 900px; }
 /* تنظیمات روی صفحهٔ پهن دو ستونه می‌شود تا نیمی از صفحه خالی نماند */
 @media (min-width: 1360px) {
