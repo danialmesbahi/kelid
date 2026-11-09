@@ -1,8 +1,10 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
+import { createPortal } from 'react-dom';
 import { Icon, Segmented, Skeleton, Switch } from '@kelid/ui';
-import { Link } from 'react-router';
+import { Link, useNavigate } from 'react-router';
 import { forSale, toFaDigits } from '@kelid/core';
 import { useCatalog } from '../billing/catalog';
+import { useLicense } from '../billing/license';
 import { useSlow } from '../data';
 import { useToast } from '../layout/Toasts';
 import { useSyncStatus } from '../sync/state';
@@ -51,6 +53,65 @@ function inviteText(i: { name: string; phone: string }, office: string): string 
   return `سلام ${i.name}، شما را به دفتر «${office}» در کلید دعوت کرده‌ام. کلید را باز کنید، «ورود با کد پیامکی» را بزنید و با شماره ${formatPhone(i.phone)} وارد شوید.${site}`;
 }
 
+/**
+ * «دعوت همکار» وقتی همه جاهای پلن پر است: به‌جای دکمهٔ خاموش بی‌توضیح، می‌گوییم پلن چند نفر جا دارد و راه ارتقا را نشان می‌دهیم.
+ * Esc و کلیک بیرون می‌بندد؛ فوکوس بین دو دکمه می‌ماند.
+ */
+function SeatsFullDialog({ seats, plan, bigger, onClose }: { seats: number; plan?: string; bigger: boolean; onClose: () => void }) {
+  const navigate = useNavigate();
+  const mainRef = useRef<HTMLButtonElement>(null);
+  const boxRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const prev = document.activeElement as HTMLElement | null;
+    mainRef.current?.focus();
+    return () => prev?.focus();
+  }, []);
+
+  const onKeyDown = (e: KeyboardEvent) => {
+    if (e.key === 'Escape') return void (e.stopPropagation(), onClose());
+    if (e.key !== 'Tab' || !boxRef.current) return;
+    const btns = boxRef.current.querySelectorAll<HTMLButtonElement>('button');
+    const first = btns[0];
+    const last = btns[btns.length - 1];
+    if (e.shiftKey && document.activeElement === first) {
+      e.preventDefault();
+      last?.focus();
+    } else if (!e.shiftKey && document.activeElement === last) {
+      e.preventDefault();
+      first?.focus();
+    }
+  };
+
+  const name = plan ? `پلن «${plan}»` : 'پلن فعلی دفتر';
+  return createPortal(
+    <div className="overlay ld-ov" onMouseDown={onClose}>
+      <div ref={boxRef} role="dialog" aria-modal="true" aria-labelledby="sf-title" aria-describedby="sf-desc" className="ld pop" onMouseDown={(e) => e.stopPropagation()} onKeyDown={onKeyDown}>
+        <span className="ld-ic tm-up-ic" aria-hidden="true"><Icon name="users" size="l" /></span>
+        <h2 id="sf-title" className="t2">همه جاهای دفتر پر است</h2>
+        <p id="sf-desc" className="ld-p">
+          {name} تا {toFaDigits(seats)} نفر را در دفتر جا می‌دهد و همه جاها پر شده است.{' '}
+          {bigger ? 'برای افزودن همکار بیشتر، پلنتان را ارتقا دهید.' : 'برای همکار تازه، یک دعوت باز را لغو کنید یا همکاری را بردارید.'}
+        </p>
+        <div className="ld-act">
+          {bigger ? (
+            <>
+              <button type="button" className="btn btn-s btn-lg" onClick={onClose}>بعداً</button>
+              <button ref={mainRef} type="button" className="btn btn-p btn-lg" onClick={() => navigate('/plans', { viewTransition: true })}>
+                <Icon name="up" size="s" />
+                ارتقای پلن
+              </button>
+            </>
+          ) : (
+            <button ref={mainRef} type="button" className="btn btn-p btn-lg" onClick={onClose}>متوجه شدم</button>
+          )}
+        </div>
+      </div>
+    </div>,
+    document.body,
+  );
+}
+
 /** همکاران دفتر در تنظیمات: مدیر دعوت می‌کند، نقش و اجازه‌ها را عوض می‌کند و کسی را برمی‌دارد؛ مشاور فقط فهرست را می‌بیند. */
 export function TeamSection() {
   const { session, api, withToken } = useAuth();
@@ -61,6 +122,8 @@ export function TeamSection() {
   const [inviting, setInviting] = useState(false);
   const [sent, setSent] = useState<NewInvite | null>(null);
   const [open, setOpen] = useState<string | null>(null);
+  const [upsell, setUpsell] = useState(false);
+  const lic = useLicense();
   const slow = useSlow(!team && !failed);
   const catalog = useCatalog();
 
@@ -141,7 +204,7 @@ export function TeamSection() {
           </span>
         </div>
         {manager && !inviting && (
-          <button type="button" className="btn btn-p" onClick={() => (setInviting(true), setSent(null))} disabled={!team || full} title={full ? 'همه جاهای دفتر پر است' : undefined}>
+          <button type="button" className="btn btn-p" onClick={() => (full ? setUpsell(true) : (setInviting(true), setSent(null)))} disabled={!team}>
             <Icon name="plus" size="s" />
             دعوت همکار
           </button>
@@ -151,6 +214,14 @@ export function TeamSection() {
         <span className="tm-meter" role="meter" aria-label="جاهای پر دفتر" aria-valuemin={0} aria-valuemax={team.seats} aria-valuenow={used}>
           <span style={{ width: `${Math.min(100, (used / team.seats) * 100)}%` }} className={full ? 'full' : ''} />
         </span>
+      )}
+      {upsell && team && (
+        <SeatsFullDialog
+          seats={team.seats}
+          plan={catalog.plans.find((p) => p.id === lic?.plan)?.name}
+          bigger={forSale(catalog).plans.some((p) => (p.extra?.max ?? p.seats) > team.seats)}
+          onClose={() => setUpsell(false)}
+        />
       )}
       {manager && full && team && forSale(catalog).plans.some((p) => (p.extra?.max ?? p.seats) > team.seats) && (
         <span className="sm mute">
