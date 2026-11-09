@@ -36,18 +36,21 @@ button.pcard { font: inherit; text-align: right; cursor: pointer; }
 /* کارت فایل در صفحهٔ امروز: عکس داخل قاب کاغذی با گوشه‌های هم‌مرکز، نوشته روی زمینهٔ روشن تا برای همه خوانا باشد.
    فقط خود عکس به عکس پرونده «پرواز» می‌کند؛ نوشته‌ها سر جایشان محو می‌شوند و هیچ‌وقت کش نمی‌آیند. */
 /* روی صفحهٔ پهن کارت بیشتری در همان یک ردیف می‌آید، نه اینکه نصف ردیف خالی بماند */
-.hgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 20px; }
+/* auto-fill: ستون‌های خالی سر جایشان می‌مانند تا یک یا دو فایل تنها کش نیایند و کل صفحه را نگیرند */
+.hgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 20px; }
 .app .hgrid > :nth-child(n + 5) { display: none; }
 @media (min-width: 1540px) { .app .hgrid > :nth-child(5) { display: flex; } }
 @media (min-width: 1780px) { .app .hgrid > :nth-child(6) { display: flex; } }
 /* برگشت زیر نوار جستجو؛ سرتیتر صفحه کمی بالا می‌آید تا فاصله دوبرابر نشود */
 .page-back { display: flex; padding: 18px 28px 0; margin-bottom: -12px; }
 .set-page { max-width: 900px; }
-/* تنظیمات روی صفحهٔ پهن دو ستونه می‌شود تا نیمی از صفحه خالی نماند */
+/* روی گوشی گروه‌ها کنار نمی‌روند؛ کارت‌ها با همان فاصلهٔ صفحه زیر هم می‌آیند */
+.set-col { display: contents; }
+/* تنظیمات روی صفحهٔ پهن دو ستون جدا دارد (شما و حساب | دفتر و برنامه) تا کارت‌ها درهم نریزند */
 @media (min-width: 1360px) {
-  .set-page { display: block; columns: 2; column-gap: 40px; max-width: 1320px; }
-  .set-page > * { break-inside: avoid; margin-bottom: 26px; }
-  .set-page > h1 { column-span: all; }
+  .set-page { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; column-gap: 26px; max-width: 1320px; }
+  .set-page > h1 { grid-column: 1 / -1; }
+  .set-col { display: flex; flex-direction: column; gap: 26px; min-width: 0; }
 }
 .app .pcard {
   --pr: 26px; --pad: 7px;
