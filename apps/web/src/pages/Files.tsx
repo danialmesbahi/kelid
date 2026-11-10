@@ -129,7 +129,7 @@ export function FilesPage() {
       )}
 
       <div style={{ flex: 1, display: 'flex', flexWrap: 'wrap', alignItems: 'stretch' }}>
-        <section aria-label="نتایج" style={{ flex: '999 1 520px', minWidth: 0 }}>
+        <section aria-label="نتایج" className="fl-res" style={{ flex: '999 1 520px', minWidth: 0 }}>
           {/* دفتر خالی راه ثبت اولین فایل را می‌خواهد؛ فیلتر بی‌نتیجه فقط راه برگشت به همه را. */}
           {list.length === 0 && data.all.length === 0 && (
             <div className="col" style={{ padding: '64px 16px', textAlign: 'center', gap: 6, alignItems: 'center' }}>
