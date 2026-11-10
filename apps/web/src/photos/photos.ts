@@ -5,7 +5,10 @@ import { coverThumbsQuery } from '../queries';
 import { useToast } from '../layout/Toasts';
 import { fetchFullPhoto } from '../sync/state';
 
-type WorkerReply = { id: number; ok: true; mime: string; width: number; height: number; bytes: ArrayBuffer; thumb: ArrayBuffer } | { id: number; ok: false; error: string };
+type WorkerReply =
+  | { id: number; ok: true; thumbOnly?: false; mime: string; width: number; height: number; bytes: ArrayBuffer; thumb: ArrayBuffer }
+  | { id: number; ok: true; thumbOnly: true; thumb: ArrayBuffer }
+  | { id: number; ok: false; error: string };
 
 let worker: Worker | null = null;
 let seq = 0;
@@ -49,7 +52,7 @@ async function resizeOnMainThread(file: Blob): Promise<NewPhoto> {
     return { blob, w: canvas.width, h: canvas.height };
   };
   const full = await encode(1600, 0.8);
-  const thumb = await encode(400, 0.72);
+  const thumb = await encode(800, 0.75);
   bitmap.close();
   return { mime: full.blob.type, width: full.w, height: full.h, bytes: new Uint8Array(await full.blob.arrayBuffer()), thumb: new Uint8Array(await thumb.blob.arrayBuffer()) };
 }
@@ -59,38 +62,55 @@ export function resizePhoto(file: Blob): Promise<NewPhoto> {
   return new Promise((resolve, reject) => {
     const id = ++seq;
     pending.set(id, (r) => {
-      if (r.ok) resolve({ mime: r.mime, width: r.width, height: r.height, bytes: new Uint8Array(r.bytes), thumb: new Uint8Array(r.thumb) });
-      else reject(new Error(r.error));
+      if (r.ok && !r.thumbOnly) resolve({ mime: r.mime, width: r.width, height: r.height, bytes: new Uint8Array(r.bytes), thumb: new Uint8Array(r.thumb) });
+      else reject(new Error(r.ok ? 'unexpected reply' : r.error));
     });
     resizeWorker().postMessage({ id, file });
   });
 }
 
+/** فقط بندانگشتی، از روی عکس کاملی که ذخیره شده؛ فقط در Worker (مرورگرهای قدیمی بندانگشتی قبلی را نگه می‌دارند). */
+export function makeThumb(bytes: Uint8Array, mime: string): Promise<Uint8Array> {
+  return new Promise((resolve, reject) => {
+    const id = ++seq;
+    pending.set(id, (r) => {
+      if (r.ok && r.thumbOnly) resolve(new Uint8Array(r.thumb));
+      else reject(new Error(r.ok ? 'unexpected reply' : r.error));
+    });
+    resizeWorker().postMessage({ id, file: new Blob([bytes as BlobPart], { type: mime }), thumbOnly: true });
+  });
+}
+
 /**
- * آدرس موقت (blob:) برای نمایش عکس. بایت‌های هر عکس هیچ‌وقت عوض نمی‌شوند، پس آدرس با شناسهٔ عکس
+ * آدرس موقت (blob:) برای نمایش عکس. بایت‌های هر عکس عوض نمی‌شوند، پس آدرس با شناسهٔ عکس
  * نگه داشته می‌شود تا با هر تغییر داده تصویرها دوباره بارگذاری نشوند و چشمک نزنند.
+ * استثنا: بندانگشتی قدیمی یک بار با نسخهٔ واضح‌تر عوض می‌شود؛ برای همین اندازهٔ بایت‌ها هم سنجیده می‌شود.
  * عکس‌های کامل حجیم‌اند؛ فقط آخرین‌ها نگه داشته می‌شوند.
  */
-const thumbUrls = new Map<string, string>();
-const fullUrls = new Map<string, string>();
+type CachedUrl = { url: string; size: number };
+const thumbUrls = new Map<string, CachedUrl>();
+const fullUrls = new Map<string, CachedUrl>();
 const FULL_KEEP = 40;
 // تصویرهای کوچک سبک‌اند ولی با صدها فایل باز هم حافظه را پر می‌کنند.
 const THUMB_KEEP = 400;
 
 export function photoUrl(photoId: string, kind: 'thumb' | 'full', bytes: Uint8Array, mime: string): string {
   const cache = kind === 'thumb' ? thumbUrls : fullUrls;
-  let url = cache.get(photoId);
-  if (url) {
-    // جدیدترین استفاده به ته صف می‌رود
-    cache.delete(photoId);
+  const hit = cache.get(photoId);
+  // جدیدترین استفاده به ته صف می‌رود
+  cache.delete(photoId);
+  let url: string;
+  if (hit && hit.size === bytes.byteLength) {
+    url = hit.url;
   } else {
+    if (hit) URL.revokeObjectURL(hit.url);
     url = URL.createObjectURL(new Blob([bytes as BlobPart], { type: mime }));
   }
-  cache.set(photoId, url);
+  cache.set(photoId, { url, size: bytes.byteLength });
   if (cache.size > (kind === 'thumb' ? THUMB_KEEP : FULL_KEEP)) {
-    const [oldId, oldUrl] = cache.entries().next().value as [string, string];
+    const [oldId, old] = cache.entries().next().value as [string, CachedUrl];
     cache.delete(oldId);
-    URL.revokeObjectURL(oldUrl);
+    URL.revokeObjectURL(old.url);
   }
   return url;
 }
@@ -98,8 +118,8 @@ export function photoUrl(photoId: string, kind: 'thumb' | 'full', bytes: Uint8Ar
 /** آدرس‌های موقت عکس حذف‌شده آزاد می‌شوند؛ اگر برگردانده شود، دوباره ساخته می‌شوند. */
 export function forgetPhotoUrls(photoId: string) {
   for (const cache of [thumbUrls, fullUrls]) {
-    const url = cache.get(photoId);
-    if (url) URL.revokeObjectURL(url);
+    const hit = cache.get(photoId);
+    if (hit) URL.revokeObjectURL(hit.url);
     cache.delete(photoId);
   }
 }
@@ -110,13 +130,13 @@ export function forgetPhotoUrls(photoId: string) {
  */
 export function useFullPhotoUrl(photoId: string | undefined): string | undefined {
   const store = useStore();
-  const [url, setUrl] = useState(() => (photoId ? fullUrls.get(photoId) : undefined));
+  const [url, setUrl] = useState(() => (photoId ? fullUrls.get(photoId)?.url : undefined));
   useEffect(() => {
     if (!photoId) {
       setUrl(undefined);
       return;
     }
-    const hit = fullUrls.get(photoId);
+    const hit = fullUrls.get(photoId)?.url;
     setUrl(hit);
     if (hit) return;
     let alive = true;

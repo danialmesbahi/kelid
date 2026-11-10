@@ -74,6 +74,13 @@ export interface KelidStore {
   /** حذف نرم؛ با restorePhoto برمی‌گردد. */
   deletePhoto(id: string): Promise<void>;
   restorePhoto(id: string): Promise<void>;
+  /** عکس‌هایی که بندانگشتی قدیمی و کوچک دارند و عکس کاملشان روی همین دستگاه هست؛ کاورها اول. */
+  photosWithOldThumb(limit: number): Promise<Array<{ id: string; mime: string; bytes: Uint8Array }>>;
+  /**
+   * بندانگشتی تازه که از روی عکس کامل ساخته شده. فقط روی همین دستگاه (کش است، همگام نمی‌شود).
+   * thumb خالی = ساختنش نشد؛ همان قبلی می‌ماند و دیگر تلاش نمی‌شود.
+   */
+  replaceThumbs(items: Array<{ id: string; thumb?: Uint8Array }>): Promise<void>;
   /** همهٔ معامله‌ها (منصرف‌شده‌ها هم)، تازه‌ترین تغییر اول. */
   listDeals(): Promise<Deal[]>;
   addDeal(input: NewDeal): Promise<Deal>;
@@ -165,7 +172,7 @@ export class MemoryStore implements KelidStore {
   private clients: Array<Client & { deleted?: boolean }>;
   private visits: Visit[];
   private todos: Array<Todo & { deleted?: boolean }>;
-  private photos: Array<PhotoThumb & { bytes: Uint8Array; deleted?: boolean }> = [];
+  private photos: Array<PhotoThumb & { bytes: Uint8Array; deleted?: boolean; oldThumb?: boolean }> = [];
   private deals: Array<Deal & { deleted?: boolean; sample?: boolean }>;
   private listeners = new Set<() => void>();
 
@@ -372,7 +379,7 @@ export class MemoryStore implements KelidStore {
   }
 
   async listPhotos(listingId: string) {
-    return this.livePhotos(listingId).map(({ bytes: _bytes, deleted: _deleted, ...p }) => p);
+    return this.livePhotos(listingId).map(({ bytes: _bytes, deleted: _deleted, oldThumb: _old, ...p }) => p);
   }
 
   async getPhoto(id: string) {
@@ -410,6 +417,22 @@ export class MemoryStore implements KelidStore {
 
   async restorePhoto(id: string) {
     this.setPhotoDeleted(id, false);
+  }
+
+  async photosWithOldThumb(limit: number) {
+    // عکس‌های این نسخه همیشه بندانگشتی تازه دارند؛ oldThumb فقط برای تست است.
+    return this.photos
+      .filter((p) => p.oldThumb && !p.deleted)
+      .sort((a, b) => a.ord - b.ord)
+      .slice(0, limit)
+      .map((p) => ({ id: p.id, mime: p.mime, bytes: p.bytes }));
+  }
+
+  async replaceThumbs(items: Array<{ id: string; thumb?: Uint8Array }>) {
+    if (!items.length) return;
+    const byId = new Map(items.map((i) => [i.id, i.thumb]));
+    this.photos = this.photos.map((p) => (byId.has(p.id) ? { ...p, thumb: byId.get(p.id) ?? p.thumb, oldThumb: false } : p));
+    this.emit();
   }
 
   private setPhotoDeleted(id: string, deleted: boolean) {
