@@ -13,6 +13,7 @@ import { useToast } from './Toasts';
 import { PhoneSheet } from './Select';
 import { LicenseBar, PlanLine } from '../billing/LicenseUi';
 import { useSupportUnread, useSupportUnreadSync } from '../support/unread';
+import { useSharperThumbs } from '../photos/sharpen';
 import { useGoBack } from './useGoBack';
 import { useNarrow } from './usePhone';
 
@@ -76,6 +77,7 @@ export function Shell() {
   const store = useStore();
   const { officeName, userName } = usePrefsContext();
   useUpdatedToast();
+  useSharperThumbs();
 
   // بعد از اولین نقاشی، دادهٔ صفحه‌های دیگر در وقت آزاد آماده می‌شود تا رفتن به آن‌ها مکث نداشته باشد.
   useEffect(() => {

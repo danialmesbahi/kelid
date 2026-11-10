@@ -43,6 +43,7 @@ const WRITES = {
   reorderPhotos: ['photos'],
   deletePhoto: ['photos', 'listings'],
   restorePhoto: ['photos', 'listings'],
+  replaceThumbs: ['photos'],
 } satisfies Partial<Record<keyof KelidStore, readonly Table[]>>;
 
 const MEMO_KEEP = 200;
@@ -146,6 +147,9 @@ export class CachedStore implements KelidStore {
   reorderPhotos: KelidStore['reorderPhotos'] = (...a) => this.write('reorderPhotos', a);
   deletePhoto: KelidStore['deletePhoto'] = (...a) => this.write('deletePhoto', a);
   restorePhoto: KelidStore['restorePhoto'] = (...a) => this.write('restorePhoto', a);
+  // بایت کامل عکس‌هاست؛ مثل getPhoto در حافظه نگه داشته نمی‌شود.
+  photosWithOldThumb: KelidStore['photosWithOldThumb'] = (limit) => this.inner.photosWithOldThumb(limit);
+  replaceThumbs: KelidStore['replaceThumbs'] = (...a) => this.write('replaceThumbs', a);
 
   subscribe(listener: () => void) {
     return this.inner.subscribe(listener);

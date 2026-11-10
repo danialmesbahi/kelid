@@ -469,7 +469,7 @@ export class SqlStore implements KelidStore, Syncable {
     const st: SqlStatement[] = [];
     added.forEach((a, i) => {
       const p = photos[i]!;
-      st.push({ sql: 'INSERT INTO photos (id, listing_id, ord, mime, w, h, bytes, thumb, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', params: [a.id, listingId, a.ord, a.mime, a.width, a.height, p.bytes, p.thumb, now, now] });
+      st.push({ sql: 'INSERT INTO photos (id, listing_id, ord, mime, w, h, bytes, thumb, thumb_v, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 2, ?, ?)', params: [a.id, listingId, a.ord, a.mime, a.width, a.height, p.bytes, p.thumb, now, now] });
       // در outbox فقط مشخصات عکس می‌آید؛ بایت‌ها موقع همگام‌سازی از جدول photos خوانده می‌شوند.
       st.push(this.outbox('photo', a.id, 'upsert', a));
     });
@@ -688,6 +688,23 @@ export class SqlStore implements KelidStore, Syncable {
     await this.db.transaction(st);
     this.hlc.receive(hlc);
     if (!opts.quiet) this.emit();
+  }
+
+  async photosWithOldThumb(limit: number) {
+    // فقط عکس‌هایی که بایت کاملشان اینجاست (۰ و ۱)؛ بقیه بعد از رسیدن عکس کامل نوبت می‌گیرند.
+    const rows = await this.db.all<Row>('SELECT id, mime, bytes FROM photos WHERE thumb_v < 2 AND deleted = 0 AND blob_state IN (0, 1) ORDER BY ord, created_at DESC, id LIMIT ?', [limit]);
+    return rows.map((r) => ({ id: s(r.id), mime: s(r.mime), bytes: blob(r.bytes) }));
+  }
+
+  async replaceThumbs(items: Array<{ id: string; thumb?: Uint8Array }>) {
+    if (!items.length) return;
+    // outbox ندارد: بندانگشتی از روی عکس کامل ساخته می‌شود و هر دستگاه خودش می‌سازد، مثل savePhotoThumb.
+    await this.db.transaction(
+      items.map((i) =>
+        i.thumb ? { sql: 'UPDATE photos SET thumb = ?, thumb_v = 2 WHERE id = ?', params: [i.thumb, i.id] } : { sql: 'UPDATE photos SET thumb_v = 2 WHERE id = ?', params: [i.id] },
+      ),
+    );
+    this.emit();
   }
 
   async photosToUpload(limit: number): Promise<PhotoBlob[]> {
