@@ -150,12 +150,12 @@ function editedFields(start: ListingFields | string, next: ListingFields): Parti
   return out as Partial<ListingFields>;
 }
 
-function AmountField({ label, value, onChange }: { label: string; value: string; onChange: (v: string) => void }) {
+function AmountField({ label, value, onChange, example }: { label: string; value: string; onChange: (v: string) => void; example: string }) {
   const n = parseAmount(value);
   return (
     <label className="lbl">
       {label}
-      <input className="fld num" inputMode="numeric" value={value} onChange={(e) => onChange(onlyAmount(e.target.value))} placeholder="به تومان" style={{ fontSize: 19 }} />
+      <input className="fld num" inputMode="numeric" value={value} onChange={(e) => onChange(onlyAmount(e.target.value))} placeholder={`مثلاً ${example}`} style={{ fontSize: 19 }} />
       <span className="hint">{n ? `${formatToman(n)} تومان` : ' '}</span>
     </label>
   );
@@ -335,7 +335,7 @@ export function ListingForm({ listing, title, submitLabel, cancelTo, showStatus,
               {hasSpec(f.kind, 'floor') && <label className="lbl">طبقه<input className="fld num" inputMode="numeric" value={f.floor} onChange={(e) => set('floor')(onlyDigits(e.target.value, 3))} /></label>}
               {hasSpec(f.kind, 'floorsTotal') && <label className="lbl">تعداد طبقات<input className="fld num" inputMode="numeric" value={f.floorsTotal} onChange={(e) => set('floorsTotal')(onlyDigits(e.target.value, 3))} /></label>}
               {hasSpec(f.kind, 'unit') && <label className="lbl">واحد<input className="fld num" inputMode="numeric" value={f.unit} onChange={(e) => set('unit')(onlyDigits(e.target.value, 4))} /></label>}
-              {hasSpec(f.kind, 'yearBuilt') && <label className="lbl">سال ساخت<input className="fld num" inputMode="numeric" value={f.yearBuilt} onChange={(e) => set('yearBuilt')(onlyDigits(e.target.value, 4))} placeholder="1403" /></label>}
+              {hasSpec(f.kind, 'yearBuilt') && <label className="lbl">سال ساخت<input className="fld num" inputMode="numeric" value={f.yearBuilt} onChange={(e) => set('yearBuilt')(onlyDigits(e.target.value, 4))} placeholder="مثلاً 1398" /></label>}
             </div>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(170px, 1fr))', gap: 8 }}>
               {allFeatures.map((x) => (
@@ -353,14 +353,14 @@ export function ListingForm({ listing, title, submitLabel, cancelTo, showStatus,
           </Section>
 
           <Section legend="۴. قیمت">
-            {f.deal === 'sale' && <AmountField label="قیمت کل (تومان)" value={f.total} onChange={set('total')} />}
+            {f.deal === 'sale' && <AmountField label="قیمت کل (تومان)" value={f.total} onChange={set('total')} example="8,500,000,000" />}
             {f.deal === 'rent' && (
               <div style={grid(220)}>
-                <AmountField label="ودیعه (تومان)" value={f.deposit} onChange={set('deposit')} />
-                <AmountField label="اجاره ماهانه (تومان)" value={f.rent} onChange={set('rent')} />
+                <AmountField label="ودیعه (تومان)" value={f.deposit} onChange={set('deposit')} example="500,000,000" />
+                <AmountField label="اجاره ماهانه (تومان)" value={f.rent} onChange={set('rent')} example="25,000,000" />
               </div>
             )}
-            {f.deal === 'full' && <AmountField label="مبلغ رهن کامل (تومان)" value={f.deposit} onChange={set('deposit')} />}
+            {f.deal === 'full' && <AmountField label="مبلغ رهن کامل (تومان)" value={f.deposit} onChange={set('deposit')} example="2,000,000,000" />}
             <label className="chk" style={{ alignSelf: 'flex-start' }}>
               <CheckBox size={22} label="قیمت قابل مذاکره است" checked={f.negotiable} onChange={set('negotiable')} />
               قیمت قابل مذاکره است

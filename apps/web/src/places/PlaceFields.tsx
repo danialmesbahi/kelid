@@ -139,7 +139,7 @@ const Places = memo(function Places({ data, hood, street, onHood, onStreet, hood
             onChange={(v) => onHood(v)}
             items={hoodItems}
             label="محله"
-            placeholder={data ? 'نام محله را بنویسید' : 'مثلاً سعادت‌آباد'}
+            placeholder="نام محله را بنویسید"
             invalid={!!hoodError}
             describedBy={hoodError ? 'err-hood' : undefined}
             openOnEmpty={false}
@@ -169,7 +169,7 @@ const Places = memo(function Places({ data, hood, street, onHood, onStreet, hood
             onChange={(v) => onStreet(v)}
             items={streetItems}
             label="خیابان"
-            placeholder={hoodIx >= 0 ? `خیابان‌های ${data!.hoods[hoodIx]}` : 'خیابان یا کوچه'}
+            placeholder={hoodIx >= 0 ? `خیابان یا کوچه در ${data!.hoods[hoodIx]}` : 'خیابان یا کوچه'}
             openOnEmpty={false}
             onFocusChange={setStreetFocus}
             onPhoneOpen={data && data.streets.length ? () => setSheet('street') : undefined}
