@@ -169,6 +169,20 @@ button.pcard { font: inherit; text-align: right; cursor: pointer; }
   .lb-th { width: 54px; height: 42px; }
 }
 .filelist { min-width: 600px; }
+/* کنار پیش‌نمایش، ستون فهرست باریک می‌شود؛ به‌جای اسکرول افقی که قیمت را می‌بُرد، ردیف جمع‌وجور می‌شود. */
+.fl-res { container-type: inline-size; }
+@media (min-width: 768px) {
+  @container (max-width: 640px) {
+    .filelist { min-width: 0; }
+    .filelist .listgrid { grid-template-columns: 56px minmax(0, 1.3fr) 52px 32px minmax(0, 1fr); gap: 10px; }
+    .filelist .listgrid .ph { display: none; }
+    .filelist .listgrid > :last-child > * { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  }
+  @container (max-width: 470px) {
+    .filelist .listgrid { grid-template-columns: 56px minmax(0, 1fr) minmax(0, 1fr); }
+    .filelist .listgrid > :nth-child(3), .filelist .listgrid > :nth-child(4) { display: none; }
+  }
+}
 
 /* پنجرهٔ قرار: سر و ته ثابت، میانه اسکرول می‌خورد تا دکمهٔ ذخیره همیشه پیدا باشد. */
 .vd-ov { padding: 40px 16px; }
