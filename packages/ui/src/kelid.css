@@ -30,8 +30,8 @@ body{margin:0}
 .app button,.app input,.app select,.app textarea{font:inherit;color:inherit}
 .app button{cursor:pointer}
 .app :focus-visible{outline:2px solid var(--pri-text);outline-offset:2px}
-/* راهنمای داخل فیلد ریزتر و کم‌رنگ‌تر از متن تایپ‌شده تا با مقدار واقعی اشتباه نشود */
-.app ::placeholder{color:var(--faint);opacity:.8;font-size:14px;font-weight:400;letter-spacing:0}
+/* راهنمای داخل فیلد ریزتر و نازک‌تر از متن تایپ‌شده تا با مقدار واقعی اشتباه نشود؛ رنگ کامل برای خوانایی (opacity پیش‌فرض فایرفاکس هم خنثی می‌شود) */
+.app ::placeholder{color:var(--faint);opacity:1;font-size:14px;font-weight:400;letter-spacing:0}
 .num{font-feature-settings:"tnum"}
 .lnk{color:var(--pri-text)!important;font-weight:600}
 .lnk:hover{text-decoration:underline}
