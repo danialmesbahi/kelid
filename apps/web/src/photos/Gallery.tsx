@@ -98,13 +98,13 @@ function PhotoGrid({ listing, photos, loaded, onOpen, onPick }: { listing: Listi
   const first = photos[0];
 
   if (!first) {
-    // هنوز عکسی نیست: تصویرسازی و دعوت به افزودن عکس.
+    // هنوز عکسی نیست: ماکت نوع ملک بالا کامل دیده شود و دعوت به افزودن عکس پایین قاب باشد.
     // تا فهرست عکس‌ها برسد، کاور کوچکِ آماده نشان داده می‌شود تا عکسِ در حال پرواز جای خالی نبیند.
     return (
       <div className="pgal-empty vt-cover" style={{ viewTransitionName: `cover-${listing.id}` }}>
-        <Cover variant={listing.cover} src={loaded ? undefined : coverUrl(thumbs, listing.id)} sizes="(max-width: 600px) 100vw, 640px" style={{ height: '100%' }} />
+        <Cover kind={listing.kind} src={loaded ? undefined : coverUrl(thumbs, listing.id)} sizes="(max-width: 600px) 100vw, 640px" style={{ height: '100%' }} />
         {loaded && (
-          <button type="button" onClick={onPick} className="col" style={{ position: 'absolute', inset: 0, border: 0, background: 'color-mix(in srgb, var(--deep) 58%, transparent)', color: '#FFFFFF', alignItems: 'center', justifyContent: 'center', gap: 6, textAlign: 'center', padding: 16 }}>
+          <button type="button" onClick={onPick} className="col" style={{ position: 'absolute', inset: 0, border: 0, background: 'linear-gradient(to top, color-mix(in srgb, var(--deep) 88%, transparent), color-mix(in srgb, var(--deep) 78%, transparent) 34%, transparent 60%)', color: '#FFFFFF', alignItems: 'center', justifyContent: 'flex-end', gap: 4, textAlign: 'center', padding: '16px 16px 18px' }}>
             <Icon name="cam" size="l" />
             <span className="b" style={{ fontSize: 17 }}>هنوز عکسی نیست</span>
             <span className="sm" style={{ opacity: 0.85 }}>عکس‌ها را اینجا بکشید یا برای انتخاب بزنید</span>
@@ -256,7 +256,7 @@ function PhotoManager({ listing, photos }: { listing: Listing; photos: PhotoThum
           className="col card"
           style={{ gap: 8, padding: 8, opacity: dragId === p.id ? 0.4 : 1, cursor: 'grab' }}
         >
-          <Cover variant={listing.cover} src={thumbSrc(p)} style={{ height: 110, borderRadius: 10 }}>
+          <Cover kind={listing.kind} src={thumbSrc(p)} style={{ height: 110, borderRadius: 10 }}>
             {i === 0 && <span className="tag ok tagon" style={{ height: 24 }}>کاور</span>}
             <button
               type="button"

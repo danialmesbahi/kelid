@@ -87,7 +87,7 @@ export function DealPanel({ d, l, clients, onMove, onClose }: { d: Deal; l?: Lis
     <div className="overlay dl-ov" onMouseDown={close}>
       <div ref={ref} role="dialog" aria-modal="true" aria-label="پرونده معامله" tabIndex={-1} className={`dl-panel${items.length ? ' wide' : ''}`} onMouseDown={(e) => e.stopPropagation()}>
         <header className="dl-p-hd">
-          <span className="dl-p-cover">{l && <Cover variant={l.cover} src={coverUrl(thumbs, l.id)} />}</span>
+          <span className="dl-p-cover">{l && <Cover kind={l.kind} src={coverUrl(thumbs, l.id)} />}</span>
           <div className="col" style={{ minWidth: 0, flex: 1, gap: 3 }}>
             <span className="rw" style={{ gap: 8 }}>
               {l && <Plaque value={l.plaque} deal={l.deal} size="s" />}

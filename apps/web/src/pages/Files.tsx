@@ -182,7 +182,7 @@ export function FilesPage() {
             {/* پیش‌نمایش با اسکرول فهرست پایین می‌آید تا کنار فایل انتخاب‌شده بماند؛ در پنجرهٔ کوتاه خودش اسکرول می‌خورد تا دکمه‌ها از دست نروند. */}
             <div style={{ position: 'sticky', top: 0, maxHeight: 'calc(100dvh / var(--zoom, 1))', overflowY: 'auto', display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', alignContent: 'start', padding: '20px 22px 26px', gap: 16 }}>
               <span className="vt-cover" style={{ display: 'block', borderRadius: 16, overflow: 'hidden', position: 'relative', viewTransitionName: `cover-${sel.id}` }}>
-                <Cover variant={sel.cover} src={coverUrl(thumbs, sel.id)} sizes="420px" style={{ height: 200 }}>
+                <Cover kind={sel.kind} src={coverUrl(thumbs, sel.id)} sizes="420px" style={{ height: 200 }}>
                   <FullPhotoLayer photoId={thumbs[sel.id]?.photoId} />
                   <span className="cnt">{sel.photoCount ? `${toFaDigits(sel.photoCount)} عکس` : 'بدون عکس'}</span>
                 </Cover>
@@ -232,7 +232,7 @@ const FileRow = memo(function FileRow({ l, selected, cover, onOpen, onEnter }: R
       style={{ width: '100%', padding: '10px 12px', border: 0, borderTop: '1px solid var(--line)', borderRadius: 12, background: 'transparent', textAlign: 'right' }}>
       <span><Plaque value={l.plaque} deal={l.deal} /></span>
       <span className="rw" style={{ gap: 12, minWidth: 0 }}>
-        <Cover variant={l.cover} src={cover} style={{ flex: '0 0 56px', height: 42, borderRadius: 8 }} />
+        <Cover kind={l.kind} src={cover} style={{ flex: '0 0 56px', height: 42, borderRadius: 8 }} />
         <span className="col" style={{ minWidth: 0, lineHeight: 1.5 }}>
           <span className="sb" style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{listingTitle(l)}</span>
           <span className="xs mute">{listingPlace(l)}{statusLabel[l.status] ? ` · ${statusLabel[l.status]}` : ''}</span>
