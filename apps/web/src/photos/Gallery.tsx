@@ -104,7 +104,7 @@ function PhotoGrid({ listing, photos, loaded, onOpen, onPick }: { listing: Listi
       <div className="pgal-empty vt-cover" style={{ viewTransitionName: `cover-${listing.id}` }}>
         <Cover kind={listing.kind} src={loaded ? undefined : coverUrl(thumbs, listing.id)} sizes="(max-width: 600px) 100vw, 640px" style={{ height: '100%' }} />
         {loaded && (
-          <button type="button" onClick={onPick} className="col" style={{ position: 'absolute', inset: 0, border: 0, background: 'linear-gradient(to top, color-mix(in srgb, var(--deep) 72%, transparent), transparent 62%)', color: '#FFFFFF', alignItems: 'center', justifyContent: 'flex-end', gap: 4, textAlign: 'center', padding: '16px 16px 18px' }}>
+          <button type="button" onClick={onPick} className="col" style={{ position: 'absolute', inset: 0, border: 0, background: 'linear-gradient(to top, color-mix(in srgb, var(--deep) 88%, transparent), color-mix(in srgb, var(--deep) 78%, transparent) 34%, transparent 60%)', color: '#FFFFFF', alignItems: 'center', justifyContent: 'flex-end', gap: 4, textAlign: 'center', padding: '16px 16px 18px' }}>
             <Icon name="cam" size="l" />
             <span className="b" style={{ fontSize: 17 }}>هنوز عکسی نیست</span>
             <span className="sm" style={{ opacity: 0.85 }}>عکس‌ها را اینجا بکشید یا برای انتخاب بزنید</span>
