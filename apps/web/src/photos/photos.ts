@@ -52,7 +52,12 @@ async function resizeOnMainThread(file: Blob): Promise<NewPhoto> {
     return { blob, w: canvas.width, h: canvas.height };
   };
   const full = await encode(1600, 0.8);
-  const thumb = await encode(800, 0.75);
+  // همان پله‌های Worker تا بندانگشتی از سقف ۲۵۶ کیلوبایتی سرور رد نشود.
+  let thumb = await encode(800, 0.75);
+  for (const [max, q] of [[800, 0.55], [560, 0.55], [400, 0.5]] as const) {
+    if (thumb.blob.size <= 240_000) break;
+    thumb = await encode(max, q);
+  }
   bitmap.close();
   return { mime: full.blob.type, width: full.w, height: full.h, bytes: new Uint8Array(await full.blob.arrayBuffer()), thumb: new Uint8Array(await thumb.blob.arrayBuffer()) };
 }

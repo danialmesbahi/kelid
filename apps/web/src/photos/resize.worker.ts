@@ -8,6 +8,8 @@ const FULL = 1600;
 // کارت‌ها تا حدود ۳۶۰ پیکسل پهن‌اند؛ روی صفحه‌های ۲x و ۳x با ۴۰۰ تار می‌شد. زیر سقف ۲۵۶ کیلوبایتی سرور می‌ماند.
 const THUMB = 800;
 const THUMB_Q = 0.75;
+// سرور بندانگشتی بالای ۲۵۶ کیلوبایت را نمی‌پذیرد و عکس پرجزئیات با ۸۰۰ پیکسل گاهی از آن رد می‌شود.
+const THUMB_MAX_BYTES = 240_000;
 const TARGET_BYTES = 320_000;
 // سقف سخت؛ زیر سقف ۴ مگابایتی IPC ویندوز می‌ماند و دیتابیس را با یک عکس عجیب سنگین نمی‌کند.
 const MAX_BYTES = 1_500_000;
@@ -27,6 +29,15 @@ async function encode(bitmap: ImageBitmap, max: number, quality: number) {
   return { blob, w, h };
 }
 
+async function encodeThumb(bitmap: ImageBitmap) {
+  let thumb = await encode(bitmap, THUMB, THUMB_Q);
+  for (const [max, q] of [[THUMB, 0.55], [560, 0.55], [400, 0.5]] as const) {
+    if (thumb.blob.size <= THUMB_MAX_BYTES) break;
+    thumb = await encode(bitmap, max, q);
+  }
+  return thumb;
+}
+
 self.onmessage = async (e: MessageEvent<{ id: number; file: Blob; thumbOnly?: boolean }>) => {
   const { id, file, thumbOnly } = e.data;
   try {
@@ -34,7 +45,7 @@ self.onmessage = async (e: MessageEvent<{ id: number; file: Blob; thumbOnly?: bo
     const bitmap = await createImageBitmap(file);
     if (thumbOnly) {
       // ساختن دوبارهٔ بندانگشتی قدیمی از روی عکس کاملی که قبلاً ذخیره شده
-      const thumb = await encode(bitmap, THUMB, THUMB_Q);
+      const thumb = await encodeThumb(bitmap);
       bitmap.close();
       const thumbBytes = await thumb.blob.arrayBuffer();
       self.postMessage({ id, ok: true, thumbOnly: true, thumb: thumbBytes }, [thumbBytes]);
@@ -44,7 +55,7 @@ self.onmessage = async (e: MessageEvent<{ id: number; file: Blob; thumbOnly?: bo
     if (full.blob.size > TARGET_BYTES) full = await encode(bitmap, FULL, 0.68);
     if (full.blob.size > MAX_BYTES) full = await encode(bitmap, 1200, 0.6);
     if (full.blob.size > MAX_BYTES) throw new Error('photo too large after resize');
-    const thumb = await encode(bitmap, THUMB, THUMB_Q);
+    const thumb = await encodeThumb(bitmap);
     bitmap.close();
     const bytes = await full.blob.arrayBuffer();
     const thumbBytes = await thumb.blob.arrayBuffer();

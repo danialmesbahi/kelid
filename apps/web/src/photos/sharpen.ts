@@ -1,5 +1,6 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { useStore } from '../data';
+import { useSyncStatus } from '../sync/state';
 import { makeThumb } from './photos';
 
 const BATCH = 6;
@@ -12,6 +13,10 @@ const SETTLE_MS = 3000;
  */
 export function useSharperThumbs() {
   const store = useStore();
+  const kick = useRef<() => void>(undefined);
+  // عکس کامل که از همگام‌سازی می‌رسد خبری به صفحه‌ها نمی‌دهد؛ پایان هر دور همگام‌سازی دوباره سر می‌زند.
+  const lastSync = useSyncStatus()?.lastSync;
+  useEffect(() => kick.current?.(), [lastSync]);
   useEffect(() => {
     // بی OffscreenCanvas ساختن عکس روی رشتهٔ اصلی است و صفحه را کند می‌کند؛ آنجا همان قبلی می‌ماند.
     if (typeof OffscreenCanvas === 'undefined') return;
@@ -58,9 +63,11 @@ export function useSharperThumbs() {
     };
 
     schedule();
+    kick.current = schedule;
     const off = store.subscribe(schedule);
     return () => {
       stopped = true;
+      kick.current = undefined;
       clearTimeout(timer);
       off();
     };
