@@ -129,7 +129,7 @@ export function FilesPage() {
       )}
 
       <div style={{ flex: 1, display: 'flex', flexWrap: 'wrap', alignItems: 'stretch' }}>
-        <section aria-label="نتایج" style={{ flex: '999 1 520px', minWidth: 0 }}>
+        <section aria-label="نتایج" className="fl-res" style={{ flex: '999 1 520px', minWidth: 0 }}>
           {/* دفتر خالی راه ثبت اولین فایل را می‌خواهد؛ فیلتر بی‌نتیجه فقط راه برگشت به همه را. */}
           {list.length === 0 && data.all.length === 0 && (
             <div className="col" style={{ padding: '64px 16px', textAlign: 'center', gap: 6, alignItems: 'center' }}>
@@ -178,40 +178,43 @@ export function FilesPage() {
         </section>
 
         {sel && !narrow && (
-          <aside key={sel.id} aria-label="پیش‌نمایش فایل" className="col enter" style={{ flex: '1 1 360px', minWidth: 0, maxWidth: '100%', borderRight: '1px solid var(--line)', padding: '20px 22px 26px', gap: 16, background: 'var(--paper2)', borderRadius: '0 0 0 20px' }}>
-            <span className="vt-cover" style={{ display: 'block', borderRadius: 16, overflow: 'hidden', position: 'relative', viewTransitionName: `cover-${sel.id}` }}>
-              <Cover kind={sel.kind} src={coverUrl(thumbs, sel.id)} sizes="420px" style={{ height: 200 }}>
-                <FullPhotoLayer photoId={thumbs[sel.id]?.photoId} />
-                <span className="cnt">{sel.photoCount ? `${toFaDigits(sel.photoCount)} عکس` : 'بدون عکس'}</span>
-              </Cover>
-            </span>
-            <div className="rw" style={{ gap: 12, alignItems: 'flex-start' }}>
-              <span className="col sp">
-                <span className="xs mute">{dealLabel[sel.deal]} · {listingPlace(sel)}</span>
-                <span style={{ fontSize: 20, fontWeight: 700, lineHeight: 1.5 }}>{listingTitle(sel)}</span>
+          <aside key={sel.id} aria-label="پیش‌نمایش فایل" className="enter" style={{ flex: '1 1 360px', minWidth: 0, maxWidth: '100%', borderRight: '1px solid var(--line)', background: 'var(--paper2)', borderRadius: '0 0 0 20px' }}>
+            {/* پیش‌نمایش با اسکرول فهرست پایین می‌آید تا کنار فایل انتخاب‌شده بماند؛ در پنجرهٔ کوتاه خودش اسکرول می‌خورد تا دکمه‌ها از دست نروند. */}
+            <div style={{ position: 'sticky', top: 0, maxHeight: 'calc(100dvh / var(--zoom, 1))', overflowY: 'auto', display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', alignContent: 'start', padding: '20px 22px 26px', gap: 16 }}>
+              <span className="vt-cover" style={{ display: 'block', borderRadius: 16, overflow: 'hidden', position: 'relative', viewTransitionName: `cover-${sel.id}` }}>
+                <Cover kind={sel.kind} src={coverUrl(thumbs, sel.id)} sizes="420px" style={{ height: 200 }}>
+                  <FullPhotoLayer photoId={thumbs[sel.id]?.photoId} />
+                  <span className="cnt">{sel.photoCount ? `${toFaDigits(sel.photoCount)} عکس` : 'بدون عکس'}</span>
+                </Cover>
               </span>
-              <span style={{ viewTransitionName: `plaque-${sel.id}` }}><Plaque value={sel.plaque} deal={sel.deal} size="l" /></span>
-            </div>
-            <div className="col">
-              <span className="big" style={{ fontSize: 30 }}>{headlinePrice(sel)} {sel.deal === 'sale' ? 'تومان' : ''}</span>
-              <span className="sm mute">{secondaryPrice(sel)}</span>
-            </div>
-            <div className="facts" style={{ gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', background: 'var(--paper)' }}>
-              <div><small>متراژ</small><b>{toFaDigits(sel.area)} متر</b></div>
-              <div><small>خواب</small><b>{bedroomsLabel(sel)}</b></div>
-              <div><small>طبقه</small><b>{floorLabel(sel)}</b></div>
-            </div>
-            {sel.features.length > 0 && <span className="sm" style={{ color: 'var(--ink2)' }}>{sel.features.join(' · ')}</span>}
-            {matchCount > 0 && (
-              <Link viewTransition to="/clients" className="rw sm sb" style={{ gap: 10, padding: '12px 14px', borderRadius: 14, background: 'var(--pri-tint)', color: 'var(--pri-text)' }}>
-                <Icon name="user" />
-                <span className="sp">{toFaDigits(matchCount)} مشتری دنبال چنین فایلی‌اند</span>
-                <Icon name="chl" size="s" />
-              </Link>
-            )}
-            <div className="rw" style={{ gap: 8 }}>
-              <Link viewTransition className="btn btn-p sp" to={`/show?f=${sel.id}`}><Icon name="show" size="s" />نمایش به مشتری</Link>
-              <Link viewTransition className="btn btn-s" to={`/files/${sel.id}`}>پرونده</Link>
+              <div className="rw" style={{ gap: 12, alignItems: 'flex-start' }}>
+                <span className="col sp">
+                  <span className="xs mute">{dealLabel[sel.deal]} · {listingPlace(sel)}</span>
+                  <span style={{ fontSize: 20, fontWeight: 700, lineHeight: 1.5 }}>{listingTitle(sel)}</span>
+                </span>
+                <span style={{ viewTransitionName: `plaque-${sel.id}` }}><Plaque value={sel.plaque} deal={sel.deal} size="l" /></span>
+              </div>
+              <div className="col">
+                <span className="big" style={{ fontSize: 30 }}>{headlinePrice(sel)} {sel.deal === 'sale' ? 'تومان' : ''}</span>
+                <span className="sm mute">{secondaryPrice(sel)}</span>
+              </div>
+              <div className="facts" style={{ gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', background: 'var(--paper)' }}>
+                <div><small>متراژ</small><b>{toFaDigits(sel.area)} متر</b></div>
+                <div><small>خواب</small><b>{bedroomsLabel(sel)}</b></div>
+                <div><small>طبقه</small><b>{floorLabel(sel)}</b></div>
+              </div>
+              {sel.features.length > 0 && <span className="sm" style={{ color: 'var(--ink2)' }}>{sel.features.join(' · ')}</span>}
+              {matchCount > 0 && (
+                <Link viewTransition to="/clients" className="rw sm sb" style={{ gap: 10, padding: '12px 14px', borderRadius: 14, background: 'var(--pri-tint)', color: 'var(--pri-text)' }}>
+                  <Icon name="user" />
+                  <span className="sp">{toFaDigits(matchCount)} مشتری دنبال چنین فایلی‌اند</span>
+                  <Icon name="chl" size="s" />
+                </Link>
+              )}
+              <div className="rw" style={{ gap: 8 }}>
+                <Link viewTransition className="btn btn-p sp" to={`/show?f=${sel.id}`}><Icon name="show" size="s" />نمایش به مشتری</Link>
+                <Link viewTransition className="btn btn-s" to={`/files/${sel.id}`}>پرونده</Link>
+              </div>
             </div>
           </aside>
         )}
