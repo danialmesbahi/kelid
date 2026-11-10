@@ -130,7 +130,7 @@ export function TodayPage() {
             ))}
             </div>
             <form onSubmit={addTodo} className="rw" style={{ gap: 8, paddingTop: 10, borderTop: '1px solid var(--line)' }}>
-              <input className="fld" value={newTodo} onChange={(e) => setNewTodo(e.target.value)} placeholder="کار تازه… (Enter)" aria-label="کار تازه" style={{ height: 44, flex: 1 }} />
+              <input className="fld" value={newTodo} onChange={(e) => setNewTodo(e.target.value)} placeholder="کار تازه را بنویسید و Enter بزنید" aria-label="کار تازه" style={{ height: 44, flex: 1 }} />
               <button type="submit" className="ib" aria-label="افزودن کار" disabled={!newTodo.trim()}><Icon name="plus" size="s" /></button>
             </form>
           </section>

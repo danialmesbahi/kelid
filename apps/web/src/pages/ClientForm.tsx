@@ -105,12 +105,12 @@ function toClient(f: FormState): NewClient | string {
   };
 }
 
-function AmountField({ label, value, onChange }: { label: string; value: string; onChange: (v: string) => void }) {
+function AmountField({ label, value, onChange, example }: { label: string; value: string; onChange: (v: string) => void; example: string }) {
   const n = parseAmount(value);
   return (
     <label className="lbl">
       {label}
-      <input className="fld num" inputMode="numeric" value={value} onChange={(e) => onChange(onlyAmount(e.target.value))} placeholder="به تومان" style={{ fontSize: 19 }} />
+      <input className="fld num" inputMode="numeric" value={value} onChange={(e) => onChange(onlyAmount(e.target.value))} placeholder={`مثلاً ${example}`} style={{ fontSize: 19 }} />
       <span className="hint">{n ? `${formatToman(n)} تومان` : ' '}</span>
     </label>
   );
@@ -321,7 +321,7 @@ function ClientForm({ client, onSaved }: { client?: Client; onSaved: (c: Client,
               </div>
             )}
             <div className="rw" style={{ gap: 8 }}>
-              <input className="fld" value={hood} onChange={(e) => setHood(e.target.value)} placeholder={f.neighborhoods.length ? 'محله دیگر' : 'محله را بنویسید؛ خالی = فرقی ندارد'} aria-label="افزودن محله"
+              <input className="fld" value={hood} onChange={(e) => setHood(e.target.value)} placeholder={f.neighborhoods.length ? 'محله دیگر' : 'نام محله؛ اگر فرقی ندارد خالی بگذارید'} aria-label="افزودن محله"
                 onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addHood(hood); } }} style={{ flex: 1 }} />
               <button type="button" className="btn btn-s" onClick={() => addHood(hood)} disabled={!hood.trim()}><Icon name="plus" size="s" />افزودن</button>
             </div>
@@ -344,14 +344,14 @@ function ClientForm({ client, onSaved }: { client?: Client; onSaved: (c: Client,
           </Section>
 
           <Section legend="۵. بودجه">
-            {f.deal === 'sale' && <AmountField label="حداکثر قیمت (تومان)" value={f.budget} onChange={set('budget')} />}
+            {f.deal === 'sale' && <AmountField label="حداکثر قیمت (تومان)" value={f.budget} onChange={set('budget')} example="8,500,000,000" />}
             {f.deal === 'rent' && (
               <div style={grid(220)}>
-                <AmountField label="حداکثر ودیعه (تومان)" value={f.budget} onChange={set('budget')} />
-                <AmountField label="حداکثر اجاره ماهانه (تومان)" value={f.rent} onChange={set('rent')} />
+                <AmountField label="حداکثر ودیعه (تومان)" value={f.budget} onChange={set('budget')} example="500,000,000" />
+                <AmountField label="حداکثر اجاره ماهانه (تومان)" value={f.rent} onChange={set('rent')} example="25,000,000" />
               </div>
             )}
-            {f.deal === 'full' && <AmountField label="حداکثر مبلغ رهن (تومان)" value={f.budget} onChange={set('budget')} />}
+            {f.deal === 'full' && <AmountField label="حداکثر مبلغ رهن (تومان)" value={f.budget} onChange={set('budget')} example="2,000,000,000" />}
           </Section>
 
           <Section legend="۶. پیگیری">
