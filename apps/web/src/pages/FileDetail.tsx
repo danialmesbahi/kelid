@@ -239,6 +239,7 @@ async function copyText(text: string): Promise<boolean> {
   } catch {
     /* می‌رویم سراغ راه قدیمی */
   }
+  const prev = document.activeElement as HTMLElement | null;
   const ta = document.createElement('textarea');
   ta.value = text;
   ta.setAttribute('readonly', '');
@@ -252,5 +253,6 @@ async function copyText(text: string): Promise<boolean> {
     return false;
   } finally {
     ta.remove();
+    prev?.focus();
   }
 }

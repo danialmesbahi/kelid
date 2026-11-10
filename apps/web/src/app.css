@@ -205,6 +205,8 @@ button.pcard { font: inherit; text-align: right; cursor: pointer; }
 .ld-act { display: flex; flex-wrap: wrap; gap: 10px; width: 100%; }
 .ld-act > .btn { flex: 1 1 150px; }
 /* همان پرسش برای پاک کردن: نشانه و دکمهٔ قرمز */
+/* متن بلند (مثل عنوان یک کار) دکمه‌ها را از صفحه بیرون نبرد */
+.ld { max-height: calc(100dvh - 48px); overflow-y: auto; }
 .ld-ic.bad { background: var(--bad-tint); color: var(--bad); }
 .ld .btn-bad { background: var(--bad); color: var(--paper); }
 .ld .btn-bad:hover { filter: brightness(1.08); }

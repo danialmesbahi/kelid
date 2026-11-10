@@ -104,7 +104,6 @@ export function TodayPage() {
             </div>
             {/* فهرست بلند داخل خودش اسکرول می‌شود تا کارت تا پایین صفحه کش نیاید */}
             <div className="td-list">
-            {confirmDialog}
             {todos.map((t) => (
               <div key={t.id} className="row hov" style={{ alignItems: 'flex-start', padding: '10px 6px', borderTop: '1px solid var(--line)', borderRadius: 0 }}>
                 <span style={{ marginTop: 2 }}>
@@ -158,6 +157,8 @@ export function TodayPage() {
         </section>
       </div>
       {dialog && <VisitDialog visit={dialog.visit} onClose={() => setDialog(null)} />}
+      {/* بیرون از شاخهٔ گوشی/کامپیوتر تا با تغییر اندازهٔ پنجره پرسش نیمه‌کاره پنهان نماند */}
+      {confirmDialog}
     </>
   );
 }

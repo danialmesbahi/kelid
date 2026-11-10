@@ -21,24 +21,38 @@ export function ConfirmDialog({ title, text, yes, no = 'انصراف', danger, o
   const noRef = useRef<HTMLButtonElement>(null);
   const boxRef = useRef<HTMLDivElement>(null);
 
+  const noFn = useRef(onNo);
+  noFn.current = onNo;
+
   useEffect(() => {
     const prev = document.activeElement as HTMLElement | null;
     noRef.current?.focus();
-    return () => prev?.focus();
+    // روی window و پیش از همه: هر جا فوکوس باشد، Esc فقط همین پرسش را می‌بندد (نه پنل زیرین)
+    // و میان‌برهایی مثل Ctrl+K زیر پنجره چیزی باز نمی‌کنند.
+    const onKey = (e: globalThis.KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
+        noFn.current();
+      } else if (e.ctrlKey || e.metaKey || e.altKey) {
+        e.preventDefault();
+        e.stopPropagation();
+      }
+    };
+    window.addEventListener('keydown', onKey, true);
+    return () => {
+      window.removeEventListener('keydown', onKey, true);
+      prev?.focus();
+    };
   }, []);
 
-  // فوکوس بین دو دکمه می‌چرخد و به صفحهٔ پشت پنجره نمی‌رود؛ Esc به پنل زیرین نمی‌رسد
+  // فوکوس بین دو دکمه می‌چرخد و به صفحهٔ پشت پنجره نمی‌رود
   const onKeyDown = (e: KeyboardEvent) => {
-    if (e.key === 'Escape') {
-      e.stopPropagation();
-      onNo();
-      return;
-    }
     if (e.key !== 'Tab' || !boxRef.current) return;
     const btns = boxRef.current.querySelectorAll<HTMLButtonElement>('button');
     const first = btns[0];
     const last = btns[btns.length - 1];
-    if (e.shiftKey && document.activeElement === first) {
+    if (e.shiftKey && (document.activeElement === first || document.activeElement === boxRef.current)) {
       e.preventDefault();
       last?.focus();
     } else if (!e.shiftKey && document.activeElement === last) {
@@ -62,6 +76,8 @@ export function ConfirmDialog({ title, text, yes, no = 'انصراف', danger, o
         aria-labelledby="ld-title"
         aria-describedby={text ? 'ld-desc' : undefined}
         className="ld pop"
+        // کلیک روی متن، فوکوس را در خود پنجره نگه می‌دارد نه روی body
+        tabIndex={-1}
         onMouseDown={(e) => e.stopPropagation()}
         onClick={(e) => e.stopPropagation()}
         onKeyDown={onKeyDown}
@@ -71,7 +87,8 @@ export function ConfirmDialog({ title, text, yes, no = 'انصراف', danger, o
         {text && <p id="ld-desc" className="ld-p">{text}</p>}
         <div className="ld-act">
           <button type="button" className={`btn btn-lg ${danger ? 'btn-bad' : 'btn-s'}`} onClick={onYes}>{yes}</button>
-          <button ref={noRef} type="button" className="btn btn-p btn-lg" onClick={onNo}>{no}</button>
+          {/* در پاک کردن، انصراف دکمهٔ ساده است تا رنگ سبز «انجام بده» به نظر نرسد */}
+          <button ref={noRef} type="button" className={`btn btn-lg ${danger ? 'btn-s' : 'btn-p'}`} onClick={onNo}>{no}</button>
         </div>
       </div>
     </div>,
