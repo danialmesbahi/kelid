@@ -26,7 +26,7 @@
 .dl-col.done .dl-step { border-color: transparent; background: var(--brass); color: #FFFFFF; }
 /* ستون بلند داخل خودش اسکرول می‌خورد تا تخته هم‌قد و مرتب بماند؛ حاشیهٔ منفی جای سایه و بالا آمدن کارت را نگه می‌دارد. */
 .dl-col-bd {
-  display: flex; flex-direction: column; gap: 10px; flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
+  display: flex; flex-direction: column; gap: 10px; flex: 1; min-height: 0; overflow: hidden auto; overscroll-behavior: contain;
   margin: -6px -10px 0; padding: 6px 10px 10px; scrollbar-width: thin; scrollbar-color: var(--line2) transparent;
 }
 .dl-col-bd > [data-deal] { position: relative; }
@@ -41,16 +41,17 @@
   }
 }
 .dl-drag { opacity: .35; }
-/* راهنمای کشیدن: کارت چند بار به سمت ستون بعد (چپ) تکان می‌خورد و برمی‌گردد، تا اولین کشیدن */
+/* راهنمای کشیدن: کارت چند بار به سمت ستون بعد (چپ) تکان می‌خورد و برمی‌گردد، تا اولین کشیدن.
+   دامنه کم است تا کارت (با حلقهٔ دورش) در حاشیهٔ ۱۰ پیکسلی ستون بماند و از کادر بیرون نزند. */
 .dl-hint { display: flex; align-items: center; gap: 8px; margin: 0 24px 8px; padding: 6px 8px 6px 14px; border-radius: 12px; background: var(--pri-tint); color: var(--pri-text); font-weight: 600; }
 .dl-hint + .dl-board .dl-col { height: max(380px, calc(100dvh - 352px)); }
 .dl-hint .ib { width: 32px; height: 32px; color: inherit; }
 @keyframes dl-nudge {
   0%, 30%, 100% { transform: none; }
-  5% { transform: translateX(-8px) rotate(-1.6deg); }
-  10% { transform: translateX(-3px) rotate(1.4deg); }
-  15% { transform: translateX(-8px) rotate(-1.4deg); }
-  20% { transform: translateX(-2px) rotate(.8deg); }
+  5% { transform: translateX(-5px) rotate(-.6deg); }
+  10% { transform: translateX(-2px) rotate(.5deg); }
+  15% { transform: translateX(-5px) rotate(-.5deg); }
+  20% { transform: translateX(-1px) rotate(.3deg); }
 }
 /* تا اولین کشیدن هر چند ثانیه تکرار می‌شود */
 .dl-nudge { animation: dl-nudge 4.2s var(--ease-out, ease) 0.9s infinite; }
