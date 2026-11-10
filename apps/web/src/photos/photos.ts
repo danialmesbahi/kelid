@@ -89,10 +89,18 @@ export function makeThumb(bytes: Uint8Array, mime: string): Promise<Uint8Array> 
 /**
  * آدرس موقت (blob:) برای نمایش عکس. بایت‌های هر عکس عوض نمی‌شوند، پس آدرس با شناسهٔ عکس
  * نگه داشته می‌شود تا با هر تغییر داده تصویرها دوباره بارگذاری نشوند و چشمک نزنند.
- * استثنا: بندانگشتی قدیمی یک بار با نسخهٔ واضح‌تر عوض می‌شود؛ برای همین اندازهٔ بایت‌ها هم سنجیده می‌شود.
+ * استثنا: بندانگشتی قدیمی یک بار با نسخهٔ واضح‌تر عوض می‌شود؛ برای همین یک اثر انگشت سبک از بایت‌ها هم سنجیده می‌شود.
  * عکس‌های کامل حجیم‌اند؛ فقط آخرین‌ها نگه داشته می‌شوند.
  */
-type CachedUrl = { url: string; size: number };
+type CachedUrl = { url: string; mark: string };
+
+/** طول و چند بایت پراکنده؛ مقایسهٔ کامل صدها بندانگشتی در هر نقاشی سنگین است و دو بندانگشتی متفاوت با همهٔ این‌ها برابر نمی‌شوند. */
+function mark(bytes: Uint8Array): string {
+  const n = bytes.byteLength;
+  let h = n;
+  for (let i = 0; i < 64 && n; i++) h = (Math.imul(h, 31) + bytes[Math.floor(((i + 0.5) * n) / 64)]!) | 0;
+  return `${n}:${h}`;
+}
 const thumbUrls = new Map<string, CachedUrl>();
 const fullUrls = new Map<string, CachedUrl>();
 const FULL_KEEP = 40;
@@ -102,16 +110,17 @@ const THUMB_KEEP = 400;
 export function photoUrl(photoId: string, kind: 'thumb' | 'full', bytes: Uint8Array, mime: string): string {
   const cache = kind === 'thumb' ? thumbUrls : fullUrls;
   const hit = cache.get(photoId);
+  const m = mark(bytes);
   // جدیدترین استفاده به ته صف می‌رود
   cache.delete(photoId);
   let url: string;
-  if (hit && hit.size === bytes.byteLength) {
+  if (hit && hit.mark === m) {
     url = hit.url;
   } else {
     if (hit) URL.revokeObjectURL(hit.url);
     url = URL.createObjectURL(new Blob([bytes as BlobPart], { type: mime }));
   }
-  cache.set(photoId, { url, size: bytes.byteLength });
+  cache.set(photoId, { url, mark: m });
   if (cache.size > (kind === 'thumb' ? THUMB_KEEP : FULL_KEEP)) {
     const [oldId, old] = cache.entries().next().value as [string, CachedUrl];
     cache.delete(oldId);
