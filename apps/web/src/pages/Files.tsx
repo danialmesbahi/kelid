@@ -179,8 +179,8 @@ export function FilesPage() {
 
         {sel && !narrow && (
           <aside key={sel.id} aria-label="پیش‌نمایش فایل" className="enter" style={{ flex: '1 1 360px', minWidth: 0, maxWidth: '100%', borderRight: '1px solid var(--line)', background: 'var(--paper2)', borderRadius: '0 0 0 20px' }}>
-            {/* پیش‌نمایش با اسکرول فهرست پایین می‌آید تا کنار فایل انتخاب‌شده بماند. */}
-            <div className="col" style={{ position: 'sticky', top: 0, padding: '20px 22px 26px', gap: 16 }}>
+            {/* پیش‌نمایش با اسکرول فهرست پایین می‌آید تا کنار فایل انتخاب‌شده بماند؛ در پنجرهٔ کوتاه خودش اسکرول می‌خورد تا دکمه‌ها از دست نروند. */}
+            <div style={{ position: 'sticky', top: 0, maxHeight: 'calc(100dvh / var(--zoom, 1))', overflowY: 'auto', overscrollBehavior: 'contain', display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', alignContent: 'start', padding: '20px 22px 26px', gap: 16 }}>
               <span className="vt-cover" style={{ display: 'block', borderRadius: 16, overflow: 'hidden', position: 'relative', viewTransitionName: `cover-${sel.id}` }}>
                 <Cover variant={sel.cover} src={coverUrl(thumbs, sel.id)} sizes="420px" style={{ height: 200 }}>
                   <FullPhotoLayer photoId={thumbs[sel.id]?.photoId} />
