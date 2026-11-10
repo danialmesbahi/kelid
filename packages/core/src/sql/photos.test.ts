@@ -59,6 +59,10 @@ async function photoScenario(store: KelidStore) {
 
   // فایل بدون عکس در کاورها نیست
   expect(Object.keys(await store.coverThumbs())).toEqual([listingId]);
+  // عکس‌های تازه از اول بندانگشتی واضح دارند
+  expect(await store.photosWithOldThumb(10)).toEqual([]);
+  await store.replaceThumbs([{ id: added[0]!.id, thumb: new Uint8Array([5, 5]) }]);
+  expect(Array.from((await store.listPhotos(listingId)).find((p) => p.id === added[0]!.id)!.thumb)).toEqual([5, 5]);
   return { listingId, added };
 }
 
@@ -110,6 +114,34 @@ describe('photos on SqlStore (encrypted SQLite)', () => {
     const reopened = await SqlStore.open(nodeSqliteDriver(db), seed);
     expect(Array.from((await reopened.getPhoto(p!.id))!.bytes)).toEqual([9, 9, 9, 9]);
     expect((await reopened.getListing(listingId))?.photoCount).toBe(1);
+    db.close();
+  });
+
+  it('rebuilds old small thumbs once, covers first, without touching the outbox', async () => {
+    const db = openEncrypted(Database as never, tempFile(), 'k');
+    const store = await SqlStore.open(nodeSqliteDriver(db), seed);
+    const listingId = seed.listings[0]!.id;
+    const [a, b, c] = await store.addPhotos(listingId, [photo(1), photo(2), photo(3)]);
+    // مثل عکس‌هایی که پیش از این نسخه ذخیره شده‌اند؛ c هنوز فقط بندانگشتی از سرور دارد.
+    db.prepare('UPDATE photos SET thumb_v = 1').run();
+    db.prepare('UPDATE photos SET blob_state = 3 WHERE id = ?').run(c!.id);
+    const outbox = () => (db.prepare('SELECT COUNT(*) AS c FROM outbox').get() as { c: number }).c;
+    const before = outbox();
+
+    const old = await store.photosWithOldThumb(10);
+    expect(old.map((p) => p.id)).toEqual([a!.id, b!.id]);
+    expect(Array.from(old[0]!.bytes)).toEqual([1, 1, 1, 1]);
+
+    let emitted = 0;
+    store.subscribe(() => emitted++);
+    await store.replaceThumbs([{ id: a!.id, thumb: new Uint8Array([7, 7]) }, { id: b!.id }]);
+    expect(emitted).toBe(1);
+    expect(await store.photosWithOldThumb(10)).toEqual([]);
+    const cover = (await store.coverThumbs())[listingId]!;
+    expect(Array.from(cover.thumb)).toEqual([7, 7]);
+    // ساخته نشد ⇒ بندانگشتی قبلی می‌ماند
+    expect(Array.from((await store.listPhotos(listingId))[1]!.thumb)).toEqual([2]);
+    expect(outbox()).toBe(before);
     db.close();
   });
 

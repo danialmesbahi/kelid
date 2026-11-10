@@ -8,7 +8,7 @@ export class ReadOnlyError extends Error {
   }
 }
 
-// هر متد تازهٔ نوشتن در KelidStore باید این‌جا هم بیاید. پاک کردن دادهٔ نمونه نیست: فقط روی همین دستگاه است.
+// هر متد تازهٔ نوشتن در KelidStore باید این‌جا هم بیاید. پاک کردن دادهٔ نمونه و ساختن دوبارهٔ بندانگشتی‌ها نیستند: فقط روی همین دستگاه‌اند.
 const WRITES: ReadonlySet<PropertyKey> = new Set<keyof KelidStore>([
   'addListing',
   'updateListing',

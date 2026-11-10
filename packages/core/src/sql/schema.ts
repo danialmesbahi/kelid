@@ -152,6 +152,10 @@ export const migrations: string[] = [
   /* 8: شمارهٔ واحد فایل */ `
   ALTER TABLE listings ADD COLUMN unit INTEGER;
   `,
+  /* 9: نسخهٔ بندانگشتی؛ ۱ = قدیمی (۴۰۰ پیکسل، روی کارت‌ها تار) که از روی عکس کامل دوباره ساخته می‌شود، ۲ = ۸۰۰ پیکسل */ `
+  ALTER TABLE photos ADD COLUMN thumb_v INTEGER NOT NULL DEFAULT 1;
+  CREATE INDEX IF NOT EXISTS photos_old_thumb ON photos(ord) WHERE thumb_v < 2;
+  `,
 ];
 
 export async function migrate(db: SqlDriver): Promise<void> {
