@@ -6,6 +6,7 @@ import { useQuery, useStore } from '../data';
 import { clientsQuery } from '../queries';
 import { PageSkeleton } from '../layout/PageSkeleton';
 import { useToast } from '../layout/Toasts';
+import { useConfirm } from '../layout/ConfirmDialog';
 import { useGoBack } from '../layout/useGoBack';
 import { CallLink } from '../layout/CallLink';
 import { VisitDialog } from '../visits/VisitDialog';
@@ -56,6 +57,7 @@ export function ClientsPage() {
   const [picked, setPicked] = useState<Record<string, boolean>>({});
   const store = useStore();
   const toast = useToast();
+  const [confirm, confirmDialog] = useConfirm();
   const [visitFor, setVisitFor] = useState<string | null>(null);
   const phone = usePhone();
   // آیپد عمودی هم مثل گوشی: یا فهرست یا پروفایل، چون کنار هم جا نمی‌شوند
@@ -195,6 +197,7 @@ export function ClientsPage() {
                 className="ib ghost"
                 aria-label={`بایگانی ${cur.name}`}
                 onClick={async () => {
+                  if (!(await confirm({ title: `${cur.name} حذف شود؟`, text: 'این مشتری از فهرست مشتری‌ها برداشته و بایگانی می‌شود.', yes: 'بله، حذف شود', danger: true }))) return;
                   await store.archiveClient(cur.id);
                   setParams({});
                   toast(`${cur.name} بایگانی شد`, { label: 'برگرداندن', run: () => { void store.restoreClient(cur.id).then(() => setParams({ c: cur.id })); } });
@@ -202,6 +205,7 @@ export function ClientsPage() {
               >
                 <Icon name="x" />
               </button>
+              {confirmDialog}
             </div>
 
             <section aria-labelledby="nd" className="col" style={{ gap: 10 }}>

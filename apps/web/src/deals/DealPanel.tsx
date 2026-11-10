@@ -8,6 +8,7 @@ import {
 } from '@kelid/core';
 import { useStore } from '../data';
 import { useToast } from '../layout/Toasts';
+import { useConfirm } from '../layout/ConfirmDialog';
 import { Select } from '../layout/Select';
 import { coverUrl, useCoverThumbs } from '../photos/photos';
 import { JalaliPicker } from '../visits/JalaliPicker';
@@ -49,6 +50,7 @@ function Money({ label, value, onSave, hint }: { label: string; value?: number; 
 export function DealPanel({ d, l, clients, onMove, onClose }: { d: Deal; l?: Listing; clients: Client[]; onMove: (s: DealStage) => void; onClose: () => void }) {
   const store = useStore();
   const toast = useToast();
+  const [confirm, confirmDialog] = useConfirm();
   const thumbs = useCoverThumbs();
   const [notes, setNotes] = useState(d.notes ?? '');
   const [picker, setPicker] = useState(false);
@@ -213,6 +215,7 @@ export function DealPanel({ d, l, clients, onMove, onClose }: { d: Deal; l?: Lis
             className="btn btn-g"
             style={{ color: 'var(--bad)' }}
             onClick={async () => {
+              if (!(await confirm({ title: 'این معامله حذف شود؟', text: l ? `پرونده معامله ${listingTitle(l)} پاک می‌شود.` : undefined, yes: 'بله، حذف شود', danger: true }))) return;
               await store.archiveDeal(d.id);
               onClose();
               toast('معامله حذف شد', { label: 'برگرداندن', run: () => void store.restoreDeal(d.id) });
@@ -229,6 +232,7 @@ export function DealPanel({ d, l, clients, onMove, onClose }: { d: Deal; l?: Lis
           )}
         </footer>
       </div>
+      {confirmDialog}
       {visit && <VisitDialog preset={{ listingId: d.listingId, clientId: d.clientId, day: d.dueDay, time: '10:00', kind: 'signing' }} onClose={() => setVisit(false)} />}
     </div>,
     document.getElementById('root') ?? document.body,

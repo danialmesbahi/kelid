@@ -7,6 +7,7 @@ import { useMember } from '../auth/AuthContext';
 import { useQuery, useStore } from '../data';
 import { PageSkeleton } from '../layout/PageSkeleton';
 import { useToast } from '../layout/Toasts';
+import { useConfirm } from '../layout/ConfirmDialog';
 import { CallLink } from '../layout/CallLink';
 import { VisitDialog } from '../visits/VisitDialog';
 import { statusOptions } from './ListingForm';
@@ -22,6 +23,7 @@ export function FileDetailPage() {
   const [visitOpen, setVisitOpen] = useState(false);
   const store = useStore();
   const toast = useToast();
+  const [confirm, confirmDialog] = useConfirm();
   const goBack = useGoBack();
   const phone = usePhone();
   const { officeName } = usePrefsContext();
@@ -55,6 +57,7 @@ export function FileDetailPage() {
           className="ib ghost"
           aria-label="بایگانی فایل"
           onClick={async () => {
+            if (!(await confirm({ title: 'این فایل حذف شود؟', text: `فایل ${listingTitle(l)} از فهرست فایل‌ها برداشته و بایگانی می‌شود.`, yes: 'بله، حذف شود', danger: true }))) return;
             await store.archiveListing(l.id);
             goBack('/files');
             toast(`فایل ${listingTitle(l)} بایگانی شد`, { label: 'برگرداندن', run: () => void store.restoreListing(l.id) });
@@ -62,6 +65,7 @@ export function FileDetailPage() {
         >
           <Icon name="x" />
         </button>
+        {confirmDialog}
         {/* چاپ برگهٔ فایل کار کامپیوتر است؛ روی گوشی فقط جا می‌گرفت */}
         {!phone && <button type="button" className="ib ghost" aria-label="چاپ برگه فایل" onClick={() => window.print()}><Icon name="print" /></button>}
         <Link viewTransition className="btn btn-s" to={`/files/${l.id}/edit`}><Icon name="edit" size="s" />ویرایش</Link>
@@ -221,10 +225,34 @@ async function shareListing(l: Listing, officeName: string, toast: ReturnType<ty
       if (e instanceof DOMException && e.name === 'AbortError') return;
     }
   }
+  if (await copyText(text)) toast('مشخصات فایل کپی شد؛ در پیام‌رسان یا پیامک بچسبانید');
+  else toast('کپی نشد؛ دوباره امتحان کنید');
+}
+
+/** کپی متن؛ روی نشانی بی‌https (مثل آزمایش گوشی در شبکهٔ دفتر) navigator.clipboard و share وجود ندارند، پس راه قدیمی هم هست. */
+async function copyText(text: string): Promise<boolean> {
   try {
-    await navigator.clipboard.writeText(text);
-    toast('مشخصات فایل کپی شد؛ در پیام‌رسان یا پیامک بچسبانید');
+    if (navigator.clipboard) {
+      await navigator.clipboard.writeText(text);
+      return true;
+    }
   } catch {
-    toast('کپی نشد؛ دوباره امتحان کنید');
+    /* می‌رویم سراغ راه قدیمی */
+  }
+  const prev = document.activeElement as HTMLElement | null;
+  const ta = document.createElement('textarea');
+  ta.value = text;
+  ta.setAttribute('readonly', '');
+  ta.style.cssText = 'position:fixed;top:0;left:0;opacity:0;font-size:16px';
+  document.body.append(ta);
+  ta.select();
+  ta.setSelectionRange(0, text.length);
+  try {
+    return document.execCommand('copy');
+  } catch {
+    return false;
+  } finally {
+    ta.remove();
+    prev?.focus();
   }
 }

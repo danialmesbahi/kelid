@@ -3,6 +3,7 @@ import { Cover, Icon } from '@kelid/ui';
 import { toFaDigits, type Listing, type PhotoThumb } from '@kelid/core';
 import { useQuery, useStore } from '../data';
 import { useToast } from '../layout/Toasts';
+import { useConfirm } from '../layout/ConfirmDialog';
 import { coverUrl, forgetPhotoUrls, photoUrl, prefetchFullPhoto, useCoverThumbs, useFullPhotoUrl, usePhotoUpload } from './photos';
 
 const thumbSrc = (p: PhotoThumb) => photoUrl(p.id, 'thumb', p.thumb, p.mime);
@@ -224,6 +225,7 @@ export function FullPhotoLayer({ photoId }: { photoId: string | undefined }) {
 function PhotoManager({ listing, photos }: { listing: Listing; photos: PhotoThumb[] }) {
   const store = useStore();
   const toast = useToast();
+  const [confirm, confirmDialog] = useConfirm();
   const [dragId, setDragId] = useState<string | null>(null);
   const ids = photos.map((p) => p.id);
 
@@ -234,6 +236,7 @@ function PhotoManager({ listing, photos }: { listing: Listing; photos: PhotoThum
   };
 
   return (
+    <>
     <ol className="pgrid" aria-label="ترتیب عکس‌ها؛ عکس اول کاور فایل است">
       {photos.map((p, i) => (
         <li
@@ -264,6 +267,7 @@ function PhotoManager({ listing, photos }: { listing: Listing; photos: PhotoThum
               aria-label="حذف عکس"
               style={{ position: 'absolute', top: 6, left: 6, width: 32, height: 32, borderRadius: 9, border: 0, background: 'rgba(18,20,18,.62)', color: '#FFFFFF' }}
               onClick={async () => {
+                if (!(await confirm({ title: 'این عکس حذف شود؟', yes: 'بله، حذف شود', danger: true }))) return;
                 await store.deletePhoto(p.id);
                 forgetPhotoUrls(p.id);
                 toast('عکس حذف شد', { label: 'برگرداندن', run: () => void store.restorePhoto(p.id) });
@@ -281,6 +285,8 @@ function PhotoManager({ listing, photos }: { listing: Listing; photos: PhotoThum
         </li>
       ))}
     </ol>
+    {confirmDialog}
+    </>
   );
 }
 
