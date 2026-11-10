@@ -8,6 +8,7 @@ import { useFirstVisit } from '../layout/useFirstVisit';
 import { ListingCardContent } from '../layout/ListingCard';
 import { PageSkeleton } from '../layout/PageSkeleton';
 import { useToast } from '../layout/Toasts';
+import { useConfirm } from '../layout/ConfirmDialog';
 import { CallLink } from '../layout/CallLink';
 import { VisitDialog } from '../visits/VisitDialog';
 import { coverUrl, useCoverThumbs } from '../photos/photos';
@@ -26,6 +27,7 @@ function greeting(d: Date): string {
 export function TodayPage() {
   const store = useStore();
   const toast = useToast();
+  const [confirm, confirmDialog] = useConfirm();
   const [dialog, setDialog] = useState<{ visit?: Visit } | null>(null);
   const [newTodo, setNewTodo] = useState('');
   const now = new Date();
@@ -102,6 +104,7 @@ export function TodayPage() {
             </div>
             {/* فهرست بلند داخل خودش اسکرول می‌شود تا کارت تا پایین صفحه کش نیاید */}
             <div className="td-list">
+            {confirmDialog}
             {todos.map((t) => (
               <div key={t.id} className="row hov" style={{ alignItems: 'flex-start', padding: '10px 6px', borderTop: '1px solid var(--line)', borderRadius: 0 }}>
                 <span style={{ marginTop: 2 }}>
@@ -117,6 +120,7 @@ export function TodayPage() {
                   aria-label={`حذف کار: ${t.title}`}
                   style={{ width: 36, height: 36 }}
                   onClick={async () => {
+                    if (!(await confirm({ title: 'این کار حذف شود؟', text: t.title, yes: 'بله، حذف شود', danger: true }))) return;
                     await store.deleteTodo(t.id);
                     toast('کار حذف شد', { label: 'برگرداندن', run: () => void store.restoreTodo(t.id) });
                   }}
@@ -230,6 +234,7 @@ function PhoneVisit({ v, listing, client, onEdit, faded }: { v: Visit; listing?:
 function PhoneTodos({ todos }: { todos: Todo[] }) {
   const store = useStore();
   const toast = useToast();
+  const [confirm, confirmDialog] = useConfirm();
   const [showDone, setShowDone] = useState(false);
   const [adding, setAdding] = useState(false);
   const [text, setText] = useState('');
@@ -255,6 +260,7 @@ function PhoneTodos({ todos }: { todos: Todo[] }) {
         className="ib ghost tp-del"
         aria-label={`حذف کار: ${t.title}`}
         onClick={async () => {
+          if (!(await confirm({ title: 'این کار حذف شود؟', text: t.title, yes: 'بله، حذف شود', danger: true }))) return;
           await store.deleteTodo(t.id);
           toast('کار حذف شد', { label: 'برگرداندن', run: () => void store.restoreTodo(t.id) });
         }}
@@ -266,6 +272,7 @@ function PhoneTodos({ todos }: { todos: Todo[] }) {
 
   return (
     <section aria-labelledby="td" className="card tp-card">
+      {confirmDialog}
       <div className="tp-hd">
         <h2 id="td" className="t2">کارهای امروز</h2>
         {todos.length > 0 && <span className="tp-count num">{toFaDigits(open.length)} کار مانده</span>}
