@@ -12,6 +12,7 @@ import { useGoBack } from '../layout/useGoBack';
 import { LeaveDialog } from '../layout/LeaveDialog';
 import { amountText, FieldError, onlyAmount, onlyDigits, phoneDigits, PhoneInput, Req } from '../layout/Field';
 import { VoiceFill } from '../voice/VoiceFill';
+import { applyDraft } from '../voice/revert';
 import { useCanSetPrivate, useMyId, VisibilityPick } from '../layout/Visibility';
 
 // همان کارت‌های فرم فایل، با زبان مشتری: او می‌خرد یا اجاره می‌کند.
@@ -221,14 +222,13 @@ function ClientForm({ client, onSaved }: { client?: Client; onSaved: (c: Client,
           {!client && (
             <VoiceFill
               form="client"
-              onDraft={(d) => {
-                let before: FormState | null = null;
-                setF((x) => ((before = x), withDraft(x, d)));
+              onDraft={(d, prev) => {
                 if (d.name && nameErr) {
                   setNameErr(false);
                   setError('');
                 }
-                return () => before && setF(before);
+                // برگرداندن و اصلاح فقط آنچه پیش‌نویس پر کرده را عوض می‌کند؛ چیزی که کاربر دستی نوشته می‌ماند.
+                return prev ? prev.replace(d) : applyDraft(setF, withDraft, d, ['notes']);
               }}
             />
           )}

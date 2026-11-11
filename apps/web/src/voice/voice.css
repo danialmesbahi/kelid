@@ -1,59 +1,110 @@
-/* پر کردن فرم با صدا: کارت آرام بالای فرم؛ هنگام ضبط حلقهٔ میکروفون نفس می‌کشد و میله‌ها با صدا بالا و پایین می‌روند. */
+/* دستیار بالای فرم: یک کارت آرام و خنثی؛ صدا در همان خانهٔ متن نوشته می‌شود و هر وقت متن عوض شد، فرم دوباره پر می‌شود. */
 .vf {
   display: flex;
-  align-items: center;
-  gap: 14px;
-  flex-wrap: wrap;
-  padding: 14px 16px;
+  flex-direction: column;
   border-radius: 18px;
-  background: var(--sel);
-  border: 1px solid var(--sel-line);
-  transition: background 0.2s, border-color 0.2s;
+  background: var(--paper);
+  border: 1px solid var(--line2);
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+.vf:focus-within {
+  border-color: var(--pri-text);
+  box-shadow: 0 0 0 4px var(--pri-tint);
 }
 .vf.on {
-  background: var(--pri-tint);
   border-color: var(--pri);
 }
-.vf-txt {
-  gap: 4px;
-  min-width: 0;
-  flex: 1 1 220px;
+.vf-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 16px 0;
 }
-.vf-mic {
+.vf-badge {
   flex: none;
-  width: 48px;
-  height: 48px;
+  width: 28px;
+  height: 28px;
   border-radius: 99px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  background: var(--paper);
+  background: var(--pri-tint);
   color: var(--pri-text);
-  border: 1px solid var(--sel-line);
 }
-.vf-mic.live,
-.vf-mic.ok {
-  background: var(--pri);
-  color: var(--pri-ink);
-  border-color: var(--pri);
+.vf-box.busy .vf-input {
+  color: var(--mute);
 }
-.vf-mic.live {
-  animation: vf-ring 1.6s ease-out infinite;
+.vf-input {
+  display: block;
+  width: 100%;
+  min-height: 60px;
+  max-height: 40vh;
+  field-sizing: content;
+  resize: none;
+  border: 0;
+  outline: none;
+  background: transparent;
+  padding: 10px 16px 4px;
+  font: inherit;
+  font-size: 15px;
+  line-height: 1.9;
+  color: var(--ink);
 }
-@keyframes vf-ring {
-  0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--pri) 45%, transparent); }
-  100% { box-shadow: 0 0 0 14px transparent; }
+.vf-input:focus-visible {
+  /* حلقهٔ فوکوس روی خود کارت است (focus-within)، نه دوباره روی متن. */
+  outline: none;
+}
+.vf-input::placeholder {
+  color: var(--mute);
+}
+.vf-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 12px 12px;
+  min-height: 58px;
+}
+.vf-mic {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border-radius: 99px;
+  border: 1px solid var(--line2);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--paper);
+  color: var(--ink2);
+  transition: background 0.15s, color 0.15s;
+}
+.vf-mic:hover:not(:disabled) {
+  background: var(--sunk);
+  color: var(--pri-text);
+}
+.vf-hint {
+  flex: 1;
+  min-width: 0;
+}
+.vf-send {
+  flex: none;
+  margin-inline-start: auto;
+}
+.vf-rec {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding-inline-start: 4px;
 }
 .vf-bars {
   --lvl: 0;
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  height: 32px;
+  height: 28px;
 }
 .vf-bars i {
   width: 4px;
-  height: 32px;
+  height: 28px;
   border-radius: 99px;
   background: var(--pri);
   transform: scaleY(calc(0.18 + var(--lvl) * var(--k, 1)));
@@ -62,31 +113,54 @@
 .vf-bars i:nth-child(1), .vf-bars i:nth-child(5) { --k: 0.45; }
 .vf-bars i:nth-child(2), .vf-bars i:nth-child(4) { --k: 0.75; }
 .vf-act {
+  display: inline-flex;
   gap: 8px;
   margin-inline-start: auto;
 }
-.vf-go {
-  margin-inline-start: auto;
+.vf-res {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 14px 16px 16px;
+  border-top: 1px solid var(--line);
+}
+.vf-res:empty {
+  display: none;
 }
 .vf-chips {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
-  margin-top: 4px;
 }
-.vf-heard {
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-  line-height: 1.8;
-  margin-top: 2px;
+.vf-more {
+  border: 0;
+  color: var(--pri-text);
 }
-@media (max-width: 520px) {
-  .vf-act, .vf-go { width: 100%; }
-  .vf-act .btn, .vf-go { flex: 1; }
+.vf-undo {
+  border: 0;
+  background: none;
+  padding: 0;
+  color: var(--pri-text);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.vf-fix {
+  display: none;
+}
+.vf-err {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--ink2);
+}
+@media (max-width: 767px) {
+  .vf-input { max-height: 8.2em; overflow-y: auto; padding-bottom: 10px; }
+  .vf-hint { display: none; }
+  .vf-send { flex: 1; }
+  .vf-fix { display: block; }
+  .vf-bar.quiet { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .vf-mic.live { animation: none; }
   .vf-bars i { transition: none; }
 }

@@ -1,4 +1,6 @@
 import { cleanVoiceDraft, DEFAULT_CATALOG, encodeLicense, nextExpiry, priceOf, seatsFor, termDays, TRIAL_DAYS, type Catalog, type Period, type Plan, type PlanId, type Term, type VoiceDraft, type VoiceForm } from '@kelid/core';
+import { ruleDraft } from '@kelid/core/voiceRules';
+import { jalaliOf, tehranDayKey } from '@kelid/core/jalali';
 import { phoneDigits } from './phone';
 
 // ارتباط با سرور ورود (apps/server/src/auth/routes.ts). نشانی سرور در زمان ساخت: VITE_KELID_API_URL.
@@ -113,7 +115,7 @@ export type ApiErrorCode =
   | 'forbidden' | 'no_seat' | 'member' | 'last_manager' | 'self' | 'not_alone'
   | 'subscription' | 'too_small' | 'no_gateway' | 'gateway'
   // پر کردن فرم با صدا: سرور سرویس هوش مصنوعی ندارد، سرویس جواب نداد، یا صدا خراب بود.
-  | 'no_ai' | 'ai_failed' | 'bad_audio'
+  | 'no_ai' | 'ai_failed' | 'bad_audio' | 'bad_text'
   // دستگاه‌های دفتر به سقف نفرات اشتراک رسیده؛ ApiError.limit فهرست و بلیت ادامه را دارد.
   | 'device_limit'
   // تیکتی که بسته شده پیام تازه نمی‌گیرد؛ پیوستی که نوعش پذیرفته نیست یا از سقف حجم بزرگ‌تر است.
@@ -263,6 +265,8 @@ export interface AuthApi {
   payment(accessToken: string, id: string): Promise<Receipt & { license: string | null }>;
   /** صحبت ضبط‌شده → متن و فیلدهای فرم (صدا base64؛ hints نام محله‌های دفتر برای املای درست). */
   voiceFill<F extends VoiceForm>(accessToken: string, v: { form: F; audio: string; mime: string; hints: string[]; places?: string[] }): Promise<VoiceFill<F>>;
+  /** متن نوشته یا چسبانده‌شده (مثلاً آگهی دیوار) → فیلدهای فرم. */
+  textFill<F extends VoiceForm>(accessToken: string, v: { form: F; text: string; hints: string[]; places?: string[] }): Promise<VoiceFill<F>>;
 }
 
 export interface VoiceFill<F extends VoiceForm = VoiceForm> {
@@ -273,7 +277,7 @@ export interface VoiceFill<F extends VoiceForm = VoiceForm> {
 const CODES: readonly string[] = [
   'bad_phone', 'bad_code', 'bad_name', 'bad_password', 'wrong', 'expired', 'too_many', 'sms_failed', 'unauthorized', 'not_found', 'bad_photo',
   'forbidden', 'no_seat', 'member', 'last_manager', 'self', 'not_alone',
-  'subscription', 'too_small', 'no_gateway', 'gateway', 'device_limit', 'no_ai', 'ai_failed', 'bad_audio', 'closed', 'bad_file', 'too_big', 'quota',
+  'subscription', 'too_small', 'no_gateway', 'gateway', 'device_limit', 'no_ai', 'ai_failed', 'bad_audio', 'bad_text', 'closed', 'bad_file', 'too_big', 'quota',
 ];
 
 /** یک درخواست به سرور کلید؛ قطع اینترنت ApiError('offline') و 401 ApiError('unauthorized') می‌شود. */
@@ -363,6 +367,10 @@ export function httpApi(base: string): AuthApi {
     voiceFill: async (token, v) => {
       const r = await request<VoiceFill>(root, 'POST', '/ai/voice', v, token, 90_000);
       // پاسخ سرور هم دوباره پاک‌سازی می‌شود تا فرم هیچ‌وقت مقدار عجیب نگیرد.
+      return { transcript: r.transcript, fields: cleanVoiceDraft(v.form, r.fields) };
+    },
+    textFill: async (token, v) => {
+      const r = await request<VoiceFill>(root, 'POST', '/ai/text', v, token, 60_000);
       return { transcript: r.transcript, fields: cleanVoiceDraft(v.form, r.fields) };
     },
   };
@@ -729,6 +737,11 @@ export function demoApi(): AuthApi {
       };
       const s = sample[v.form];
       return { transcript: s.transcript, fields: cleanVoiceDraft(v.form, s.fields) };
+    },
+    // پیش‌نمایش بی هوش مصنوعی: متن با قاعده‌های خود برنامه پر می‌شود.
+    async textFill(_t, v) {
+      await wait(600);
+      return { transcript: v.text, fields: ruleDraft(v.form, v.text, [...v.hints, ...(v.places ?? [])], jalaliOf(tehranDayKey()).y) };
     },
     // پیش‌نمایش پشتیبانی: تیکت‌ها در همین مرورگر می‌مانند و «تیم کلید» چند ثانیه بعد خودش جواب می‌دهد.
     async tickets() {

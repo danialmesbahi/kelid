@@ -3,7 +3,7 @@ import type { Pool } from '../db';
 import { authGuard } from '../auth/routes';
 import { RateLimiter } from '../auth/rateLimit';
 import { requireActive } from '../billing/subscription';
-import { VOICE_MIMES, type VoiceAi } from './voice';
+import { TEXT_MAX, VOICE_MIMES, type VoiceAi } from './voice';
 
 // صدای حدود دو دقیقه با opus زیر یک مگابایت است؛ سقف برای ضبط‌های mp4 آیفون جا دارد.
 const AUDIO_MAX = 4 * 1024 * 1024;
@@ -24,7 +24,21 @@ const voiceSchema = {
   },
 } as const;
 
-/** پر کردن فرم با صدا. صدا و متن آن هیچ‌جا ذخیره یا لاگ نمی‌شود. */
+const textSchema = {
+  body: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['form', 'text'],
+    properties: {
+      form: { type: 'string', enum: ['listing', 'client'] },
+      text: { type: 'string', minLength: 1, maxLength: TEXT_MAX },
+      hints: voiceSchema.body.properties.hints,
+      places: voiceSchema.body.properties.places,
+    },
+  },
+} as const;
+
+/** پر کردن فرم با صدا یا متن. صدا و متن هیچ‌جا ذخیره یا لاگ نمی‌شوند. */
 export async function aiRoutes(app: FastifyInstance, { pool, jwtSecret, voice }: { pool: Pool; jwtSecret: string; voice: VoiceAi | null }) {
   const writable = [authGuard(pool, jwtSecret), requireActive(pool)];
   // هر صحبت هزینه دارد؛ ۶۰ بار در ساعت برای یک مشاور پرکار هم کافی است.
@@ -43,6 +57,23 @@ export async function aiRoutes(app: FastifyInstance, { pool, jwtSecret, voice }:
       return await voice.fill(b.form, bytes, b.mime, hints, places);
     } catch (e) {
       req.log.error({ err: e }, 'voice fill failed');
+      return reply.status(502).send({ error: 'ai_failed' });
+    }
+  });
+
+  // متن چسبانده‌شده (آگهی دیوار، پیام واتساپ…) → همان فیلدها. متن هم ذخیره یا لاگ نمی‌شود.
+  app.post('/ai/text', { preHandler: writable, schema: textSchema }, async (req, reply) => {
+    if (!voice) return reply.status(503).send({ error: 'no_ai' });
+    const wait = byUser.take(req.auth!.sub);
+    if (wait) return reply.status(429).header('retry-after', String(wait)).send({ error: 'too_many', retryAfter: wait });
+    const b = req.body as { form: 'listing' | 'client'; text: string; hints?: string[]; places?: string[] };
+    if (!b.text.trim()) return reply.status(400).send({ error: 'bad_text' });
+    const hints = [...new Set((b.hints ?? []).map((h) => h.trim()).filter(Boolean))].slice(0, 40);
+    const places = [...new Set((b.places ?? []).map((h) => h.trim()).filter(Boolean))];
+    try {
+      return await voice.fillText(b.form, b.text, hints, places);
+    } catch (e) {
+      req.log.error({ err: e }, 'text fill failed');
       return reply.status(502).send({ error: 'ai_failed' });
     }
   });
