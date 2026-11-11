@@ -1,4 +1,4 @@
-import { addDays, tehranAt, tehranToday, type Client, type KelidStore, type Listing } from '@kelid/core';
+import { addDays, addJalaliMonths, tehranAt, tehranIso, tehranToday, type Client, type KelidStore, type Listing } from '@kelid/core';
 import { peekQuery } from './data';
 
 /**
@@ -64,4 +64,16 @@ export function calendarQuery(fromKey: string, days: number) {
 export const dealsQuery = q('deals', async (s) => {
   const [deals, listings, clients] = await Promise.all([s.listDeals(), s.listListings(), s.listClients()]);
   return { deals, listings, clients };
+});
+
+/** گزارش دفتر: یک سال بازدید بس است؛ بازهٔ «امسال» و نمودار شش‌ماهه از آن بیرون نمی‌زنند. */
+export const reportsQuery = q('reports', async (s) => {
+  const today = tehranToday();
+  const [listings, clients, deals, visits] = await Promise.all([
+    s.listListings(),
+    s.listClients(),
+    s.listDeals(),
+    s.listVisits(tehranIso(addJalaliMonths(today, -12), '00:00'), tehranIso(addDays(today, 1), '00:00')),
+  ]);
+  return { listings, clients, deals, visits };
 });
