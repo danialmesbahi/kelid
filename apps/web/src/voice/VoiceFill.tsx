@@ -36,7 +36,7 @@ export function draftChips(form: VoiceForm, d: ListingDraft | ClientDraft): stri
     push(l.deal && dealLabel[l.deal]);
     push(l.kind && KIND[l.kind]);
     push(l.neighborhood);
-    push(l.street && `خیابان ${l.street}`);
+    push(l.street && (/^(خیابان|خ\.|بلوار|کوچه|میدان)/.test(l.street) ? l.street : `خیابان ${l.street}`));
     push(l.address && 'نشانی کامل');
     push(l.area !== undefined && `${fa(l.area)} متر`);
     push(l.bedrooms !== undefined && `${fa(l.bedrooms)} خواب`);
@@ -77,7 +77,7 @@ export function draftChips(form: VoiceForm, d: ListingDraft | ClientDraft): stri
 type Phase =
   | { s: 'idle' }
   | { s: 'rec'; sec: number }
-  | { s: 'work'; via: 'voice' | 'text' }
+  | { s: 'work'; via: 'voice' | 'text' | 'link' }
   | { s: 'done'; chips: string[] }
   | { s: 'error'; text: string };
 
@@ -90,9 +90,16 @@ function errorText(e: unknown): string {
     if (e.code === 'no_ai') return 'پر کردن با صدا هنوز روی سرور کلید روشن نشده است.';
     if (e.code === 'too_many') return 'کمی صبر کنید و دوباره امتحان کنید.';
     if (e.code === 'bad_audio') return 'صدا درست ضبط نشد؛ دوباره بگویید.';
+    if (e.code === 'not_found') return 'این آگهی در دیوار پیدا نشد؛ شاید حذف یا منقضی شده باشد.';
+    if (e.code === 'bad_link') return 'این لینک آگهی دیوار نیست؛ لینک خود آگهی را از دکمهٔ «اشتراک‌گذاری» دیوار کپی کنید.';
+    if (e.code === 'not_property') return 'این آگهی دربارهٔ ملک نیست؛ فقط لینک آگهی‌های بخش «املاک» دیوار خوانده می‌شود.';
+    if (e.code === 'link_failed') return 'دیوار الان جواب نداد؛ کمی بعد دوباره بزنید یا متن آگهی را کپی کنید و اینجا بچسبانید.';
   }
   return 'پردازش نشد؛ دوباره امتحان کنید.';
 }
+
+// لینک آگهی دیوار در متن؛ فقط برای فرم فایل.
+const DIVAR = /https?:\/\/(?:www\.)?divar\.ir\/v\/\S+/i;
 
 const toBase64 = (blob: Blob) =>
   new Promise<string>((resolve, reject) => {
@@ -163,6 +170,11 @@ export function VoiceFill<F extends VoiceForm>({ form, onDraft }: { form: F; onD
   const [allChips, setAllChips] = useState(false);
   // برگرداندن فرم به حالت پیش از اولین پر کردن، نه فقط آخرین اصلاح.
   const undo = useRef<DraftHandle<VoiceDraft<F>> | null>(null);
+  // لینک دیوار در خانهٔ جدای خودش؛ توضیحات خود آگهی هم نگه داشته می‌شود تا با اصلاح متن عوض نشود.
+  const [link, setLink] = useState('');
+  // لینکی که همین الان خوانده شد؛ تا لینک عوض نشده، دکمهٔ خواندن کاری ندارد.
+  const [readUrl, setReadUrl] = useState('');
+  const linkDesc = useRef('');
   const live = useRef<Live | null>(null);
   const bars = useRef<HTMLSpanElement>(null);
   const box = useRef<HTMLTextAreaElement>(null);
@@ -190,7 +202,9 @@ export function VoiceFill<F extends VoiceForm>({ form, onDraft }: { form: F; onD
 
   const apply = (r: Filled<F>, source: string) => {
     if (!mounted.current) return;
-    const fields = withoutCities(form, r.fields, cities, places);
+    let fields = withoutCities(form, r.fields, cities, places);
+    // توضیحات فایل = متن توضیحات آگهی دیوار، تا وقتی آن متن هنوز در جعبه هست (با اصلاح بقیهٔ متن هم می‌ماند).
+    if (form === 'listing' && linkDesc.current && source.includes(linkDesc.current)) fields = { ...fields, description: linkDesc.current };
     const chips = draftChips(form, fields);
     // اصلاح متن جای پیش‌نویس قبلی را می‌گیرد، تا «پارکینگ ندارد» تیک قبلی را بردارد و محلهٔ اصلاح‌شده
     // کنار محلهٔ اشتباه نماند؛ چیزی که کاربر دستی در فرم نوشته و متن درباره‌اش عوض نشده، می‌ماند.
@@ -240,6 +254,8 @@ export function VoiceFill<F extends VoiceForm>({ form, onDraft }: { form: F; onD
   const fillFrom = async (raw: string) => {
     const t = raw.trim().slice(0, TEXT_MAX);
     if (!t) return;
+    const link = form === 'listing' ? DIVAR.exec(t)?.[0] : undefined;
+    if (link) return fillFromLink(link, t.replace(link, '').trim());
     setPhase({ s: 'work', via: 'text' });
     // بی سرور، بی اینترنت یا وقتی هوش مصنوعی روی سرور روشن نیست، قاعده‌های خود برنامه همین‌جا پر می‌کنند.
     const local = (): Filled<F> => ({ transcript: t, fields: ruleDraft(form, t, [...(hoods ?? []), ...places], jalaliOf(tehranDayKey()).y) });
@@ -251,6 +267,38 @@ export function VoiceFill<F extends VoiceForm>({ form, onDraft }: { form: F; onD
       if (e instanceof ApiError && (e.code === 'offline' || e.code === 'no_ai' || e.code === 'ai_failed')) apply(local(), t);
       else setPhase({ s: 'error', text: errorText(e) });
     }
+  };
+
+  // لینک دیوار: سرور آگهی را می‌خواند و متنش جای لینک در جعبه می‌نشیند تا کاربر ببیند و اگر لازم شد درستش کند.
+  const fillFromLink = async (url: string, rest: string) => {
+    if (status !== 'signedIn' || !api) {
+      setPhase({ s: 'error', text: 'خواندن لینک دیوار به اینترنت و حساب کلید نیاز دارد؛ فعلاً متن آگهی را کپی کنید و اینجا بچسبانید.' });
+      return;
+    }
+    setPhase({ s: 'work', via: 'link' });
+    try {
+      const r = await withToken((tok) => api.linkFill(tok, { url, hints: hoods ?? [], places }));
+      if (!mounted.current) return;
+      linkDesc.current = r.description;
+      setReadUrl(url);
+      // چیزی که کاربر کنار لینک نوشته (مثلاً اسم مالک) هم با متن آگهی خوانده می‌شود.
+      const all = rest ? `${r.transcript}\n${rest}`.slice(0, TEXT_MAX) : r.transcript;
+      setText(all);
+      if (rest) await fillFrom(all);
+      // لینک فقط در فرم فایل خوانده می‌شود، پس F همین‌جا همان listing است.
+      else apply(r as unknown as Filled<F>, all);
+    } catch (e) {
+      if (!mounted.current) return;
+      if (e instanceof ApiError && e.code === 'offline' && !navigator.onLine) setPhase({ s: 'error', text: 'اینترنت وصل نیست؛ برای خواندن لینک دیوار اینترنت لازم است.' });
+      else setPhase({ s: 'error', text: errorText(e) });
+    }
+  };
+
+  const readLink = () => {
+    const url = link.trim();
+    if (!url || url === readUrl || busy || rec) return;
+    if (!DIVAR.test(url)) return setPhase({ s: 'error', text: errorText(new ApiError('bad_link')) });
+    void fillFromLink(url, '');
   };
 
   const start = async () => {
@@ -348,20 +396,65 @@ export function VoiceFill<F extends VoiceForm>({ form, onDraft }: { form: F; onD
     : phase.s === 'done' && !dirty
       ? 'چیزی اشتباه فهمیده شد؟ همین متن را درست کنید.'
       : canTalk
-        ? 'بنویسید، بچسبانید یا با میکروفون بگویید.'
-        : 'متن آگهی دیوار یا پیام واتساپ را بچسبانید.';
+        ? form === 'listing'
+          ? 'بنویسید، متن آگهی را بچسبانید یا با میکروفون بگویید.'
+          : 'بنویسید، بچسبانید یا با میکروفون بگویید.'
+        : form === 'listing'
+          ? 'متن آگهی دیوار یا پیام واتساپ را بچسبانید.'
+          : 'متن آگهی دیوار یا پیام واتساپ را بچسبانید.';
 
   return (
     <section className={`vf ${rec ? 'on' : ''}`}>
       <div className="vf-head">
         <span className="vf-badge" aria-hidden="true"><Icon name="spark" size="s" /></span>
-        <label className="b" htmlFor={`vf-${form}`}>{form === 'listing' ? 'مشخصات فایل را بگویید یا بنویسید' : 'نیاز مشتری را بگویید یا بنویسید'}</label>
+        {form === 'listing' ? (
+          <span className="b">دستیار پر کردن فایل</span>
+        ) : (
+          <label className="b" htmlFor={`vf-${form}`}>نیاز مشتری را بگویید یا بنویسید</label>
+        )}
       </div>
+      {form === 'listing' && (
+        <>
+          <div className="vf-link">
+            <label className="sm b" htmlFor="vf-link">لینک آگهی دیوار</label>
+            <div className="vf-linkrow">
+              <input
+                id="vf-link"
+                className="fld vf-linkin"
+                dir="ltr"
+                type="url"
+                inputMode="url"
+                autoComplete="off"
+                spellCheck={false}
+                placeholder="https://divar.ir/v/…"
+                value={link}
+                readOnly={busy || rec}
+                onChange={(e) => setLink(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault();
+                    readLink();
+                  }
+                }}
+              />
+              <button type="button" className="btn btn-p vf-linkgo" disabled={!link.trim() || link.trim() === readUrl || busy || rec} onClick={readLink}>
+                <Icon name="download" size="s" />
+                خواندن آگهی
+              </button>
+            </div>
+            <span className="xs mute">مشخصات، قیمت و توضیحات آگهی خودکار در فرم می‌نشیند.</span>
+          </div>
+          <div className="vf-or" aria-hidden="true"><span className="xs mute">یا</span></div>
+          <label className="sm b vf-sub" htmlFor={`vf-${form}`}>مشخصات را بنویسید یا با صدا بگویید</label>
+        </>
+      )}
       <div className={`vf-box ${busy ? 'busy' : ''}`}>
         <textarea
           ref={box}
           id={`vf-${form}`}
           className="vf-input"
+          // فقط وقتی جعبه با لینک شروع می‌شود چپ‌به‌راست؛ متن فارسی و راهنمای خالی راست‌به‌چپ می‌مانند.
+          dir={/^\s*https?:\/\//i.test(text) ? 'ltr' : 'rtl'}
           rows={2}
           maxLength={TEXT_MAX}
           value={text}
@@ -398,7 +491,7 @@ export function VoiceFill<F extends VoiceForm>({ form, onDraft }: { form: F; onD
                   <Icon name="mic" />
                 </button>
               )}
-              <span className="xs mute vf-hint">{busy ? (phase.via === 'voice' ? 'در حال فهمیدن صحبت شما…' : 'در حال خواندن متن…') : hint}</span>
+              <span className="xs mute vf-hint">{busy ? (phase.via === 'voice' ? 'در حال فهمیدن صحبت شما…' : phase.via === 'link' ? 'در حال خواندن آگهی از دیوار…' : 'در حال خواندن متن…') : hint}</span>
               {/* بعد از پر شدن، دکمه فقط وقتی برمی‌گردد که متن عوض شده باشد. */}
               {(dirty || busy || phase.s !== 'done') && (
                 <button type="button" className="btn btn-p vf-send" disabled={!dirty || busy} onClick={sendText}>
@@ -424,6 +517,8 @@ export function VoiceFill<F extends VoiceForm>({ form, onDraft }: { form: F; onD
                 )}
               </span>
             )}
+            {/* پر کردن خودکار (لینک، متن یا صدا) ممکن است اشتباه کند؛ مسئولیت فایل با مشاور است. */}
+            {phase.chips.length > 0 && <span className="xs vf-warn"><Icon name="warn" size="s" />پر کردن خودکار ممکن است اشتباه کند؛ پیش از ثبت، فیلدها را یک بار نگاه کنید.</span>}
             {phase.chips.length > 0 && !dirty && <span className="xs mute vf-fix">چیزی اشتباه فهمیده شد؟ همین متن را درست کنید و «اصلاح فرم» را بزنید.</span>}
             {undo.current && <button type="button" className="vf-undo xs" onClick={restore}>برگرداندن فرم به قبل</button>}
           </>
