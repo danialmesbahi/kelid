@@ -106,4 +106,16 @@ describe('SqlStore on encrypted SQLite', () => {
     expect((await store.listListings()).length).toBe(1);
     db.close();
   });
+  it('keeps the convert-rate column whether or not a test build already added it', async () => {
+    const file = tempFile();
+    let db = openEncrypted(Database as never, file, 'k1');
+    await SqlStore.open(nodeSqliteDriver(db), seed);
+    db.close();
+    // بار دوم ستون هست (مثل دیتابیس پیش‌نمایش)؛ نباید خطای ستون تکراری بدهد
+    db = openEncrypted(Database as never, file, 'k1');
+    const store = await SqlStore.open(nodeSqliteDriver(db), seed);
+    const added = await store.addListing({ ...sample, deal: 'full', price: { deposit: 2_000_000_000 }, convertRate: 3_000_000 });
+    expect((await store.getListing(added.id))?.convertRate).toBe(3_000_000);
+    db.close();
+  });
 });

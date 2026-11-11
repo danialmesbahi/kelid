@@ -160,9 +160,6 @@ export const migrations: string[] = [
   ALTER TABLE listings ADD COLUMN lat REAL;
   ALTER TABLE listings ADD COLUMN lng REAL;
   `,
-  /* 11: نرخ تبدیل رهن و اجارهٔ فایل */ `
-  ALTER TABLE listings ADD COLUMN convert_rate INTEGER;
-  `,
 ];
 
 export async function migrate(db: SqlDriver): Promise<void> {
@@ -171,4 +168,13 @@ export async function migrate(db: SqlDriver): Promise<void> {
   for (let v = current; v < migrations.length; v++) {
     await db.execScript(`BEGIN; ${migrations[v]} PRAGMA user_version = ${v + 1}; COMMIT;`);
   }
+  // نرخ تبدیل رهن کامل: پیش‌نمایش‌های آزمایشی این ستون را با شمارهٔ migration دیگری ساخته‌اند، پس به جای شمارهٔ تازه فقط اگر نبود ساخته می‌شود.
+  await ensureColumns(db, 'listings', { convert_rate: 'INTEGER' });
+}
+
+async function ensureColumns(db: SqlDriver, table: string, columns: Record<string, string>): Promise<void> {
+  const have = new Set((await db.all<{ name: string }>(`PRAGMA table_info(${table})`)).map((c) => c.name));
+  const missing = Object.entries(columns).filter(([name]) => !have.has(name));
+  if (!missing.length) return;
+  await db.execScript(`BEGIN; ${missing.map(([name, type]) => `ALTER TABLE ${table} ADD COLUMN ${name} ${type};`).join(' ')} COMMIT;`);
 }
