@@ -5,6 +5,8 @@
 
 .lp-box {
   position: relative; height: 380px; overflow: hidden; isolation: isolate;
+  /* نیشگون روی برچسب و دکمه‌های نقشه هم صفحه را بزرگ نکند */
+  touch-action: pan-x pan-y;
   border: 1px solid var(--line); border-radius: 18px; background: var(--map-land);
   box-shadow: var(--sh);
 }

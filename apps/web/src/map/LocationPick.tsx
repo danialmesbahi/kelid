@@ -30,6 +30,7 @@ export function LocationPick({ value, onChange, deal, hood, street, address: add
   hood: string; street: string; address: string; onPlace: (p: { hood?: string; street?: string; address: string }) => void;
 }) {
   const box = useRef<HTMLDivElement>(null);
+  const frame = useRef<HTMLDivElement>(null);
   const mapRef = useRef<KelidMap | null>(null);
   const pick = useRef(onChange);
   useEffect(() => { pick.current = onChange; }, [onChange]);
@@ -120,6 +121,29 @@ export function LocationPick({ value, onChange, deal, hood, street, address: add
     if (Math.abs(c.lat - value.lat) > 1e-5 || Math.abs(c.lng - value.lng) > 1e-5) m.jumpTo({ center: [value.lng, value.lat], zoom: Math.max(m.getZoom(), 15) });
   }, [value, ready]);
 
+  // بزرگ‌نمایی روی نقشه فقط نقشه را بزرگ کند، نه کل صفحه را: Ctrl/⌘ + چرخ (و نیشگون تاچ‌پد) روی برچسب نشانی،
+  // دکمه‌ها یا پیش از بار شدن نقشه به مرورگر نمی‌رسد و به خود نقشه داده می‌شود؛ نیشگون آیفون (gesture) هم.
+  useEffect(() => {
+    const el = frame.current;
+    if (!el) return;
+    const onWheel = (e: WheelEvent) => {
+      const m = mapRef.current;
+      const onMap = e.target instanceof Node && !!box.current?.contains(e.target);
+      if (onMap || !(e.ctrlKey || e.metaKey || (m && !m.cooperativeGestures.isEnabled()))) return;
+      e.preventDefault();
+      m?.getCanvas().dispatchEvent(new WheelEvent('wheel', e));
+    };
+    const noZoom = (e: Event) => e.preventDefault();
+    el.addEventListener('wheel', onWheel, { passive: false });
+    el.addEventListener('gesturestart', noZoom, { passive: false });
+    el.addEventListener('gesturechange', noZoom, { passive: false });
+    return () => {
+      el.removeEventListener('wheel', onWheel);
+      el.removeEventListener('gesturestart', noZoom);
+      el.removeEventListener('gesturechange', noZoom);
+    };
+  }, []);
+
   // تمام‌صفحه: حرکت آزاد نقشه، Esc می‌بندد
   useEffect(() => {
     const m = mapRef.current;
@@ -161,7 +185,7 @@ export function LocationPick({ value, onChange, deal, hood, street, address: add
         <span className="lbl">جای ملک روی نقشه <span className="hint">اختیاری</span></span>
         {full && <button type="button" className="btn btn-p" onClick={() => setFull(false)}><Icon name="check" size="s" thick />{value ? 'همین‌جاست' : 'بستن'}</button>}
       </div>
-      <div className="lp-box">
+      <div ref={frame} className="lp-box">
         <div ref={box} className="lp-map" role="application" aria-label="نقشه؛ نقشه را بکشید تا پین روی جای ملک بنشیند" />
         {slow && <span className="skel lp-skel" aria-hidden="true" />}
         {down ? (
