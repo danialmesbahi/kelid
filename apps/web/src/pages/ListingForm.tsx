@@ -276,7 +276,7 @@ export function ListingForm({ listing, title, submitLabel, cancelTo, showStatus,
     }
   };
 
-  // عکس‌ها در فایل تازه اولین بخش‌اند؛ شمارهٔ بقیهٔ بخش‌ها یکی جلو می‌رود.
+  // عکس‌ها در فایل تازه (زیر دستیار) اولین بخش شماره‌دارند؛ شمارهٔ بقیهٔ بخش‌ها یکی جلو می‌رود.
   const no = (i: number) => toFaDigits(i + (photoNote ? 1 : 0));
   const yb = parseNum(f.yearBuilt);
   const age = yb ? buildingAge(yb) : undefined;
@@ -298,11 +298,6 @@ export function ListingForm({ listing, title, submitLabel, cancelTo, showStatus,
         {blocker.state === 'blocked' && <LeaveDialog onStay={() => blocker.reset()} onLeave={() => blocker.proceed()} />}
 
         <div className="col enter" style={{ width: '100%', maxWidth: 760, margin: '0 auto', padding: '28px 20px 40px', gap: 36, flex: 1 }}>
-          {photoNote && (
-            <Section legend="۱. عکس و ویدیوی ملک (اختیاری)">
-              <PhotoPick files={photos} onChange={setPhotos} />
-            </Section>
-          )}
           {!listing && (
             <VoiceFill
               form="listing"
@@ -317,6 +312,11 @@ export function ListingForm({ listing, title, submitLabel, cancelTo, showStatus,
                 return prev ? prev.replace(d) : applyDraft(setF, withDraft, d, ['description']);
               }}
             />
+          )}
+          {photoNote && (
+            <Section legend="۱. عکس و ویدیوی ملک (اختیاری)">
+              <PhotoPick files={photos} onChange={setPhotos} />
+            </Section>
           )}
           <Section legend={`${no(1)}. این ملک برای چیست؟`}>
             <div className="dealpick">
