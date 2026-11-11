@@ -6,6 +6,7 @@ import { useToast } from '../layout/Toasts';
 import { useConfirm } from '../layout/ConfirmDialog';
 import { coverUrl, forgetPhotoUrls, photoUrl, prefetchFullPhoto, useCoverThumbs, useFullPhotoUrl, usePhotoUpload } from './photos';
 import { isVideoMime } from './video';
+import { VideoPlayer } from './VideoPlayer';
 
 const thumbSrc = (p: PhotoThumb) => photoUrl(p.id, 'thumb', p.thumb, p.mime);
 const hasFiles = (e: DragEvent) => Array.from(e.dataTransfer.types).includes('Files');
@@ -13,7 +14,7 @@ const isVideo = (p: PhotoThumb) => isVideoMime(p.mime);
 const kindName = (p: PhotoThumb) => (isVideo(p) ? 'ویدیو' : 'عکس');
 /** نشان پخش روی بندانگشتی ویدیو */
 const VideoBadge = ({ large }: { large?: boolean }) => (
-  <span className={large ? 'vid-badge l' : 'vid-badge'} aria-hidden="true"><Icon name="play" size={large ? 'l' : 's'} /></span>
+  <span className={large ? 'vid-badge l' : 'vid-badge'} aria-hidden="true"><Icon name={large ? 'playFill' : 'play'} size={large ? 'l' : 's'} /></span>
 );
 
 /** «۳ عکس و ۱ ویدیو» */
@@ -424,34 +425,5 @@ function LightboxPhoto({ photo, load, active, alt }: { photo: PhotoThumb; load: 
       <img className="lb-img lb-thumb" src={thumbSrc(photo)} alt="" draggable={false} style={{ opacity: sharp ? 0 : 1 }} />
       {full && <img className="lb-img" src={full} alt={alt} draggable={false} decoding="async" onLoad={() => setReady(full)} style={{ opacity: sharp ? 1 : 0 }} />}
     </>
-  );
-}
-
-/**
- * پخش ویدیوی ملک با کنترل‌های خود مرورگر. تا ویدیو کامل نرسیده، تصویرش با نشان پخش دیده می‌شود.
- * ورق زدن به عکس دیگر ویدیو را نگه می‌دارد تا صدایش پشت عکس بعدی پخش نشود.
- */
-export function VideoPlayer({ src, poster, active, className, alt }: { src: string | undefined; poster: string; active: boolean; className: string; alt: string }) {
-  const ref = useRef<HTMLVideoElement>(null);
-  useEffect(() => {
-    if (!active) ref.current?.pause();
-  }, [active]);
-  // ویدیوی ضبط‌شده در مرورگر گاهی طولش را در سرآیند ندارد و نوار پیشرفتش کار نمی‌کند؛ یک پرش به ته، مرورگر را وادار می‌کند حسابش کند.
-  const fixLength = (v: HTMLVideoElement) => {
-    if (v.duration !== Infinity) return;
-    v.addEventListener('durationchange', () => (v.currentTime = 0), { once: true });
-    v.currentTime = 1e9;
-  };
-  if (!src) {
-    return (
-      <>
-        <img className={className} src={poster} alt="" draggable={false} />
-        <VideoBadge large />
-      </>
-    );
-  }
-  return (
-    // کلیک روی کنترل‌های ویدیو نباید نمایش را ببندد یا عکس را ورق بزند
-    <video ref={ref} className={className} src={src} poster={poster} controls playsInline preload="metadata" aria-label={alt} onClick={(e) => e.stopPropagation()} onLoadedMetadata={(e) => fixLength(e.currentTarget)} />
   );
 }

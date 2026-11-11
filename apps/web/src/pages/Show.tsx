@@ -4,7 +4,7 @@ import { Cover, Icon, Logo } from '@kelid/ui';
 import { dealLabel, headlinePrice, listingFacts, listingTitle, secondaryPrice, toFaDigits, type Listing, type PhotoThumb } from '@kelid/core';
 import { useQuery, useStore } from '../data';
 import { coverUrl, photoUrl, prefetchFullPhoto, useCoverThumbs, useFullPhotoUrl } from '../photos/photos';
-import { VideoPlayer } from '../photos/Gallery';
+import { VideoPlayer } from '../photos/VideoPlayer';
 import { isVideoMime } from '../photos/video';
 import { usePrefsContext } from '../App';
 import { usePhone } from '../layout/usePhone';

@@ -1,0 +1,53 @@
+/* پخش‌کنندهٔ ویدیوی کلید. همیشه روی زمینهٔ تیره (نمایش بزرگ، حالت نمایش)؛ پس دکمه‌ها سفید روی پردهٔ نیمه‌شفاف‌اند. */
+/* جا و اندازه را کلاسی که صفحه می‌دهد (lb-img، sh-img) تعیین می‌کند */
+.kp.kp { overflow: hidden; pointer-events: auto; user-select: none; -webkit-user-select: none; }
+.kp.full { background: #000; }
+.kp-media { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; display: block; transition: opacity .2s ease; }
+.kp.idle, .kp.idle .kp-media { cursor: none; }
+
+/* دکمهٔ پخش بزرگ؛ همان شکل نشان پخش روی بندانگشتی‌ها (vid-badge.l) */
+.kp-big, .vid-badge.l {
+  position: absolute; inset: 0; margin: auto; width: 76px; height: 76px; display: grid; place-items: center;
+  border-radius: 99px; border: 1px solid rgba(255, 255, 255, .35); background: rgba(18, 20, 18, .42);
+  backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); color: #FFFFFF;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, .28);
+}
+.kp-big { cursor: pointer; transition: transform .18s ease, background .18s ease; }
+.kp-big:hover { transform: scale(1.06); background: rgba(18, 20, 18, .55); }
+.kp-big:active { transform: scale(.97); }
+.kp-big:focus-visible { outline: 3px solid #FFFFFF; outline-offset: 3px; }
+.kp-big .ic, .vid-badge.l .ic { width: 30px; height: 30px; margin-left: 4px; }
+
+.kp-bar {
+  position: absolute; left: 0; right: 0; bottom: 0; display: flex; align-items: center; gap: 6px;
+  padding: 28px 12px 10px; color: #FFFFFF;
+  background: linear-gradient(to top, rgba(0, 0, 0, .66), rgba(0, 0, 0, .28) 60%, transparent);
+  transition: opacity .25s ease, transform .25s ease;
+}
+.kp.idle .kp-bar { opacity: 0; transform: translateY(8px); pointer-events: none; }
+.kp-ib { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border: 0; border-radius: 99px; background: none; color: inherit; cursor: pointer; transition: background .15s ease; }
+.kp-ib:hover { background: rgba(255, 255, 255, .14); }
+.kp-ib:focus-visible { outline: 2px solid #FFFFFF; outline-offset: 1px; }
+.kp-time { flex: none; min-width: 36px; text-align: center; font-size: 13px; font-weight: 600; opacity: .92; }
+
+/* نوار زمان: پرشده سفید، باقی‌مانده سفید کم‌رنگ */
+.kp-seek {
+  flex: 1; min-width: 60px; height: 24px; margin: 0 4px; background: none; cursor: pointer; touch-action: none;
+  -webkit-appearance: none; appearance: none;
+}
+.kp-seek::-webkit-slider-runnable-track { height: 4px; border-radius: 99px; background: linear-gradient(to right, #FFFFFF var(--p, 0%), rgba(255, 255, 255, .3) var(--p, 0%)); }
+.kp-seek::-moz-range-track { height: 4px; border-radius: 99px; background: rgba(255, 255, 255, .3); }
+.kp-seek::-moz-range-progress { height: 4px; border-radius: 99px; background: #FFFFFF; }
+.kp-seek::-webkit-slider-thumb { -webkit-appearance: none; width: 14px; height: 14px; margin-top: -5px; border: 0; border-radius: 99px; background: #FFFFFF; box-shadow: 0 1px 4px rgba(0, 0, 0, .35); transition: transform .15s ease; }
+.kp-seek::-moz-range-thumb { width: 14px; height: 14px; border: 0; border-radius: 99px; background: #FFFFFF; box-shadow: 0 1px 4px rgba(0, 0, 0, .35); }
+.kp-seek:hover::-webkit-slider-thumb, .kp-seek:focus-visible::-webkit-slider-thumb { transform: scale(1.25); }
+.kp-seek:focus-visible { outline: none; }
+.kp-seek:focus-visible::-webkit-slider-runnable-track { box-shadow: 0 0 0 3px rgba(255, 255, 255, .35); }
+
+@media (max-width: 600px) {
+  .kp-bar { gap: 2px; padding: 24px 6px 6px; }
+  .kp-big, .vid-badge.l { width: 64px; height: 64px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .kp-big, .kp-bar, .kp-media, .kp-seek::-webkit-slider-thumb { transition: none; }
+}
