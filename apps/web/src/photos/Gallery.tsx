@@ -419,7 +419,7 @@ function LightboxPhoto({ photo, load, active, alt }: { photo: PhotoThumb; load: 
   const full = useFullPhotoUrl(load ? photo.id : undefined);
   const [ready, setReady] = useState<string>();
   const sharp = !!full && ready === full;
-  if (isVideo(photo)) return <VideoPlayer src={full} poster={thumbSrc(photo)} active={active} className="lb-img" alt={alt} />;
+  if (isVideo(photo)) return <VideoPlayer src={full} poster={thumbSrc(photo)} active={active} className="lb-img" alt={alt} ratio={photo.width / photo.height} />;
   return (
     <>
       <img className="lb-img lb-thumb" src={thumbSrc(photo)} alt="" draggable={false} style={{ opacity: sharp ? 0 : 1 }} />

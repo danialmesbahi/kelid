@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState, type KeyboardEvent, type SyntheticEvent } from 'react';
-import { Icon } from '@kelid/ui';
+import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type SyntheticEvent } from 'react';
+import { Icon, type IconName } from '@kelid/ui';
 import { toFaDigits } from '@kelid/core';
 import './player.css';
 
@@ -9,32 +9,42 @@ function clock(sec: number): string {
   return toFaDigits(`${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`);
 }
 
-const HIDE_MS = 2500;
+const HIDE_MS = 2600;
+const clamp01 = (n: number) => Math.min(1, Math.max(0, n));
 
 /**
- * پخش‌کنندهٔ ویدیوی ملک با ظاهر خود کلید: دکمهٔ پخش بزرگ وسط، و نوار پایین (پخش، زمان، جلو و عقب، صدا، تمام‌صفحه)
- * که هنگام پخش کنار می‌رود و با حرکت ماوس یا لمس برمی‌گردد. تا ویدیو کامل نرسیده، تصویرش با دکمهٔ پخش دیده می‌شود
- * و اگر کسی زودتر زد، همین که رسید پخش می‌شود. ورق زدن به عکس دیگر (active = false) ویدیو را نگه می‌دارد.
+ * پخش‌کنندهٔ ویدیوی ملک با ظاهر خود کلید.
+ * قاب دقیقاً هم‌اندازهٔ ویدیوست (گوشه‌گرد، بی نوار سیاه) و کنترل‌ها روی خود تصویر می‌نشینند:
+ * پیش از پخش یک دکمهٔ بزرگ سفید با طول ویدیو؛ هنگام پخش یک کپسول شیشه‌ای شناور پایین قاب که بعد از کمی
+ * بی‌حرکتی کنار می‌رود. نوار زمان بافرشده را هم نشان می‌دهد و با نگه داشتن ماوس روی آن، زمانِ همان نقطه دیده می‌شود.
+ * تا ویدیو کامل نرسیده، تصویرش با دکمهٔ پخش دیده می‌شود و اگر کسی زودتر زد، همین که رسید پخش می‌شود.
+ * ورق زدن به عکس دیگر (active = false) ویدیو را نگه می‌دارد.
  */
-export function VideoPlayer({ src, poster, active, className, alt }: { src: string | undefined; poster: string; active: boolean; className: string; alt: string }) {
-  const box = useRef<HTMLDivElement>(null);
+export function VideoPlayer({ src, poster, active, className, alt, ratio }: { src: string | undefined; poster: string; active: boolean; className: string; alt: string; ratio: number }) {
+  const frame = useRef<HTMLDivElement>(null);
   const ref = useRef<HTMLVideoElement>(null);
+  const track = useRef<HTMLDivElement>(null);
   const hide = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const dragging = useRef(false);
   const [playing, setPlaying] = useState(false);
   const [started, setStarted] = useState(false);
   const [want, setWant] = useState(false);
   const [t, setT] = useState(0);
   const [len, setLen] = useState(0);
+  const [buffered, setBuffered] = useState(0);
   const [muted, setMuted] = useState(false);
   const [full, setFull] = useState(false);
   const [idle, setIdle] = useState(false);
+  const [hover, setHover] = useState<number | null>(null);
+  // بازخورد کوتاه وسط تصویر بعد از هر پخش/توقف؛ کلید n فقط برای از نو اجرا شدن پویانمایی است
+  const [flash, setFlash] = useState<{ icon: IconName; n: number } | null>(null);
 
   useEffect(() => {
     if (!active) ref.current?.pause();
   }, [active]);
   useEffect(() => () => clearTimeout(hide.current), []);
   useEffect(() => {
-    const on = () => setFull(document.fullscreenElement === box.current);
+    const on = () => setFull(document.fullscreenElement === frame.current);
     document.addEventListener('fullscreenchange', on);
     return () => document.removeEventListener('fullscreenchange', on);
   }, []);
@@ -43,18 +53,20 @@ export function VideoPlayer({ src, poster, active, className, alt }: { src: stri
     if (want && src && active) void ref.current?.play().catch(() => undefined);
   }, [want, src, active]);
 
-  // نوار پایین هنگام پخش، بعد از کمی بی‌حرکتی کنار می‌رود
+  // کنترل‌ها هنگام پخش، بعد از کمی بی‌حرکتی کنار می‌روند
   const wake = () => {
     setIdle(false);
     clearTimeout(hide.current);
-    hide.current = setTimeout(() => setIdle(!!ref.current && !ref.current.paused), HIDE_MS);
+    hide.current = setTimeout(() => setIdle(!!ref.current && !ref.current.paused && !dragging.current), HIDE_MS);
   };
 
   const toggle = () => {
     const v = ref.current;
     if (!v) return setWant(true);
-    if (v.paused || v.ended) void v.play().catch(() => undefined);
+    const play = v.paused || v.ended;
+    if (play) void v.play().catch(() => undefined);
     else v.pause();
+    if (started) setFlash((f) => ({ icon: play ? 'playFill' : 'pause', n: (f?.n ?? 0) + 1 }));
     wake();
   };
   const seek = (to: number) => {
@@ -72,7 +84,7 @@ export function VideoPlayer({ src, poster, active, className, alt }: { src: stri
     wake();
   };
   const fullscreen = () => {
-    const el = box.current;
+    const el = frame.current;
     if (document.fullscreenElement) void document.exitFullscreen().catch(() => undefined);
     else if (el?.requestFullscreen) void el.requestFullscreen().catch(() => undefined);
     // آیفون تمام‌صفحه را فقط برای خود ویدیو می‌دهد
@@ -88,12 +100,34 @@ export function VideoPlayer({ src, poster, active, className, alt }: { src: stri
       v.currentTime = 1e9;
     } else setLen(v.duration);
   };
+  const onProgress = (e: SyntheticEvent<HTMLVideoElement>) => {
+    const b = e.currentTarget.buffered;
+    if (b.length && len) setBuffered(clamp01(b.end(b.length - 1) / len));
+  };
+
+  // نوار زمان چپ‌به‌راست است (مثل همهٔ پخش‌کننده‌ها): چپ اول ویدیو، راست آخرش
+  const at = (e: PointerEvent) => {
+    const r = track.current?.getBoundingClientRect();
+    return r && r.width ? clamp01((e.clientX - r.left) / r.width) : 0;
+  };
+  const onTrackDown = (e: PointerEvent<HTMLDivElement>) => {
+    e.currentTarget.setPointerCapture(e.pointerId);
+    dragging.current = true;
+    seek(at(e) * len);
+  };
+  const onTrackMove = (e: PointerEvent<HTMLDivElement>) => {
+    setHover(at(e));
+    if (dragging.current) seek(at(e) * len);
+  };
+  const onTrackUp = () => {
+    dragging.current = false;
+    wake();
+  };
 
   const onKey = (e: KeyboardEvent) => {
     const k = e.key.toLowerCase();
     const onButton = (e.target as HTMLElement).tagName === 'BUTTON';
     if ((k === ' ' && !onButton) || k === 'k') toggle();
-    // نوار زمان چپ‌به‌راست است: راست یعنی جلو
     else if (k === 'arrowright') seek(t + 5);
     else if (k === 'arrowleft') seek(t - 5);
     else if (k === 'm') mute();
@@ -104,80 +138,109 @@ export function VideoPlayer({ src, poster, active, className, alt }: { src: stri
     e.stopPropagation();
   };
 
-  const pct = len ? (t / len) * 100 : 0;
-  const showBig = !playing;
+  const pct = len ? clamp01(t / len) : 0;
+  const ended = started && !playing && len > 0 && t >= len - 0.25;
   return (
-    <div
-      ref={box}
-      className={`kp ${className}${idle && playing ? ' idle' : ''}${full ? ' full' : ''}`}
-      role="group"
-      aria-label={alt}
-      onClick={(e) => e.stopPropagation()}
-      onPointerMove={wake}
-      onTouchStart={(e) => e.stopPropagation()}
-      onTouchEnd={(e) => e.stopPropagation()}
-      onKeyDown={onKey}
-    >
-      {!started && <img className="kp-media" src={poster} alt="" draggable={false} />}
-      {src && (
-        <video
-          ref={ref}
-          className="kp-media"
-          src={src}
-          poster={poster}
-          playsInline
-          preload="metadata"
-          style={started ? undefined : { opacity: 0 }}
-          onClick={toggle}
-          onLoadedMetadata={onMeta}
-          onDurationChange={(e) => Number.isFinite(e.currentTarget.duration) && setLen(e.currentTarget.duration)}
-          onTimeUpdate={(e) => setT(e.currentTarget.currentTime)}
-          onPlay={() => {
-            setPlaying(true);
-            setStarted(true);
-            setWant(false);
-            wake();
-          }}
-          onPause={() => {
-            setPlaying(false);
-            setIdle(false);
-          }}
-          onEnded={() => setPlaying(false)}
-          onVolumeChange={(e) => setMuted(e.currentTarget.muted)}
-        />
-      )}
-      {showBig && (
-        <button type="button" className="kp-big" aria-label={t > 0 && t >= len - 0.25 ? 'پخش دوباره' : 'پخش ویدیو'} onClick={toggle}>
-          <Icon name="playFill" size="l" />
-        </button>
-      )}
-      {started && (
-        <div className="kp-bar" dir="ltr">
-          <button type="button" className="kp-ib" aria-label={playing ? 'توقف' : 'پخش'} onClick={toggle}>
-            <Icon name={playing ? 'pause' : 'playFill'} />
-          </button>
-          <span className="kp-time num">{clock(t)}</span>
-          <input
-            className="kp-seek"
-            type="range"
-            min={0}
-            max={len || 1}
-            step={0.1}
-            value={Math.min(t, len || 1)}
-            aria-label="جای پخش"
-            aria-valuetext={`${clock(t)} از ${clock(len)}`}
-            style={{ ['--p' as string]: `${pct}%` }}
-            onChange={(e) => seek(Number(e.target.value))}
+    <div className={`kp ${className}`} style={{ '--ar': ratio > 0 ? ratio : 16 / 9 } as CSSProperties}>
+      <div
+        ref={frame}
+        className={`kp-frame${started ? ' on' : ''}${playing ? ' playing' : ''}${idle && playing ? ' idle' : ''}${full ? ' full' : ''}`}
+        role="group"
+        aria-label={alt}
+        onClick={(e) => e.stopPropagation()}
+        onPointerMove={wake}
+        onTouchStart={(e) => e.stopPropagation()}
+        onTouchEnd={(e) => e.stopPropagation()}
+        onKeyDown={onKey}
+      >
+        <img className="kp-media" src={poster} alt="" draggable={false} style={started ? { opacity: 0 } : undefined} />
+        {src && (
+          <video
+            ref={ref}
+            className="kp-media"
+            src={src}
+            playsInline
+            preload="metadata"
+            style={started ? undefined : { opacity: 0 }}
+            onClick={toggle}
+            onLoadedMetadata={onMeta}
+            onDurationChange={(e) => Number.isFinite(e.currentTarget.duration) && setLen(e.currentTarget.duration)}
+            onTimeUpdate={(e) => setT(e.currentTarget.currentTime)}
+            onProgress={onProgress}
+            onPlay={() => {
+              setPlaying(true);
+              setStarted(true);
+              setWant(false);
+              wake();
+            }}
+            onPause={() => {
+              setPlaying(false);
+              setIdle(false);
+            }}
+            onEnded={() => setPlaying(false)}
+            onVolumeChange={(e) => setMuted(e.currentTarget.muted)}
           />
-          <span className="kp-time num">{clock(len)}</span>
-          <button type="button" className="kp-ib" aria-label={muted ? 'صدا روشن' : 'بی‌صدا'} onClick={mute}>
-            <Icon name={muted ? 'volOff' : 'vol'} />
+        )}
+
+        {!started && (
+          <button type="button" className="kp-start" aria-label="پخش ویدیو" onClick={toggle}>
+            <span className="kp-start-btn"><Icon name="playFill" size="l" /></span>
+            <span className="kp-start-len num">{len ? `ویدیو · ${clock(len)}` : 'ویدیو'}</span>
           </button>
-          <button type="button" className="kp-ib" aria-label={full ? 'خروج از تمام‌صفحه' : 'تمام‌صفحه'} onClick={fullscreen}>
-            <Icon name={full ? 'shrink' : 'expand'} />
+        )}
+        {ended && (
+          <button type="button" className="kp-start" aria-label="پخش دوباره" onClick={toggle}>
+            <span className="kp-start-btn"><Icon name="playFill" size="l" /></span>
+            <span className="kp-start-len">پخش دوباره</span>
           </button>
-        </div>
-      )}
+        )}
+        {flash && !ended && (
+          <span key={flash.n} className="kp-flash" aria-hidden="true" onAnimationEnd={() => setFlash(null)}>
+            <Icon name={flash.icon} size="l" />
+          </span>
+        )}
+
+        {started && (
+          <div className="kp-bar" dir="ltr">
+            <button type="button" className="kp-play" aria-label={playing ? 'توقف' : 'پخش'} onClick={toggle}>
+              <Icon name={playing ? 'pause' : 'playFill'} size="s" />
+            </button>
+            <span className="kp-time num">{clock(t)}</span>
+            <div
+              ref={track}
+              className="kp-track"
+              role="slider"
+              tabIndex={0}
+              aria-label="جای پخش"
+              aria-valuemin={0}
+              aria-valuemax={Math.round(len)}
+              aria-valuenow={Math.round(t)}
+              aria-valuetext={`${clock(t)} از ${clock(len)}`}
+              onPointerDown={onTrackDown}
+              onPointerMove={onTrackMove}
+              onPointerUp={onTrackUp}
+              onPointerCancel={onTrackUp}
+              onPointerLeave={() => setHover(null)}
+            >
+              <span className="kp-rail">
+                <span className="kp-buf" style={{ width: `${buffered * 100}%` }} />
+                <span className="kp-fill" style={{ width: `${pct * 100}%` }} />
+              </span>
+              <span className="kp-knob" style={{ left: `${pct * 100}%` }} />
+              {hover !== null && len > 0 && (
+                <span className="kp-tip num" style={{ left: `${hover * 100}%` }}>{clock(hover * len)}</span>
+              )}
+            </div>
+            <span className="kp-time num mute-t">{clock(len)}</span>
+            <button type="button" className="kp-ib" aria-label={muted ? 'صدا روشن' : 'بی‌صدا'} onClick={mute}>
+              <Icon name={muted ? 'volOff' : 'vol'} />
+            </button>
+            <button type="button" className="kp-ib" aria-label={full ? 'خروج از تمام‌صفحه' : 'تمام‌صفحه'} onClick={fullscreen}>
+              <Icon name={full ? 'shrink' : 'expand'} />
+            </button>
+          </div>
+        )}
+      </div>
     </div>
   );
 }

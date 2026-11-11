@@ -211,7 +211,7 @@ export function ShowPage() {
               <>
                 <img key={`bg:${ph?.id ?? p.id}`} className="sh-bg" src={thumb} alt="" aria-hidden draggable={false} />
                 {isVideo ? (
-                  <VideoPlayer key={`im:${ph?.id ?? p.id}`} src={full} poster={thumb} active className="sh-img fade" alt={`${listingTitle(p)}، ویدیو ${toFaDigits(pi + 1)}`} />
+                  <VideoPlayer key={`im:${ph?.id ?? p.id}`} src={full} poster={thumb} active className="sh-img fade" ratio={ph ? ph.width / ph.height : 16 / 9} alt={`${listingTitle(p)}، ویدیو ${toFaDigits(pi + 1)}`} />
                 ) : (
                   <img key={`im:${ph?.id ?? p.id}`} className="sh-img fade" src={full ?? thumb} alt={`${listingTitle(p)}، عکس ${toFaDigits(pi + 1)}`} draggable={false} />
                 )}
@@ -367,7 +367,7 @@ function Slide({ x, near, active, alt, onTap }: { x: PhotoThumb; near: boolean; 
     <div className="shm-slide" onClick={onTap}>
       {/* بدون نسخهٔ محو پشت عکس: blur هنگام کشیدن، سافاری آیفون را کند می‌کرد */}
       {isVideoMime(x.mime) ? (
-        <VideoPlayer src={full} poster={thumb} active={active} className="sh-img" alt={alt} />
+        <VideoPlayer src={full} poster={thumb} active={active} className="sh-img" alt={alt} ratio={x.width / x.height} />
       ) : (
         <img className="sh-img" src={full ?? thumb} alt={alt} draggable={false} decoding="async" loading={near ? 'eager' : 'lazy'} />
       )}
