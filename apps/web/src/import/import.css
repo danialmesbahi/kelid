@@ -1,0 +1,135 @@
+/* ورود از اکسل: یک جای رها کردن آرام، بعد ستون‌ها، پیش‌نمایش و ردیف‌هایی که باید دید. */
+.im-drop {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 10px;
+  padding: 36px 20px;
+  border-radius: 18px;
+  border: 1.5px dashed var(--line2);
+  background: var(--paper2);
+  transition: border-color 0.15s, background 0.15s;
+}
+.im-drop.over {
+  border-color: var(--pri-text);
+  background: var(--pri-tint);
+}
+.im-drop .btn {
+  margin-top: 8px;
+}
+.im-ic {
+  flex: none;
+  width: 48px;
+  height: 48px;
+  border-radius: 14px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--pri-tint);
+  color: var(--pri-text);
+}
+.im-sum .im-ic {
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+}
+.im-help {
+  gap: 6px;
+  align-items: flex-start;
+}
+.im-err {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--warn-tint);
+  color: var(--warn);
+  font-weight: 600;
+  line-height: 1.8;
+}
+.im-err svg {
+  flex: none;
+  margin-top: 3px;
+}
+.im-sum {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px;
+  border-radius: 16px;
+  border: 1px solid var(--line);
+  background: var(--paper2);
+}
+.im-name,
+.im-place {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.im-cols {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 8px;
+}
+.im-col {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 6px 6px 6px;
+  padding-inline-start: 12px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  color: var(--mute);
+}
+.im-col.off {
+  background: var(--sunk);
+}
+.im-h {
+  flex: 1;
+  min-width: 0;
+  color: var(--ink);
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.im-col.off .im-h {
+  color: var(--mute);
+}
+.im-sel {
+  flex: none;
+  width: 150px;
+}
+.im-list {
+  gap: 0;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  overflow: hidden;
+}
+.im-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--line);
+}
+.im-row:last-child {
+  border-bottom: 0;
+}
+.im-warn {
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: var(--warn-tint);
+  color: var(--warn);
+  align-items: flex-start;
+}
+.im-warn > .b {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+@media (max-width: 767px) {
+  .im-cols { grid-template-columns: 1fr; }
+}

@@ -19,6 +19,17 @@ describe('CachedStore', () => {
     expect(listListings).toHaveBeenCalledTimes(2);
   });
 
+  it('adds many listings at once and refreshes the listing reads', async () => {
+    const { store, listListings } = spied();
+    const before = await store.listListings();
+    const base = before[0]!;
+    const made = await store.addListings([{ ...base, neighborhood: 'الف' }, { ...base, neighborhood: 'ب' }]);
+    const top = Math.max(...before.map((l) => l.plaque ?? 0));
+    expect(made.map((l) => l.plaque)).toEqual([top + 1, top + 2]);
+    expect((await store.listListings()).length).toBe(before.length + 2);
+    expect(listListings).toHaveBeenCalledTimes(2);
+  });
+
   it('drops only reads of the tables a write touched', async () => {
     const { store, listListings, listTodos } = spied();
     const listings = await store.listListings();

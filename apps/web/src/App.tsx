@@ -17,6 +17,7 @@ import { ShowPage } from './pages/Show';
 import { SettingsPage } from './pages/Settings';
 import { CalendarPage } from './calendar/CalendarPage';
 import { DealsPage } from './deals/DealsPage';
+import { ImportPage } from './import/ImportPage';
 import { SupportPage, TicketRoute } from './support/SupportPage';
 import { ToastProvider } from './layout/Toasts';
 import { UpdateNotice } from './pwa';
@@ -74,6 +75,7 @@ const router = createHashRouter([
             errorElement: <RouteError full />,
             children: [
               { path: 'add', element: <WriteGate><AddPage /></WriteGate> },
+              { path: 'import', element: <WriteGate><ImportPage /></WriteGate> },
               { path: 'clients/new', element: <WriteGate><NewClientPage /></WriteGate> },
               { path: 'clients/:id/edit', element: <WriteGate><EditClientPage /></WriteGate> },
               { path: 'files/:id/edit', element: <WriteGate><EditListingPage /></WriteGate> },

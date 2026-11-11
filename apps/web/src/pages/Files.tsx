@@ -65,6 +65,10 @@ export function FilesPage() {
           <span className="mute sm">{toFaDigits(list.length)} فایل</span>
         </div>
         <span className="sp" />
+        <Link viewTransition to="/import" className="btn btn-g" aria-label="ورود فایل‌ها از اکسل" title="ورود فایل‌ها از اکسل">
+          <Icon name="up" size="s" />
+          {phone ? 'اکسل' : 'ورود از اکسل'}
+        </Link>
         <Segmented<View>
           label="نوع نمایش"
           value={view}
@@ -138,6 +142,7 @@ export function FilesPage() {
               <span className="t2">هنوز فایلی ثبت نشده</span>
               <span className="mute sm">هر ملکی که برای فروش، اجاره یا رهن کامل می‌گیرید اینجا ثبت کنید تا پلاک خودش را بگیرد.</span>
               <Link viewTransition className="btn btn-p" to="/add" style={{ marginTop: 10 }}>ثبت اولین فایل</Link>
+              <Link viewTransition className="btn btn-g" to="/import">ورود از جدول اکسل</Link>
             </div>
           )}
           {scoped.length === 0 && data.all.length > 0 && (

@@ -262,6 +262,18 @@ export class SqlStore implements KelidStore, Syncable {
     return listing;
   }
 
+  async addListings(inputs: NewListing[]) {
+    if (!inputs.length) return [];
+    const now = nowIso();
+    const [m] = await this.db.all<{ p: number | null }>('SELECT MAX(plaque) AS p FROM listings');
+    let next = m?.p ?? 0;
+    const made = inputs.map((input): Listing => ({ ...input, id: newId(), plaque: ++next, createdAt: now, updatedAt: now }));
+    // همه با هم یا هیچ‌کدام؛ هر فایل ردیف outbox خودش را دارد تا جدا همگام شود.
+    await this.db.transaction(made.flatMap((l) => [{ sql: `INSERT INTO listings (${LISTING_COLS}) VALUES (${LISTING_PH})`, params: listingValues(l) }, this.outbox('listing', l.id, 'upsert', l)]));
+    this.emit();
+    return made;
+  }
+
   async updateListing(id: string, patch: Partial<NewListing>) {
     const cur = await this.getListing(id);
     if (!cur) throw new Error('فایل پیدا نشد');

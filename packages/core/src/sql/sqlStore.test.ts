@@ -81,6 +81,21 @@ describe('SqlStore on encrypted SQLite', () => {
     db.close();
   });
 
+  it('adds many listings in one transaction, each with its own plaque and outbox row', async () => {
+    const db = openEncrypted(Database as never, tempFile(), 'k');
+    const store = await SqlStore.open(nodeSqliteDriver(db), seed);
+    let calls = 0;
+    store.subscribe(() => calls++);
+    const made = await store.addListings([sample, { ...sample, neighborhood: 'تجریش' }]);
+    expect(made.map((l) => l.plaque)).toEqual([53, 54]);
+    expect(calls).toBe(1);
+    expect((await store.listListings({ query: 'تجریش' })).map((l) => l.id)).toContain(made[1]!.id);
+    expect(db.prepare("SELECT COUNT(*) AS n FROM outbox WHERE entity = 'listing'").get()).toEqual({ n: 2 });
+    expect(await store.addListings([])).toEqual([]);
+    expect(calls).toBe(1);
+    db.close();
+  });
+
   it('clears sample data on request', async () => {
     const db = openEncrypted(Database as never, tempFile(), 'k');
     const store = await SqlStore.open(nodeSqliteDriver(db), seed);
