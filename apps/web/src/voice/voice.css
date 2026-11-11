@@ -149,10 +149,20 @@
   display: none;
 }
 .vf-warn {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  color: var(--mute);
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  align-self: stretch;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--warn-tint);
+  color: var(--warn);
+  font-weight: 600;
+  line-height: 1.8;
+}
+.vf-warn svg {
+  flex: none;
+  margin-top: 3px;
 }
 .vf-err {
   display: inline-flex;
