@@ -160,6 +160,9 @@ export const migrations: string[] = [
   ALTER TABLE listings ADD COLUMN lat REAL;
   ALTER TABLE listings ADD COLUMN lng REAL;
   `,
+  /* 11: نرخ تبدیل رهن و اجارهٔ فایل */ `
+  ALTER TABLE listings ADD COLUMN convert_rate INTEGER;
+  `,
 ];
 
 export async function migrate(db: SqlDriver): Promise<void> {
