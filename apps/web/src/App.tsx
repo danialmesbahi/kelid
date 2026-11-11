@@ -67,13 +67,21 @@ const router = createHashRouter([
               { path: 'support/:id', element: <TicketRoute /> },
             ],
           },
+          {
+            // فرم‌ها برگهٔ خودشان را دارند و فقط منوی کناری کنارشان می‌ماند (Shell با bare نوار بالا را نمی‌کشد).
+            // بعد از پایان اشتراک به جای فرمی که ذخیره نمی‌شود، راه تمدید را نشان می‌دهند.
+            handle: { bare: true },
+            errorElement: <RouteError full />,
+            children: [
+              { path: 'add', element: <WriteGate><AddPage /></WriteGate> },
+              { path: 'clients/new', element: <WriteGate><NewClientPage /></WriteGate> },
+              { path: 'clients/:id/edit', element: <WriteGate><EditClientPage /></WriteGate> },
+              { path: 'files/:id/edit', element: <WriteGate><EditListingPage /></WriteGate> },
+            ],
+          },
         ],
       },
-      // فرم‌های ثبت و ویرایش بعد از پایان اشتراک به جای فرمی که ذخیره نمی‌شود، راه تمدید را نشان می‌دهند.
-      { path: '/add', element: <WriteGate><AddPage /></WriteGate> },
-      { path: '/clients/new', element: <WriteGate><NewClientPage /></WriteGate> },
-      { path: '/clients/:id/edit', element: <WriteGate><EditClientPage /></WriteGate> },
-      { path: '/files/:id/edit', element: <WriteGate><EditListingPage /></WriteGate> },
+      // نمایش به مشتری عمداً تمام‌صفحه است، بدون منو.
       { path: '/show', element: <ShowPage /> },
     ],
   },
