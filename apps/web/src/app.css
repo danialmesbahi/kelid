@@ -384,6 +384,8 @@ button.nav { border: 0; background: none; width: 100%; text-align: right; font-f
 /* نوار پایین فرم فایل: دکمهٔ ثبت همیشه پیداست */
 /* صفحهٔ فرم فایل و مشتری؛ روی کامپیوتر برگه‌ای با حاشیه، روی گوشی تمام‌صفحه مثل صفحهٔ یک اپ (نه پنجرهٔ بازشو) */
 .lf-page { padding: 8px; min-height: 100vh; min-height: 100dvh; display: flex; background: var(--bg); }
+/* کنار منوی کناری، جای .main را می‌گیرند */
+.shell > .lf-page, .shell > .ro-page, .shell > .rterr { flex: 999 1 640px; min-width: 0; }
 .lf-card { flex: 1; min-width: 0; background: var(--paper); border: 1px solid var(--line); border-radius: 20px; }
 .lf-top { position: sticky; top: 0; z-index: 2; background: var(--paper); border-radius: 20px 20px 0 0; }
 /* مثل صفحهٔ فایل: «برگشت» سر جای همیشگی (راست) و نام فرم آن طرف */

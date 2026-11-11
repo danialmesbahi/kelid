@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router';
+import { Link, NavLink, Outlet, useLocation, useMatches, useNavigate } from 'react-router';
 import { Icon, Kbd, Logo, iconPaths, type IconName } from '@kelid/ui';
 import { toFaDigits } from '@kelid/core';
 import { prefetchQuery, useQuery, useStorageInfo, useStore } from '../data';
@@ -91,6 +91,8 @@ export function Shell() {
   }, [store]);
   const tab = useActiveTab();
   const idx = NAV.findIndex((n) => n.to === tab);
+  // فرم‌های ثبت و ویرایش برگهٔ خودشان را دارند (برگشت، ذخیره)؛ فقط منوی کناری کنارشان می‌ماند تا هیچ‌جا گم نشود.
+  const bare = useMatches().some((m) => (m.handle as { bare?: boolean } | undefined)?.bare);
 
   // دفتر دیگری شما را دعوت کرده: یک خبر کوچک، تصمیم در تنظیمات.
   const toast = useToast();
@@ -110,14 +112,14 @@ export function Shell() {
       if (k === 'k' || k === 'ل') {
         e.preventDefault();
         setPaletteOpen(true);
-      } else if (k === 'n' || k === 'د') {
+      } else if ((k === 'n' || k === 'د') && !bare) {
         e.preventDefault();
         navigate('/add', { viewTransition: true });
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [navigate]);
+  }, [navigate, bare]);
 
   return (
     <div className="shell">
@@ -168,6 +170,7 @@ export function Shell() {
         </NavLink>
       </aside>
 
+      {bare ? <Outlet /> : <>
       <main className="main">
         <div className="top">
           <button type="button" className="gs" onClick={() => setPaletteOpen(true)}>
@@ -200,6 +203,7 @@ export function Shell() {
         <Link className="fab" to="/add" viewTransition aria-label="ثبت فایل جدید"><Icon name="plus" size="l" thick /></Link>
         {TABS.slice(2).map((t) => <TabLink key={t.to} {...t} on={t.to === tab} />)}
       </nav>
+      </>}
 
       {paletteOpen && <CommandPalette onClose={() => setPaletteOpen(false)} />}
       {more && <MoreSheet onClose={() => setMore(false)} support={signedIn} unread={unread} office={officeName} user={userName} />}
