@@ -168,8 +168,9 @@ export async function migrate(db: SqlDriver): Promise<void> {
   for (let v = current; v < migrations.length; v++) {
     await db.execScript(`BEGIN; ${migrations[v]} PRAGMA user_version = ${v + 1}; COMMIT;`);
   }
-  // نرخ تبدیل رهن کامل: پیش‌نمایش‌های آزمایشی این ستون را با شمارهٔ migration دیگری ساخته‌اند، پس به جای شمارهٔ تازه فقط اگر نبود ساخته می‌شود.
-  await ensureColumns(db, 'listings', { convert_rate: 'INTEGER' });
+  // نسخه‌های آزمایشی شاخه‌های دیگر ممکن است شمارهٔ migration را زودتر مصرف کرده یا همین ستون‌ها را با شمارهٔ دیگری ساخته باشند؛ ستون‌های جاافتاده را دوباره می‌سازیم.
+  // نرخ تبدیل رهن کامل (convert_rate) شمارهٔ migration ندارد و فقط از همین راه ساخته می‌شود.
+  await ensureColumns(db, 'listings', { lat: 'REAL', lng: 'REAL', convert_rate: 'INTEGER' });
 }
 
 async function ensureColumns(db: SqlDriver, table: string, columns: Record<string, string>): Promise<void> {
