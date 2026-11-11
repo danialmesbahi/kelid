@@ -297,7 +297,7 @@ export function VideoPlayer({ src, poster, active, className, alt, ratio }: { sr
               <span className="kp-time num">{clock(t)} <span className="mute-t">/ {clock(len)}</span></span>
               <span style={{ flex: 1 }} />
               <button type="button" className="kp-m-ib" aria-label={full ? 'خروج از تمام‌صفحه' : 'تمام‌صفحه'} onClick={fullscreen}>
-                <Icon name={full ? 'shrink' : 'expand'} />
+                <Icon name={full ? 'screenExit' : 'screenFull'} />
               </button>
             </div>
             {seekBar}
@@ -326,7 +326,7 @@ export function VideoPlayer({ src, poster, active, className, alt, ratio }: { sr
               <Icon name={muted ? 'volOff' : 'vol'} />
             </button>
             <button type="button" className="kp-ib" aria-label={full ? 'خروج از تمام‌صفحه' : 'تمام‌صفحه'} onClick={fullscreen}>
-              <Icon name={full ? 'shrink' : 'expand'} />
+              <Icon name={full ? 'screenExit' : 'screenFull'} />
             </button>
           </div>
         )}
