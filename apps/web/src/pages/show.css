@@ -54,6 +54,8 @@
   border-radius: 24px; overflow: hidden; background: var(--sunk); cursor: zoom-in;
 }
 .sh.focus .sh-stage { cursor: zoom-out; }
+/* ذره‌بین فقط روی عکس؛ ویدیو پخش‌کنندهٔ خودش را دارد */
+.sh-stage.vid, .shm-slide.vid { cursor: default; }
 /* نسخهٔ محو همان عکس پشت آن؛ عکس اصلی کامل و بدون بریدن دیده می‌شود */
 .sh-bg {
   position: absolute; top: -40px; left: -40px; width: calc(100% + 80px); height: calc(100% + 80px);

@@ -26,7 +26,7 @@ export function ShowPage() {
   const [liked, setLiked] = useState<Record<string, boolean>>({});
   // عکسِ در حال نمایش هر ملک؛ برگشتن به یک ملک همان عکس را نشان می‌دهد.
   const [photoAt, setPhotoAt] = useState<Record<string, number>>({});
-  // فقط عکس: ستون اطلاعات کنار می‌رود تا عکس همهٔ صفحه را بگیرد.
+  // پنهان کردن مشخصات: ستون اطلاعات کنار می‌رود تا عکس همهٔ صفحه را بگیرد.
   const [focus, setFocus] = useState(false);
   const officeName = usePrefsContext().officeName.trim();
 
@@ -196,7 +196,7 @@ export function ShowPage() {
       <main className="sh-body">
         <section className="sh-gallery" aria-label="عکس‌ها">
           <div
-            className="sh-stage"
+            className={`sh-stage${isVideo ? ' vid' : ''}`}
             onClick={() => setFocus((f) => !f)}
             onTouchStart={(e) => (touchX.current = e.touches[0]?.clientX ?? null)}
             onTouchEnd={(e) => {
@@ -228,7 +228,7 @@ export function ShowPage() {
             )}
             <button type="button" className="sh-focus sh-hide-s" aria-pressed={focus} onClick={(e) => { e.stopPropagation(); setFocus((f) => !f); }}>
               <Icon name={focus ? 'list' : 'eye'} size="s" />
-              {focus ? 'نمایش مشخصات' : 'فقط عکس'}
+              {focus ? 'نمایش مشخصات' : 'پنهان کردن مشخصات'}
             </button>
           </div>
           {pn > 1 && (
@@ -364,7 +364,7 @@ function Slide({ x, near, active, alt, onTap }: { x: PhotoThumb; near: boolean; 
   const thumb = photoUrl(x.id, 'thumb', x.thumb, x.mime);
   const full = useFullPhotoUrl(near ? x.id : undefined);
   return (
-    <div className="shm-slide" onClick={onTap}>
+    <div className={`shm-slide${isVideoMime(x.mime) ? ' vid' : ''}`} onClick={onTap}>
       {/* بدون نسخهٔ محو پشت عکس: blur هنگام کشیدن، سافاری آیفون را کند می‌کرد */}
       {isVideoMime(x.mime) ? (
         <VideoPlayer src={full} poster={thumb} active={active} className="sh-img" alt={alt} ratio={x.width / x.height} />
