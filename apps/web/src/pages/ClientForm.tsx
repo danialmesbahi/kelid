@@ -231,7 +231,7 @@ function ClientForm({ client, onSaved }: { client?: Client; onSaved: (c: Client,
                   setError('');
                 }
                 // فقط آنچه این پیش‌نویس پر کرده برمی‌گردد؛ چیزی که کاربر بعدش دستی نوشته می‌ماند.
-                return () => setF((cur) => (before && after ? revertDraft(cur, before, after) : cur));
+                return () => setF((cur) => (before && after ? revertDraft(cur, before, after, ['notes']) : cur));
               }}
             />
           )}

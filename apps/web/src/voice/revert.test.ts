@@ -18,7 +18,14 @@ describe('revertDraft', () => {
   });
 
   it('keeps what the user wrote after the draft note', () => {
-    expect(revertDraft({ notes: 'یادداشت پیش‌نویس، یادداشت من' }, { notes: '' }, { notes: 'یادداشت پیش‌نویس' })).toEqual({ notes: 'یادداشت من' });
-    expect(revertDraft({ notes: 'قبلی پیش‌نویس من' }, { notes: 'قبلی' }, { notes: 'قبلی پیش‌نویس' })).toEqual({ notes: 'قبلی من' });
+    expect(revertDraft({ notes: 'یادداشت پیش‌نویس، یادداشت من' }, { notes: '' }, { notes: 'یادداشت پیش‌نویس' }, ['notes'])).toEqual({ notes: 'یادداشت من' });
+    expect(revertDraft({ notes: 'قبلی پیش‌نویس من' }, { notes: 'قبلی' }, { notes: 'قبلی پیش‌نویس' }, ['notes'])).toEqual({ notes: 'قبلی من' });
+  });
+
+  it('leaves amounts and names the user extended by hand alone', () => {
+    const before = { total: '', ownerName: '', notes: '' };
+    const after = { total: '8,500,000', ownerName: 'رضا', notes: '' };
+    const cur = { total: '8,500,000,000', ownerName: 'رضا احمدی', notes: '' };
+    expect(revertDraft(cur, before, after, ['notes'])).toEqual(cur);
   });
 });
