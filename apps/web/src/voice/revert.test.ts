@@ -6,7 +6,19 @@ describe('revertDraft', () => {
     const before = { area: '', phone: '', features: [] as string[], notes: 'x' };
     const after = { ...before, area: '120', features: ['پارکینگ'] };
     // بعد از پر شدن، کاربر شماره را دستی نوشت و متراژ را خودش عوض کرد.
-    const cur = { ...after, phone: '09121234567', area: '130' };
-    expect(revertDraft(cur, before, after)).toEqual({ area: '130', phone: '09121234567', features: [], notes: 'x' });
+    const cur = { ...after, phone: '09121234567', area: '1200' };
+    expect(revertDraft(cur, before, after)).toEqual({ area: '1200', phone: '09121234567', features: [], notes: 'x' });
+  });
+
+  it('takes the draft items out of a list the user added to by hand', () => {
+    const before = { hoods: [] as string[], features: ['انباری'] };
+    const after = { hoods: ['ونک'], features: ['انباری', 'پارکینگ'] };
+    const cur = { hoods: ['ونک', 'پونک'], features: ['انباری', 'پارکینگ', 'آسانسور'] };
+    expect(revertDraft(cur, before, after)).toEqual({ hoods: ['پونک'], features: ['انباری', 'آسانسور'] });
+  });
+
+  it('keeps what the user wrote after the draft note', () => {
+    expect(revertDraft({ notes: 'یادداشت پیش‌نویس، یادداشت من' }, { notes: '' }, { notes: 'یادداشت پیش‌نویس' })).toEqual({ notes: 'یادداشت من' });
+    expect(revertDraft({ notes: 'قبلی پیش‌نویس من' }, { notes: 'قبلی' }, { notes: 'قبلی پیش‌نویس' })).toEqual({ notes: 'قبلی من' });
   });
 });
