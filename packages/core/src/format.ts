@@ -130,6 +130,34 @@ export function formatDate(date: Date): string {
   return `${get('day')} ${get('month')} ${get('year')}`;
 }
 
+const yearFmt = new Intl.DateTimeFormat('en-US-u-ca-persian', { year: 'numeric', timeZone: 'Asia/Tehran' });
+
+/** سال شمسی امروز در تهران، مثل 1405 */
+export function persianYear(date = new Date()): number {
+  return Number(yearFmt.formatToParts(date).find((p) => p.type === 'year')?.value);
+}
+
+/**
+ * سن بنا از سال ساخت؛ سال میلادی (مثل 2015) هم پذیرفته می‌شود.
+ * سال ناقص یا آینده (وقتی کاربر هنوز در حال نوشتن است) undefined برمی‌گرداند.
+ */
+export function buildingAge(yearBuilt: number, now = new Date()): number | undefined {
+  const fa = persianYear(now);
+  const current = yearBuilt >= 1900 ? fa + 621 : fa;
+  const age = current - yearBuilt;
+  return yearBuilt >= 1200 && age >= 0 && age < 150 ? age : undefined;
+}
+
+/** «۲۷ ساله» یا «نوساز» */
+export function buildingAgeLabel(age: number): string {
+  return age === 0 ? 'نوساز' : `${toFaDigits(age)} ساله`;
+}
+
+/** قیمت هر متر، گرد شده به هزار تومان */
+export function pricePerMeter(total: number, area: number): number | undefined {
+  return total > 0 && area > 0 ? Math.round(total / area / 1000) * 1000 : undefined;
+}
+
 /**
  * مشخصات کوتاه فایل به ترتیب نمایش، فقط آن‌هایی که این نوع ملک دارد.
  * unit: شمارهٔ واحد هم بیاید (فقط برای دفتر؛ صفحهٔ مشتری نشانش نمی‌دهد).
