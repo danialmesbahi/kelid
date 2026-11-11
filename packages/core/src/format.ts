@@ -148,9 +148,9 @@ export function buildingAge(yearBuilt: number, now = new Date()): number | undef
   return yearBuilt >= 1200 && age >= 0 && age < 150 ? age : undefined;
 }
 
-/** «۲۷ ساله» یا «نوساز» */
+/** «۲۷ سال» یا «نوساز» */
 export function buildingAgeLabel(age: number): string {
-  return age === 0 ? 'نوساز' : `${toFaDigits(age)} ساله`;
+  return age === 0 ? 'نوساز' : `${toFaDigits(age)} سال`;
 }
 
 /** قیمت هر متر، گرد شده به هزار تومان */

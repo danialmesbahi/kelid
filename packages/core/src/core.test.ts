@@ -117,7 +117,7 @@ describe('listing form helpers', () => {
     expect(buildingAge(139, now)).toBeUndefined();
     expect(buildingAge(1410, now)).toBeUndefined();
     expect(buildingAgeLabel(0)).toBe('نوساز');
-    expect(buildingAgeLabel(7)).toBe('۷ ساله');
+    expect(buildingAgeLabel(7)).toBe('۷ سال');
   });
   it('computes price per meter', () => {
     expect(pricePerMeter(8_500_000_000, 120)).toBe(70_833_000);
