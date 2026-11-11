@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type SyntheticEvent } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent, type PointerEvent, type SyntheticEvent } from 'react';
 import { Icon, type IconName } from '@kelid/ui';
 import { toFaDigits } from '@kelid/core';
 import './player.css';
@@ -10,6 +10,9 @@ function clock(sec: number): string {
 }
 
 const HIDE_MS = 2600;
+/** گوشی و تبلت: کنترل‌ها مثل یوتیوب روی خود تصویرند و با یک ضربه می‌آیند و می‌روند */
+const COMPACT = '(max-width: 600px), (pointer: coarse)';
+const DOUBLE_TAP_MS = 260;
 const clamp01 = (n: number) => Math.min(1, Math.max(0, n));
 
 /**
@@ -38,6 +41,17 @@ export function VideoPlayer({ src, poster, active, className, alt, ratio }: { sr
   const [hover, setHover] = useState<number | null>(null);
   // بازخورد کوتاه وسط تصویر بعد از هر پخش/توقف؛ کلید n فقط برای از نو اجرا شدن پویانمایی است
   const [flash, setFlash] = useState<{ icon: IconName; n: number } | null>(null);
+  const [compact, setCompact] = useState(() => matchMedia(COMPACT).matches);
+  const [ripple, setRipple] = useState<{ side: 'back' | 'fwd'; n: number } | null>(null);
+  const tap = useRef<{ timer: ReturnType<typeof setTimeout>; x: number } | null>(null);
+
+  useEffect(() => {
+    const m = matchMedia(COMPACT);
+    const on = () => setCompact(m.matches);
+    m.addEventListener('change', on);
+    return () => m.removeEventListener('change', on);
+  }, []);
+  useEffect(() => () => clearTimeout(tap.current?.timer), []);
 
   useEffect(() => {
     if (!active) ref.current?.pause();
@@ -121,7 +135,40 @@ export function VideoPlayer({ src, poster, active, className, alt, ratio }: { sr
   };
   const onTrackUp = () => {
     dragging.current = false;
+    // روی گوشی ماوسی نیست که با رفتنش زمانِ بالای نوار برود
+    setHover(null);
     wake();
+  };
+
+  /**
+   * گوشی: یک ضربه کنترل‌ها را نشان می‌دهد یا پنهان می‌کند؛ دو ضربهٔ پشت‌سرهم سمت راست ۱۰ ثانیه جلو و سمت چپ
+   * ۱۰ ثانیه عقب می‌برد (مثل یوتیوب). ضربهٔ اول کمی صبر می‌کند تا معلوم شود دومی هم می‌آید یا نه.
+   */
+  const onLayerTap = (e: MouseEvent<HTMLDivElement>) => {
+    if (e.target !== e.currentTarget) return;
+    const r = e.currentTarget.getBoundingClientRect();
+    const x = (e.clientX - r.left) / r.width;
+    const prev = tap.current;
+    if (prev && Math.abs(prev.x - x) < 0.34 && (x < 0.4 || x > 0.6)) {
+      clearTimeout(prev.timer);
+      tap.current = null;
+      const fwd = x > 0.5;
+      seek(t + (fwd ? 10 : -10));
+      setRipple((p) => ({ side: fwd ? 'fwd' : 'back', n: (p?.n ?? 0) + 1 }));
+      return;
+    }
+    clearTimeout(prev?.timer);
+    tap.current = {
+      x,
+      timer: setTimeout(() => {
+        tap.current = null;
+        if (idle || !playing) wake();
+        else {
+          clearTimeout(hide.current);
+          setIdle(true);
+        }
+      }, DOUBLE_TAP_MS),
+    };
   };
 
   const onKey = (e: KeyboardEvent) => {
@@ -139,12 +186,40 @@ export function VideoPlayer({ src, poster, active, className, alt, ratio }: { sr
   };
 
   const pct = len ? clamp01(t / len) : 0;
+  const seekBar = (
+    <div
+      ref={track}
+      className="kp-track"
+      role="slider"
+      tabIndex={0}
+      aria-label="جای پخش"
+      aria-valuemin={0}
+      aria-valuemax={Math.round(len)}
+      aria-valuenow={Math.round(t)}
+      aria-valuetext={`${clock(t)} از ${clock(len)}`}
+      onPointerDown={onTrackDown}
+      onPointerMove={onTrackMove}
+      onPointerUp={onTrackUp}
+      onPointerCancel={onTrackUp}
+      onPointerLeave={() => setHover(null)}
+    >
+      <span className="kp-rail">
+        <span className="kp-buf" style={{ width: `${buffered * 100}%` }} />
+        <span className="kp-fill" style={{ width: `${pct * 100}%` }} />
+      </span>
+      <span className="kp-knob" style={{ left: `${pct * 100}%` }} />
+      {hover !== null && len > 0 && (
+        <span className="kp-tip num" style={{ left: `${hover * 100}%` }}>{clock(hover * len)}</span>
+      )}
+    </div>
+  );
+
   const ended = started && !playing && len > 0 && t >= len - 0.25;
   return (
     <div className={`kp ${className}`} style={{ '--ar': ratio > 0 ? ratio : 16 / 9 } as CSSProperties}>
       <div
         ref={frame}
-        className={`kp-frame${started ? ' on' : ''}${playing ? ' playing' : ''}${idle && playing ? ' idle' : ''}${full ? ' full' : ''}`}
+        className={`kp-frame${started ? ' on' : ''}${playing ? ' playing' : ''}${idle && playing ? ' idle' : ''}${full ? ' full' : ''}${compact ? ' compact' : ''}`}
         role="group"
         aria-label={alt}
         onClick={(e) => e.stopPropagation()}
@@ -194,43 +269,58 @@ export function VideoPlayer({ src, poster, active, className, alt, ratio }: { sr
             <span className="kp-start-len">پخش دوباره</span>
           </button>
         )}
-        {flash && !ended && (
+        {flash && !ended && !compact && (
           <span key={flash.n} className="kp-flash" aria-hidden="true" onAnimationEnd={() => setFlash(null)}>
             <Icon name={flash.icon} size="l" />
           </span>
         )}
 
-        {started && (
+        {started && compact && !ended && (
+          <div className="kp-m" onClick={onLayerTap}>
+            <button type="button" className="kp-m-ib kp-m-vol" aria-label={muted ? 'صدا روشن' : 'بی‌صدا'} onClick={mute}>
+              <Icon name={muted ? 'volOff' : 'vol'} />
+            </button>
+            <div className="kp-m-mid" dir="ltr">
+              <button type="button" className="kp-m-skip" aria-label="۱۰ ثانیه عقب" onClick={() => seek(t - 10)}>
+                <Icon name="back10" size="l" />
+                <span className="num">۱۰</span>
+              </button>
+              <button type="button" className="kp-m-play" aria-label={playing ? 'توقف' : 'پخش'} onClick={toggle}>
+                <Icon name={playing ? 'pause' : 'playFill'} size="l" />
+              </button>
+              <button type="button" className="kp-m-skip" aria-label="۱۰ ثانیه جلو" onClick={() => seek(t + 10)}>
+                <Icon name="fwd10" size="l" />
+                <span className="num">۱۰</span>
+              </button>
+            </div>
+            <div className="kp-m-foot" dir="ltr">
+              <span className="kp-time num">{clock(t)} <span className="mute-t">/ {clock(len)}</span></span>
+              <span style={{ flex: 1 }} />
+              <button type="button" className="kp-m-ib" aria-label={full ? 'خروج از تمام‌صفحه' : 'تمام‌صفحه'} onClick={fullscreen}>
+                <Icon name={full ? 'shrink' : 'expand'} />
+              </button>
+            </div>
+            {seekBar}
+          </div>
+        )}
+        {started && compact && (
+          // وقتی کنترل‌ها پنهان‌اند فقط یک خط نازک پیشرفت لبهٔ پایین می‌ماند
+          <span className="kp-line" aria-hidden="true"><span style={{ width: `${pct * 100}%` }} /></span>
+        )}
+        {ripple && (
+          <span key={ripple.n} className={`kp-ripple ${ripple.side}`} aria-hidden="true" onAnimationEnd={() => setRipple(null)}>
+            <Icon name={ripple.side === 'fwd' ? 'fwd10' : 'back10'} size="l" />
+            <span className="num">۱۰ ثانیه</span>
+          </span>
+        )}
+
+        {started && !compact && (
           <div className="kp-bar" dir="ltr">
             <button type="button" className="kp-play" aria-label={playing ? 'توقف' : 'پخش'} onClick={toggle}>
               <Icon name={playing ? 'pause' : 'playFill'} size="s" />
             </button>
             <span className="kp-time num">{clock(t)}</span>
-            <div
-              ref={track}
-              className="kp-track"
-              role="slider"
-              tabIndex={0}
-              aria-label="جای پخش"
-              aria-valuemin={0}
-              aria-valuemax={Math.round(len)}
-              aria-valuenow={Math.round(t)}
-              aria-valuetext={`${clock(t)} از ${clock(len)}`}
-              onPointerDown={onTrackDown}
-              onPointerMove={onTrackMove}
-              onPointerUp={onTrackUp}
-              onPointerCancel={onTrackUp}
-              onPointerLeave={() => setHover(null)}
-            >
-              <span className="kp-rail">
-                <span className="kp-buf" style={{ width: `${buffered * 100}%` }} />
-                <span className="kp-fill" style={{ width: `${pct * 100}%` }} />
-              </span>
-              <span className="kp-knob" style={{ left: `${pct * 100}%` }} />
-              {hover !== null && len > 0 && (
-                <span className="kp-tip num" style={{ left: `${hover * 100}%` }}>{clock(hover * len)}</span>
-              )}
-            </div>
+            {seekBar}
             <span className="kp-time num mute-t">{clock(len)}</span>
             <button type="button" className="kp-ib" aria-label={muted ? 'صدا روشن' : 'بی‌صدا'} onClick={mute}>
               <Icon name={muted ? 'volOff' : 'vol'} />

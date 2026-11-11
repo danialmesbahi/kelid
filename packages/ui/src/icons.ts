@@ -53,6 +53,8 @@ export const iconPaths = {
   "eyeOff": "<g transform=\"scale(1.2)\" stroke-width=\"1.5\"><path d=\"M8 4.5a8 8 0 0 1 2-.25c5 0 8 5.75 8 5.75a14 14 0 0 1-2.25 2.75M5.25 5.75A14 14 0 0 0 2 10s3 5.75 8 5.75a8 8 0 0 0 4-1M8.25 8.25a2.5 2.5 0 0 0 3.5 3.5M3 3l14 14\"/></g>",
   "play": "<g transform=\"scale(1.2)\" stroke-width=\"1.5\"><path d=\"M6.25 4.25v11.5l9-5.75Z\"/></g>",
   "playFill": "<g transform=\"scale(1.2)\" stroke-width=\"1.5\"><path fill=\"currentColor\" d=\"M6.5 4.6v10.8a.9.9 0 0 0 1.38.76l8.4-5.4a.9.9 0 0 0 0-1.52l-8.4-5.4a.9.9 0 0 0-1.38.76Z\"/></g>",
+  "back10": "<g transform=\"scale(1.2)\" stroke-width=\"1.5\"><path d=\"M4.6 7.25A6.25 6.25 0 1 1 3.75 10\"/><path d=\"M3.75 3.75v3.75H7.5\"/></g>",
+  "fwd10": "<g transform=\"scale(1.2)\" stroke-width=\"1.5\"><path d=\"M15.4 7.25A6.25 6.25 0 1 0 16.25 10\"/><path d=\"M16.25 3.75v3.75H12.5\"/></g>",
   "pause": "<g transform=\"scale(1.2)\" stroke-width=\"1.5\"><rect x=\"5.25\" y=\"4\" width=\"3\" height=\"12\" rx=\"1\" fill=\"currentColor\" stroke=\"none\"/><rect x=\"11.75\" y=\"4\" width=\"3\" height=\"12\" rx=\"1\" fill=\"currentColor\" stroke=\"none\"/></g>",
   "vol": "<g transform=\"scale(1.2)\" stroke-width=\"1.5\"><path d=\"M2.75 7.75h2.5L9.25 4.5v11l-4-3.25h-2.5Z\"/><path d=\"M12.5 7.5a3.5 3.5 0 0 1 0 5M14.75 5.25a6.5 6.5 0 0 1 0 9.5\"/></g>",
   "volOff": "<g transform=\"scale(1.2)\" stroke-width=\"1.5\"><path d=\"M2.75 7.75h2.5L9.25 4.5v11l-4-3.25h-2.5Z\"/><path d=\"m12.75 8 4 4M16.75 8l-4 4\"/></g>",
