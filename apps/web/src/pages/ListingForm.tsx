@@ -9,6 +9,7 @@ import { PlaceFields } from '../places/PlaceFields';
 import { CheckBox, Icon, Segmented, type IconName } from '@kelid/ui';
 import { dealLabel, featuresFor, hasBedrooms, hasSpec, formatToman, toEnDigits, KIND_FEATURES, type DealType, type Listing, type ListingDraft, type ListingStatus, type NewListing, type PropertyKind } from '@kelid/core';
 import { VoiceFill } from '../voice/VoiceFill';
+import { revertDraft } from '../voice/revert';
 import { PhotoPick } from '../photos/PhotoPick';
 
 /** همهٔ فیلدهای فرم؛ کاور و تعداد عکس جدا مدیریت می‌شوند. */
@@ -283,14 +284,16 @@ export function ListingForm({ listing, title, submitLabel, cancelTo, showStatus,
               form="listing"
               onDraft={(d) => {
                 let before: FormState | null = null;
-                setF((x) => ((before = x), withDraft(x, d)));
+                let after: FormState | null = null;
+                setF((x) => ((before = x), (after = withDraft(x, d))));
                 setErrs((e) => {
                   const n = { ...e };
                   if (d.neighborhood) delete n.neighborhood;
                   if (d.area) delete n.area;
                   return n;
                 });
-                return () => before && setF(before);
+                // فقط آنچه این پیش‌نویس پر کرده برمی‌گردد؛ چیزی که کاربر بعدش دستی نوشته می‌ماند.
+                return () => setF((cur) => (before && after ? revertDraft(cur, before, after) : cur));
               }}
             />
           )}

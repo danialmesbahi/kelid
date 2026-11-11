@@ -191,7 +191,8 @@ export function VoiceFill<F extends VoiceForm>({ form, onDraft }: { form: F; onD
     const fields = withoutCities(form, r.fields, cities, places);
     const chips = draftChips(form, fields);
     // متن تنها منبع است: پر کردن تازه اول پر کردن قبلی را برمی‌گرداند، تا «پارکینگ ندارد» تیک قبلی را بردارد
-    // و محلهٔ اصلاح‌شده کنار محلهٔ اشتباه نماند. برگرداندن همیشه به فرم پیش از اولین پر کردن می‌رسد.
+    // و محلهٔ اصلاح‌شده کنار محلهٔ اشتباه نماند. فرم‌ها فقط فیلدهای دست‌نخوردهٔ پیش‌نویس را برمی‌گردانند،
+    // پس چیزی که کاربر دستی نوشته (مثلاً شمارهٔ مالک) با اصلاح متن پاک نمی‌شود.
     undo.current?.();
     undo.current = chips.length ? onDraft(fields) : null;
     setFilled(source);
