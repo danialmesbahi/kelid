@@ -31,6 +31,48 @@
   background: var(--pri-tint);
   color: var(--pri-text);
 }
+/* خانهٔ لینک دیوار: جدا از متن و صدا، یک خط ساده با یک دکمه. */
+.vf-link {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px 16px 4px;
+}
+.vf-linkrow {
+  display: flex;
+  gap: 8px;
+}
+.vf-linkin {
+  flex: 1;
+  min-width: 0;
+  height: 46px;
+  font-size: 15px;
+  text-align: left;
+}
+.vf-linkin::placeholder {
+  color: var(--mute);
+}
+.vf-linkgo {
+  flex: none;
+  height: 46px;
+}
+.vf-or {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 16px 0;
+}
+.vf-or::before,
+.vf-or::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--line);
+}
+.vf-sub {
+  display: block;
+  padding: 8px 16px 0;
+}
 .vf-box.busy .vf-input {
   color: var(--mute);
 }
@@ -171,6 +213,9 @@
   color: var(--ink2);
 }
 @media (max-width: 767px) {
+  /* روی گوشی خانهٔ لینک تمام‌عرض است و دکمه زیرش، تا لینک دیده شود و دکمه راحت زده شود. */
+  .vf-linkrow { flex-direction: column; }
+  .vf-linkin { flex: none; }
   .vf-input { max-height: 8.2em; overflow-y: auto; padding-bottom: 10px; }
   .vf-hint { display: none; }
   .vf-send { flex: 1; }

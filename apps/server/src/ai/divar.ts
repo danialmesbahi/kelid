@@ -101,8 +101,16 @@ export function isProperty(body: unknown): boolean {
   return false;
 }
 
-/** آگهی را از API عمومی دیوار می‌گیرد و متنش را برمی‌گرداند. */
-export async function fetchDivar(token: string, fetchImpl: typeof fetch = fetch): Promise<string> {
+/** متن «توضیحات» خود آگهی، دست‌نخورده؛ همان را مشاور در توضیحات فایل می‌خواهد. */
+export function divarDescription(body: unknown): string {
+  for (const section of arr(obj(body).sections))
+    for (const w of arr(obj(section).widgets))
+      if (str(obj(w).widget_type) === 'DESCRIPTION_ROW' && str(obj(section).section_name) === 'DESCRIPTION') return str(obj(obj(w).data).text).slice(0, 2000);
+  return '';
+}
+
+/** آگهی را از API عمومی دیوار می‌گیرد: متن مشخصات برای پر کردن فرم، و توضیحات خود آگهی. */
+export async function fetchDivar(token: string, fetchImpl: typeof fetch = fetch): Promise<{ text: string; description: string }> {
   const res = await fetchImpl(`${API}${encodeURIComponent(token)}`, { headers: { accept: 'application/json' }, redirect: 'error', signal: AbortSignal.timeout(15_000) }).catch(() => {
     throw new DivarError('link_failed');
   });
@@ -120,5 +128,5 @@ export async function fetchDivar(token: string, fetchImpl: typeof fetch = fetch)
   if (!isProperty(body)) throw new DivarError('not_property');
   const text = divarText(body);
   if (!text) throw new DivarError('not_found');
-  return text;
+  return { text, description: divarDescription(body) };
 }

@@ -270,7 +270,7 @@ export interface AuthApi {
   /** متن نوشته یا چسبانده‌شده (مثلاً آگهی دیوار) → فیلدهای فرم. */
   textFill<F extends VoiceForm>(accessToken: string, v: { form: F; text: string; hints: string[]; places?: string[] }): Promise<VoiceFill<F>>;
   /** لینک آگهی دیوار → متن آگهی (برای دیدن و درست کردن) و فیلدهای فایل. */
-  linkFill(accessToken: string, v: { url: string; hints: string[]; places?: string[] }): Promise<VoiceFill<'listing'>>;
+  linkFill(accessToken: string, v: { url: string; hints: string[]; places?: string[] }): Promise<VoiceFill<'listing'> & { description: string }>;
 }
 
 export interface VoiceFill<F extends VoiceForm = VoiceForm> {
@@ -378,8 +378,8 @@ export function httpApi(base: string): AuthApi {
       return { transcript: r.transcript, fields: cleanVoiceDraft(v.form, r.fields) };
     },
     linkFill: async (token, v) => {
-      const r = await request<VoiceFill>(root, 'POST', '/ai/link', v, token, 60_000);
-      return { transcript: r.transcript, fields: cleanVoiceDraft('listing', r.fields) };
+      const r = await request<VoiceFill & { description?: string }>(root, 'POST', '/ai/link', v, token, 60_000);
+      return { transcript: r.transcript, fields: cleanVoiceDraft('listing', r.fields), description: typeof r.description === 'string' ? r.description.slice(0, 2000) : '' };
     },
   };
 }
@@ -756,7 +756,8 @@ export function demoApi(): AuthApi {
       await wait(900);
       if (!/^https?:\/\/(www\.)?divar\.ir\/v\//.test(v.url.trim())) throw new ApiError('bad_link');
       const text = ['فروش', 'آپارتمان ۹۵ متری نوساز', 'در محله سعادت‌آباد', 'خیابان سرو', '۹۵ متر، سال ساخت ۱۴۰۱، ۲ خواب', 'قیمت کل ۸٬۹۰۰٬۰۰۰٬۰۰۰ تومان', 'طبقه ۳ از ۵', 'آسانسور دارد، پارکینگ دارد، انباری دارد', 'نورگیر، کابینت‌های تازه، مشاعات تمیز.'].join('\n');
-      return { transcript: text, fields: ruleDraft('listing', text, [...v.hints, ...(v.places ?? [])], jalaliOf(tehranDayKey()).y) };
+      const description = 'نورگیر، کابینت‌های تازه، مشاعات تمیز.';
+      return { transcript: text, fields: { ...ruleDraft('listing', text, [...v.hints, ...(v.places ?? [])], jalaliOf(tehranDayKey()).y), description }, description };
     },
     // پیش‌نمایش پشتیبانی: تیکت‌ها در همین مرورگر می‌مانند و «تیم کلید» چند ثانیه بعد خودش جواب می‌دهد.
     async tickets() {

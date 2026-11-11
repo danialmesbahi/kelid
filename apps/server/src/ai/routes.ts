@@ -3,7 +3,7 @@ import type { Pool } from '../db';
 import { authGuard } from '../auth/routes';
 import { RateLimiter } from '../auth/rateLimit';
 import { requireActive } from '../billing/subscription';
-import { TEXT_MAX, VOICE_MIMES, type VoiceAi } from './voice';
+import { TEXT_MAX, VOICE_MIMES, type VoiceAi, type VoiceResult } from './voice';
 import { DivarError, divarToken, fetchDivar } from './divar';
 import { ruleDraft } from '@kelid/core/voiceRules';
 import { jalaliOf, tehranDayKey } from '@kelid/core/jalali';
@@ -103,20 +103,23 @@ export async function aiRoutes(app: FastifyInstance, { pool, jwtSecret, voice, f
     if (!token) return reply.status(400).send({ error: 'bad_link' });
     const hints = [...new Set((b.hints ?? []).map((h) => h.trim()).filter(Boolean))].slice(0, 40);
     const places = [...new Set((b.places ?? []).map((h) => h.trim()).filter(Boolean))];
-    let text: string;
+    let ad: { text: string; description: string };
     try {
-      text = await fetchDivar(token, fetchImpl);
+      ad = await fetchDivar(token, fetchImpl);
     } catch (e) {
       if (e instanceof DivarError && e.code === 'not_found') return reply.status(404).send({ error: 'not_found' });
       if (e instanceof DivarError && e.code === 'not_property') return reply.status(422).send({ error: 'not_property' });
       req.log.warn({ err: e }, 'divar fetch failed');
       return reply.status(502).send({ error: 'link_failed' });
     }
+    let filled: VoiceResult<'listing'> | null = null;
     try {
-      if (voice) return await voice.fillText('listing', text, hints, places);
+      if (voice) filled = await voice.fillText('listing', ad.text, hints, places);
     } catch (e) {
       req.log.error({ err: e }, 'link fill failed, using rules');
     }
-    return { transcript: text, fields: ruleDraft('listing', text, [...hints, ...places], jalaliOf(tehranDayKey()).y) };
+    const r = filled ?? { transcript: ad.text, fields: ruleDraft('listing', ad.text, [...hints, ...places], jalaliOf(tehranDayKey()).y) };
+    // توضیحات فایل همان متن توضیحات آگهی است، نه خلاصهٔ قاعده‌ها یا هوش مصنوعی.
+    return { transcript: r.transcript, fields: ad.description ? { ...r.fields, description: ad.description } : r.fields, description: ad.description };
   });
 }

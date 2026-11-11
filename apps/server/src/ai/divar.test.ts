@@ -74,6 +74,8 @@ describe('divar link', () => {
       throw new TypeError('fetch failed');
     }) as unknown as typeof fetch;
     await expect(fetchDivar('AbCd12_x', down)).rejects.toEqual(new DivarError('link_failed'));
-    await expect(fetchDivar('AbCd12_x', reply(200, JSON.stringify(post('فروش مسکونی', []))))).resolves.toContain('در محله ونک');
+    const ok = await fetchDivar('AbCd12_x', reply(200, JSON.stringify(post('فروش مسکونی', []))));
+    expect(ok.text).toContain('در محله ونک');
+    expect(ok.description).toBe('نورگیر و دنج');
   });
 });
