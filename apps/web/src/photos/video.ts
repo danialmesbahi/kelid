@@ -1,4 +1,4 @@
-import type { NewPhoto } from '@kelid/core';
+import { toFaDigits, type NewPhoto } from '@kelid/core';
 
 /** ویدیوی ملک حداکثر دو دقیقه است (خواستهٔ مدیر). */
 export const VIDEO_MAX_SEC = 120;
@@ -18,6 +18,12 @@ export class VideoError extends Error {
   constructor(readonly problem: VideoProblem) {
     super(problem);
   }
+}
+
+/** «۱:۰۵» */
+export function clock(sec: number): string {
+  const s = Math.max(0, Math.floor(Number.isFinite(sec) ? sec : 0));
+  return toFaDigits(`${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`);
 }
 
 export const isVideoFile = (f: File) => f.type.startsWith('video/') || /\.(mp4|m4v|mov|webm|3gp|mkv)$/i.test(f.name);
