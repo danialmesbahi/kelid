@@ -489,6 +489,13 @@ export const migrations: readonly string[] = [
   `
   alter table payments add column device_id uuid;
   `,
+  // ویدیوی ملک (تا ۱ دقیقه) کنار عکس‌ها در همان جدول؛ بندانگشتی‌اش همیشه تصویر است.
+  `
+  alter table photo_blobs drop constraint photo_blobs_mime_check;
+  alter table photo_blobs add constraint photo_blobs_mime_check check (mime in ('image/webp', 'image/jpeg', 'image/png', 'video/mp4', 'video/webm'));
+  alter table photo_blobs drop constraint photo_blobs_bytes_check;
+  alter table photo_blobs add constraint photo_blobs_bytes_check check (octet_length(bytes) <= case when mime like 'video/%' then 41943040 else 2097152 end);
+  `,
 ];
 
 /** migrationهای اجرانشده را در یک تراکنش اجرا می‌کند؛ قفل advisory دو نمونهٔ هم‌زمان سرور را پشت هم می‌گذارد. */

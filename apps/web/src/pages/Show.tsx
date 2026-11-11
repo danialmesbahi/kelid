@@ -4,6 +4,8 @@ import { Cover, Icon, Logo } from '@kelid/ui';
 import { dealLabel, headlinePrice, listingFacts, listingTitle, secondaryPrice, toFaDigits, type Listing, type PhotoThumb } from '@kelid/core';
 import { useQuery, useStore } from '../data';
 import { coverUrl, photoUrl, prefetchFullPhoto, useCoverThumbs, useFullPhotoUrl } from '../photos/photos';
+import { VideoPlayer } from '../photos/Gallery';
+import { isVideoMime } from '../photos/video';
 import { usePrefsContext } from '../App';
 import { usePhone } from '../layout/usePhone';
 import './show.css';
@@ -37,6 +39,8 @@ export function ShowPage() {
   const ph = photos?.[pi];
   const thumb = ph ? photoUrl(ph.id, 'thumb', ph.thumb, ph.mime) : p ? coverUrl(thumbs, p.id) : undefined;
   const full = useFullPhotoUrl(ph?.id ?? (p ? thumbs[p.id]?.photoId : undefined));
+  // ویدیوی ملک با پخش‌کننده نشان داده می‌شود، نه به‌جای عکس
+  const isVideo = isVideoMime(ph ? ph.mime : p && thumbs[p.id]?.mime);
   const stripRef = useRef<HTMLDivElement>(null);
   const touchX = useRef<number | null>(null);
   const phone = usePhone();
@@ -116,7 +120,7 @@ export function ShowPage() {
             <SwipeTrack photos={slides} pi={pi} listingId={p.id} alt={listingTitle(p)} onPick={pick} onTap={() => setViewer(true)} />
           ) : (
             <div className="shm-slide">
-              {thumb ? <><img className="sh-bg" src={thumb} alt="" aria-hidden /><img className="sh-img" src={full ?? thumb} alt={listingTitle(p)} /></> : <Cover kind={p.kind} sizes="100vw" eager className="sh-cover" />}
+              {thumb ? <><img className="sh-bg" src={thumb} alt="" aria-hidden /><img className="sh-img" src={(!isVideo && full) || thumb} alt={listingTitle(p)} /></> : <Cover kind={p.kind} sizes="100vw" eager className="sh-cover" />}
             </div>
           )}
           <div className="shm-top">
@@ -206,7 +210,11 @@ export function ShowPage() {
             {thumb ? (
               <>
                 <img key={`bg:${ph?.id ?? p.id}`} className="sh-bg" src={thumb} alt="" aria-hidden draggable={false} />
-                <img key={`im:${ph?.id ?? p.id}`} className="sh-img fade" src={full ?? thumb} alt={`${listingTitle(p)}، عکس ${toFaDigits(pi + 1)}`} draggable={false} />
+                {isVideo ? (
+                  <VideoPlayer key={`im:${ph?.id ?? p.id}`} src={full} poster={thumb} active className="sh-img fade" alt={`${listingTitle(p)}، ویدیو ${toFaDigits(pi + 1)}`} />
+                ) : (
+                  <img key={`im:${ph?.id ?? p.id}`} className="sh-img fade" src={full ?? thumb} alt={`${listingTitle(p)}، عکس ${toFaDigits(pi + 1)}`} draggable={false} />
+                )}
               </>
             ) : (
               <Cover key={p.id} kind={p.kind} sizes="100vw" eager className="sh-cover fade" />
@@ -228,6 +236,7 @@ export function ShowPage() {
               {photos!.map((x, k) => (
                 <button key={x.id} type="button" aria-label={`عکس ${toFaDigits(k + 1)}`} aria-current={k === pi} onClick={() => setPhotoAt((m) => ({ ...m, [p.id]: k }))}>
                   <img src={photoUrl(x.id, 'thumb', x.thumb, x.mime)} alt="" draggable={false} />
+                  {isVideoMime(x.mime) && <span className="vid-badge" aria-hidden="true"><Icon name="play" size="s" /></span>}
                 </button>
               ))}
             </div>
@@ -338,7 +347,7 @@ function SwipeTrack({ photos, pi, listingId, alt, onPick, onTap, plain }: { phot
       {photos.map((_, j) => {
         const k = n - 1 - j;
         const x = photos[k]!;
-        return <Slide key={x.id} x={x} near={Math.abs(k - pi) <= FULL_AROUND} alt={`${alt}، عکس ${toFaDigits(k + 1)}`} onTap={onTap} />;
+        return <Slide key={x.id} x={x} near={Math.abs(k - pi) <= FULL_AROUND} active={k === pi} alt={`${alt}، ${isVideoMime(x.mime) ? 'ویدیو' : 'عکس'} ${toFaDigits(k + 1)}`} onTap={onTap} />;
       })}
     </div>
   );
@@ -351,13 +360,17 @@ function SwipeTrack({ photos, pi, listingId, alt, onPick, onTap, plain }: { phot
 const FULL_AROUND = 15;
 
 /** یک عکس گالری گوشی. */
-function Slide({ x, near, alt, onTap }: { x: PhotoThumb; near: boolean; alt: string; onTap?: () => void }) {
+function Slide({ x, near, active, alt, onTap }: { x: PhotoThumb; near: boolean; active: boolean; alt: string; onTap?: () => void }) {
   const thumb = photoUrl(x.id, 'thumb', x.thumb, x.mime);
   const full = useFullPhotoUrl(near ? x.id : undefined);
   return (
     <div className="shm-slide" onClick={onTap}>
       {/* بدون نسخهٔ محو پشت عکس: blur هنگام کشیدن، سافاری آیفون را کند می‌کرد */}
-      <img className="sh-img" src={full ?? thumb} alt={alt} draggable={false} decoding="async" loading={near ? 'eager' : 'lazy'} />
+      {isVideoMime(x.mime) ? (
+        <VideoPlayer src={full} poster={thumb} active={active} className="sh-img" alt={alt} />
+      ) : (
+        <img className="sh-img" src={full ?? thumb} alt={alt} draggable={false} decoding="async" loading={near ? 'eager' : 'lazy'} />
+      )}
     </div>
   );
 }

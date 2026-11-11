@@ -5,9 +5,23 @@ import { useQuery, useStore } from '../data';
 import { useToast } from '../layout/Toasts';
 import { useConfirm } from '../layout/ConfirmDialog';
 import { coverUrl, forgetPhotoUrls, photoUrl, prefetchFullPhoto, useCoverThumbs, useFullPhotoUrl, usePhotoUpload } from './photos';
+import { isVideoMime } from './video';
 
 const thumbSrc = (p: PhotoThumb) => photoUrl(p.id, 'thumb', p.thumb, p.mime);
 const hasFiles = (e: DragEvent) => Array.from(e.dataTransfer.types).includes('Files');
+const isVideo = (p: PhotoThumb) => isVideoMime(p.mime);
+const kindName = (p: PhotoThumb) => (isVideo(p) ? 'ویدیو' : 'عکس');
+/** نشان پخش روی بندانگشتی ویدیو */
+const VideoBadge = ({ large }: { large?: boolean }) => (
+  <span className={large ? 'vid-badge l' : 'vid-badge'} aria-hidden="true"><Icon name="play" size={large ? 'l' : 's'} /></span>
+);
+
+/** «۳ عکس و ۱ ویدیو» */
+function mediaCount(list: PhotoThumb[]): string {
+  const v = list.filter(isVideo).length;
+  const p = list.length - v;
+  return [p && `${toFaDigits(p)} عکس`, v && `${toFaDigits(v)} ویدیو`].filter(Boolean).join(' و ');
+}
 
 /** گالری عکس پروندهٔ فایل: نمایش، افزودن (انتخاب، کشیدن، دوربین گوشی)، مرتب‌سازی و حذف. */
 export function PhotoGallery({ listing }: { listing: Listing }) {
@@ -46,8 +60,8 @@ export function PhotoGallery({ listing }: { listing: Listing }) {
       }}
     >
       <div className="rw pg-hd" style={{ gap: 10, flexWrap: 'wrap' }}>
-        <h2 id="ph" className="t2">عکس‌ها</h2>
-        {list.length > 0 && <span className="xs mute num">{toFaDigits(list.length)} عکس</span>}
+        <h2 id="ph" className="t2">عکس و ویدیو</h2>
+        {list.length > 0 && <span className="xs mute num">{mediaCount(list)}</span>}
         <span className="sp" />
         {progress && (
           <span className="rw xs mute" role="status" style={{ gap: 10, minWidth: 180 }}>
@@ -69,9 +83,9 @@ export function PhotoGallery({ listing }: { listing: Listing }) {
         )}
         <button type="button" className="btn btn-s" onClick={() => pickRef.current?.click()}>
           <Icon name="up" size="s" />
-          افزودن عکس
+          افزودن عکس یا ویدیو
         </button>
-        <input ref={pickRef} type="file" accept="image/*" multiple hidden onChange={(e) => { onFiles(e.target.files); e.target.value = ''; }} />
+        <input ref={pickRef} type="file" accept="image/*,video/*" multiple hidden onChange={(e) => { onFiles(e.target.files); e.target.value = ''; }} />
         <input ref={camRef} type="file" accept="image/*" capture="environment" hidden onChange={(e) => { onFiles(e.target.files); e.target.value = ''; }} />
       </div>
 
@@ -84,7 +98,7 @@ export function PhotoGallery({ listing }: { listing: Listing }) {
         {dropping && (
           <span className="col" style={{ position: 'absolute', inset: 0, borderRadius: 18, background: 'color-mix(in srgb, var(--paper) 82%, transparent)', alignItems: 'center', justifyContent: 'center', gap: 8, pointerEvents: 'none' }}>
             <Icon name="up" size="l" className="lnk" />
-            <span className="b">رها کنید تا عکس‌ها اضافه شوند</span>
+            <span className="b">رها کنید تا اضافه شوند</span>
           </span>
         )}
       </div>
@@ -168,7 +182,7 @@ function PhotoStage({ listing, photos, onOpen }: { listing: Listing; photos: Pho
               type="button"
               className={i === 0 ? 'pstage-slide vt-cover' : 'pstage-slide'}
               onClick={() => onOpen(i)}
-              aria-label={`نمایش بزرگ عکس ${toFaDigits(i + 1)} از ${toFaDigits(n)}`}
+              aria-label={`${isVideo(p) ? 'پخش ویدیو' : 'نمایش بزرگ عکس'} ${toFaDigits(i + 1)} از ${toFaDigits(n)}`}
               style={i === 0 ? { viewTransitionName: `cover-${listing.id}` } : undefined}
             >
               <StagePhoto photo={p} load={i <= reach} />
@@ -186,8 +200,9 @@ function PhotoStage({ listing, photos, onOpen }: { listing: Listing; photos: Pho
       {n > 1 && (
         <div ref={stripRef} className="pstage-strip" aria-label="عکس‌های فایل">
           {photos.map((p, i) => (
-            <button key={p.id} type="button" className="pstage-th" aria-current={i === cur} aria-label={`عکس ${toFaDigits(i + 1)}`} onClick={() => go(i)}>
+            <button key={p.id} type="button" className="pstage-th" aria-current={i === cur} aria-label={`${kindName(p)} ${toFaDigits(i + 1)}`} onClick={() => go(i)}>
               <img src={thumbSrc(p)} alt="" draggable={false} loading="lazy" />
+              {isVideo(p) && <VideoBadge />}
             </button>
           ))}
         </div>
@@ -198,7 +213,9 @@ function PhotoStage({ listing, photos, onOpen }: { listing: Listing; photos: Pho
 
 /** پس‌زمینهٔ محو + عکس کامل بی‌برش؛ بندانگشتی تا رسیدن نسخهٔ کامل جای آن را نگه می‌دارد. */
 function StagePhoto({ photo, load }: { photo: PhotoThumb; load: boolean }) {
-  const full = useFullPhotoUrl(load ? photo.id : undefined);
+  // ویدیو اینجا فقط تصویر خودش را با نشان پخش دارد؛ پخش در نمایش بزرگ است.
+  const video = isVideo(photo);
+  const full = useFullPhotoUrl(load && !video ? photo.id : undefined);
   const [ready, setReady] = useState<string>();
   const sharp = !!full && ready === full;
   const thumb = thumbSrc(photo);
@@ -207,6 +224,7 @@ function StagePhoto({ photo, load }: { photo: PhotoThumb; load: boolean }) {
       <img className="pstage-bg" src={thumb} alt="" draggable={false} />
       <img className="pstage-img" src={thumb} alt="" draggable={false} style={{ opacity: sharp ? 0 : 1 }} />
       {full && <img className="pstage-img" src={full} alt="" draggable={false} decoding="async" onLoad={() => setReady(full)} style={{ opacity: sharp ? 1 : 0 }} />}
+      {video && <VideoBadge large />}
     </>
   );
 }
@@ -261,16 +279,17 @@ function PhotoManager({ listing, photos }: { listing: Listing; photos: PhotoThum
         >
           <Cover kind={listing.kind} src={thumbSrc(p)} style={{ height: 110, borderRadius: 10 }}>
             {i === 0 && <span className="tag ok tagon" style={{ height: 24 }}>کاور</span>}
+            {isVideo(p) && <VideoBadge />}
             <button
               type="button"
               className="ib"
-              aria-label="حذف عکس"
+              aria-label={`حذف ${kindName(p)}`}
               style={{ position: 'absolute', top: 6, left: 6, width: 32, height: 32, borderRadius: 9, border: 0, background: 'rgba(18,20,18,.62)', color: '#FFFFFF' }}
               onClick={async () => {
-                if (!(await confirm({ title: 'این عکس حذف شود؟', yes: 'بله، حذف شود', danger: true }))) return;
+                if (!(await confirm({ title: `این ${kindName(p)} حذف شود؟`, yes: 'بله، حذف شود', danger: true }))) return;
                 await store.deletePhoto(p.id);
                 forgetPhotoUrls(p.id);
-                toast('عکس حذف شد', { label: 'برگرداندن', run: () => void store.restorePhoto(p.id) });
+                toast(`${kindName(p)} حذف شد`, { label: 'برگرداندن', run: () => void store.restorePhoto(p.id) });
               }}
             >
               <Icon name="x" size="s" />
@@ -369,7 +388,7 @@ function Lightbox({ photos, start, onClose }: { photos: PhotoThumb[]; start: num
         <div ref={trackRef} className="lb-track" onScroll={onScroll}>
           {photos.map((p, k) => (
             <div key={p.id} className="lb-slide" onClick={(e) => e.target === e.currentTarget && onClose()}>
-              <LightboxPhoto photo={p} load={Math.abs(k - idx) <= 1 || seen.has(k)} alt={`عکس ${toFaDigits(k + 1)} از ${toFaDigits(n)}`} />
+              <LightboxPhoto photo={p} load={Math.abs(k - idx) <= 1 || seen.has(k)} active={k === idx} alt={`${kindName(p)} ${toFaDigits(k + 1)} از ${toFaDigits(n)}`} />
             </div>
           ))}
         </div>
@@ -383,8 +402,9 @@ function Lightbox({ photos, start, onClose }: { photos: PhotoThumb[]; start: num
       {n > 1 && (
         <div ref={stripRef} className="lb-strip" aria-label="همه عکس‌ها">
           {photos.map((p, k) => (
-            <button key={p.id} type="button" className="lb-th" aria-current={k === idx} aria-label={`عکس ${toFaDigits(k + 1)}`} onClick={() => go(k)}>
+            <button key={p.id} type="button" className="lb-th" aria-current={k === idx} aria-label={`${kindName(p)} ${toFaDigits(k + 1)}`} onClick={() => go(k)}>
               <img src={thumbSrc(p)} alt="" draggable={false} loading="lazy" />
+              {isVideo(p) && <VideoBadge />}
             </button>
           ))}
         </div>
@@ -394,14 +414,44 @@ function Lightbox({ photos, start, onClose }: { photos: PhotoThumb[]; start: num
 }
 
 /** بندانگشتیِ محو تا نسخهٔ کامل برسد؛ بعد فقط عکس واضح می‌ماند (بی هالهٔ محو دورش). */
-function LightboxPhoto({ photo, load, alt }: { photo: PhotoThumb; load: boolean; alt: string }) {
+function LightboxPhoto({ photo, load, active, alt }: { photo: PhotoThumb; load: boolean; active: boolean; alt: string }) {
   const full = useFullPhotoUrl(load ? photo.id : undefined);
   const [ready, setReady] = useState<string>();
   const sharp = !!full && ready === full;
+  if (isVideo(photo)) return <VideoPlayer src={full} poster={thumbSrc(photo)} active={active} className="lb-img" alt={alt} />;
   return (
     <>
       <img className="lb-img lb-thumb" src={thumbSrc(photo)} alt="" draggable={false} style={{ opacity: sharp ? 0 : 1 }} />
       {full && <img className="lb-img" src={full} alt={alt} draggable={false} decoding="async" onLoad={() => setReady(full)} style={{ opacity: sharp ? 1 : 0 }} />}
     </>
+  );
+}
+
+/**
+ * پخش ویدیوی ملک با کنترل‌های خود مرورگر. تا ویدیو کامل نرسیده، تصویرش با نشان پخش دیده می‌شود.
+ * ورق زدن به عکس دیگر ویدیو را نگه می‌دارد تا صدایش پشت عکس بعدی پخش نشود.
+ */
+export function VideoPlayer({ src, poster, active, className, alt }: { src: string | undefined; poster: string; active: boolean; className: string; alt: string }) {
+  const ref = useRef<HTMLVideoElement>(null);
+  useEffect(() => {
+    if (!active) ref.current?.pause();
+  }, [active]);
+  // ویدیوی ضبط‌شده در مرورگر گاهی طولش را در سرآیند ندارد و نوار پیشرفتش کار نمی‌کند؛ یک پرش به ته، مرورگر را وادار می‌کند حسابش کند.
+  const fixLength = (v: HTMLVideoElement) => {
+    if (v.duration !== Infinity) return;
+    v.addEventListener('durationchange', () => (v.currentTime = 0), { once: true });
+    v.currentTime = 1e9;
+  };
+  if (!src) {
+    return (
+      <>
+        <img className={className} src={poster} alt="" draggable={false} />
+        <VideoBadge large />
+      </>
+    );
+  }
+  return (
+    // کلیک روی کنترل‌های ویدیو نباید نمایش را ببندد یا عکس را ورق بزند
+    <video ref={ref} className={className} src={src} poster={poster} controls playsInline preload="metadata" aria-label={alt} onClick={(e) => e.stopPropagation()} onLoadedMetadata={(e) => fixLength(e.currentTarget)} />
   );
 }

@@ -6,6 +6,7 @@ import { useQuery } from '../data';
 import { filesQuery } from '../queries';
 import { PageSkeleton } from '../layout/PageSkeleton';
 import { FullPhotoLayer } from '../photos/Gallery';
+import { isVideoMime } from '../photos/video';
 import { coverUrl, useCoverThumbs } from '../photos/photos';
 import { useNarrow, usePhone } from '../layout/usePhone';
 import { Select } from '../layout/Select';
@@ -183,7 +184,7 @@ export function FilesPage() {
             <div style={{ position: 'sticky', top: 0, maxHeight: 'calc(100dvh / var(--zoom, 1))', overflowY: 'auto', display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', alignContent: 'start', padding: '20px 22px 26px', gap: 16 }}>
               <span className="vt-cover" style={{ display: 'block', borderRadius: 16, overflow: 'hidden', position: 'relative', viewTransitionName: `cover-${sel.id}` }}>
                 <Cover kind={sel.kind} src={coverUrl(thumbs, sel.id)} sizes="420px" style={{ height: 200 }}>
-                  <FullPhotoLayer photoId={thumbs[sel.id]?.photoId} />
+                  <FullPhotoLayer photoId={isVideoMime(thumbs[sel.id]?.mime) ? undefined : thumbs[sel.id]?.photoId} />
                   <span className="cnt">{sel.photoCount ? `${toFaDigits(sel.photoCount)} عکس` : 'بدون عکس'}</span>
                 </Cover>
               </span>

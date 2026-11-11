@@ -422,7 +422,7 @@ export class MemoryStore implements KelidStore {
   async photosWithOldThumb(limit: number) {
     // عکس‌های این نسخه همیشه بندانگشتی تازه دارند؛ oldThumb فقط برای تست است.
     return this.photos
-      .filter((p) => p.oldThumb && !p.deleted)
+      .filter((p) => p.oldThumb && !p.deleted && !p.mime.startsWith('video/'))
       .sort((a, b) => a.ord - b.ord)
       .slice(0, limit)
       .map((p) => ({ id: p.id, mime: p.mime, bytes: p.bytes }));

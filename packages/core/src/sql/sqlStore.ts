@@ -694,7 +694,8 @@ export class SqlStore implements KelidStore, Syncable {
 
   async photosWithOldThumb(limit: number) {
     // فقط عکس‌هایی که بایت کاملشان اینجاست (۰ و ۱)؛ بقیه بعد از رسیدن عکس کامل نوبت می‌گیرند.
-    const rows = await this.db.all<Row>('SELECT id, mime, bytes FROM photos WHERE thumb_v < 2 AND deleted = 0 AND blob_state IN (0, 1) ORDER BY ord, created_at DESC, id LIMIT ?', [limit]);
+    // ویدیو بندانگشتی‌اش را از یک فریم خودش دارد و از روی بایت کاملش دوباره ساخته نمی‌شود.
+    const rows = await this.db.all<Row>("SELECT id, mime, bytes FROM photos WHERE thumb_v < 2 AND deleted = 0 AND blob_state IN (0, 1) AND mime NOT LIKE 'video/%' ORDER BY ord, created_at DESC, id LIMIT ?", [limit]);
     return rows.map((r) => ({ id: s(r.id), mime: s(r.mime), bytes: blob(r.bytes) }));
   }
 

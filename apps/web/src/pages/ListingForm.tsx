@@ -299,7 +299,7 @@ export function ListingForm({ listing, title, submitLabel, cancelTo, showStatus,
 
         <div className="col enter" style={{ width: '100%', maxWidth: 760, margin: '0 auto', padding: '28px 20px 40px', gap: 36, flex: 1 }}>
           {photoNote && (
-            <Section legend="۱. عکس‌های ملک (اختیاری)">
+            <Section legend="۱. عکس و ویدیوی ملک (اختیاری)">
               <PhotoPick files={photos} onChange={setPhotos} />
             </Section>
           )}
