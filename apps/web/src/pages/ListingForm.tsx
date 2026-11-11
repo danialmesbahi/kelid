@@ -7,7 +7,7 @@ import { useMember } from '../auth/AuthContext';
 import { useCanSetPrivate, VisibilityPick } from '../layout/Visibility';
 import { PlaceFields } from '../places/PlaceFields';
 import { CheckBox, Icon, Segmented, type IconName } from '@kelid/ui';
-import { dealLabel, featuresFor, hasBedrooms, hasSpec, formatToman, toEnDigits, KIND_FEATURES, type DealType, type GeoPoint, type Listing, type ListingDraft, type ListingStatus, type NewListing, type PropertyKind } from '@kelid/core';
+import { buildingAge, buildingAgeLabel, dealLabel, featuresFor, hasBedrooms, hasSpec, formatToman, pricePerMeter, toEnDigits, toFaDigits, KIND_FEATURES, type DealType, type GeoPoint, type Listing, type ListingDraft, type ListingStatus, type NewListing, type PropertyKind } from '@kelid/core';
 import { VoiceFill } from '../voice/VoiceFill';
 import { applyDraft } from '../voice/revert';
 import { PhotoPick } from '../photos/PhotoPick';
@@ -163,6 +163,20 @@ function AmountField({ label, value, onChange, example }: { label: string; value
   );
 }
 
+/** قیمت هر متر از قیمت کل و متراژ؛ فقط نمایش است و دستی عوض نمی‌شود. */
+function PerMeterField({ total, area }: { total: string; area: string }) {
+  const t = parseAmount(total);
+  const a = parseNum(area);
+  const n = t && a ? pricePerMeter(t, a) : undefined;
+  return (
+    <label className="lbl">
+      <span>قیمت هر متر (تومان) <span className="hint">خودکار</span></span>
+      <input className="fld num fld-auto" readOnly tabIndex={-1} value={amountText(n)} placeholder="از قیمت کل و متراژ" style={{ fontSize: 19 }} />
+      <span className="hint">{n ? `${formatToman(n)} تومان` : ' '}</span>
+    </label>
+  );
+}
+
 function Section({ legend, children, boxed }: { legend: string; children: ReactNode; boxed?: boolean }) {
   return (
     <fieldset className="col" style={boxed ? { margin: 0, padding: 18, gap: 14, borderRadius: 18, background: 'var(--paper2)', border: '1px solid var(--line)' } : { border: 0, margin: 0, padding: 0, gap: 14 }}>
@@ -262,6 +276,10 @@ export function ListingForm({ listing, title, submitLabel, cancelTo, showStatus,
     }
   };
 
+  // عکس‌ها در فایل تازه اولین بخش‌اند؛ شمارهٔ بقیهٔ بخش‌ها یکی جلو می‌رود.
+  const no = (i: number) => toFaDigits(i + (photoNote ? 1 : 0));
+  const yb = parseNum(f.yearBuilt);
+  const age = yb ? buildingAge(yb) : undefined;
   const kindFeatures = KIND_FEATURES[f.kind];
   const allFeatures = [...kindFeatures, ...featuresFor(f.kind, f.features, keep).filter((x) => !kindFeatures.includes(x))];
   const addCustom = () => {
@@ -280,6 +298,11 @@ export function ListingForm({ listing, title, submitLabel, cancelTo, showStatus,
         {blocker.state === 'blocked' && <LeaveDialog onStay={() => blocker.reset()} onLeave={() => blocker.proceed()} />}
 
         <div className="col enter" style={{ width: '100%', maxWidth: 760, margin: '0 auto', padding: '28px 20px 40px', gap: 36, flex: 1 }}>
+          {photoNote && (
+            <Section legend="۱. عکس و ویدیوی ملک (اختیاری)">
+              <PhotoPick files={photos} onChange={setPhotos} />
+            </Section>
+          )}
           {!listing && (
             <VoiceFill
               form="listing"
@@ -295,7 +318,7 @@ export function ListingForm({ listing, title, submitLabel, cancelTo, showStatus,
               }}
             />
           )}
-          <Section legend="۱. این ملک برای چیست؟">
+          <Section legend={`${no(1)}. این ملک برای چیست؟`}>
             <div className="dealpick">
               {DEALS.map((d) => (
                 <button key={d.value} type="button" aria-pressed={f.deal === d.value} onClick={() => set('deal')(d.value)} className={`dealopt ${d.cls}`}>
@@ -320,14 +343,14 @@ export function ListingForm({ listing, title, submitLabel, cancelTo, showStatus,
             )}
           </Section>
 
-          <Section legend="۲. کجاست؟">
+          <Section legend={`${no(2)}. کجاست؟`}>
             <PlaceFields hood={f.neighborhood} street={f.street} onHood={set('neighborhood')} onStreet={set('street')} hoodError={errs.neighborhood} />
             <label className="lbl">نشانی کامل <span className="hint">فقط برای دفتر؛ به مشتری نشان داده نمی‌شود</span><input className="fld" value={f.address} onChange={(e) => set('address')(e.target.value)} /></label>
             <LocationPick value={f.location} onChange={set('location')} deal={f.deal} hood={f.neighborhood} street={f.street} address={f.address}
               onPlace={(p) => { if (p.hood) set('neighborhood')(p.hood); if (p.street) set('street')(p.street); if (p.address) set('address')(p.address); }} />
           </Section>
 
-          <Section legend="۳. مشخصات">
+          <Section legend={`${no(3)}. مشخصات`}>
             <div style={grid(120)}>
               <label className="lbl">
                 <span>متراژ<Req /></span>
@@ -338,7 +361,16 @@ export function ListingForm({ listing, title, submitLabel, cancelTo, showStatus,
               {hasSpec(f.kind, 'floor') && <label className="lbl">طبقه<input className="fld num" inputMode="numeric" value={f.floor} onChange={(e) => set('floor')(onlyDigits(e.target.value, 3))} /></label>}
               {hasSpec(f.kind, 'floorsTotal') && <label className="lbl">تعداد طبقات<input className="fld num" inputMode="numeric" value={f.floorsTotal} onChange={(e) => set('floorsTotal')(onlyDigits(e.target.value, 3))} /></label>}
               {hasSpec(f.kind, 'unit') && <label className="lbl">واحد<input className="fld num" inputMode="numeric" value={f.unit} onChange={(e) => set('unit')(onlyDigits(e.target.value, 4))} /></label>}
-              {hasSpec(f.kind, 'yearBuilt') && <label className="lbl">سال ساخت<input className="fld num" inputMode="numeric" value={f.yearBuilt} onChange={(e) => set('yearBuilt')(onlyDigits(e.target.value, 4))} placeholder="مثلاً 1398" /></label>}
+              {hasSpec(f.kind, 'yearBuilt') && (
+                <label className="lbl">
+                  سال ساخت
+                  {/* سن بنا همان لحظه کنار سال می‌نشیند تا مشاور حساب نکند */}
+                  <span className="fld-wrap">
+                    <input className="fld num" inputMode="numeric" value={f.yearBuilt} onChange={(e) => set('yearBuilt')(onlyDigits(e.target.value, 4))} placeholder="مثلاً 1398" aria-describedby={age !== undefined ? 'age-built' : undefined} />
+                    {age !== undefined && <span id="age-built" className="fld-tag pop-in">{buildingAgeLabel(age)}</span>}
+                  </span>
+                </label>
+              )}
             </div>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(170px, 1fr))', gap: 8 }}>
               {allFeatures.map((x) => (
@@ -355,8 +387,13 @@ export function ListingForm({ listing, title, submitLabel, cancelTo, showStatus,
             </div>
           </Section>
 
-          <Section legend="۴. قیمت">
-            {f.deal === 'sale' && <AmountField label="قیمت کل (تومان)" value={f.total} onChange={set('total')} example="8,500,000,000" />}
+          <Section legend={`${no(4)}. قیمت`}>
+            {f.deal === 'sale' && (
+              <div style={grid(220)}>
+                <AmountField label="قیمت کل (تومان)" value={f.total} onChange={set('total')} example="8,500,000,000" />
+                <PerMeterField total={f.total} area={f.area} />
+              </div>
+            )}
             {f.deal === 'rent' && (
               <div style={grid(220)}>
                 <AmountField label="ودیعه (تومان)" value={f.deposit} onChange={set('deposit')} example="500,000,000" />
@@ -370,14 +407,14 @@ export function ListingForm({ listing, title, submitLabel, cancelTo, showStatus,
             </label>
           </Section>
 
-          <Section legend="۵. توضیحات">
+          <Section legend={`${no(5)}. توضیحات`}>
             <label className="lbl">
               درباره این ملک <span className="hint">نورگیری، وضعیت ساختمان، دسترسی‌ها</span>
               <textarea className="fld" rows={4} value={f.description} onChange={(e) => set('description')(e.target.value)} style={{ lineHeight: 1.9 }} />
             </label>
           </Section>
 
-          <Section legend="۶. مالک" boxed>
+          <Section legend={`${no(6)}. مالک`} boxed>
             <span className="xs rw" style={{ gap: 6, color: 'var(--brass-text)' }}><Icon name="lock" size="s" />در حالت نمایش و برگه چاپی دیده نمی‌شود</span>
             <div style={grid(200)}>
               <label className="lbl">نام مالک<input className="fld" value={f.ownerName} onChange={(e) => set('ownerName')(e.target.value)} /></label>
@@ -400,16 +437,11 @@ export function ListingForm({ listing, title, submitLabel, cancelTo, showStatus,
           </Section>
 
           {canSetPrivate && (
-            <Section legend="۷. چه کسی ببیند؟">
+            <Section legend={`${no(7)}. چه کسی ببیند؟`}>
               <VisibilityPick label="چه کسی این فایل را ببیند" value={f.private} onChange={set('private')} />
             </Section>
           )}
 
-          {photoNote && (
-            <Section legend={`${canSetPrivate ? '۸' : '۷'}. عکس‌ها (اختیاری)`}>
-              <PhotoPick files={photos} onChange={setPhotos} />
-            </Section>
-          )}
         </div>
 
         {/* دکمهٔ ثبت همیشه پایین فرم و زیر دست است، همان‌جا که چشم بعد از پر کردن فرم می‌رسد. */}

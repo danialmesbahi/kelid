@@ -4,6 +4,7 @@ import { useQuery, useStore } from '../data';
 import { coverThumbsQuery } from '../queries';
 import { useToast } from '../layout/Toasts';
 import { fetchFullPhoto } from '../sync/state';
+import { isVideoFile, prepareVideo, VideoError } from './video';
 
 type WorkerReply =
   | { id: number; ok: true; thumbOnly?: false; mime: string; width: number; height: number; bytes: ArrayBuffer; thumb: ArrayBuffer }
@@ -118,7 +119,8 @@ export function photoUrl(photoId: string, kind: 'thumb' | 'full', bytes: Uint8Ar
     url = hit.url;
   } else {
     if (hit) URL.revokeObjectURL(hit.url);
-    url = URL.createObjectURL(new Blob([bytes as BlobPart], { type: mime }));
+    // بندانگشتی ویدیو تصویر است، نه ویدیو
+    url = URL.createObjectURL(new Blob([bytes as BlobPart], { type: kind === 'thumb' && mime.startsWith('video/') ? 'image/webp' : mime }));
   }
   cache.set(photoId, { url, mark: m });
   if (cache.size > (kind === 'thumb' ? THUMB_KEEP : FULL_KEEP)) {
@@ -187,30 +189,61 @@ export function coverUrl(thumbs: CoverThumbs, listingId: string): string | undef
 }
 
 export const isImage = (f: File) => f.type.startsWith('image/') || /\.(jpe?g|png|webp|heic|heif|gif|bmp)$/i.test(f.name);
+/** عکس یا ویدیوی ملک */
+export const isMedia = (f: File) => isImage(f) || isVideoFile(f);
 
-/** عکس‌های انتخاب‌شده در فرم فایل تازه، بعد از ثبت: کوچک کردن و ذخیرهٔ چندتایی. تعداد ذخیره‌شده و خوانده‌نشده برمی‌گردد. */
-export async function savePhotoFiles(store: KelidStore, listingId: string, files: File[]): Promise<{ saved: number; failed: number }> {
+type SaveResult = { photos: number; videos: number; failed: number; long: number };
+
+/**
+ * ذخیرهٔ عکس و ویدیوهای یک فایل: عکس‌ها در Worker کوچک و چندتایی ذخیره می‌شوند، هر ویدیو جدا
+ * (سنگین است و سبک کردنش به اندازهٔ طول خودش وقت می‌برد). onStep بعد از هر فایل صدا زده می‌شود.
+ */
+async function saveMedia(store: KelidStore, listingId: string, files: File[], onStep?: (done: number) => void): Promise<SaveResult> {
+  const r: SaveResult = { photos: 0, videos: 0, failed: 0, long: 0 };
   let batch: NewPhoto[] = [];
-  let saved = 0;
-  let failed = 0;
+  const flush = async () => {
+    if (batch.length) await store.addPhotos(listingId, batch);
+    batch = [];
+  };
   for (const [i, file] of files.entries()) {
     try {
-      batch.push(await resizePhoto(file));
-    } catch {
-      failed++;
+      if (isVideoFile(file)) {
+        await flush();
+        await store.addPhotos(listingId, [await prepareVideo(file)]);
+        r.videos++;
+      } else {
+        batch.push(await resizePhoto(file));
+        r.photos++;
+      }
+    } catch (e) {
+      if (e instanceof VideoError && e.problem === 'long') r.long++;
+      else r.failed++;
     }
-    if (batch.length === 4 || i === files.length - 1) {
-      if (batch.length) await store.addPhotos(listingId, batch);
-      saved += batch.length;
-      batch = [];
-    }
+    if (batch.length === 4) await flush();
+    onStep?.(i + 1);
   }
-  return { saved, failed };
+  await flush();
+  return r;
+}
+
+/** «۳ عکس و ۱ ویدیو اضافه شد» و پیام فایل‌هایی که ذخیره نشدند. */
+function saveToasts(r: SaveResult, again: string): string[] {
+  const added = [r.photos && `${toFaDigits(r.photos)} عکس`, r.videos && `${toFaDigits(r.videos)} ویدیو`].filter(Boolean).join(' و ');
+  return [
+    added && `${added} اضافه شد`,
+    r.long && `${toFaDigits(r.long)} ویدیو بیشتر از ۱ دقیقه بود و اضافه نشد`,
+    r.failed && `${toFaDigits(r.failed)} فایل خوانده نشد؛ ${again}`,
+  ].filter((x): x is string => !!x);
+}
+
+/** عکس و ویدیوهای انتخاب‌شده در فرم فایل تازه، بعد از ثبت؛ پیام‌هایی که باید نشان داده شوند برمی‌گردد. */
+export async function savePhotoFiles(store: KelidStore, listingId: string, files: File[]): Promise<string[]> {
+  return saveToasts(await saveMedia(store, listingId, files), 'از صفحه فایل دوباره اضافه کنید');
 }
 
 /**
- * افزودن عکس به یک فایل: کوچک کردن یکی‌یکی در Worker و ذخیرهٔ چندتایی،
- * تا با تعداد زیاد عکس هم رابط کاربری روان بماند و پیشرفت دیده شود.
+ * افزودن عکس و ویدیو به یک فایل: یکی‌یکی آماده و ذخیره می‌شوند،
+ * تا با تعداد زیاد هم رابط کاربری روان بماند و پیشرفت دیده شود.
  */
 export function usePhotoUpload(listingId: string) {
   const store = useStore();
@@ -219,37 +252,21 @@ export function usePhotoUpload(listingId: string) {
 
   const add = useCallback(
     async (input: FileList | File[]) => {
-      const files = Array.from(input).filter(isImage);
+      const files = Array.from(input).filter(isMedia);
       if (files.length === 0) {
-        toast('فقط فایل عکس اضافه می‌شود');
+        toast('فقط عکس یا ویدیو اضافه می‌شود');
         return;
       }
       setProgress({ done: 0, total: files.length });
-      let batch: NewPhoto[] = [];
-      let saved = 0;
-      let failed = 0;
       // هر خطایی (حتی در ذخیره) نباید نوار پیشرفت را برای همیشه روی صفحه نگه دارد.
       try {
-        for (const [i, file] of files.entries()) {
-          try {
-            batch.push(await resizePhoto(file));
-          } catch {
-            failed++;
-          }
-          if (batch.length === 4 || i === files.length - 1) {
-            if (batch.length) await store.addPhotos(listingId, batch);
-            saved += batch.length;
-            batch = [];
-          }
-          setProgress({ done: i + 1, total: files.length });
-        }
+        const r = await saveMedia(store, listingId, files, (done) => setProgress({ done, total: files.length }));
+        for (const t of saveToasts(r, 'قالب JPG یا MP4 را امتحان کنید')) toast(t);
       } catch {
-        toast('ذخیره عکس‌ها انجام نشد؛ دوباره امتحان کنید');
+        toast('ذخیره انجام نشد؛ دوباره امتحان کنید');
       } finally {
         setProgress(null);
       }
-      if (saved) toast(`${toFaDigits(saved)} عکس اضافه شد`);
-      if (failed) toast(`${toFaDigits(failed)} عکس خوانده نشد؛ قالب JPG یا PNG را امتحان کنید`);
     },
     [store, toast, listingId],
   );

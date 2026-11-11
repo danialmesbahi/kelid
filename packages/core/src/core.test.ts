@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { bedroomsLabel, featuresFor, floorLabel, hasSpec, listingFacts, listingPlace, formatPlaque, formatToman, matchListing, normalizeForSearch, filterListings, seedListings, seedClients, newId } from './index';
+import { bedroomsLabel, buildingAge, buildingAgeLabel, persianYear, pricePerMeter, featuresFor, floorLabel, hasSpec, listingFacts, listingPlace, formatPlaque, formatToman, matchListing, normalizeForSearch, filterListings, seedListings, seedClients, newId } from './index';
 
 describe('persian', () => {
   it('normalizes spacing, letters and digits for search', () => {
@@ -99,5 +99,29 @@ describe('fields by property kind', () => {
     expect(listingFacts(l).map(([k]) => k)).toEqual(['متراژ', 'اتاق خواب', 'طبقه', 'سال ساخت']);
     expect(listingFacts({ ...l, kind: 'land' }).map(([k]) => k)).toEqual(['متراژ']);
     expect(listingFacts({ ...l, kind: 'villa' }).map(([k]) => k)).toEqual(['متراژ', 'اتاق خواب', 'تعداد طبقات', 'سال ساخت']);
+  });
+});
+
+describe('listing form helpers', () => {
+  // ۲۰ آبان ۱۴۰۵
+  const now = new Date('2026-11-11T10:00:00Z');
+  it('reads the Persian year in Tehran', () => {
+    expect(persianYear(now)).toBe(1405);
+    // ۱ فروردین ۱۴۰۵ ساعت ۰۰:۳۰ تهران هنوز در UTC روز قبل است
+    expect(persianYear(new Date('2026-03-20T21:00:00Z'))).toBe(1405);
+  });
+  it('turns build year into building age', () => {
+    expect(buildingAge(1398, now)).toBe(7);
+    expect(buildingAge(1405, now)).toBe(0);
+    expect(buildingAge(2015, now)).toBe(11);
+    expect(buildingAge(139, now)).toBeUndefined();
+    expect(buildingAge(1410, now)).toBeUndefined();
+    expect(buildingAgeLabel(0)).toBe('نوساز');
+    expect(buildingAgeLabel(7)).toBe('۷ سال');
+  });
+  it('computes price per meter', () => {
+    expect(pricePerMeter(8_500_000_000, 120)).toBe(70_833_000);
+    expect(pricePerMeter(0, 120)).toBeUndefined();
+    expect(pricePerMeter(1_000_000, 0)).toBeUndefined();
   });
 });

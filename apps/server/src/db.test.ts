@@ -440,6 +440,35 @@ describe.skipIf(!appUrl || !ownerUrl)('database (PostgreSQL)', () => {
     const pull = (a: ReturnType<typeof newApp>, token: string, cursor = '0', limit?: number) =>
       a.inject({ method: 'GET', url: `/sync/pull?cursor=${cursor}${limit ? `&limit=${limit}` : ''}`, headers: { authorization: `Bearer ${token}` } });
 
+    it('stores property videos as raw bytes: thumb first, real MP4/WebM only, same office isolation', async () => {
+      const a = newApp();
+      const s1 = await signUp(a, freshPhone());
+      const s2 = await signUp(a, freshPhone());
+      const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 9]);
+      const mp4 = Buffer.concat([Buffer.from([0, 0, 0, 0x18]), Buffer.from('ftypisom'), Buffer.alloc(12, 7)]);
+      const send = (t: string | undefined, id: string, thumb: Buffer, video: Buffer, mime = 'video/mp4', thumbLen = thumb.length) =>
+        a.inject({
+          method: 'POST',
+          url: `/sync/videos/${id}`,
+          headers: { 'content-type': 'application/octet-stream', 'x-thumb-length': String(thumbLen), 'x-video-mime': mime, ...(t ? { authorization: `Bearer ${t}` } : {}) },
+          payload: Buffer.concat([thumb, video]),
+        });
+      const get = (t: string, id: string, part = 'full') => a.inject({ method: 'GET', url: `/sync/photos/${id}/${part}`, headers: { authorization: `Bearer ${t}` } });
+      expect((await send(s1.accessToken, 'v1', jpeg, mp4)).statusCode).toBe(204);
+      const full = await get(s1.accessToken, 'v1');
+      expect(full.headers['content-type']).toBe('video/mp4');
+      expect(Buffer.compare(full.rawPayload, mp4)).toBe(0);
+      expect((await get(s1.accessToken, 'v1', 'thumb')).headers['content-type']).toBe('image/jpeg');
+      expect((await get(s2.accessToken, 'v1')).statusCode).toBe(404);
+      // نوعِ گفته‌شده با بایت‌ها نمی‌خواند، بندانگشتی تصویر نیست، یا طول بندانگشتی کل بدنه است
+      expect((await send(s1.accessToken, 'v2', jpeg, mp4, 'video/webm')).json().error).toBe('bad_photo');
+      expect((await send(s1.accessToken, 'v2', Buffer.from('<svg>'), mp4)).json().error).toBe('bad_photo');
+      expect((await send(s1.accessToken, 'v2', jpeg, Buffer.from('<script>alert(1)</script>'))).json().error).toBe('bad_photo');
+      expect((await send(s1.accessToken, 'v2', jpeg, mp4, 'video/mp4', jpeg.length + mp4.length)).json().error).toBe('bad_photo');
+      expect((await send(undefined, 'v3', jpeg, mp4)).statusCode).toBe(401);
+      await a.close();
+    });
+
     it('stores photo bytes per office: real images only, never readable by another office', async () => {
       const a = newApp();
       const s1 = await signUp(a, freshPhone());

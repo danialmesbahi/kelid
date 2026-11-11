@@ -7,11 +7,13 @@ import { withOffice } from '../db';
 import { securityHeaders } from '../headers';
 import { announce, type LiveHub } from './live';
 import { requireActive } from '../billing/subscription';
-import { PhotoBlobs, sniffImage, type ImageMime, type PhotoPart } from '../storage/photos';
+import { PhotoBlobs, sniffImage, sniffVideo, type ImageMime, type PhotoPart } from '../storage/photos';
 
 export const PUSH_MAX = 500;
 const PHOTO_MAX = 2 * 1024 * 1024;
 const THUMB_MAX = 256 * 1024;
+/** ویدیوی ملک تا ۱ دقیقه؛ دستگاه پیش از ارسال کوچکش می‌کند (حدود ۲۰ مگ)، این سقف فقط جای اطمینان است. */
+export const VIDEO_MAX = 40 * 1024 * 1024;
 const idParam = { type: 'object', additionalProperties: false, required: ['id'], properties: { id: { type: 'string', pattern: '^[A-Za-z0-9_-]{1,64}$' } } } as const;
 const b64 = (max: number) => ({ type: 'string', maxLength: Math.ceil(max / 3) * 4, pattern: '^[A-Za-z0-9+/]*={0,2}$' }) as const;
 const photoSchema = {
@@ -214,6 +216,28 @@ export async function syncRoutes(app: FastifyInstance, { pool, jwtSecret, hub, p
     // دستگاه‌هایی که مشخصات عکس را دارند ولی بایتش را نه، همین حالا می‌گیرندش.
     await photos.put(pool, office, id, { mime: body.mime as ImageMime, bytes, thumb, thumbMime }, (db) => announce(db, office, req.auth!.dev));
     return reply.status(204).send();
+  });
+
+  /**
+   * ویدیو بزرگ‌تر از آن است که base64 در JSON برود: بدنه بایت خام است، اول بندانگشتی (طولش در x-thumb-length) و بعد خود ویدیو.
+   * مثل عکس فقط نوعی پذیرفته می‌شود که امضای بایت‌هایش بخواند، و یک بار نوشته می‌شود.
+   */
+  void app.register(async (raw) => {
+    raw.addContentTypeParser('application/octet-stream', { parseAs: 'buffer', bodyLimit: VIDEO_MAX + THUMB_MAX }, (_req, body, done) => done(null, body));
+    raw.post('/sync/videos/:id', { preHandler: writable, bodyLimit: VIDEO_MAX + THUMB_MAX, schema: { params: idParam } }, async (req, reply) => {
+      const { id } = req.params as { id: string };
+      const body = req.body;
+      const thumbLen = Number(req.headers['x-thumb-length']);
+      if (!Buffer.isBuffer(body) || !Number.isInteger(thumbLen) || thumbLen <= 0 || thumbLen > THUMB_MAX || thumbLen >= body.length) return reply.status(400).send({ error: 'bad_photo' });
+      const thumb = body.subarray(0, thumbLen);
+      const bytes = body.subarray(thumbLen);
+      const thumbMime = sniffImage(thumb);
+      const mime = sniffVideo(bytes);
+      if (!thumbMime || !mime || bytes.length > VIDEO_MAX || req.headers['x-video-mime'] !== mime) return reply.status(400).send({ error: 'bad_photo' });
+      const office = req.auth!.off;
+      await photos.put(pool, office, id, { mime, bytes, thumb, thumbMime }, (db) => announce(db, office, req.auth!.dev));
+      return reply.status(204).send();
+    });
   });
 
   /**

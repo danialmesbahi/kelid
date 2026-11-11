@@ -1,0 +1,141 @@
+/*
+ * پخش‌کنندهٔ ویدیوی کلید. همیشه روی زمینهٔ تیره می‌نشیند (نمایش بزرگ، حالت نمایش)؛ پس کنترل‌ها سفید روی شیشهٔ تیره‌اند.
+ * جا و اندازهٔ بیرونی را کلاسی که صفحه می‌دهد (lb-img، sh-img) تعیین می‌کند؛ قاب داخلش دقیقاً هم‌نسبت ویدیوست.
+ */
+.kp.kp { display: grid; place-items: center; pointer-events: auto; container-type: size; }
+.kp-frame {
+  position: relative; overflow: hidden; isolation: isolate;
+  width: min(100cqw, 100cqh * var(--ar)); aspect-ratio: var(--ar);
+  border-radius: 18px; background: #000; box-shadow: 0 30px 80px -20px rgba(0, 0, 0, .6);
+  user-select: none; -webkit-user-select: none;
+}
+.kp-frame.full { width: 100%; height: 100%; aspect-ratio: auto; border-radius: 0; }
+.kp-frame.idle, .kp-frame.idle .kp-media { cursor: none; }
+.kp-media { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; display: block; transition: opacity .25s ease; }
+/* پیش از پخش: تصویر کمی تیره‌تر تا دکمه بنشیند */
+.kp-frame:not(.on)::after { content: ''; position: absolute; inset: 0; background: radial-gradient(ellipse at center, rgba(0, 0, 0, .05), rgba(0, 0, 0, .38)); pointer-events: none; }
+
+/* دکمهٔ بزرگ آغاز: دایرهٔ سفید با حلقهٔ نرم، و طول ویدیو زیرش */
+/* .app button رنگ را ارث می‌دهد؛ اینجا رنگ خودشان می‌ماند */
+.kp .kp-start {
+  position: absolute; inset: 0; z-index: 2; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px;
+  border: 0; background: none; color: #FFFFFF; cursor: pointer;
+}
+.kp-start-btn, .vid-badge.l {
+  display: grid; place-items: center; width: 84px; height: 84px; border-radius: 99px;
+  background: #FFFFFF; color: #121412;
+  box-shadow: 0 0 0 10px rgba(255, 255, 255, .18), 0 18px 40px rgba(0, 0, 0, .35);
+  transition: transform .22s cubic-bezier(.2, .8, .2, 1), box-shadow .22s ease;
+}
+.kp-start-btn .ic, .vid-badge.l .ic { width: 30px; height: 30px; margin-left: 5px; }
+.kp-start:hover .kp-start-btn { transform: scale(1.06); box-shadow: 0 0 0 14px rgba(255, 255, 255, .22), 0 22px 46px rgba(0, 0, 0, .4); }
+.kp-start:active .kp-start-btn { transform: scale(.96); }
+.kp-start:focus-visible { outline: none; }
+.kp-start:focus-visible .kp-start-btn { box-shadow: 0 0 0 4px var(--deep), 0 0 0 7px #FFFFFF; }
+.kp-start-len {
+  padding: 4px 12px; border-radius: 99px; font-size: 13px; font-weight: 700;
+  background: rgba(18, 20, 18, .5); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+}
+.kp-start-btn { animation: kp-breathe 2.8s ease-in-out infinite; }
+@keyframes kp-breathe { 50% { box-shadow: 0 0 0 16px rgba(255, 255, 255, .1), 0 18px 40px rgba(0, 0, 0, .35); } }
+
+/* بازخورد پخش/توقف وسط تصویر */
+.kp-flash {
+  position: absolute; inset: 0; z-index: 2; margin: auto; width: 76px; height: 76px; display: grid; place-items: center;
+  border-radius: 99px; background: rgba(18, 20, 18, .45); color: #FFFFFF; pointer-events: none;
+  backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+  animation: kp-flash .6s ease-out forwards;
+}
+@keyframes kp-flash { from { opacity: 1; transform: scale(.85); } to { opacity: 0; transform: scale(1.25); } }
+
+/* کپسول شیشه‌ای شناور */
+.kp-bar {
+  position: absolute; left: 14px; right: 14px; bottom: 14px; z-index: 3; display: flex; align-items: center; gap: 4px;
+  height: 52px; padding: 0 8px 0 6px; border-radius: 99px; color: #FFFFFF;
+  background: rgba(20, 22, 20, .5); border: 1px solid rgba(255, 255, 255, .14);
+  backdrop-filter: blur(18px) saturate(150%); -webkit-backdrop-filter: blur(18px) saturate(150%);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, .3);
+  transition: opacity .3s ease, transform .3s cubic-bezier(.2, .8, .2, 1);
+}
+.kp-frame.idle .kp-bar { opacity: 0; transform: translateY(14px); pointer-events: none; }
+.kp .kp-play {
+  flex: none; display: grid; place-items: center; width: 40px; height: 40px; border: 0; border-radius: 99px;
+  background: #FFFFFF; color: #121412; cursor: pointer; transition: transform .15s ease;
+}
+.kp-play:hover { transform: scale(1.07); }
+.kp-play .ic { margin-left: 1px; }
+.kp .kp-ib { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border: 0; border-radius: 99px; background: none; color: inherit; cursor: pointer; opacity: .9; transition: background .15s ease, opacity .15s ease; }
+.kp-ib:hover { background: rgba(255, 255, 255, .14); opacity: 1; }
+.kp-play:focus-visible, .kp-ib:focus-visible, .kp-track:focus-visible { outline: 2px solid #FFFFFF; outline-offset: 2px; }
+.kp-time { flex: none; min-width: 40px; text-align: center; font-size: 13px; font-weight: 700; letter-spacing: .02em; }
+.kp-time.mute-t { opacity: .62; }
+
+/* نوار زمان: ریل نازک که زیر ماوس ضخیم می‌شود؛ بافرشده کم‌رنگ، پخش‌شده سفید */
+.kp-track { position: relative; flex: 1; min-width: 60px; height: 32px; margin: 0 6px; cursor: pointer; touch-action: none; border-radius: 99px; }
+.kp-rail { position: absolute; left: 0; right: 0; top: 50%; height: 4px; margin-top: -2px; border-radius: 99px; background: rgba(255, 255, 255, .22); overflow: hidden; transition: height .15s ease, margin .15s ease; }
+.kp-track:hover .kp-rail { height: 6px; margin-top: -3px; }
+.kp-buf { position: absolute; left: 0; top: 0; bottom: 0; background: rgba(255, 255, 255, .3); }
+.kp-fill { position: absolute; left: 0; top: 0; bottom: 0; background: #FFFFFF; border-radius: 99px; }
+.kp-knob {
+  position: absolute; top: 50%; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 99px; background: #FFFFFF;
+  box-shadow: 0 0 0 4px rgba(255, 255, 255, .2), 0 2px 6px rgba(0, 0, 0, .35); transform: scale(.75); transition: transform .15s ease;
+}
+.kp-track:hover .kp-knob, .kp-track:active .kp-knob { transform: scale(1); }
+.kp-tip {
+  position: absolute; bottom: 34px; transform: translateX(-50%); padding: 3px 9px; border-radius: 8px;
+  background: #FFFFFF; color: #121412; font-size: 12px; font-weight: 700; white-space: nowrap; pointer-events: none;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, .3);
+}
+
+/*
+ * گوشی و تبلت (مثل یوتیوب): کنترل‌ها روی خود تصویرند و با یک ضربه می‌آیند و می‌روند؛ چیزی جلوی تصویر را نمی‌گیرد.
+ * پنهان که باشند فقط یک خط نازک پیشرفت لبهٔ پایین می‌ماند.
+ */
+.kp-m { position: absolute; inset: 0; z-index: 3; background: rgba(0, 0, 0, .4); transition: background .25s ease; -webkit-tap-highlight-color: transparent; }
+.kp-m > * { transition: opacity .25s ease; }
+.kp-frame.idle .kp-m { background: transparent; cursor: none; }
+.kp-frame.idle .kp-m > * { opacity: 0; pointer-events: none; }
+.kp-m-mid { position: absolute; inset: 0; margin: auto; height: 64px; display: flex; align-items: center; justify-content: center; gap: 40px; pointer-events: none; }
+.kp-m-mid > * { pointer-events: auto; }
+.kp .kp-m-play { display: grid; place-items: center; width: 64px; height: 64px; border: 0; border-radius: 99px; background: rgba(0, 0, 0, .35); color: #FFFFFF; }
+.kp-m-play .ic { width: 30px; height: 30px; }
+.kp .kp-m-skip { position: relative; display: grid; place-items: center; width: 48px; height: 48px; border: 0; border-radius: 99px; background: none; color: #FFFFFF; }
+.kp-m-skip .ic { width: 34px; height: 34px; }
+.kp-m-skip .num { position: absolute; inset: 0; display: grid; place-items: center; padding-top: 2px; font-size: 10px; font-weight: 800; }
+.kp .kp-m-ib { display: grid; place-items: center; width: 40px; height: 40px; border: 0; border-radius: 99px; background: none; color: #FFFFFF; }
+.kp-m-vol { position: absolute; top: 6px; right: 6px; }
+.kp-m-foot { position: absolute; left: 12px; right: 4px; bottom: 22px; display: flex; align-items: center; color: #FFFFFF; }
+.kp-m-foot .kp-time { min-width: 0; text-align: left; }
+.kp-m .kp-track { position: absolute; left: 12px; right: 12px; bottom: 0; height: 24px; margin: 0; }
+.kp-m .kp-rail { height: 3px; margin-top: -1.5px; }
+.kp-m .kp-knob { transform: scale(1); }
+.kp-m .kp-tip { bottom: 30px; }
+.kp-line { position: absolute; left: 0; right: 0; bottom: 0; z-index: 2; height: 2px; background: rgba(255, 255, 255, .25); opacity: 0; transition: opacity .25s ease; pointer-events: none; }
+.kp-line > span { display: block; height: 100%; background: #FFFFFF; }
+.kp-frame.idle .kp-line { opacity: 1; }
+/* دو ضربه: موج نیم‌دایره سمت همان ضربه با «۱۰ ثانیه» */
+.kp-ripple {
+  position: absolute; top: 0; bottom: 0; z-index: 4; width: 42%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+  color: #FFFFFF; font-size: 12px; font-weight: 700; pointer-events: none; background: rgba(255, 255, 255, .14);
+  animation: kp-ripple .7s ease-out forwards;
+}
+.kp-ripple.back { left: 0; border-radius: 0 999px 999px 0; }
+.kp-ripple.fwd { right: 0; border-radius: 999px 0 0 999px; }
+@keyframes kp-ripple { 0% { opacity: 0; } 15% { opacity: 1; } 100% { opacity: 0; } }
+
+/* گوشی: قاب تمام‌عرض و بی‌گوشه */
+.shm-slide .kp-frame { border-radius: 0; box-shadow: none; }
+@media (max-width: 600px) {
+  .kp-bar { left: 10px; right: 10px; bottom: 10px; height: 46px; gap: 0; padding: 0 4px; }
+  .kp-play, .kp-ib { width: 36px; height: 36px; }
+  .kp-time { min-width: 34px; font-size: 12px; }
+  .kp-start-btn, .vid-badge.l { width: 68px; height: 68px; }
+  .kp-start-btn .ic, .vid-badge.l .ic { width: 26px; height: 26px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .kp-start-btn { animation: none; }
+  .kp-ripple { animation-duration: .01s; }
+  .kp-m, .kp-m > *, .kp-line { transition: none; }
+  .kp-flash { animation-duration: .01s; }
+  .kp-bar, .kp-media, .kp-rail, .kp-knob, .kp-start-btn, .kp-play { transition: none; }
+}

@@ -145,6 +145,18 @@ describe('photos on SqlStore (encrypted SQLite)', () => {
     db.close();
   });
 
+  it('keeps videos next to photos and never rebuilds their thumb from the video bytes', async () => {
+    const db = openEncrypted(Database as never, tempFile(), 'k');
+    const store = await SqlStore.open(nodeSqliteDriver(db), seed);
+    const listingId = seed.listings[0]!.id;
+    const [img, vid] = await store.addPhotos(listingId, [photo(1), { ...photo(2), mime: 'video/mp4' }]);
+    db.prepare('UPDATE photos SET thumb_v = 1').run();
+    expect((await store.photosWithOldThumb(10)).map((p) => p.id)).toEqual([img!.id]);
+    expect((await store.getPhoto(vid!.id))?.mime).toBe('video/mp4');
+    expect((await store.getListing(listingId))?.photoCount).toBe(2);
+    db.close();
+  });
+
   it('removes photos of sample listings when sample data is cleared', async () => {
     const db = openEncrypted(Database as never, tempFile(), 'k');
     const store = await SqlStore.open(nodeSqliteDriver(db), seed);

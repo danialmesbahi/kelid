@@ -42,7 +42,7 @@ function toB64(b: Uint8Array): string {
   return btoa(s);
 }
 
-const IMAGE_TYPES = ['image/webp', 'image/jpeg', 'image/png'];
+const IMAGE_TYPES = ['image/webp', 'image/jpeg', 'image/png', 'video/mp4', 'video/webm'];
 
 /** دریافت بایت خام (بی JSON و base64، یک‌سوم سبک‌تر). */
 async function download(url: string, token: string): Promise<{ mime: string; bytes: Uint8Array } | null> {
@@ -62,13 +62,36 @@ async function download(url: string, token: string): Promise<{ mime: string; byt
   }
 }
 
+/** ویدیو بایت خام می‌رود (base64 یک‌سوم سنگین‌ترش می‌کرد): اول بندانگشتی، بعد خود ویدیو. */
+async function uploadVideo(url: string, token: string, p: PhotoBlob): Promise<void> {
+  let res: Response;
+  try {
+    res = await fetch(url, {
+      method: 'POST',
+      headers: { authorization: `Bearer ${token}`, 'content-type': 'application/octet-stream', 'x-thumb-length': String(p.thumb.length), 'x-video-mime': p.mime },
+      body: new Blob([p.thumb as BlobPart, p.bytes as BlobPart]),
+      // ۲۰ مگ روی اینترنت کند وقت می‌برد
+      signal: AbortSignal.timeout(10 * 60_000),
+      credentials: 'omit',
+      cache: 'no-store',
+    });
+  } catch {
+    throw new ApiError('offline');
+  }
+  if (res.ok) return;
+  if (res.status === 401) throw new ApiError('unauthorized');
+  const { error } = (await res.json().catch(() => ({}))) as { error?: string };
+  throw new ApiError(error === 'bad_photo' || error === 'subscription' ? error : 'server');
+}
+
 export function httpSyncApi(base: string): SyncApi {
   const root = base.replace(/\/+$/, '');
   return {
     // دسته‌های بزرگ روی اینترنت کند فرصت بیشتری می‌گیرند.
     push: (token, changes) => request(root, 'POST', '/sync/push', { changes }, token, 45_000),
     pull: (token, cursor, limit) => request(root, 'GET', `/sync/pull?cursor=${encodeURIComponent(cursor)}&limit=${limit}`, undefined, token, 45_000),
-    uploadPhoto: (token, p) => request(root, 'POST', `/sync/photos/${encodeURIComponent(p.id)}`, { mime: p.mime, bytes: toB64(p.bytes), thumb: toB64(p.thumb) }, token, 60_000),
+    uploadPhoto: (token, p) =>
+      p.mime.startsWith('video/') ? uploadVideo(`${root}/sync/videos/${encodeURIComponent(p.id)}`, token, p) : request(root, 'POST', `/sync/photos/${encodeURIComponent(p.id)}`, { mime: p.mime, bytes: toB64(p.bytes), thumb: toB64(p.thumb) }, token, 60_000),
     downloadPhoto: (token, id, part) => download(`${root}/sync/photos/${encodeURIComponent(id)}/${part}`, token),
     listen: async (token, on, signal) => {
       // fetch به‌جای EventSource: توکن در هدر می‌رود، نه در آدرس (که در لاگ‌ها می‌ماند).

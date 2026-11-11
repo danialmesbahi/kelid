@@ -1,6 +1,7 @@
 import { useNavigate } from 'react-router';
-import { formatPlaque, toFaDigits } from '@kelid/core';
+import { formatPlaque } from '@kelid/core';
 import { savePhotoFiles } from '../photos/photos';
+import { isVideoFile } from '../photos/video';
 import { useStore } from '../data';
 import { useToast } from '../layout/Toasts';
 import { useMyId } from '../layout/Visibility';
@@ -23,11 +24,9 @@ export function AddPage() {
         toast(`فایل ${formatPlaque(listing.plaque)} ثبت شد`);
         // عکس‌ها بعد از ثبت، پشت صحنه کوچک و ذخیره می‌شوند و همان لحظه در صفحهٔ فایل پیدا می‌شوند
         if (photos.length) {
+          if (photos.some(isVideoFile)) toast('ویدیو در حال آماده شدن است؛ به اندازه طول خودش وقت می‌برد');
           void savePhotoFiles(store, listing.id, photos).then(
-            ({ saved, failed }) => {
-              if (saved) toast(`${toFaDigits(saved)} عکس اضافه شد`);
-              if (failed) toast(`${toFaDigits(failed)} عکس خوانده نشد؛ از صفحه فایل دوباره اضافه کنید`);
-            },
+            (msgs) => msgs.forEach((m) => toast(m)),
             () => toast('ذخیره عکس‌ها انجام نشد؛ از صفحه فایل دوباره اضافه کنید'),
           );
         }

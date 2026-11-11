@@ -108,7 +108,7 @@ const SPECS: Record<SyncKind, Record<string, Check>> = {
   photo: {
     listingId: (v) => typeof v === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(v),
     ord: num,
-    mime: oneOf('image/webp', 'image/jpeg', 'image/png'),
+    mime: oneOf('image/webp', 'image/jpeg', 'image/png', 'video/mp4', 'video/webm'),
     width: num,
     height: num,
     createdAt: str,
