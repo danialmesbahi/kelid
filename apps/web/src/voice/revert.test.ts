@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { revertDraft } from './revert';
+import { applyDraft, revertDraft } from './revert';
 
 describe('revertDraft', () => {
   it('undoes only what the draft set and keeps later manual edits', () => {
@@ -27,5 +27,19 @@ describe('revertDraft', () => {
     const after = { total: '8,500,000', ownerName: 'رضا', notes: '' };
     const cur = { total: '8,500,000,000', ownerName: 'رضا احمدی', notes: '' };
     expect(revertDraft(cur, before, after, ['notes'])).toEqual(cur);
+  });
+
+  it('corrects only what the text changed and keeps manual edits on the rest', () => {
+    type F = { budget: string; name: string; hoods: string[] };
+    type D = Partial<F>;
+    let f: F = { budget: '', name: '', hoods: [] };
+    const setF = (fn: (x: F) => F) => void (f = fn(f));
+    const withDraft = (x: F, d: D): F => ({ ...x, ...d, hoods: d.hoods ? [...new Set([...x.hoods, ...d.hoods])] : x.hoods });
+    const h = applyDraft(setF, withDraft, { budget: '8,500,000', name: 'رضا', hoods: ['ونک'] });
+    f = { ...f, budget: '8,500,000,000', name: 'رضا احمدی' };
+    const h2 = h.replace({ budget: '8,500,000', name: 'رضا', hoods: ['پونک'] });
+    expect(f).toEqual({ budget: '8,500,000,000', name: 'رضا احمدی', hoods: ['پونک'] });
+    h2.undo();
+    expect(f).toEqual({ budget: '8,500,000,000', name: 'رضا احمدی', hoods: [] });
   });
 });

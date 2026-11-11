@@ -5,6 +5,7 @@ import { ruleDraft } from '@kelid/core/voiceRules';
 import { jalaliOf, tehranDayKey } from '@kelid/core/jalali';
 import { useAuth } from '../auth/AuthContext';
 import { ApiError, type VoiceFill as Filled } from '../auth/api';
+import type { DraftHandle } from './revert';
 import { useQuery } from '../data';
 import type { CityRef } from '../places/places';
 import { useCities, useCityPlaces, useOfficeCity } from '../places/hooks';
@@ -143,9 +144,10 @@ const mmss = (sec: number) => `${toFaDigits(Math.floor(sec / 60))}:${toFaDigits(
 /**
  * دستیار بالای فرم: یک خانهٔ متن که مشاور در آن می‌نویسد، متن آگهی می‌چسباند یا با صدا می‌گوید (گفته همین‌جا نوشته می‌شود).
  * اگر چیزی اشتباه فهمیده شد، همین متن را درست می‌کند و «اصلاح فرم» فیلدها را دوباره پر می‌کند.
- * onDraft پیش‌نویس را روی فرم می‌نشاند و تابع برگرداندن می‌دهد. صدا فقط با سرور کلید هست؛ متن همیشه.
+ * onDraft پیش‌نویس را روی فرم می‌نشاند (یا با prev، پیش‌نویس قبلی را با آن عوض می‌کند) و دستهٔ برگرداندن می‌دهد.
+ * صدا فقط با سرور کلید هست؛ متن همیشه.
  */
-export function VoiceFill<F extends VoiceForm>({ form, onDraft }: { form: F; onDraft: (d: VoiceDraft<F>) => () => void }) {
+export function VoiceFill<F extends VoiceForm>({ form, onDraft }: { form: F; onDraft: (d: VoiceDraft<F>, prev?: DraftHandle<VoiceDraft<F>>) => DraftHandle<VoiceDraft<F>> }) {
   const { status, api, withToken } = useAuth();
   const hoods = useQuery('voice-hoods', async (s) => [...new Set((await s.listListings()).map((l) => l.neighborhood).filter(Boolean))].slice(0, 40));
   // محله‌های شهر دفتر، تا محله‌ای که هنوز در فایل‌ها نیامده هم شناخته شود.
@@ -160,7 +162,7 @@ export function VoiceFill<F extends VoiceForm>({ form, onDraft }: { form: F; onD
   const phone = usePhone();
   const [allChips, setAllChips] = useState(false);
   // برگرداندن فرم به حالت پیش از اولین پر کردن، نه فقط آخرین اصلاح.
-  const undo = useRef<(() => void) | null>(null);
+  const undo = useRef<DraftHandle<VoiceDraft<F>> | null>(null);
   const live = useRef<Live | null>(null);
   const bars = useRef<HTMLSpanElement>(null);
   const box = useRef<HTMLTextAreaElement>(null);
@@ -190,11 +192,10 @@ export function VoiceFill<F extends VoiceForm>({ form, onDraft }: { form: F; onD
     if (!mounted.current) return;
     const fields = withoutCities(form, r.fields, cities, places);
     const chips = draftChips(form, fields);
-    // متن تنها منبع است: پر کردن تازه اول پر کردن قبلی را برمی‌گرداند، تا «پارکینگ ندارد» تیک قبلی را بردارد
-    // و محلهٔ اصلاح‌شده کنار محلهٔ اشتباه نماند. فرم‌ها فقط فیلدهای دست‌نخوردهٔ پیش‌نویس را برمی‌گردانند،
-    // پس چیزی که کاربر دستی نوشته (مثلاً شمارهٔ مالک) با اصلاح متن پاک نمی‌شود.
-    undo.current?.();
-    undo.current = chips.length ? onDraft(fields) : null;
+    // اصلاح متن جای پیش‌نویس قبلی را می‌گیرد، تا «پارکینگ ندارد» تیک قبلی را بردارد و محلهٔ اصلاح‌شده
+    // کنار محلهٔ اشتباه نماند؛ چیزی که کاربر دستی در فرم نوشته و متن درباره‌اش عوض نشده، می‌ماند.
+    if (undo.current) undo.current = onDraft(fields, undo.current);
+    else if (chips.length) undo.current = onDraft(fields);
     setFilled(source);
     setAllChips(false);
     // متن بلند بعد از پر شدن از اول دیده شود، نه از ته.
@@ -336,7 +337,7 @@ export function VoiceFill<F extends VoiceForm>({ form, onDraft }: { form: F; onD
   const dirty = !!text.trim() && text.trim() !== filled;
 
   const restore = () => {
-    undo.current?.();
+    undo.current?.undo();
     undo.current = null;
     setFilled(null);
     setPhase({ s: 'idle' });
