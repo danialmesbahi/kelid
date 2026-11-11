@@ -1,6 +1,6 @@
 import { ruleDraft } from '@kelid/core/voiceRules';
 import { describe, expect, it } from 'vitest';
-import { DivarError, divarText, divarToken, fetchDivar } from './divar';
+import { DivarError, divarText, divarToken, fetchDivar, isProperty } from './divar';
 
 // نمونهٔ ساختگی به شکل پاسخ API دیوار (نه دادهٔ آگهی واقعی).
 const row = (title: string, value: string) => ({ widget_type: 'UNEXPANDABLE_ROW', data: { title, value } });
@@ -57,12 +57,19 @@ describe('divar link', () => {
     expect(ruleDraft('listing', full, [], 1405)).toMatchObject({ deal: 'full', deposit: 1_200_000_000 });
   });
 
+  it('accepts only real-estate ads', async () => {
+    const cat = { sections: [{ section_name: 'BREADCRUMB', widgets: [{ widget_type: 'BREADCRUMB', data: { parent_items: [{ title: 'حیوانات' }, { title: 'گربه' }] } }] }, { section_name: 'TITLE', widgets: [{ widget_type: 'LEGEND_TITLE_ROW', data: { title: 'گربهٔ پرشین' } }] }] };
+    expect(isProperty(cat)).toBe(false);
+    expect(isProperty(post('فروش مسکونی', []))).toBe(true);
+    await expect(fetchDivar('AbCd12_x', (async () => new Response(JSON.stringify(cat))) as unknown as typeof fetch)).rejects.toEqual(new DivarError('not_property'));
+  });
+
   it('maps API failures to clear errors', async () => {
     const reply = (status: number, body = '{}') => (async () => new Response(body, { status })) as unknown as typeof fetch;
     await expect(fetchDivar('AbCd12_x', reply(404))).rejects.toEqual(new DivarError('not_found'));
     await expect(fetchDivar('AbCd12_x', reply(500))).rejects.toEqual(new DivarError('link_failed'));
     await expect(fetchDivar('AbCd12_x', reply(200, 'not json'))).rejects.toEqual(new DivarError('link_failed'));
-    await expect(fetchDivar('AbCd12_x', reply(200, '{"sections":[]}'))).rejects.toEqual(new DivarError('not_found'));
+    await expect(fetchDivar('AbCd12_x', reply(200, '{"sections":[]}'))).rejects.toEqual(new DivarError('not_property'));
     const down = (async () => {
       throw new TypeError('fetch failed');
     }) as unknown as typeof fetch;

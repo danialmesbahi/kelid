@@ -84,9 +84,21 @@ export function divarText(body: unknown): string {
 }
 
 export class DivarError extends Error {
-  constructor(readonly code: 'not_found' | 'link_failed') {
+  constructor(readonly code: 'not_found' | 'link_failed' | 'not_property') {
     super(code);
   }
+}
+
+/** آگهی از دستهٔ «املاک» دیوار است؟ (مسیر بالای آگهی: املاک › فروش مسکونی › …) */
+export function isProperty(body: unknown): boolean {
+  for (const section of arr(obj(body).sections))
+    for (const w of arr(obj(section).widgets)) {
+      if (str(obj(w).widget_type) !== 'BREADCRUMB') continue;
+      const d = obj(obj(w).data);
+      const titles = [...arr(d.parent_items).map((i) => str(obj(i).title)), str(obj(d.current_item).title)];
+      if (titles.some((t) => /^(املاک|مسکن)/.test(t))) return true;
+    }
+  return false;
 }
 
 /** آگهی را از API عمومی دیوار می‌گیرد و متنش را برمی‌گرداند. */
@@ -104,6 +116,8 @@ export async function fetchDivar(token: string, fetchImpl: typeof fetch = fetch)
   } catch {
     throw new DivarError('link_failed');
   }
+  // گربه و ماشین و موبایل فرم فایل را پر نمی‌کنند؛ فقط آگهی ملک.
+  if (!isProperty(body)) throw new DivarError('not_property');
   const text = divarText(body);
   if (!text) throw new DivarError('not_found');
   return text;

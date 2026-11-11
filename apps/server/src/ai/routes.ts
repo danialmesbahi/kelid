@@ -108,6 +108,7 @@ export async function aiRoutes(app: FastifyInstance, { pool, jwtSecret, voice, f
       text = await fetchDivar(token, fetchImpl);
     } catch (e) {
       if (e instanceof DivarError && e.code === 'not_found') return reply.status(404).send({ error: 'not_found' });
+      if (e instanceof DivarError && e.code === 'not_property') return reply.status(422).send({ error: 'not_property' });
       req.log.warn({ err: e }, 'divar fetch failed');
       return reply.status(502).send({ error: 'link_failed' });
     }
