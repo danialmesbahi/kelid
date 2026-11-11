@@ -7,10 +7,11 @@ import { useMember } from '../auth/AuthContext';
 import { useCanSetPrivate, VisibilityPick } from '../layout/Visibility';
 import { PlaceFields } from '../places/PlaceFields';
 import { CheckBox, Icon, Segmented, type IconName } from '@kelid/ui';
-import { dealLabel, featuresFor, hasBedrooms, hasSpec, formatToman, toEnDigits, KIND_FEATURES, type DealType, type Listing, type ListingDraft, type ListingStatus, type NewListing, type PropertyKind } from '@kelid/core';
+import { dealLabel, featuresFor, hasBedrooms, hasSpec, formatToman, toEnDigits, KIND_FEATURES, type DealType, type GeoPoint, type Listing, type ListingDraft, type ListingStatus, type NewListing, type PropertyKind } from '@kelid/core';
 import { VoiceFill } from '../voice/VoiceFill';
 import { applyDraft } from '../voice/revert';
 import { PhotoPick } from '../photos/PhotoPick';
+import { LocationPick } from '../map/LocationPick';
 
 /** همهٔ فیلدهای فرم؛ کاور و تعداد عکس جدا مدیریت می‌شوند. */
 export type ListingFields = Omit<NewListing, 'cover' | 'photoCount'>;
@@ -57,7 +58,7 @@ const numText = (n?: number) => (n === undefined ? '' : String(n));
 
 type FormState = {
   deal: DealType; kind: PropertyKind; status: ListingStatus;
-  neighborhood: string; street: string; address: string;
+  neighborhood: string; street: string; address: string; location?: GeoPoint;
   area: string; bedrooms: string; floor: string; floorsTotal: string; unit: string; yearBuilt: string;
   features: string[]; total: string; deposit: string; rent: string; negotiable: boolean;
   description: string; ownerName: string; ownerPhone: string; ownerBestTime: string; private: boolean;
@@ -66,7 +67,7 @@ type FormState = {
 function toState(l?: Listing): FormState {
   return {
     deal: l?.deal ?? 'sale', kind: l?.kind ?? 'apartment', status: l?.status ?? 'active',
-    neighborhood: l?.neighborhood ?? '', street: l?.street ?? '', address: l?.address ?? '',
+    neighborhood: l?.neighborhood ?? '', street: l?.street ?? '', address: l?.address ?? '', location: l?.location,
     area: numText(l?.area), bedrooms: numText(l?.bedrooms), floor: numText(l?.floor), floorsTotal: numText(l?.floorsTotal), unit: numText(l?.unit), yearBuilt: numText(l?.yearBuilt),
     features: l?.features ?? [],
     total: amountText(l?.price.total), deposit: amountText(l?.price.deposit), rent: amountText(l?.price.monthlyRent), negotiable: l?.negotiable ?? false,
@@ -131,7 +132,7 @@ function toFields(f: FormState, keep: readonly string[] = []): ListingFields | s
     : { total: undefined, deposit: parseAmount(f.deposit), monthlyRent: undefined };
   return {
     deal: f.deal, kind: f.kind, status: f.status,
-    neighborhood: f.neighborhood.trim(), street: f.street.trim(), address: f.address.trim() || undefined,
+    neighborhood: f.neighborhood.trim(), street: f.street.trim(), address: f.address.trim() || undefined, location: f.location,
     // مشخصاتی که این نوع ملک ندارد (مثلاً طبقهٔ زمین) با عوض شدن نوع پاک می‌شوند.
     area, bedrooms: hasBedrooms(f) ? (parseNum(f.bedrooms) ?? 0) : 0,
     floor: only(f, 'floor', f.floor), floorsTotal: only(f, 'floorsTotal', f.floorsTotal), unit: only(f, 'unit', f.unit), yearBuilt: only(f, 'yearBuilt', f.yearBuilt),
@@ -322,6 +323,7 @@ export function ListingForm({ listing, title, submitLabel, cancelTo, showStatus,
           <Section legend="۲. کجاست؟">
             <PlaceFields hood={f.neighborhood} street={f.street} onHood={set('neighborhood')} onStreet={set('street')} hoodError={errs.neighborhood} />
             <label className="lbl">نشانی کامل <span className="hint">فقط برای دفتر؛ به مشتری نشان داده نمی‌شود</span><input className="fld" value={f.address} onChange={(e) => set('address')(e.target.value)} /></label>
+            <LocationPick value={f.location} onChange={set('location')} deal={f.deal} />
           </Section>
 
           <Section legend="۳. مشخصات">

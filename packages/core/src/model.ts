@@ -16,6 +16,12 @@ export interface Price {
 }
 
 /** یک «فایل» ملک. */
+/** نقطه‌ای روی نقشه (درجه، WGS84). */
+export interface GeoPoint {
+  lat: number;
+  lng: number;
+}
+
 export interface Listing {
   id: string;
   /** شمارهٔ پلاک که سرور می‌دهد؛ تا اولین همگام‌سازی خالی است. */
@@ -34,6 +40,8 @@ export interface Listing {
   /** شمارهٔ واحد در ساختمان؛ مثل نشانی کامل فقط برای دفتر. */
   unit?: number;
   yearBuilt?: number;
+  /** جای ملک روی نقشه؛ مثل نشانی کامل فقط برای دفتر. */
+  location?: GeoPoint;
   features: string[];
   price: Price;
   negotiable: boolean;

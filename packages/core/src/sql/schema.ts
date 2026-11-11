@@ -156,6 +156,10 @@ export const migrations: string[] = [
   ALTER TABLE photos ADD COLUMN thumb_v INTEGER NOT NULL DEFAULT 1;
   CREATE INDEX IF NOT EXISTS photos_old_thumb ON photos(ord) WHERE thumb_v < 2;
   `,
+  /* 10: جای ملک روی نقشه (عرض و طول جغرافیایی) */ `
+  ALTER TABLE listings ADD COLUMN lat REAL;
+  ALTER TABLE listings ADD COLUMN lng REAL;
+  `,
 ];
 
 export async function migrate(db: SqlDriver): Promise<void> {

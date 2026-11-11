@@ -48,8 +48,12 @@ const config = {
         // پوستهٔ برنامه، SQLite (wasm) و فونت‌ها از قبل ذخیره می‌شوند تا بدون اینترنت هم باز شود.
         globPatterns: ['**/*.{js,css,html,wasm,woff2,png,ico,webmanifest}'],
         // محله و خیابان هزار شهر از قبل دانلود نمی‌شود؛ هر دفتر فقط شهر خودش را یک بار می‌گیرد و نگه می‌دارد.
-        globIgnores: ['**/assets/places/**'],
-        runtimeCaching: [{ urlPattern: /\/assets\/places\//, handler: 'CacheFirst', options: { cacheName: 'kelid-places', expiration: { maxEntries: 8 } } }],
+        // موتور نقشه هم (۱.۶ مگابایت) بی اینترنت به کاری نمی‌آید؛ فقط وقتی فرم فایل باز شد گرفته می‌شود.
+        globIgnores: ['**/assets/places/**', '**/assets/map/**'],
+        runtimeCaching: [
+          { urlPattern: /\/assets\/places\//, handler: 'CacheFirst', options: { cacheName: 'kelid-places', expiration: { maxEntries: 8 } } },
+          { urlPattern: /\/assets\/map\//, handler: 'CacheFirst', options: { cacheName: 'kelid-map', expiration: { maxEntries: 4 } } },
+        ],
         maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,
         navigateFallback: 'index.html',
         cleanupOutdatedCaches: true,
@@ -66,6 +70,6 @@ const config = {
     outDir: 'dist',
     emptyOutDir: true,
     // فایل‌های شهرها پوشهٔ جدا دارند تا Service Worker از پیش‌دانلودشان بگذرد (globIgnores بالا).
-    rollupOptions: { output: { chunkFileNames: (c) => (c.facadeModuleId?.includes('/places/data/') ? 'assets/places/[name]-[hash].js' : 'assets/[name]-[hash].js') } },
+    rollupOptions: { output: { chunkFileNames: (c) => (c.facadeModuleId?.includes('/places/data/') ? 'assets/places/[name]-[hash].js' : c.facadeModuleId?.endsWith('/map/engine.ts') ? 'assets/map/[name]-[hash].js' : 'assets/[name]-[hash].js') } },
   },
 } satisfies UserConfig;

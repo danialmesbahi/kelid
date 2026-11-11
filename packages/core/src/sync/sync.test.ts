@@ -10,6 +10,7 @@ import type { NewListing } from '../store';
 import { Hlc, decodeHlc, encodeHlc } from './hlc';
 import { mergeChange, type EntityState } from './merge';
 import { applyServerChange } from './server';
+import { sanitizeFields } from './sanitize';
 import type { IncomingEntity, OutgoingChange, PhotoBlob } from './types';
 
 const dirs: string[] = [];
@@ -344,5 +345,31 @@ describe('listing unit', () => {
     await sync(a, server, 50);
     await sync(b, server, 50);
     expect((await b.getListing(l.id))?.unit).toBeUndefined();
+  });
+});
+
+describe('listing location', () => {
+  it('stores the map pin, syncs it as one field and drops a broken one', async () => {
+    const a = await device();
+    const l = await a.addListing({ ...listing(1), location: { lat: 35.7575, lng: 51.4101 } });
+    expect(await a.getListing(l.id)).toMatchObject({ location: { lat: 35.7575, lng: 51.4101 } });
+    await a.updateListing(l.id, { location: { lat: 35.76, lng: 51.41 } });
+    const { changes } = await a.pendingChanges(10);
+    expect(changes.at(-1)!.fields).toEqual({ location: { lat: 35.76, lng: 51.41 } });
+
+    const b = await device();
+    const server = new FakeServer();
+    await sync(a, server, 50);
+    await sync(b, server, 50);
+    expect((await b.getListing(l.id))?.location).toEqual({ lat: 35.76, lng: 51.41 });
+    // پاک شدن پین هم به دستگاه دیگر می‌رسد
+    await a.updateListing(l.id, { location: undefined });
+    await sync(a, server, 50);
+    await sync(b, server, 50);
+    expect((await b.getListing(l.id))?.location).toBeUndefined();
+    // پین نیمه یا بیرون از کره زمین نادیده گرفته می‌شود
+    expect(sanitizeFields('listing', { location: { lat: 35 } })).toEqual({});
+    expect(sanitizeFields('listing', { location: { lat: 135, lng: 51 } })).toEqual({});
+    expect(sanitizeFields('listing', { location: null })).toEqual({ location: null });
   });
 });
