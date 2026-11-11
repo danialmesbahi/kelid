@@ -190,10 +190,10 @@ export function VoiceFill<F extends VoiceForm>({ form, onDraft }: { form: F; onD
     if (!mounted.current) return;
     const fields = withoutCities(form, r.fields, cities, places);
     const chips = draftChips(form, fields);
-    if (chips.length) {
-      const back = onDraft(fields);
-      undo.current ??= back;
-    }
+    // متن تنها منبع است: پر کردن تازه اول پر کردن قبلی را برمی‌گرداند، تا «پارکینگ ندارد» تیک قبلی را بردارد
+    // و محلهٔ اصلاح‌شده کنار محلهٔ اشتباه نماند. برگرداندن همیشه به فرم پیش از اولین پر کردن می‌رسد.
+    undo.current?.();
+    undo.current = chips.length ? onDraft(fields) : null;
     setFilled(source);
     setAllChips(false);
     // متن بلند بعد از پر شدن از اول دیده شود، نه از ته.
@@ -217,17 +217,27 @@ export function VoiceFill<F extends VoiceForm>({ form, onDraft }: { form: F; onD
       // گفته به متن اضافه می‌شود تا اگر کلمه‌ای اشتباه شنیده شد، همان‌جا درست شود.
       const said = r.transcript.trim();
       const before = text.trim();
-      const next = said ? (before ? `${before}\n${said}` : said).slice(0, TEXT_MAX) : before;
+      if (!said) return setPhase({ s: 'error', text: 'چیزی شنیده نشد؛ دوباره بگویید.' });
+      if (!before) {
+        setText(said);
+        return apply(r, said);
+      }
+      // متن قبلی هم بود (شاید هنوز پر نشده یا دست‌کاری شده): کل متن یک‌جا دوباره خوانده می‌شود، نه فقط تکهٔ تازه.
+      const next = `${before}\n${said}`.slice(0, TEXT_MAX);
       setText(next);
-      apply(r, next);
+      await fillFrom(next);
     } catch (e) {
       if (mounted.current) setPhase({ s: 'error', text: errorText(e) });
     }
   };
 
-  const sendText = async () => {
-    const t = text.trim().slice(0, TEXT_MAX);
-    if (!t || phase.s === 'work' || phase.s === 'rec') return;
+  const sendText = () => {
+    if (phase.s !== 'work' && phase.s !== 'rec') void fillFrom(text);
+  };
+
+  const fillFrom = async (raw: string) => {
+    const t = raw.trim().slice(0, TEXT_MAX);
+    if (!t) return;
     setPhase({ s: 'work', via: 'text' });
     // بی سرور، بی اینترنت یا وقتی هوش مصنوعی روی سرور روشن نیست، قاعده‌های خود برنامه همین‌جا پر می‌کنند.
     const local = (): Filled<F> => ({ transcript: t, fields: ruleDraft(form, t, [...(hoods ?? []), ...places], jalaliOf(tehranDayKey()).y) });
@@ -358,7 +368,7 @@ export function VoiceFill<F extends VoiceForm>({ form, onDraft }: { form: F; onD
           onKeyDown={(e) => {
             if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
               e.preventDefault();
-              if (dirty) void sendText();
+              if (dirty) sendText();
             }
           }}
           placeholder={
@@ -389,7 +399,7 @@ export function VoiceFill<F extends VoiceForm>({ form, onDraft }: { form: F; onD
               <span className="xs mute vf-hint">{busy ? (phase.via === 'voice' ? 'در حال فهمیدن صحبت شما…' : 'در حال خواندن متن…') : hint}</span>
               {/* بعد از پر شدن، دکمه فقط وقتی برمی‌گردد که متن عوض شده باشد. */}
               {(dirty || busy || phase.s !== 'done') && (
-                <button type="button" className="btn btn-p vf-send" disabled={!dirty || busy} onClick={() => void sendText()}>
+                <button type="button" className="btn btn-p vf-send" disabled={!dirty || busy} onClick={sendText}>
                   <Icon name="spark" size="s" />
                   {undo.current ? 'اصلاح فرم' : 'پر کردن فرم'}
                 </button>
