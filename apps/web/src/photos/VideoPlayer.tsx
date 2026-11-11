@@ -44,6 +44,7 @@ export function VideoPlayer({ src, poster, active, className, alt, ratio }: { sr
   const [compact, setCompact] = useState(() => matchMedia(COMPACT).matches);
   const [ripple, setRipple] = useState<{ side: 'back' | 'fwd'; n: number } | null>(null);
   const tap = useRef<{ timer: ReturnType<typeof setTimeout>; x: number } | null>(null);
+  const click = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
   useEffect(() => {
     const m = matchMedia(COMPACT);
@@ -56,7 +57,10 @@ export function VideoPlayer({ src, poster, active, className, alt, ratio }: { sr
   useEffect(() => {
     if (!active) ref.current?.pause();
   }, [active]);
-  useEffect(() => () => clearTimeout(hide.current), []);
+  useEffect(() => () => {
+    clearTimeout(hide.current);
+    clearTimeout(click.current);
+  }, []);
   useEffect(() => {
     const on = () => setFull(document.fullscreenElement === frame.current);
     document.addEventListener('fullscreenchange', on);
@@ -106,6 +110,18 @@ export function VideoPlayer({ src, poster, active, className, alt, ratio }: { sr
     wake();
   };
 
+  // کامپیوتر: یک کلیک پخش/توقف، دو کلیک تمام‌صفحه یا برگشت از آن. کلیک اول کمی صبر می‌کند تا دو کلیک ویدیو را
+  // اول متوقف و دوباره پخش نکند.
+  const onMediaClick = (e: MouseEvent<HTMLVideoElement>) => {
+    clearTimeout(click.current);
+    if (e.detail > 1) return;
+    click.current = setTimeout(toggle, DOUBLE_TAP_MS);
+  };
+  const onMediaDouble = () => {
+    clearTimeout(click.current);
+    fullscreen();
+  };
+
   // ویدیوی ضبط‌شده در مرورگر گاهی طولش را در سرآیند ندارد؛ یک پرش به ته، مرورگر را وادار می‌کند حسابش کند.
   const onMeta = (e: SyntheticEvent<HTMLVideoElement>) => {
     const v = e.currentTarget;
@@ -149,6 +165,13 @@ export function VideoPlayer({ src, poster, active, className, alt, ratio }: { sr
     const r = e.currentTarget.getBoundingClientRect();
     const x = (e.clientX - r.left) / r.width;
     const prev = tap.current;
+    // دو ضربه وسط تصویر: تمام‌صفحه یا برگشت از آن
+    if (prev && Math.abs(prev.x - x) < 0.34 && x >= 0.4 && x <= 0.6) {
+      clearTimeout(prev.timer);
+      tap.current = null;
+      fullscreen();
+      return;
+    }
     if (prev && Math.abs(prev.x - x) < 0.34 && (x < 0.4 || x > 0.6)) {
       clearTimeout(prev.timer);
       tap.current = null;
@@ -223,6 +246,7 @@ export function VideoPlayer({ src, poster, active, className, alt, ratio }: { sr
         role="group"
         aria-label={alt}
         onClick={(e) => e.stopPropagation()}
+        onDoubleClick={(e) => e.stopPropagation()}
         onPointerMove={wake}
         onTouchStart={(e) => e.stopPropagation()}
         onTouchEnd={(e) => e.stopPropagation()}
@@ -237,7 +261,8 @@ export function VideoPlayer({ src, poster, active, className, alt, ratio }: { sr
             playsInline
             preload="metadata"
             style={started ? undefined : { opacity: 0 }}
-            onClick={toggle}
+            onClick={onMediaClick}
+            onDoubleClick={onMediaDouble}
             onLoadedMetadata={onMeta}
             onDurationChange={(e) => Number.isFinite(e.currentTarget.duration) && setLen(e.currentTarget.duration)}
             onTimeUpdate={(e) => setT(e.currentTarget.currentTime)}
