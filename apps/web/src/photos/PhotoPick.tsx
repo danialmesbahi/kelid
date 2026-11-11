@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Icon } from '@kelid/ui';
 import { toFaDigits } from '@kelid/core';
 import { isMedia } from './photos';
-import { isVideoFile, VIDEO_MAX_SEC, videoDuration } from './video';
+import { isVideoFile, tooHeavy, VIDEO_MAX_MB, VIDEO_MAX_SEC, videoDuration } from './video';
 
 /** «۳ عکس و ۱ ویدیو» */
 function countLabel(files: File[]): string {
@@ -33,15 +33,27 @@ export function PhotoPick({ files, onChange }: { files: File[]; onChange: (f: Fi
 
   const add = async (list: FileList | null) => {
     const picked = Array.from(list ?? []).filter(isMedia);
-    // ویدیوی بلندتر از ۱ دقیقه همین‌جا گفته می‌شود، نه بعد از ثبت
+    // ویدیوی بلندتر از ۲ دقیقه یا سنگین‌تر از سقف همین‌جا گفته می‌شود، نه بعد از ثبت
     const ok: File[] = [];
     let long = 0;
+    let heavy = 0;
     for (const f of picked) {
+      if (isVideoFile(f) && tooHeavy(f)) {
+        heavy++;
+        continue;
+      }
       const d = isVideoFile(f) ? await videoDuration(f) : undefined;
       if (d !== undefined && d > VIDEO_MAX_SEC + 1) long++;
       else ok.push(f);
     }
-    setNote(long ? `${toFaDigits(long)} ویدیو بیشتر از ۱ دقیقه بود و اضافه نشد؛ ویدیوی کوتاه‌تری بگذارید.` : '');
+    setNote(
+      [
+        long && `${toFaDigits(long)} ویدیو بیشتر از ۲ دقیقه بود و اضافه نشد.`,
+        heavy && `${toFaDigits(heavy)} ویدیو بیشتر از ${toFaDigits(VIDEO_MAX_MB)} مگابایت بود و اضافه نشد.`,
+      ]
+        .filter(Boolean)
+        .join(' ') + (long || heavy ? ' ویدیوی کوتاه‌تر یا سبک‌تری بگذارید.' : ''),
+    );
     if (ok.length) onChange([...files, ...ok]);
   };
 
@@ -57,7 +69,7 @@ export function PhotoPick({ files, onChange }: { files: File[]; onChange: (f: Fi
         <span className="lf-drop-ic"><Icon name="cam" size="l" /></span>
         <span className="col" style={{ gap: 4, alignItems: 'center' }}>
           <span className="b">{touch ? 'از ملک عکس و فیلم بگیرید یا از گالری بگذارید' : 'عکس و ویدیوی ملک را اینجا بیندازید'}</span>
-          <span className="sm mute">ویدیو تا ۱ دقیقه. اولی کاور فایل می‌شود؛ بعداً هم از صفحه همین فایل می‌شود اضافه کرد.</span>
+          <span className="sm mute">ویدیو تا ۲ دقیقه و {toFaDigits(VIDEO_MAX_MB)} مگابایت. اولی کاور فایل می‌شود؛ بعداً هم از صفحه همین فایل می‌شود اضافه کرد.</span>
         </span>
         <span className="rw" style={{ gap: 8, flexWrap: 'wrap', justifyContent: 'center' }}>
           {touch && (

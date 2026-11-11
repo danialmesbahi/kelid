@@ -12,7 +12,7 @@ import { PhotoBlobs, sniffImage, sniffVideo, type ImageMime, type PhotoPart } fr
 export const PUSH_MAX = 500;
 const PHOTO_MAX = 2 * 1024 * 1024;
 const THUMB_MAX = 256 * 1024;
-/** ویدیوی ملک تا ۱ دقیقه؛ دستگاه پیش از ارسال کوچکش می‌کند (حدود ۲۰ مگ)، این سقف فقط جای اطمینان است. */
+/** ویدیوی ملک تا ۲ دقیقه؛ دستگاه پیش از ارسال کوچکش می‌کند (حدود ۲۰ مگ)، این سقف فقط جای اطمینان است. */
 export const VIDEO_MAX = 40 * 1024 * 1024;
 const idParam = { type: 'object', additionalProperties: false, required: ['id'], properties: { id: { type: 'string', pattern: '^[A-Za-z0-9_-]{1,64}$' } } } as const;
 const b64 = (max: number) => ({ type: 'string', maxLength: Math.ceil(max / 3) * 4, pattern: '^[A-Za-z0-9+/]*={0,2}$' }) as const;
