@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Icon } from '@kelid/ui';
 import { toFaDigits } from '@kelid/core';
 import { isMedia } from './photos';
-import { isVideoFile, VIDEO_MAX_SEC, videoDuration } from './video';
+import { clock, isVideoFile, tooHeavy, VIDEO_MAX_MB, VIDEO_MAX_SEC, videoDuration } from './video';
 
 /** «۳ عکس و ۱ ویدیو» */
 function countLabel(files: File[]): string {
@@ -22,7 +22,9 @@ export function PhotoPick({ files, onChange }: { files: File[]; onChange: (f: Fi
   const [touch] = useState(() => matchMedia('(pointer: coarse)').matches);
   const [urls, setUrls] = useState<string[]>([]);
   const [over, setOver] = useState(false);
-  const [note, setNote] = useState('');
+  const [notes, setNotes] = useState<string[]>([]);
+  // طول هر ویدیو برای برچسب روی پیش‌نمایشش
+  const [lens, setLens] = useState(() => new Map<File, number>());
 
   // آدرس موقت پیش‌نمایش؛ با عوض شدن فایل‌ها آزاد می‌شود تا حافظه پر نشود
   useEffect(() => {
@@ -33,15 +35,32 @@ export function PhotoPick({ files, onChange }: { files: File[]; onChange: (f: Fi
 
   const add = async (list: FileList | null) => {
     const picked = Array.from(list ?? []).filter(isMedia);
-    // ویدیوی بلندتر از ۱ دقیقه همین‌جا گفته می‌شود، نه بعد از ثبت
+    // ویدیوی بلندتر از ۲ دقیقه یا سنگین‌تر از سقف همین‌جا گفته می‌شود، نه بعد از ثبت
     const ok: File[] = [];
     let long = 0;
+    let heavy = 0;
+    const found = new Map<File, number>();
     for (const f of picked) {
+      if (isVideoFile(f) && tooHeavy(f)) {
+        heavy++;
+        continue;
+      }
       const d = isVideoFile(f) ? await videoDuration(f) : undefined;
       if (d !== undefined && d > VIDEO_MAX_SEC + 1) long++;
-      else ok.push(f);
+      else {
+        ok.push(f);
+        if (d !== undefined) found.set(f, d);
+      }
     }
-    setNote(long ? `${toFaDigits(long)} ویدیو بیشتر از ۱ دقیقه بود و اضافه نشد؛ ویدیوی کوتاه‌تری بگذارید.` : '');
+    if (found.size) setLens((m) => new Map([...m, ...found]));
+    // هر خطا پیام کوتاه خودش را دارد
+    const n = (k: number) => (k > 1 ? `${toFaDigits(k)} ویدیو` : 'ویدیو');
+    setNotes(
+      [
+        long && `${n(long)} بیشتر از ۲ دقیقه بود و اضافه نشد`,
+        heavy && `${n(heavy)} بیشتر از ${toFaDigits(VIDEO_MAX_MB)} مگابایت بود و اضافه نشد`,
+      ].filter((x): x is string => !!x),
+    );
     if (ok.length) onChange([...files, ...ok]);
   };
 
@@ -57,7 +76,7 @@ export function PhotoPick({ files, onChange }: { files: File[]; onChange: (f: Fi
         <span className="lf-drop-ic"><Icon name="cam" size="l" /></span>
         <span className="col" style={{ gap: 4, alignItems: 'center' }}>
           <span className="b">{touch ? 'از ملک عکس و فیلم بگیرید یا از گالری بگذارید' : 'عکس و ویدیوی ملک را اینجا بیندازید'}</span>
-          <span className="sm mute">ویدیو تا ۱ دقیقه. اولی کاور فایل می‌شود؛ بعداً هم از صفحه همین فایل می‌شود اضافه کرد.</span>
+          <span className="sm mute">ویدیو تا ۲ دقیقه و {toFaDigits(VIDEO_MAX_MB)} مگابایت. اولی کاور فایل می‌شود؛ بعداً هم از صفحه همین فایل می‌شود اضافه کرد.</span>
         </span>
         <span className="rw" style={{ gap: 8, flexWrap: 'wrap', justifyContent: 'center' }}>
           {touch && (
@@ -78,7 +97,11 @@ export function PhotoPick({ files, onChange }: { files: File[]; onChange: (f: Fi
           </button>
         </span>
         {files.length > 0 && <span className="xs mute num">{countLabel(files)} انتخاب شد</span>}
-        {note && <span role="alert" className="tag bad">{note}</span>}
+        {notes.length > 0 && (
+          <span role="alert" className="col" style={{ gap: 6, alignItems: 'center' }}>
+            {notes.map((x) => <span key={x} className="tag bad">{x}</span>)}
+          </span>
+        )}
       </div>
       <input ref={pickRef} type="file" accept="image/*,video/*" multiple hidden onChange={(e) => { void add(e.target.files); e.target.value = ''; }} />
       <input ref={camRef} type="file" accept="image/*" capture="environment" hidden onChange={(e) => { void add(e.target.files); e.target.value = ''; }} />
@@ -91,7 +114,12 @@ export function PhotoPick({ files, onChange }: { files: File[]; onChange: (f: Fi
             return (
               <span key={u} className="lf-pic pop-in">
                 {video ? <video src={u} muted playsInline preload="metadata" aria-label={name} /> : <img src={u} alt={name} />}
-                {video && <span className="vid-badge" aria-hidden="true"><Icon name="play" size="s" /></span>}
+                {video && (
+                  <span className="lf-pic-len num" aria-hidden="true">
+                    <Icon name="playFill" size="s" />
+                    {lens.has(files[i]!) ? clock(lens.get(files[i]!)!) : 'ویدیو'}
+                  </span>
+                )}
                 {i === 0 && <span className="lf-pic-cover">کاور</span>}
                 <button type="button" className="lf-pic-x" aria-label={`حذف ${name}`} onClick={() => onChange(files.filter((_, j) => j !== i))}>
                   <Icon name="x" size="s" />

@@ -1,13 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent, type PointerEvent, type SyntheticEvent } from 'react';
 import { Icon, type IconName } from '@kelid/ui';
-import { toFaDigits } from '@kelid/core';
+import { clock } from './video';
 import './player.css';
-
-/** «۱:۰۵» */
-function clock(sec: number): string {
-  const s = Math.max(0, Math.floor(Number.isFinite(sec) ? sec : 0));
-  return toFaDigits(`${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`);
-}
 
 const HIDE_MS = 2600;
 /** گوشی و تبلت: کنترل‌ها مثل یوتیوب روی خود تصویرند و با یک ضربه می‌آیند و می‌روند */

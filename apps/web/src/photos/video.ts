@@ -1,7 +1,10 @@
-import type { NewPhoto } from '@kelid/core';
+import { toFaDigits, type NewPhoto } from '@kelid/core';
 
-/** ویدیوی ملک حداکثر یک دقیقه است (خواستهٔ مدیر). */
-export const VIDEO_MAX_SEC = 60;
+/** ویدیوی ملک حداکثر دو دقیقه است (خواستهٔ مدیر). */
+export const VIDEO_MAX_SEC = 120;
+/** فایل ویدیوی سنگین‌تر از این پذیرفته نمی‌شود: خواندن و دوباره ضبط کردنش گوشی و کامپیوتر قدیمی را از کار می‌اندازد. ۲ دقیقه فیلم معمولی گوشی (۱۰۸۰p) زیر این است؛ فیلم 4K نه. */
+export const VIDEO_MAX_MB = 300;
+export const tooHeavy = (f: File) => f.size > VIDEO_MAX_MB * 1024 * 1024;
 /** ویدیوی MP4 یا WebM تا این اندازه همان‌طور که هست می‌ماند؛ بزرگ‌ترش دوباره و سبک‌تر ضبط می‌شود. */
 const KEEP_MAX = 20 * 1024 * 1024;
 /** همان سقف سرور (VIDEO_MAX در apps/server/src/sync/routes.ts). */
@@ -10,11 +13,17 @@ const OUT_MAX = 40 * 1024 * 1024;
 const OUT_SIDE = 1280;
 const THUMB_SIDE = 800;
 
-export type VideoProblem = 'long' | 'big' | 'read';
+export type VideoProblem = 'long' | 'heavy' | 'big' | 'read';
 export class VideoError extends Error {
   constructor(readonly problem: VideoProblem) {
     super(problem);
   }
+}
+
+/** «۱:۰۵» */
+export function clock(sec: number): string {
+  const s = Math.max(0, Math.floor(Number.isFinite(sec) ? sec : 0));
+  return toFaDigits(`${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`);
 }
 
 export const isVideoFile = (f: File) => f.type.startsWith('video/') || /\.(mp4|m4v|mov|webm|3gp|mkv)$/i.test(f.name);
@@ -147,7 +156,7 @@ async function reencode(v: HTMLVideoElement): Promise<Blob> {
   }
 
   const chunks: Blob[] = [];
-  const rec = new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: 2_500_000, audioBitsPerSecond: 96_000 });
+  const rec = new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: 2_000_000, audioBitsPerSecond: 96_000 });
   rec.ondataavailable = (e) => e.data.size && chunks.push(e.data);
   const stopped = new Promise<void>((r) => (rec.onstop = () => r()));
   let live = true;
@@ -184,6 +193,7 @@ function sniff(b: Uint8Array): 'video/mp4' | 'video/webm' | null {
 
 /** ویدیو برای ذخیره: بندانگشتی از یک فریم، و خود ویدیو سبک‌شده اگر لازم بود. */
 export async function prepareVideo(file: File): Promise<NewPhoto> {
+  if (tooHeavy(file)) throw new VideoError('heavy');
   const url = URL.createObjectURL(file);
   let v: HTMLVideoElement | undefined;
   try {

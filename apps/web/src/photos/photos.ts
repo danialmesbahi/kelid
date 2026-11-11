@@ -4,7 +4,7 @@ import { useQuery, useStore } from '../data';
 import { coverThumbsQuery } from '../queries';
 import { useToast } from '../layout/Toasts';
 import { fetchFullPhoto } from '../sync/state';
-import { isVideoFile, prepareVideo, VideoError } from './video';
+import { isVideoFile, prepareVideo, VIDEO_MAX_MB, VideoError } from './video';
 
 type WorkerReply =
   | { id: number; ok: true; thumbOnly?: false; mime: string; width: number; height: number; bytes: ArrayBuffer; thumb: ArrayBuffer }
@@ -192,14 +192,14 @@ export const isImage = (f: File) => f.type.startsWith('image/') || /\.(jpe?g|png
 /** عکس یا ویدیوی ملک */
 export const isMedia = (f: File) => isImage(f) || isVideoFile(f);
 
-type SaveResult = { photos: number; videos: number; failed: number; long: number };
+type SaveResult = { photos: number; videos: number; failed: number; long: number; heavy: number };
 
 /**
  * ذخیرهٔ عکس و ویدیوهای یک فایل: عکس‌ها در Worker کوچک و چندتایی ذخیره می‌شوند، هر ویدیو جدا
  * (سنگین است و سبک کردنش به اندازهٔ طول خودش وقت می‌برد). onStep بعد از هر فایل صدا زده می‌شود.
  */
 async function saveMedia(store: KelidStore, listingId: string, files: File[], onStep?: (done: number) => void): Promise<SaveResult> {
-  const r: SaveResult = { photos: 0, videos: 0, failed: 0, long: 0 };
+  const r: SaveResult = { photos: 0, videos: 0, failed: 0, long: 0, heavy: 0 };
   let batch: NewPhoto[] = [];
   const flush = async () => {
     if (batch.length) await store.addPhotos(listingId, batch);
@@ -217,6 +217,7 @@ async function saveMedia(store: KelidStore, listingId: string, files: File[], on
       }
     } catch (e) {
       if (e instanceof VideoError && e.problem === 'long') r.long++;
+      else if (e instanceof VideoError && e.problem === 'heavy') r.heavy++;
       else r.failed++;
     }
     if (batch.length === 4) await flush();
@@ -231,7 +232,8 @@ function saveToasts(r: SaveResult, again: string): string[] {
   const added = [r.photos && `${toFaDigits(r.photos)} عکس`, r.videos && `${toFaDigits(r.videos)} ویدیو`].filter(Boolean).join(' و ');
   return [
     added && `${added} اضافه شد`,
-    r.long && `${toFaDigits(r.long)} ویدیو بیشتر از ۱ دقیقه بود و اضافه نشد`,
+    r.long && `${toFaDigits(r.long)} ویدیو بیشتر از ۲ دقیقه بود و اضافه نشد`,
+    r.heavy && `${toFaDigits(r.heavy)} ویدیو بیشتر از ${toFaDigits(VIDEO_MAX_MB)} مگابایت بود و اضافه نشد`,
     r.failed && `${toFaDigits(r.failed)} فایل خوانده نشد؛ ${again}`,
   ].filter((x): x is string => !!x);
 }
