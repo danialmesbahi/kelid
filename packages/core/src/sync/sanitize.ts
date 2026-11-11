@@ -34,6 +34,7 @@ const SPECS: Record<SyncKind, Record<string, Check>> = {
     floor: optNum,
     floorsTotal: optNum,
     unit: optNum,
+    convertRate: optNum,
     yearBuilt: optNum,
     location: (v) => v === null || (obj({ lat: num, lng: num }, ['lat', 'lng'])(v) && Math.abs((v as { lat: number }).lat) <= 90 && Math.abs((v as { lng: number }).lng) <= 180),
     features: strList,

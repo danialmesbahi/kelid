@@ -326,6 +326,23 @@ describe('private listings and clients', () => {
   });
 });
 
+describe('listing convert rate', () => {
+  it('stores the rent ↔ deposit rate and brings it, and its removal, to the other device', async () => {
+    const a = await device();
+    const l = await a.addListing({ ...listing(1), deal: 'rent', price: { deposit: 500_000_000, monthlyRent: 10_000_000 }, convertRate: 3_000_000 });
+    expect(await a.getListing(l.id)).toMatchObject({ convertRate: 3_000_000 });
+    const b = await device();
+    const server = new FakeServer();
+    await sync(a, server, 50);
+    await sync(b, server, 50);
+    expect(await b.getListing(l.id)).toMatchObject({ convertRate: 3_000_000 });
+    await a.updateListing(l.id, { convertRate: undefined });
+    await sync(a, server, 50);
+    await sync(b, server, 50);
+    expect((await b.getListing(l.id))?.convertRate).toBeUndefined();
+  });
+});
+
 describe('listing unit', () => {
   it('stores the unit, sends only the edited unit and brings it to the other device', async () => {
     const a = await device();

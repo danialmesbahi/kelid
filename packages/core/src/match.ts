@@ -11,25 +11,67 @@ function budgetOf(l: Listing): number {
   return l.deal === 'sale' ? l.price.total ?? 0 : l.price.deposit ?? 0;
 }
 
+/** نرخ رایج تبدیل: هر ۱۰۰ میلیون تومان ودیعه = ۳ میلیون تومان اجارهٔ ماهانه؛ پیشنهاد فرم فایل. */
+export const DEFAULT_RENT_RATE = 3_000_000;
+const PER = 100_000_000;
+/** سقف معقول نرخ تبدیل (اجارهٔ هر ۱۰۰ میلیون). */
+export const MAX_RENT_RATE = 100_000_000;
+
+/** ودیعه و اجاره به یک عدد: همه را با نرخ تبدیل فایل به رهن کامل تبدیل می‌کند. */
+export function fullDepositOf(deposit: number, monthlyRent: number, rentRate: number): number {
+  return deposit + (rentRate > 0 ? (monthlyRent * PER) / rentRate : 0);
+}
+
+/**
+ * نرخ تبدیل از دو حالت قیمت یک فایل؛ مثلاً «۲ میلیارد رهن کامل، یا ۱ میلیارد رهن و ۳۰ میلیون اجاره» = ۳ میلیون.
+ * اگر دو حالت با هم نخوانند (رهن کمتر ولی اجاره کمتر یا برابر) undefined.
+ */
+export function rateFromOffer(deposit: number, rent: number, altDeposit: number, altRent: number): number | undefined {
+  if (altDeposit === deposit) return undefined;
+  const rate = Math.round(((altRent - rent) * PER) / (deposit - altDeposit));
+  return rate > 0 ? rate : undefined;
+}
+
+/** اجارهٔ ماهانهٔ معادل این مقدار ودیعه با نرخ تبدیل. */
+export function rentForDeposit(deposit: number, rentRate: number): number {
+  return (deposit * rentRate) / PER;
+}
+
+const lease = (d: string) => d === 'rent' || d === 'full';
+
 /**
  * هم‌خوانی یک فایل با نیاز یک مشتری، از ۰ تا ۱۰۰.
  * نوع معامله شرط لازم است؛ بقیه وزن دارند.
  */
 export function matchListing(l: Listing, need: ClientNeed): MatchResult {
-  if (l.deal !== need.deal) return { score: 0, reasons: [], misses: ['نوع معامله'] };
+  // فقط فایل رهن کامل قابل تبدیل است (نرخ را صاحب‌خانه می‌گوید)؛ چنین فایلی به مشتری رهن و اجاره هم می‌خورد.
+  const rate = l.convertRate ?? 0;
+  const convert = rate > 0 && l.deal === 'full' && need.deal === 'rent';
+  if (l.deal !== need.deal && !convert) return { score: 0, reasons: [], misses: ['نوع معامله'] };
 
   const reasons: string[] = [];
   const misses: string[] = [];
   let score = 0;
 
-  // اجاره هم اگر سقف داشته باشد، جزو قیمت حساب می‌شود.
-  const rent = l.price.monthlyRent ?? 0;
-  const rentOk = l.deal !== 'rent' || need.rentMax === undefined || rent <= need.rentMax;
-  const rentNear = l.deal !== 'rent' || need.rentMax === undefined || rent <= need.rentMax * 1.1;
-  if ((need.budgetMax === undefined || budgetOf(l) <= need.budgetMax) && rentOk) {
+  // اجاره هم اگر سقف داشته باشد، جزو قیمت حساب می‌شود. مشتری رهن کامل یعنی اجارهٔ صفر.
+  const rent = l.deal === 'rent' ? l.price.monthlyRent ?? 0 : 0;
+  const rentMax = need.deal === 'full' ? 0 : need.rentMax;
+  const priceUnder = (f: number) =>
+    (need.budgetMax === undefined || budgetOf(l) <= need.budgetMax * f) && (!lease(l.deal) || rentMax === undefined || rent <= rentMax * f);
+  // وقتی هر دو سقف معلوم است، کل پول مشتری با کل قیمت فایل (هر دو به رهن کامل) مقایسه می‌شود.
+  // مشتری بی‌سقف ودیعه هم اجارهٔ بیشتر را با ودیعهٔ بیشتر جبران می‌کند. گرد به تومان تا خطای اعشار جور کامل را کم نکند.
+  const canConvert = convert && rentMax !== undefined;
+  const fullUnder = (f: number) =>
+    canConvert &&
+    // نرخ ذخیره‌شده گرد شده است (مثلاً ۳٫۳۳۳٫۳۳۳)؛ این خطای کوچک نباید حالت دوم خود صاحب‌خانه را «بالاتر» کند
+    (need.budgetMax === undefined || fullDepositOf(budgetOf(l), rent, rate) <= fullDepositOf(need.budgetMax, rentMax!, rate) * f * (1 + 1 / rate));
+  if (priceUnder(1)) {
     score += 35;
     reasons.push('قیمت');
-  } else if ((need.budgetMax === undefined || budgetOf(l) <= need.budgetMax * 1.1) && rentNear) {
+  } else if (fullUnder(1)) {
+    score += 35;
+    reasons.push('قیمت با تبدیل');
+  } else if (priceUnder(1.1) || fullUnder(1.1)) {
     score += 15;
     misses.push('قیمت کمی بالاتر');
   } else {

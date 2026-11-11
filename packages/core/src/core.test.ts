@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { bedroomsLabel, buildingAge, buildingAgeLabel, persianYear, pricePerMeter, featuresFor, floorLabel, hasSpec, listingFacts, listingPlace, formatPlaque, formatToman, matchListing, normalizeForSearch, filterListings, seedListings, seedClients, newId } from './index';
+import { bedroomsLabel, buildingAge, buildingAgeLabel, persianYear, pricePerMeter, featuresFor, floorLabel, hasSpec, listingFacts, listingPlace, formatPlaque, formatToman, matchListing, fullDepositOf, rateFromOffer, rentForDeposit, normalizeForSearch, filterListings, seedListings, seedClients, newId } from './index';
 
 describe('persian', () => {
   it('normalizes spacing, letters and digits for search', () => {
@@ -62,6 +62,52 @@ describe('match', () => {
     const l031 = seedListings.find((l) => l.plaque === 31)!;
     expect(matchListing(l027, karimi).score).toBeGreaterThanOrEqual(95);
     expect(matchListing(l031, karimi).score).toBe(0);
+  });
+
+  describe('rent ↔ deposit conversion', () => {
+    const M = 1_000_000;
+    const l031 = seedListings.find((l) => l.plaque === 31)!; // رهن و اجاره: ودیعه ۸۰۰ میلیون، اجاره ۲۲ میلیون
+    const full = { ...l031, deal: 'full' as const, price: { deposit: 2000 * M } }; // رهن کامل ۲ میلیارد
+    const base = { kinds: [], neighborhoods: [] };
+    const at = <T extends typeof l031>(l: T, convertRate: number) => ({ ...l, convertRate });
+    const rent = (budgetMax: number | undefined, rentMax: number | undefined) => ({ ...base, deal: 'rent' as const, budgetMax, rentMax });
+    it('derives the rate from the owner’s second offer', () => {
+      expect(rateFromOffer(2000 * M, 0, 1000 * M, 30 * M)).toBe(3 * M);
+      expect(rateFromOffer(900 * M, 20 * M, 1200 * M, 11 * M)).toBe(3 * M);
+      expect(rateFromOffer(2000 * M, 0, 1000 * M, 0)).toBeUndefined();
+      expect(rateFromOffer(2000 * M, 0, 2000 * M, 25 * M)).toBeUndefined();
+    });
+    it('converts with the file rate (per 100 million deposit)', () => {
+      expect(fullDepositOf(800 * M, 22 * M, 3 * M)).toBeCloseTo(800 * M + (22 * M * 100) / 3);
+      expect(fullDepositOf(100 * M, 4 * M, 4 * M)).toBe(200 * M);
+      expect(rentForDeposit(100 * M, 4 * M)).toBe(4 * M);
+      expect(fullDepositOf(100 * M, 4 * M, 0)).toBe(100 * M);
+    });
+    it('offers a convertible full-mortgage file to rent clients whose rent makes up the deposit', () => {
+      // ۱ میلیارد + ۳۰ میلیون اجاره با نرخ ۳ میلیون = ۲ میلیارد رهن کامل
+      const m = matchListing(at(full, 3 * M), rent(1000 * M, 30 * M));
+      expect(m.reasons).toContain('قیمت با تبدیل');
+      expect(m.score).toBe(100);
+      expect(matchListing(full, rent(1000 * M, 30 * M)).score).toBe(0);
+      expect(matchListing(at(full, 6 * M), rent(1000 * M, 30 * M)).misses).toContain('قیمت');
+      expect(matchListing(at(full, 3 * M), rent(600 * M, 30 * M)).misses).toContain('قیمت');
+    });
+    it('a client asking exactly the owner’s second offer is a full match despite a rounded rate', () => {
+      const rate = rateFromOffer(2000 * M, 0, 1100 * M, 30 * M)!; // ۳٫۳۳۳٫۳۳۳
+      const m = matchListing(at(full, rate), rent(1100 * M, 30 * M));
+      expect(m.score).toBe(100);
+      expect(m.reasons).toContain('قیمت با تبدیل');
+    });
+    it('treats an unset deposit ceiling as open, but needs a rent ceiling to convert', () => {
+      expect(matchListing(at(full, 3 * M), rent(undefined, 30 * M)).score).toBe(100);
+      expect(matchListing(at(full, 3 * M), rent(1000 * M, undefined)).misses).toContain('قیمت');
+      expect(matchListing(at(full, 3 * M), rent(2000 * M, undefined)).reasons).toContain('قیمت');
+    });
+    it('keeps full-mortgage clients on plain price, and never converts rent files', () => {
+      expect(matchListing(at(full, 3 * M), { ...base, deal: 'full', budgetMax: 2000 * M }).reasons).toContain('قیمت');
+      expect(matchListing(at(l031, 3 * M), { ...base, deal: 'full', budgetMax: 3000 * M }).score).toBe(0);
+      expect(matchListing(at(l031, 3 * M), rent(500 * M, 32 * M)).misses).toContain('قیمت');
+    });
   });
 });
 
