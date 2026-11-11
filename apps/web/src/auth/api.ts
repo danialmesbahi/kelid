@@ -116,6 +116,8 @@ export type ApiErrorCode =
   | 'subscription' | 'too_small' | 'no_gateway' | 'gateway'
   // پر کردن فرم با صدا: سرور سرویس هوش مصنوعی ندارد، سرویس جواب نداد، یا صدا خراب بود.
   | 'no_ai' | 'ai_failed' | 'bad_audio' | 'bad_text'
+  // لینک آگهی دیوار: لینک درست نیست، یا دیوار جواب نداد.
+  | 'bad_link' | 'link_failed'
   // دستگاه‌های دفتر به سقف نفرات اشتراک رسیده؛ ApiError.limit فهرست و بلیت ادامه را دارد.
   | 'device_limit'
   // تیکتی که بسته شده پیام تازه نمی‌گیرد؛ پیوستی که نوعش پذیرفته نیست یا از سقف حجم بزرگ‌تر است.
@@ -267,6 +269,8 @@ export interface AuthApi {
   voiceFill<F extends VoiceForm>(accessToken: string, v: { form: F; audio: string; mime: string; hints: string[]; places?: string[] }): Promise<VoiceFill<F>>;
   /** متن نوشته یا چسبانده‌شده (مثلاً آگهی دیوار) → فیلدهای فرم. */
   textFill<F extends VoiceForm>(accessToken: string, v: { form: F; text: string; hints: string[]; places?: string[] }): Promise<VoiceFill<F>>;
+  /** لینک آگهی دیوار → متن آگهی (برای دیدن و درست کردن) و فیلدهای فایل. */
+  linkFill(accessToken: string, v: { url: string; hints: string[]; places?: string[] }): Promise<VoiceFill<'listing'>>;
 }
 
 export interface VoiceFill<F extends VoiceForm = VoiceForm> {
@@ -277,7 +281,7 @@ export interface VoiceFill<F extends VoiceForm = VoiceForm> {
 const CODES: readonly string[] = [
   'bad_phone', 'bad_code', 'bad_name', 'bad_password', 'wrong', 'expired', 'too_many', 'sms_failed', 'unauthorized', 'not_found', 'bad_photo',
   'forbidden', 'no_seat', 'member', 'last_manager', 'self', 'not_alone',
-  'subscription', 'too_small', 'no_gateway', 'gateway', 'device_limit', 'no_ai', 'ai_failed', 'bad_audio', 'bad_text', 'closed', 'bad_file', 'too_big', 'quota',
+  'subscription', 'too_small', 'no_gateway', 'gateway', 'device_limit', 'no_ai', 'ai_failed', 'bad_audio', 'bad_text', 'bad_link', 'link_failed', 'closed', 'bad_file', 'too_big', 'quota',
 ];
 
 /** یک درخواست به سرور کلید؛ قطع اینترنت ApiError('offline') و 401 ApiError('unauthorized') می‌شود. */
@@ -372,6 +376,10 @@ export function httpApi(base: string): AuthApi {
     textFill: async (token, v) => {
       const r = await request<VoiceFill>(root, 'POST', '/ai/text', v, token, 60_000);
       return { transcript: r.transcript, fields: cleanVoiceDraft(v.form, r.fields) };
+    },
+    linkFill: async (token, v) => {
+      const r = await request<VoiceFill>(root, 'POST', '/ai/link', v, token, 60_000);
+      return { transcript: r.transcript, fields: cleanVoiceDraft('listing', r.fields) };
     },
   };
 }
@@ -742,6 +750,13 @@ export function demoApi(): AuthApi {
     async textFill(_t, v) {
       await wait(600);
       return { transcript: v.text, fields: ruleDraft(v.form, v.text, [...v.hints, ...(v.places ?? [])], jalaliOf(tehranDayKey()).y) };
+    },
+    // پیش‌نمایش لینک دیوار: یک آگهی نمونه به همان شکلی که سرور از دیوار می‌سازد.
+    async linkFill(_t, v) {
+      await wait(900);
+      if (!/^https?:\/\/(www\.)?divar\.ir\/v\//.test(v.url.trim())) throw new ApiError('bad_link');
+      const text = ['فروش', 'آپارتمان ۹۵ متری نوساز', 'در محله سعادت‌آباد', 'خیابان سرو', '۹۵ متر، سال ساخت ۱۴۰۱، ۲ خواب', 'قیمت کل ۸٬۹۰۰٬۰۰۰٬۰۰۰ تومان', 'طبقه ۳ از ۵', 'آسانسور دارد، پارکینگ دارد، انباری دارد', 'نورگیر، کابینت‌های تازه، مشاعات تمیز.'].join('\n');
+      return { transcript: text, fields: ruleDraft('listing', text, [...v.hints, ...(v.places ?? [])], jalaliOf(tehranDayKey()).y) };
     },
     // پیش‌نمایش پشتیبانی: تیکت‌ها در همین مرورگر می‌مانند و «تیم کلید» چند ثانیه بعد خودش جواب می‌دهد.
     async tickets() {
