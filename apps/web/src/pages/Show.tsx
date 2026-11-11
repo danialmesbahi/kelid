@@ -221,9 +221,9 @@ export function ShowPage() {
             )}
             {pn > 1 && (
               <>
-                <button type="button" className="sh-arrow prev" aria-label="عکس قبلی" onClick={(e) => { e.stopPropagation(); step(-1); }}><Icon name="chr" size="l" /></button>
-                <button type="button" className="sh-arrow next" aria-label="عکس بعدی" onClick={(e) => { e.stopPropagation(); step(1); }}><Icon name="chl" size="l" /></button>
-                <span className="sh-count num">عکس {toFaDigits(pi + 1)} از {toFaDigits(pn)}</span>
+                <button type="button" className="sh-arrow prev" aria-label="قبلی" onClick={(e) => { e.stopPropagation(); step(-1); }}><Icon name="chr" size="l" /></button>
+                <button type="button" className="sh-arrow next" aria-label="بعدی" onClick={(e) => { e.stopPropagation(); step(1); }}><Icon name="chl" size="l" /></button>
+                <span className="sh-count num">{toFaDigits(pi + 1)} از {toFaDigits(pn)}</span>
               </>
             )}
             <button type="button" className="sh-focus sh-hide-s" aria-pressed={focus} onClick={(e) => { e.stopPropagation(); setFocus((f) => !f); }}>
