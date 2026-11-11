@@ -397,8 +397,8 @@ export function VoiceFill<F extends VoiceForm>({ form, onDraft }: { form: F; onD
           ref={box}
           id={`vf-${form}`}
           className="vf-input"
-          // لینک چسبانده‌شده چپ‌به‌راست درست دیده شود؛ متن فارسی همان راست‌به‌چپ می‌ماند.
-          dir="auto"
+          // فقط وقتی جعبه با لینک شروع می‌شود چپ‌به‌راست؛ متن فارسی و راهنمای خالی راست‌به‌چپ می‌مانند.
+          dir={/^\s*https?:\/\//i.test(text) ? 'ltr' : 'rtl'}
           rows={2}
           maxLength={TEXT_MAX}
           value={text}
