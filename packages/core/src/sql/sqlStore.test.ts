@@ -106,4 +106,18 @@ describe('SqlStore on encrypted SQLite', () => {
     expect((await store.listListings()).length).toBe(1);
     db.close();
   });
+  it('re-adds map columns when another build used up their migration number', async () => {
+    const file = tempFile();
+    let db = openEncrypted(Database as never, file, 'k1');
+    await SqlStore.open(nodeSqliteDriver(db), seed);
+    // شبیه نسخهٔ آزمایشی: شمارهٔ ۱۰ مصرف شده ولی ستون‌های نقشه ساخته نشده‌اند
+    db.exec('ALTER TABLE listings DROP COLUMN lat; ALTER TABLE listings DROP COLUMN lng; PRAGMA user_version = 11;');
+    db.close();
+
+    db = openEncrypted(Database as never, file, 'k1');
+    const store = await SqlStore.open(nodeSqliteDriver(db), seed);
+    const added = await store.addListing({ ...sample, location: { lat: 35.75, lng: 51.4 } });
+    expect((await store.getListing(added.id))?.location).toEqual({ lat: 35.75, lng: 51.4 });
+    db.close();
+  });
 });
