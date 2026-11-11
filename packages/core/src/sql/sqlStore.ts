@@ -35,6 +35,7 @@ function rowToListing(r: Row): Listing {
     floorsTotal: n(r.floors_total),
     unit: n(r.unit),
     yearBuilt: n(r.year_built),
+    location: r.lat === null || r.lat === undefined || r.lng === null || r.lng === undefined ? undefined : { lat: Number(r.lat), lng: Number(r.lng) },
     features: JSON.parse(s(r.features) || '[]') as string[],
     price: { total: n(r.price_total), deposit: n(r.price_deposit), monthlyRent: n(r.price_rent) },
     negotiable: b(r.negotiable),
@@ -56,11 +57,12 @@ function listingValues(l: Listing): SqlValue[] {
     l.price.total ?? null, l.price.deposit ?? null, l.price.monthlyRent ?? null, l.negotiable ? 1 : 0,
     l.description ?? null, l.owner.name, l.owner.phone, l.owner.bestTime ?? null, l.cover, l.photoCount,
     searchText(l), l.private ? 1 : 0, l.createdBy ?? null, l.createdAt, l.updatedAt, l.unit ?? null,
+    l.location?.lat ?? null, l.location?.lng ?? null,
   ];
 }
 
 const LISTING_COLS =
-  'id, plaque, deal, status, kind, neighborhood, street, address, area, bedrooms, floor, floors_total, year_built, features, price_total, price_deposit, price_rent, negotiable, description, owner_name, owner_phone, owner_best_time, cover, photo_count, search, private, created_by, created_at, updated_at, unit';
+  'id, plaque, deal, status, kind, neighborhood, street, address, area, bedrooms, floor, floors_total, year_built, features, price_total, price_deposit, price_rent, negotiable, description, owner_name, owner_phone, owner_best_time, cover, photo_count, search, private, created_by, created_at, updated_at, unit, lat, lng';
 const LISTING_PH = LISTING_COLS.split(',').map(() => '?').join(', ');
 // ویرایش به شمار عکس‌ها دست نمی‌زند؛ آن را فقط کارهای عکس عوض می‌کنند و ممکن است هم‌زمان اجرا شوند.
 const LISTING_KEEP = new Set(['id', 'plaque', 'photo_count', 'created_by', 'created_at']);
@@ -807,6 +809,7 @@ export class SqlStore implements KelidStore, Syncable {
           floorsTotal: v('floorsTotal', cur?.floorsTotal),
           unit: v('unit', cur?.unit),
           yearBuilt: v('yearBuilt', cur?.yearBuilt),
+          location: v('location', cur?.location),
           features: v('features', cur?.features ?? []) ?? [],
           price: v('price', cur?.price ?? {}) ?? {},
           negotiable: v('negotiable', cur?.negotiable ?? true) ?? true,

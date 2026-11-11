@@ -68,7 +68,7 @@ location /assets/      { add_header Cache-Control "public, max-age=31536000, imm
 add_header Strict-Transport-Security "max-age=31536000" always;
 add_header X-Content-Type-Options nosniff always;
 add_header Referrer-Policy no-referrer always;
-add_header Content-Security-Policy "default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-BNMZ7lUPlOUJHuJ8Er1yCVuWDnmjct9uIuf/aNP2vag='; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; font-src 'self'; connect-src 'self' https://api.kelid.ir; worker-src 'self' blob:; manifest-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'" always;
+add_header Content-Security-Policy "default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-BNMZ7lUPlOUJHuJ8Er1yCVuWDnmjct9uIuf/aNP2vag='; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; font-src 'self'; connect-src 'self' https://api.kelid.ir https://tiles.openfreemap.org; worker-src 'self' blob:; manifest-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'" always;
 ```
 اگر اسکریپت کوچک داخل `apps/web/index.html` (اعمال پوسته پیش از نمایش) عوض شد، hash بالا را دوباره بسازید:
 `node -e "const s=require('fs').readFileSync('apps/web/dist/index.html','utf8').match(/<script>([\s\S]*?)<\/script>/)[1];console.log('sha256-'+require('crypto').createHash('sha256').update(s).digest('base64'))"`
