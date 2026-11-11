@@ -168,4 +168,13 @@ export async function migrate(db: SqlDriver): Promise<void> {
   for (let v = current; v < migrations.length; v++) {
     await db.execScript(`BEGIN; ${migrations[v]} PRAGMA user_version = ${v + 1}; COMMIT;`);
   }
+  // نسخهٔ آزمایشیِ یک شاخهٔ دیگر ممکن است همین شماره را زودتر مصرف کرده باشد؛ ستون‌های جاافتاده را دوباره می‌سازیم.
+  await ensureColumns(db, 'listings', { lat: 'REAL', lng: 'REAL' });
+}
+
+async function ensureColumns(db: SqlDriver, table: string, columns: Record<string, string>): Promise<void> {
+  const have = new Set((await db.all<{ name: string }>(`PRAGMA table_info(${table})`)).map((c) => c.name));
+  const missing = Object.entries(columns).filter(([name]) => !have.has(name));
+  if (!missing.length) return;
+  await db.execScript(`BEGIN; ${missing.map(([name, type]) => `ALTER TABLE ${table} ADD COLUMN ${name} ${type};`).join(' ')} COMMIT;`);
 }
