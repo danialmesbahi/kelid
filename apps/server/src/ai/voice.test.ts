@@ -141,4 +141,63 @@ describe('voice form filling', () => {
     firstUp = true;
     expect((await v.fill('client', Buffer.alloc(2000), 'audio/wav', [])).transcript).toBe('first');
   });
+
+  it('fills from pasted text with one model call and no transcription', async () => {
+    const { calls, impl } = fakeFetch(JSON.stringify({ deal: 'sale', kind: 'apartment', area: 120 }));
+    const r = await new OpenAiVoice(cfg, impl).fillText('listing', '  آپارتمان فروشی ۱۲۰ متری در ونک  ', ['ونک']);
+    expect(r.transcript).toBe('آپارتمان فروشی ۱۲۰ متری در ونک');
+    expect(r.fields).toMatchObject({ deal: 'sale', kind: 'apartment', area: 120 });
+    expect(calls.map((c) => c.url)).toEqual(['https://ai.example/v1/chat/completions']);
+    const llm = JSON.parse(String(calls[0]!.init.body)) as { messages: Array<{ content: string }> };
+    expect(llm.messages[0]!.content).toContain('typed or pasted');
+    expect((await new OpenAiVoice(cfg, impl).fillText('client', '   ', [])).transcript).toBe('');
+    expect(calls).toHaveLength(1);
+  });
+
+  it('fills pasted text for Gemini as a text part', async () => {
+    const calls: Array<{ url: string; init: RequestInit }> = [];
+    const impl = (async (url: string, init: RequestInit) => {
+      calls.push({ url, init });
+      return new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: JSON.stringify({ name: 'خانم احمدی', deal: 'full' }) }] } }] }), { status: 200 });
+    }) as unknown as typeof fetch;
+    const g = new GeminiVoice({ provider: 'gemini', apiKey: 'g-key', baseUrl: 'https://gemini.example/v1beta', model: 'm' }, impl);
+    const r = await g.fillText('client', 'خانم احمدی دنبال رهن کامل', []);
+    expect(r.fields).toMatchObject({ name: 'خانم احمدی', deal: 'full' });
+    const body = JSON.parse(String(calls[0]!.init.body)) as { contents: Array<{ parts: Array<{ text?: string; inlineData?: unknown }> }> };
+    expect(body.contents[0]!.parts[0]!.text).toContain('خانم احمدی');
+    expect(body.contents[0]!.parts[0]!.inlineData).toBeUndefined();
+  });
+
+  it('fills pasted text with the app rules alone when only Avanegar is set, without calling it', async () => {
+    const impl = (async () => {
+      throw new Error('no network expected');
+    }) as unknown as typeof fetch;
+    const v = new AvanegarVoice({ provider: 'avanegar', stt: { provider: 'avanegar', token: 't', url: 'https://stt.example' } }, impl);
+    expect((await v.fillText('listing', 'آپارتمان فروشی ۱۲۰ متر', [])).fields).toMatchObject({ deal: 'sale', kind: 'apartment', area: 120 });
+  });
+
+  it('prefers the language model over Avanegar rules for text, and backs off when the model is down', async () => {
+    const used: string[] = [];
+    let modelUp = false;
+    const first = new AvanegarVoice({ provider: 'avanegar', stt: { provider: 'avanegar', token: 't', url: 'https://stt.example' } });
+    first.fillText = (async () => {
+      used.push('rules');
+      return { transcript: 'rules', fields: {} };
+    }) as AvanegarVoice['fillText'];
+    const then = {
+      fillText: async () => {
+        used.push('model');
+        if (!modelUp) throw new Error('403');
+        return { transcript: 'model', fields: {} };
+      },
+    } as unknown as GeminiVoice;
+    let now = 0;
+    const v = new FallbackVoice(first, then, () => {}, () => now, 1000);
+    expect((await v.fillText('client', 'متن', [])).transcript).toBe('rules');
+    expect((await v.fillText('client', 'متن', [])).transcript).toBe('rules');
+    expect(used).toEqual(['model', 'rules', 'rules']);
+    now = 2000;
+    modelUp = true;
+    expect((await v.fillText('client', 'متن', [])).transcript).toBe('model');
+  });
 });

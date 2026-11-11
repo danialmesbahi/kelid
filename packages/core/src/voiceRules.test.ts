@@ -6,6 +6,15 @@ const listing = (t: string) => ruleDraft('listing', t, hints, 1405);
 const client = (t: string) => ruleDraft('client', t, hints, 1405);
 
 describe('voice rules (no language model)', () => {
+  it('does not take a pasted price for a phone number without its leading zero', () => {
+    for (const t of ['فروش آپارتمان ۱۰۰ متری، قیمت کل ۹,۱۰۰,۰۰۰,۰۰۰ تومان', 'فروش آپارتمان ۱۰۰ متری، قیمت ۹۱۰۰۰۰۰۰۰۰']) {
+      const d = listing(t);
+      expect(d.ownerPhone).toBeUndefined();
+      expect(d.total).toBe(9_100_000_000);
+    }
+    expect(listing('مالک آقای رضایی ۹۱۲۳۴۵۶۷۸۹').ownerPhone).toBe('09123456789');
+  });
+
   it('reads a full sale file', () => {
     expect(
       listing('آپارتمان فروشی در سعادت آباد صد و بیست متر دو خواب طبقه سوم از پنج طبقه، ده سال ساخت، پارکینگ و آسانسور داره انباری نداره، قیمت هشت و نیم میلیارد قابل مذاکره، مالک آقای رضایی شماره صفر نهصد و دوازده سیصد و چهل و پنج شصت و هفت هشتاد و نه'),

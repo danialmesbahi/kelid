@@ -362,6 +362,15 @@ function bestRun(toks: Tok[], i: number, ok: (d: string) => boolean) {
 
 type PhoneHit = { phone?: string; raw?: string; start: number; end: number };
 
+// «قیمت کل ۹٬۱۰۰٬۰۰۰٬۰۰۰ تومان» ده رقم است و با ۹ شروع می‌شود، ولی پول است نه موبایل بی صفر اول.
+// رقمی که با ۰ یا +۹۸ شروع شده همیشه شماره است؛ بقیه اگر واحد پول بعدش یا واژهٔ قیمت پیش از آن باشد، شماره نیستند.
+const MONEY_AFTER = /^[\s,،٬.]*(?:تومان|تومن|ریال|میلیون|میلیارد|هزار|ت\b)/;
+const PRICE_BEFORE = /(?:قیمت|کل|ودیعه|رهن|اجاره|پیش ?پرداخت|متری|هر متر|مبلغ)[\s:،,=]*$/;
+function isMoney(s: string, start: number, end: number): boolean {
+  if (/^\s*(?:0|\+|صفر)/.test(s.slice(start, end))) return false;
+  return MONEY_AFTER.test(s.slice(end)) || PRICE_BEFORE.test(s.slice(Math.max(0, start - 24), start));
+}
+
 function findPhone(t: string): PhoneHit | undefined {
   const s = toEnDigits(t);
   const toks = tokensOf(s);
@@ -379,7 +388,7 @@ function findPhone(t: string): PhoneHit | undefined {
   }
   // ۲. رقم نوشته‌شده با فاصله یا خط تیره: «۰۹۱۲-۳۴۵-۶۷-۸۹»، «+98 912…»، «۰۷۷ ۳۳۳۳ ۴۴۵۵»
   const written = /(?<!\d)(?:(?:\+|00)?98[\s-]*|0)?9\d{2}(?:[\s-]*\d){7}(?!\d)/.exec(s) ?? /(?<!\d)0[1-8]\d(?:[\s-]*\d){8}(?!\d)/.exec(s);
-  if (written) return { phone: normalizePhone(written[0]), start: written.index, end: written.index + written[0].length };
+  if (written && !isMoney(s, written.index, written.index + written[0].length)) return { phone: normalizePhone(written[0]), start: written.index, end: written.index + written[0].length };
   // ۳. بی هیچ کلمه‌ای: هر رشته عددی که دقیقاً یک موبایل بدهد («آقای رضایی نهصد و دوازده…»)
   for (let i = 0; i < toks.length; ) {
     const w = toks[i]!.w;
@@ -388,7 +397,7 @@ function findPhone(t: string): PhoneHit | undefined {
       continue;
     }
     const r = bestRun(toks, i, isMobile);
-    if (r.valid) return { phone: r.digits, start: toks[i]!.start, end: r.end };
+    if (r.valid && !isMoney(s, toks[i]!.start, r.end)) return { phone: r.digits, start: toks[i]!.start, end: r.end };
     i = Math.max(r.next, i + 1);
   }
   return raw;

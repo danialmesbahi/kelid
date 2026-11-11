@@ -48,7 +48,13 @@ export interface VoiceResult<F extends VoiceForm = VoiceForm> {
 export interface VoiceAi {
   /** hints: محله‌های خود دفتر (برای شنیدن و مدل)؛ places: همهٔ محله‌های شهر دفتر (فقط برای قاعده‌ها). */
   fill<F extends VoiceForm>(form: F, audio: Buffer, mime: string, hints: string[], places?: string[]): Promise<VoiceResult<F>>;
+  /** متن نوشته یا چسبانده‌شده (مثلاً آگهی کپی‌شده از دیوار یا پیام واتساپ) → فیلدها؛ گام گفتار ندارد. */
+  fillText<F extends VoiceForm>(form: F, text: string, hints: string[], places?: string[]): Promise<VoiceResult<F>>;
 }
+
+/** همان سقف متن شنیده‌شده؛ آگهی‌های معمولی خیلی کوتاه‌ترند. */
+export const TEXT_MAX = 4000;
+const empty = <F extends VoiceForm>(): VoiceResult<F> => ({ transcript: '', fields: {} as VoiceDraft<F> });
 
 const EXT: Record<string, string> = { 'audio/webm': 'webm', 'audio/ogg': 'ogg', 'audio/mp4': 'mp4', 'audio/mpeg': 'mp3', 'audio/wav': 'wav', 'audio/x-m4a': 'm4a' };
 export const VOICE_MIMES = Object.keys(EXT);
@@ -61,9 +67,11 @@ const WHAT: Record<VoiceForm, string> = {
 /** دستور مدل؛ قاعده‌های پول و عدد فارسی اینجاست چون بیشترین خطا همان‌جاست. */
 const thisYear = () => jalaliOf(tehranDayKey()).y;
 
-export function voicePrompt(form: VoiceForm, hints: string[], year = thisYear()): string {
+export function voicePrompt(form: VoiceForm, hints: string[], year = thisYear(), from: 'speech' | 'text' = 'speech'): string {
   return [
-    `You fill the form for ${WHAT[form]} in an Iranian real-estate office app, from what an agent said in Persian (transcribed speech).`,
+    from === 'speech'
+      ? `You fill the form for ${WHAT[form]} in an Iranian real-estate office app, from what an agent said in Persian (transcribed speech).`
+      : `You fill the form for ${WHAT[form]} in an Iranian real-estate office app, from a Persian text the agent typed or pasted (often an ad copied from Divar, Sheypoor or a messaging app; ignore site boilerplate, emojis and hashtags).`,
     `The current Solar Hijri year is ${year}.`,
     'Rules:',
     '- Fill only what was actually said or is unmistakably implied. Everything else is null. Never invent or guess values.',
@@ -167,16 +175,23 @@ export class OpenAiVoice implements VoiceAi {
   }
 
   async fill<F extends VoiceForm>(form: F, audio: Buffer, mime: string, hints: string[], places: string[] = []): Promise<VoiceResult<F>> {
-    const transcript = (await this.transcribe(audio, mime, hints)).trim().slice(0, 4000);
-    if (!transcript) return { transcript: '', fields: {} as VoiceDraft<F> };
+    const transcript = (await this.transcribe(audio, mime, hints)).trim().slice(0, TEXT_MAX);
+    return transcript ? this.extract(form, transcript, hints, places, 'speech') : empty();
+  }
 
+  async fillText<F extends VoiceForm>(form: F, text: string, hints: string[], places: string[] = []): Promise<VoiceResult<F>> {
+    const t = text.trim().slice(0, TEXT_MAX);
+    return t ? this.extract(form, t, hints, places, 'text') : empty();
+  }
+
+  private async extract<F extends VoiceForm>(form: F, transcript: string, hints: string[], places: string[], from: 'speech' | 'text'): Promise<VoiceResult<F>> {
     const out = (await this.call('/chat/completions', {
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({
         model: this.cfg.extractModel,
         temperature: 0,
         messages: [
-          { role: 'system', content: voicePrompt(form, hints) },
+          { role: 'system', content: voicePrompt(form, hints, thisYear(), from) },
           { role: 'user', content: annotateAmounts(transcript) },
         ],
         response_format: { type: 'json_schema', json_schema: { name: `kelid_${form}`, strict: true, schema: voiceSchema(form) } },
@@ -234,6 +249,22 @@ export class GeminiVoice implements VoiceAi {
     const fields = withSpokenPrices(form, transcript, cleanVoiceDraft(form, raw));
     return { transcript, fields: mergeDrafts(form, fields, ruleDraft(form, transcript, [...hints, ...places], thisYear())) };
   }
+
+  async fillText<F extends VoiceForm>(form: F, text: string, hints: string[], places: string[] = []): Promise<VoiceResult<F>> {
+    const transcript = text.trim().slice(0, TEXT_MAX);
+    if (!transcript) return empty();
+    const out = (await post(this.fetchImpl, `${this.cfg.baseUrl}/models/${encodeURIComponent(this.cfg.model)}:generateContent`, {
+      headers: { 'content-type': 'application/json', 'x-goog-api-key': this.cfg.apiKey },
+      body: JSON.stringify({
+        systemInstruction: { parts: [{ text: voicePrompt(form, hints, thisYear(), 'text') }] },
+        contents: [{ role: 'user', parts: [{ text: annotateAmounts(transcript) }] }],
+        generationConfig: { responseMimeType: 'application/json', responseSchema: geminiSchema(voiceSchema(form) as Json) },
+      }),
+    })) as { candidates?: Array<{ content?: { parts?: Array<{ text?: unknown }> } }> };
+    const raw = (out.candidates?.[0]?.content?.parts ?? []).map((p) => (typeof p.text === 'string' ? p.text : '')).join('');
+    const fields = withSpokenPrices(form, transcript, cleanVoiceDraft(form, parseJson(raw)));
+    return { transcript, fields: mergeDrafts(form, fields, ruleDraft(form, transcript, [...hints, ...places], thisYear())) };
+  }
 }
 
 /** آوانگار + قاعده‌ها: یک سرویس، بی هزینهٔ مدل زبانی. */
@@ -247,11 +278,18 @@ export class AvanegarVoice implements VoiceAi {
     const transcript = (await avanegarTranscribe(this.cfg.stt, audio, mime, hints, this.fetchImpl)).trim().slice(0, 4000);
     return { transcript, fields: transcript ? ruleDraft(form, transcript, [...hints, ...places], thisYear()) : ({} as VoiceDraft<F>) };
   }
+
+  /** متن نوشته‌شده به آوانگار نیاز ندارد؛ فقط قاعده‌های خود برنامه. */
+  async fillText<F extends VoiceForm>(form: F, text: string, hints: string[], places: string[] = []): Promise<VoiceResult<F>> {
+    const transcript = text.trim().slice(0, TEXT_MAX);
+    return { transcript, fields: transcript ? ruleDraft(form, transcript, [...hints, ...places], thisYear()) : ({} as VoiceDraft<F>) };
+  }
 }
 
 /** اگر سرویس اول خطا داد سراغ دومی می‌رود. سرویسی که خطا داده تا مدتی دوم امتحان می‌شود تا هر درخواست منتظر خطای تکراری نماند. */
 export class FallbackVoice implements VoiceAi {
   private firstDownUntil = 0;
+  private modelDownUntil = 0;
   constructor(
     private readonly first: VoiceAi,
     private readonly then: VoiceAi,
@@ -260,18 +298,34 @@ export class FallbackVoice implements VoiceAi {
     private readonly backoffMs = 10 * 60_000,
   ) {}
 
-  async fill<F extends VoiceForm>(form: F, audio: Buffer, mime: string, hints: string[], places?: string[]): Promise<VoiceResult<F>> {
+  private async run<R>(go: (v: VoiceAi) => Promise<R>): Promise<R> {
     const firstDown = this.now() < this.firstDownUntil;
     const [a, b] = firstDown ? [this.then, this.first] : [this.first, this.then];
     try {
-      const r = await a.fill(form, audio, mime, hints, places);
+      const r = await go(a);
       if (!firstDown) this.firstDownUntil = 0;
       return r;
     } catch (e) {
       this.warn(e);
       this.firstDownUntil = firstDown ? 0 : this.now() + this.backoffMs;
-      return b.fill(form, audio, mime, hints, places);
+      return go(b);
     }
+  }
+
+  fill<F extends VoiceForm>(form: F, audio: Buffer, mime: string, hints: string[], places?: string[]): Promise<VoiceResult<F>> {
+    return this.run((v) => v.fill(form, audio, mime, hints, places));
+  }
+
+  /** برای متن، مدل زبانی بر قاعده‌های تنها (آوانگار) مقدم است؛ قاعده‌ها فقط وقتی مدل در دسترس نیست. */
+  fillText<F extends VoiceForm>(form: F, text: string, hints: string[], places?: string[]): Promise<VoiceResult<F>> {
+    const go = (v: VoiceAi) => v.fillText(form, text, hints, places);
+    if (!(this.first instanceof AvanegarVoice) || this.then instanceof AvanegarVoice) return this.run(go);
+    if (this.now() < this.modelDownUntil) return go(this.first);
+    return go(this.then).catch((e: unknown) => {
+      this.warn(e);
+      this.modelDownUntil = this.now() + this.backoffMs;
+      return go(this.first);
+    });
   }
 }
 
