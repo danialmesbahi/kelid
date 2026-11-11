@@ -1,7 +1,7 @@
 import { useRef, useState, type DragEvent } from 'react';
 import { useNavigate } from 'react-router';
 import { Icon } from '@kelid/ui';
-import { guessColumns, headlinePrice, jalaliOf, listingPlace, listingTitle, parseCsv, sheetRows, sheetTemplate, SHEET_FIELDS, tehranDayKey, toFaDigits, type Listing, type SheetField, type SheetRow } from '@kelid/core';
+import { dealLabel, guessColumns, headlinePrice, jalaliOf, listingPlace, listingTitle, parseCsv, sheetRows, sheetTemplate, SHEET_FIELDS, tehranDayKey, toFaDigits, type Listing, type SheetField, type SheetRow } from '@kelid/core';
 import { useStore } from '../data';
 import { useGoBack } from '../layout/useGoBack';
 import { Select } from '../layout/Select';
@@ -109,98 +109,104 @@ export function ImportPage() {
           <span className="b lf-title">ورود فایل‌ها از اکسل</span>
         </header>
 
-        <div className="col enter" style={{ width: '100%', maxWidth: 760, margin: '0 auto', padding: '28px 20px 40px', gap: 24, flex: 1 }}>
+        <div
+          className={`col enter im-body ${over ? 'over' : ''}`}
+          onDragOver={(e) => { e.preventDefault(); setOver(true); }}
+          onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOver(false); }}
+          onDrop={drop}
+        >
           <input ref={input} type="file" hidden accept=".xlsx,.csv,.xls,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" onChange={(e) => { void open(e.target.files?.[0]); e.target.value = ''; }} />
           {!sheet ? (
             <>
-              <div
-                className={`im-drop ${over ? 'over' : ''}`}
-                onDragOver={(e) => { e.preventDefault(); setOver(true); }}
-                onDragLeave={() => setOver(false)}
-                onDrop={drop}
-              >
-                <span className="im-ic" aria-hidden="true"><Icon name="doc" /></span>
-                <span className="t2">جدول فایل‌هایتان را بیاورید</span>
-                <span className="mute sm">فایل اکسل (xlsx) یا CSV را اینجا بکشید یا انتخاب کنید. هر ردیف یک فایل می‌شود.</span>
-                <button type="button" className="btn btn-p btn-lg" onClick={() => input.current?.click()}><Icon name="up" size="s" />انتخاب فایل</button>
+              <div className="col im-hero">
+                <span className="im-ic" aria-hidden="true"><Icon name="doc" size="l" /></span>
+                <h1 className="t1" style={{ margin: 0 }}>فایل‌هایتان را از اکسل بیاورید</h1>
+                <span className="mute">هر ردیف جدول یک فایل می‌شود و پیش از ثبت همه را می‌بینید.</span>
+                <button type="button" className="btn btn-p btn-lg" onClick={() => input.current?.click()}><Icon name="up" size="s" />انتخاب فایل اکسل</button>
+                <span className="xs mute">{over ? 'رها کنید تا خوانده شود' : 'یا فایل را روی همین صفحه بکشید · xlsx یا CSV'}</span>
               </div>
               {error && <span role="alert" className="im-err sm"><Icon name="warn" size="s" />{error}</span>}
-              <div className="col im-help">
-                <span className="b sm">جدول چه شکلی باشد؟</span>
-                <span className="sm mute">ردیف اول نام ستون‌ها باشد، مثل «محله»، «متراژ»، «قیمت»، «نام مالک». کلید ستون‌ها را خودش می‌شناسد و پیش از ثبت نشانتان می‌دهد.</span>
-                <span className="sm mute">برای هر فایل «محله» و «متراژ» لازم است؛ بقیه اختیاری‌اند.</span>
-                <button type="button" className="vf-undo sm" onClick={download}>دانلود جدول نمونه</button>
-              </div>
+              <ol className="im-steps">
+                <li><b>ردیف اول، نام ستون‌ها</b><span>مثل «محله»، «متراژ»، «قیمت»، «نام مالک». کلید خودش می‌شناسد.</span></li>
+                <li><b>محله و متراژ لازم است</b><span>بقیهٔ ستون‌ها اختیاری‌اند؛ ردیف ناقص فقط کنار می‌رود.</span></li>
+                <li><b>پیش از ثبت می‌بینید</b><span>اگر ستونی اشتباه شناخته شد، همان‌جا درستش کنید.</span></li>
+              </ol>
+              <button type="button" className="vf-undo sm" style={{ alignSelf: 'center' }} onClick={download}>جدول نمونه را بگیرید</button>
             </>
           ) : (
             <>
-              <div className="im-sum">
-                <span className="im-ic" aria-hidden="true"><Icon name="doc" size="s" /></span>
-                <span className="col" style={{ gap: 2, minWidth: 0, flex: 1 }}>
-                  <span className="b im-name">{sheet.name}</span>
-                  <span className="sm mute">
-                    {toFaDigits(ready.length)} فایل آماده
-                    {skipped.length > 0 && ` · ${toFaDigits(skipped.length)} ردیف کنار می‌رود`}
-                  </span>
+              <div className="col" style={{ gap: 6 }}>
+                <span className="im-count">
+                  <span className="num">{toFaDigits(ready.length)}</span>
+                  <span>{ready.length ? 'فایل آمادهٔ ثبت' : 'فایلی آماده نیست'}</span>
                 </span>
-                <button type="button" className="btn btn-g" onClick={() => input.current?.click()}>فایل دیگر</button>
+                <span className="rw sm mute" style={{ gap: 8, minWidth: 0 }}>
+                  <Icon name="doc" size="s" />
+                  <span className="im-name">{sheet.name}</span>
+                  <span aria-hidden="true">·</span>
+                  <button type="button" className="vf-undo sm" onClick={() => input.current?.click()}>فایل دیگر</button>
+                </span>
               </div>
               {error && <span role="alert" className="im-err sm"><Icon name="warn" size="s" />{error}</span>}
+              {missingKey && (
+                <span role="alert" className="im-err sm"><Icon name="warn" size="s" />ستون «محله» و «متراژ» لازم است؛ در «ستون‌ها» پایین صفحه مشخصشان کنید.</span>
+              )}
+
+              {(skipped.length > 0 || noted.length > 0) && (
+                <section className="im-warn">
+                  <button type="button" className="im-warn-h sm" aria-expanded={allSkipped} onClick={() => setAllSkipped((v) => !v)}>
+                    <Icon name="warn" size="s" />
+                    <span className="sp">
+                      {skipped.length > 0 && `${toFaDigits(skipped.length)} ردیف وارد نمی‌شود`}
+                      {skipped.length > 0 && noted.length > 0 && ' · '}
+                      {noted.length > 0 && `${toFaDigits(noted.length)} ردیف نکته دارد`}
+                    </span>
+                    <span className="im-more">{allSkipped ? 'بستن' : 'جزئیات'}</span>
+                  </button>
+                  {allSkipped && (
+                    <ul className="im-lines">
+                      {skipped.map((r) => <li key={r.line}>ردیف {toFaDigits(r.line)}: {r.error}</li>)}
+                      {noted.map((r) => <li key={`n${r.line}`}>ردیف {toFaDigits(r.line)}: {r.notes.join('، ')}</li>)}
+                    </ul>
+                  )}
+                </section>
+              )}
 
               {ready.length > 0 && (
-                <section className="col" style={{ gap: 12 }}>
-                  <span className="t2">پیش‌نمایش</span>
+                <section className="col" style={{ gap: 10 }}>
                   <div className="col im-list stagger">
                     {ready.slice(0, PREVIEW).map((r) => {
                       const l = asListing(r.listing!);
                       return (
                         <div key={r.line} className="im-row">
-                          <span className={`plq s ${l.deal === 'rent' ? 'r' : l.deal === 'full' ? 'f' : ''}`} style={{ minWidth: 12, width: 12, height: 12, padding: 0, borderRadius: 3, boxShadow: 'none' }} />
+                          <span className={`im-dot ${l.deal}`} aria-hidden="true" />
                           <span className="col" style={{ gap: 2, minWidth: 0, flex: 1 }}>
-                            <span className="sm b">{listingTitle(l)}</span>
-                            <span className="xs mute im-place">{listingPlace(l)}{l.owner.name ? ` · ${l.owner.name}` : ''}</span>
+                            <span className="b">{listingTitle(l)}</span>
+                            <span className="sm mute im-place">{listingPlace(l)}{l.owner.name ? ` · ${l.owner.name}` : ''}</span>
                           </span>
-                          <span className="sm num">{l.price.total || l.price.deposit ? headlinePrice(l) : '—'}</span>
+                          <span className="col" style={{ gap: 2, alignItems: 'flex-end' }}>
+                            <span className="b num">{l.price.total || l.price.deposit ? headlinePrice(l) : '—'}</span>
+                            <span className="xs mute">{dealLabel[l.deal]}</span>
+                          </span>
                         </div>
                       );
                     })}
+                    {ready.length > PREVIEW && <div className="im-row im-rest sm mute">و {toFaDigits(ready.length - PREVIEW)} فایل دیگر</div>}
                   </div>
-                  {ready.length > PREVIEW && <span className="xs mute">و {toFaDigits(ready.length - PREVIEW)} فایل دیگر</span>}
                 </section>
               )}
 
-              {(skipped.length > 0 || noted.length > 0) && (
-                <section className="col im-warn" style={{ gap: 6 }}>
-                  <span className="sm b"><Icon name="warn" size="s" /> این ردیف‌ها را نگاه کنید</span>
-                  {(allSkipped ? skipped : skipped.slice(0, 5)).map((r) => (
-                    <span key={r.line} className="sm">ردیف {toFaDigits(r.line)}: {r.error}؛ وارد نمی‌شود.</span>
-                  ))}
-                  {!allSkipped && skipped.length > 5 && (
-                    <button type="button" className="vf-undo sm" onClick={() => setAllSkipped(true)}>{toFaDigits(skipped.length - 5)} ردیف دیگر</button>
-                  )}
-                  {noted.slice(0, 5).map((r) => (
-                    <span key={`n${r.line}`} className="sm">ردیف {toFaDigits(r.line)}: {r.notes.join('، ')}.</span>
-                  ))}
-                </section>
-              )}
               <section className="col" style={{ gap: 12 }}>
-                <div className="rw" style={{ gap: 10, alignItems: 'center' }}>
-                  <span className="t2">ستون‌ها</span>
-                  <span className="sm mute">{toFaDigits(sheet.columns.filter(Boolean).length)} ستون شناخته شد</span>
-                  <span className="sp" />
-                  {!missingKey && (
-                    <button type="button" className="vf-undo sm" aria-expanded={showCols} onClick={() => setShowCols((v) => !v)}>{showCols ? 'بستن' : 'دیدن و تغییر ستون‌ها'}</button>
-                  )}
-                </div>
-                {missingKey && (
-                  <span role="alert" className="im-err sm"><Icon name="warn" size="s" />ستون «محله» و «متراژ» لازم است؛ از فهرست زیر مشخصشان کنید.</span>
-                )}
+                <button type="button" className="im-colbtn" aria-expanded={showCols || !!missingKey} onClick={() => setShowCols((v) => !v)}>
+                  <span className="b">ستون‌ها</span>
+                  <span className="sm mute sp">{toFaDigits(sheet.columns.filter(Boolean).length)} از {toFaDigits(sheet.columns.length)} ستون خوانده می‌شود</span>
+                  <Icon name={showCols || missingKey ? 'up' : 'down'} size="s" />
+                </button>
                 {(showCols || missingKey) && (
                   <div className="im-cols">
                     {sheet.table[0]!.map((h, i) => (
                       <div key={i} className={`im-col ${sheet.columns[i] ? '' : 'off'}`}>
                         <span className="sm im-h" title={h}>{h.trim() || `ستون ${toFaDigits(i + 1)}`}</span>
-                        <Icon name="chl" size="s" />
                         <Select<string> label={`ستون ${h}`} value={sheet.columns[i] ?? SKIP} options={FIELD_OPTIONS} onChange={(v) => setColumn(i, v)} className="im-sel" />
                       </div>
                     ))}

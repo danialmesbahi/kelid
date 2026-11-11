@@ -1,42 +1,97 @@
-/* ورود از اکسل: یک جای رها کردن آرام، بعد ستون‌ها، پیش‌نمایش و ردیف‌هایی که باید دید. */
-.im-drop {
-  display: flex;
-  flex-direction: column;
+/* ورود از اکسل: یک صفحهٔ آرام؛ اول یک کار (انتخاب فایل)، بعد شمار فایل‌ها، پیش‌نمایش و چیزهایی که باید دید. */
+.im-body {
+  width: 100%;
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 36px 20px 48px;
+  gap: 24px;
+  flex: 1;
+  border-radius: 20px;
+  outline: 2px dashed transparent;
+  outline-offset: -10px;
+  transition: outline-color 0.15s, background 0.15s;
+}
+.im-body.over {
+  outline-color: var(--pri-text);
+  background: var(--pri-tint);
+}
+.im-hero {
   align-items: center;
   text-align: center;
   gap: 10px;
-  padding: 36px 20px;
-  border-radius: 18px;
-  border: 1.5px dashed var(--line2);
-  background: var(--paper2);
-  transition: border-color 0.15s, background 0.15s;
+  padding: 12px 0 4px;
 }
-.im-drop.over {
-  border-color: var(--pri-text);
-  background: var(--pri-tint);
-}
-.im-drop .btn {
-  margin-top: 8px;
+.im-hero .btn {
+  margin-top: 10px;
 }
 .im-ic {
   flex: none;
-  width: 48px;
-  height: 48px;
-  border-radius: 14px;
+  width: 64px;
+  height: 64px;
+  border-radius: 20px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   background: var(--pri-tint);
   color: var(--pri-text);
+  margin-bottom: 4px;
 }
-.im-sum .im-ic {
-  width: 40px;
-  height: 40px;
-  border-radius: 12px;
+.im-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+  counter-reset: im;
 }
-.im-help {
-  gap: 6px;
-  align-items: flex-start;
+.im-steps li {
+  counter-increment: im;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 16px;
+  border-radius: 16px;
+  background: var(--paper2);
+  border: 1px solid var(--line);
+  font-size: 14px;
+  line-height: 1.8;
+}
+.im-steps li::before {
+  content: counter(im, persian);
+  width: 26px;
+  height: 26px;
+  border-radius: 99px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--pri-tint);
+  color: var(--pri-text);
+  font-weight: 700;
+  font-size: 13px;
+  margin-bottom: 4px;
+}
+.im-steps span {
+  color: var(--mute);
+  font-size: 13px;
+}
+.im-count {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  font-size: 20px;
+  font-weight: 700;
+}
+.im-count .num {
+  font-size: 40px;
+  line-height: 1.1;
+  color: var(--pri-text);
+}
+.im-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
 }
 .im-err {
   display: flex;
@@ -53,20 +108,82 @@
   flex: none;
   margin-top: 3px;
 }
-.im-sum {
+.im-warn {
+  border-radius: 14px;
+  background: var(--warn-tint);
+  color: var(--warn);
+}
+.im-warn-h {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 14px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font-weight: 600;
+  text-align: start;
+}
+.im-more {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.im-lines {
+  margin: 0;
+  padding: 0 14px 12px;
+  padding-inline-start: 36px;
+  font-size: 14px;
+  line-height: 2;
+}
+.im-list {
+  gap: 0;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  overflow: hidden;
+}
+.im-row {
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 14px;
-  border-radius: 16px;
-  border: 1px solid var(--line);
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--line);
+}
+.im-row:last-child {
+  border-bottom: 0;
+}
+.im-rest {
+  justify-content: center;
   background: var(--paper2);
 }
-.im-name,
 .im-place {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+/* همان سه رنگ پلاک: فروش سبز، اجاره خردلی، رهن کامل آبی. */
+.im-dot {
+  flex: none;
+  width: 10px;
+  height: 36px;
+  border-radius: 99px;
+  background: var(--sale);
+}
+.im-dot.rent { background: var(--rent); }
+.im-dot.full { background: var(--full); }
+.im-colbtn {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  background: var(--paper);
+  color: var(--ink);
+  text-align: start;
+}
+.im-colbtn:hover {
+  background: var(--sunk);
 }
 .im-cols {
   display: grid;
@@ -77,11 +194,10 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 6px 6px 6px 6px;
-  padding-inline-start: 12px;
+  padding: 6px;
+  padding-inline-start: 14px;
   border-radius: 12px;
   border: 1px solid var(--line);
-  color: var(--mute);
 }
 .im-col.off {
   background: var(--sunk);
@@ -89,7 +205,6 @@
 .im-h {
   flex: 1;
   min-width: 0;
-  color: var(--ink);
   font-weight: 600;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -102,34 +217,8 @@
   flex: none;
   width: 150px;
 }
-.im-list {
-  gap: 0;
-  border: 1px solid var(--line);
-  border-radius: 16px;
-  overflow: hidden;
-}
-.im-row {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 12px 14px;
-  border-bottom: 1px solid var(--line);
-}
-.im-row:last-child {
-  border-bottom: 0;
-}
-.im-warn {
-  padding: 12px 14px;
-  border-radius: 14px;
-  background: var(--warn-tint);
-  color: var(--warn);
-  align-items: flex-start;
-}
-.im-warn > .b {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
 @media (max-width: 767px) {
+  .im-body { padding: 24px 16px 40px; }
+  .im-steps { grid-template-columns: 1fr; }
   .im-cols { grid-template-columns: 1fr; }
 }

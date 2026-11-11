@@ -65,10 +65,6 @@ export function FilesPage() {
           <span className="mute sm">{toFaDigits(list.length)} فایل</span>
         </div>
         <span className="sp" />
-        <Link viewTransition to="/import" className="btn btn-g" aria-label="ورود فایل‌ها از اکسل" title="ورود فایل‌ها از اکسل">
-          <Icon name="up" size="s" />
-          {phone ? 'اکسل' : 'ورود از اکسل'}
-        </Link>
         <Segmented<View>
           label="نوع نمایش"
           value={view}
