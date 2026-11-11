@@ -148,6 +148,12 @@
 .vf-fix {
   display: none;
 }
+.vf-warn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--mute);
+}
 .vf-err {
   display: inline-flex;
   align-items: center;

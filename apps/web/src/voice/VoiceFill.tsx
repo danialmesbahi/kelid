@@ -462,6 +462,8 @@ export function VoiceFill<F extends VoiceForm>({ form, onDraft }: { form: F; onD
                 )}
               </span>
             )}
+            {/* پر کردن خودکار (لینک، متن یا صدا) ممکن است اشتباه کند؛ مسئولیت فایل با مشاور است. */}
+            {phase.chips.length > 0 && <span className="xs vf-warn"><Icon name="warn" size="s" />پر کردن خودکار ممکن است اشتباه کند؛ پیش از ثبت، فیلدها را یک بار نگاه کنید.</span>}
             {phase.chips.length > 0 && !dirty && <span className="xs mute vf-fix">چیزی اشتباه فهمیده شد؟ همین متن را درست کنید و «اصلاح فرم» را بزنید.</span>}
             {undo.current && <button type="button" className="vf-undo xs" onClick={restore}>برگرداندن فرم به قبل</button>}
           </>
