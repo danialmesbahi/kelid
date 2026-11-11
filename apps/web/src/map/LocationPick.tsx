@@ -1,8 +1,10 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Icon } from '@kelid/ui';
 import type { DealType, GeoPoint } from '@kelid/core';
 import { useSlow } from '../data';
 import type { KelidMap } from './engine';
+import { useCityPlaces, useOfficeCity } from '../places/hooks';
+import { canonical, sameName, type Spot } from './near';
 import './map.css';
 
 // جای ملک روی نقشه: پین وسط نقشه ثابت است و مشاور نقشه را زیرش می‌کشد (مثل اسنپ)؛ برای دست لرزان و
@@ -22,7 +24,11 @@ function lastView(): { center: [number, number]; zoom: number } {
 
 const round = (n: number) => Math.round(n * 1e6) / 1e6;
 
-export function LocationPick({ value, onChange, deal }: { value?: GeoPoint; onChange: (p: GeoPoint | undefined) => void; deal: DealType }) {
+export function LocationPick({ value, onChange, deal, hood, street, onPlace }: {
+  value?: GeoPoint; onChange: (p: GeoPoint | undefined) => void; deal: DealType;
+  /** محله و خیابان فعلی فرم، و نوشتن پیشنهاد نقشه در آن‌ها */
+  hood: string; street: string; onPlace: (hood?: string, street?: string) => void;
+}) {
   const box = useRef<HTMLDivElement>(null);
   const mapRef = useRef<KelidMap | null>(null);
   const pick = useRef(onChange);
@@ -36,6 +42,10 @@ export function LocationPick({ value, onChange, deal }: { value?: GeoPoint; onCh
   const [locating, setLocating] = useState(false);
   const [locErr, setLocErr] = useState('');
   const slow = useSlow(!ready && online && !failed);
+  // «این‌جا کجاست؟»: محله و خیابان نزدیک پین، به نوشتار فهرست شهر دفتر
+  const [raw, setRaw] = useState<Spot | null>(null);
+  const city = useCityPlaces(useOfficeCity().city);
+  const spot = useMemo(() => (raw ? canonical(raw, city) : null), [raw, city]);
   // فقط نقطهٔ شروع؛ بعد از آن خود نقشه جای پین است
   const [start] = useState(() => (value ? { center: [value.lng, value.lat] as [number, number], zoom: 16 } : lastView()));
 
@@ -53,7 +63,7 @@ export function LocationPick({ value, onChange, deal }: { value?: GeoPoint; onCh
     let dead = false;
     let theme: MutationObserver | undefined;
     void import('./engine')
-      .then(({ openMap, restyle }) => {
+      .then(({ openMap, restyle, spotNear }) => {
         const el = box.current;
         if (dead || !el) return;
         const c = mapRef.current?.getCenter();
@@ -62,17 +72,32 @@ export function LocationPick({ value, onChange, deal }: { value?: GeoPoint; onCh
         const m = map;
         let gotTile = false;
         let user = false;
+        // بعد از هر علامت زدن (و در ویرایش، از اول) وقتی کاشی‌ها رسیدند نشانی پیدا می‌شود
+        let want = start.zoom >= 16;
+        m.on('idle', () => {
+          if (!want) return;
+          want = false;
+          const at = m.getCenter();
+          void spotNear(m, at).then((s) => {
+            // تا نشانی برسد، پین جابه‌جا نشده باشد
+            const c = m.getCenter();
+            if (dead || c.lng !== at.lng || c.lat !== at.lat) return;
+            setRaw(s.hood || s.street ? s : null);
+          });
+        });
         m.on('data', (e) => { if (e.dataType === 'source' && 'tile' in e && e.tile) gotTile = true; });
         m.on('error', () => { if (!gotTile) setFailed(true); });
         m.once('load', () => setReady(true));
         // فقط حرکتی که خود مشاور داد پین را جابه‌جا می‌کند، نه باز شدن نقشه یا دکمهٔ بزرگ‌نمایی
-        m.on('movestart', (e) => { if (e.originalEvent || (e as { pick?: boolean }).pick) { user = true; setMoving(true); } });
+        m.on('movestart', (e) => { if (e.originalEvent || (e as { pick?: boolean }).pick) { user = true; setMoving(true); setRaw(null); } });
         m.on('moveend', () => {
           setMoving(false);
           if (!user) return;
           user = false;
           const p = m.getCenter();
           pick.current({ lat: round(p.lat), lng: round(p.lng) });
+          want = true;
+          m.triggerRepaint();
           try { localStorage.setItem(LAST, JSON.stringify({ center: [p.lng, p.lat], zoom: m.getZoom() })); } catch { /* اختیاری */ }
         });
         theme = new MutationObserver(() => restyle(m, el));
@@ -106,6 +131,8 @@ export function LocationPick({ value, onChange, deal }: { value?: GeoPoint; onCh
     window.addEventListener('keydown', onKey, true);
     return () => window.removeEventListener('keydown', onKey, true);
   }, [full, ready]);
+
+  const written = !!spot && (!spot.hood || sameName(hood, spot.hood)) && (!spot.street || sameName(street, spot.street));
 
   const zoom = (d: number) => mapRef.current?.easeTo({ zoom: mapRef.current.getZoom() + d, duration: 250 });
 
@@ -150,6 +177,23 @@ export function LocationPick({ value, onChange, deal }: { value?: GeoPoint; onCh
               </svg>
               <span className="lp-dot" />
             </div>
+            {spot && value && !moving && (
+              // برچسب نشانی مثل جاکلیدی از پین آویزان است؛ یک لمس، محله و خیابان را در فرم می‌نویسد.
+              <div className={`lp-tag ${deal}`} role="group" aria-label="نشانی پیشنهادی نقشه">
+                <span className="lp-tag-tx">
+                  <span className="lp-tag-k">این‌جا</span>
+                  <b className="lp-tag-h">{spot.hood ?? spot.street}</b>
+                  {spot.hood && spot.street && <span className="lp-tag-s">{spot.street}</span>}
+                </span>
+                {written ? (
+                  <span className="lp-tag-ok"><Icon name="check" size="s" thick />در فرم</span>
+                ) : (
+                  <button type="button" className="lp-tag-go" onClick={() => onPlace(spot.hood, spot.street)}>
+                    <Icon name="edit" size="s" />بنویس
+                  </button>
+                )}
+              </div>
+            )}
             <div className="lp-ctl">
               <button type="button" onClick={() => setFull((x) => !x)} aria-label={full ? 'کوچک کردن نقشه' : 'نقشهٔ تمام‌صفحه'}><Icon name={full ? 'shrink' : 'expand'} size="s" /></button>
               <span className="lp-grp">
@@ -170,7 +214,7 @@ export function LocationPick({ value, onChange, deal }: { value?: GeoPoint; onCh
             <span className="lp-ok"><Icon name="check" size="s" thick /></span>
             <span className="sm sb">جای ملک علامت خورد</span>
             <span className="sp" />
-            <button type="button" className="btn btn-s btn-sm" onClick={() => pick.current(undefined)}>پاک کردن</button>
+            <button type="button" className="btn btn-s btn-sm" onClick={() => { setRaw(null); pick.current(undefined); }}>پاک کردن</button>
           </>
         ) : (
           <span className="xs mute">نقشه را بکشید یا «جای فعلی من» را بزنید؛ وقتی در خود ملک هستید سریع‌تر است.</span>

@@ -105,3 +105,57 @@
   .lp-ctl button.busy .ic { animation: none; }
   .lp.full { animation: none; }
 }
+
+/* برچسب نشانی: مثل جاکلیدی با نخ از پین آویزان است و با کمی تاب می‌آید */
+.lp-tag {
+  position: absolute; top: calc(50% + 16px); left: 50%; z-index: 3; translate: -50% 0;
+  display: flex; align-items: center; gap: 12px; width: max-content; max-width: min(330px, calc(100% - 92px));
+  padding: 12px 12px 12px 14px; border: 1px solid var(--line); border-radius: 18px;
+  background: var(--paper); color: var(--ink); box-shadow: var(--sh-lg), 0 2px 6px rgba(18, 20, 18, .08);
+  transform-origin: 50% -16px; animation: lp-swing 620ms cubic-bezier(.3, 1.4, .5, 1) both;
+}
+/* نخ و سوراخ جاکلیدی */
+.lp-tag::before {
+  content: ""; position: absolute; bottom: 100%; left: 50%; width: 2px; height: 18px; margin-left: -1px;
+  background: linear-gradient(var(--line2), var(--mute)); border-radius: 2px;
+}
+.lp-tag::after {
+  content: ""; position: absolute; top: 5px; left: 50%; width: 8px; height: 8px; margin-left: -4px;
+  border-radius: 50%; background: var(--sunk); box-shadow: inset 0 1px 1px rgba(18, 20, 18, .25);
+}
+.lp-tag-tx { display: flex; flex-direction: column; min-width: 0; padding-top: 4px; }
+.lp-tag-k { font-size: 11.5px; font-weight: 600; color: var(--sale); }
+.lp-tag.rent .lp-tag-k { color: var(--rent); }
+.lp-tag.full .lp-tag-k { color: var(--full); }
+.app.dark .lp-tag-k { color: var(--pri-text); }
+.lp-tag-h { font-size: 17px; line-height: 1.5; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lp-tag-s { font-size: 13px; color: var(--mute); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lp .lp-tag-go {
+  flex: none; display: inline-flex; align-items: center; gap: 6px; height: 40px; padding: 0 14px;
+  border: 0; border-radius: 12px; background: var(--sale); color: var(--deep-ink); font-weight: 700; font-size: 14px;
+  transition: filter var(--t-fast) ease;
+}
+.lp-tag.rent .lp-tag-go { background: var(--rent); }
+.lp-tag.full .lp-tag-go { background: var(--full); }
+.lp-tag-go:hover { filter: brightness(1.1); }
+.lp-tag-ok {
+  flex: none; display: inline-flex; align-items: center; gap: 4px; height: 32px; padding: 0 10px;
+  border-radius: 10px; background: var(--pri-tint); color: var(--pri-text); font-size: 13px; font-weight: 600;
+}
+@keyframes lp-swing {
+  0% { opacity: 0; transform: translateY(-10px) rotate(-7deg); }
+  45% { opacity: 1; transform: rotate(3.5deg); }
+  72% { transform: rotate(-1.5deg); }
+  100% { transform: none; }
+}
+@media (max-width: 640px) {
+  .lp-box { height: 300px; }
+  .lp-tag { max-width: calc(100% - 24px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lp-tag { animation: none; }
+}
+/* گوشی: بزرگ‌نمایی با دو انگشت؛ ستون دکمه‌ها کوتاه می‌شود تا با برچسب نشانی روی هم نیفتد */
+@media (max-width: 640px) {
+  .lp:not(.full) .lp-grp { display: none; }
+}
