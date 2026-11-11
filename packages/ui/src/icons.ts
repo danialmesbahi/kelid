@@ -26,6 +26,7 @@ export const iconPaths = {
   "back": "<g transform=\"scale(1.2)\" stroke-width=\"1.5\"><path d=\"M3 10.25h13.5M11 4.75l5.5 5.5-5.5 5.5\"/></g>",
   "send": "<g transform=\"scale(1.2)\" stroke-width=\"1.5\"><path d=\"M17.25 2.75 8.5 11.5M17.25 2.75l-5.5 14.5-3.25-5.75-5.75-3.25Z\"/></g>",
   "print": "<g transform=\"scale(1.2)\" stroke-width=\"1.5\"><path d=\"M5.25 7V3.25h9.5V7M5.25 13.5h-1a2 2 0 0 1-2-2V9.25a2 2 0 0 1 2-2h11.5a2 2 0 0 1 2 2v2.25a2 2 0 0 1-2 2h-1M5.25 11.25h9.5v5.5h-9.5Z\"/></g>",
+  "trash": "<g transform=\"scale(1.2)\" stroke-width=\"1.5\"><path d=\"M3.25 5.25h13.5M8 5.25v-1.5a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1v1.5M4.75 5.25l.7 10.6a1.5 1.5 0 0 0 1.5 1.4h6.1a1.5 1.5 0 0 0 1.5-1.4l.7-10.6M8.25 8.75v5M11.75 8.75v5\"/></g>",
   "edit": "<g transform=\"scale(1.2)\" stroke-width=\"1.5\"><path d=\"M3.25 16.75h3.5L16.5 7l-3.5-3.5-9.75 9.75ZM11.5 5l3.5 3.5\"/></g>",
   "up": "<g transform=\"scale(1.2)\" stroke-width=\"1.5\"><path d=\"M10.25 3v10M5.75 7.5 10.25 3l4.5 4.5M3 16.75h14\"/></g>",
   "cam": "<g transform=\"scale(1.2)\" stroke-width=\"1.5\"><path d=\"M4.25 6.25h2.25l1.5-2h4l1.5 2h2.25a2 2 0 0 1 2 2v6.5a2 2 0 0 1-2 2H4.25a2 2 0 0 1-2-2v-6.5a2 2 0 0 1 2-2Z\"/><circle cx=\"10\" cy=\"11.5\" r=\"3\"/></g>",

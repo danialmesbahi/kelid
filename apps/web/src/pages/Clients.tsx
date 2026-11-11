@@ -195,7 +195,7 @@ export function ClientsPage() {
               <button
                 type="button"
                 className="ib ghost"
-                aria-label={`بایگانی ${cur.name}`}
+                aria-label={`حذف ${cur.name}`}
                 onClick={async () => {
                   if (!(await confirm({ title: `${cur.name} حذف شود؟`, text: 'این مشتری از فهرست مشتری‌ها برداشته و بایگانی می‌شود.', yes: 'بله، حذف شود', danger: true }))) return;
                   await store.archiveClient(cur.id);
@@ -203,7 +203,7 @@ export function ClientsPage() {
                   toast(`${cur.name} بایگانی شد`, { label: 'برگرداندن', run: () => { void store.restoreClient(cur.id).then(() => setParams({ c: cur.id })); } });
                 }}
               >
-                <Icon name="x" />
+                <Icon name="trash" />
               </button>
               {confirmDialog}
             </div>

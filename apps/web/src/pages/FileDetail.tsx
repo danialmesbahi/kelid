@@ -55,7 +55,7 @@ export function FileDetailPage() {
         <button
           type="button"
           className="ib ghost"
-          aria-label="بایگانی فایل"
+          aria-label="حذف فایل"
           onClick={async () => {
             if (!(await confirm({ title: 'این فایل حذف شود؟', text: `فایل ${listingTitle(l)} از فهرست فایل‌ها برداشته و بایگانی می‌شود.`, yes: 'بله، حذف شود', danger: true }))) return;
             await store.archiveListing(l.id);
@@ -63,7 +63,7 @@ export function FileDetailPage() {
             toast(`فایل ${listingTitle(l)} بایگانی شد`, { label: 'برگرداندن', run: () => void store.restoreListing(l.id) });
           }}
         >
-          <Icon name="x" />
+          <Icon name="trash" />
         </button>
         {confirmDialog}
         {/* چاپ برگهٔ فایل کار کامپیوتر است؛ روی گوشی فقط جا می‌گرفت */}
