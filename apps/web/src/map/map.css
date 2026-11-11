@@ -4,7 +4,7 @@
 .lp-head .lbl { flex-direction: row; align-items: baseline; gap: 8px; }
 
 .lp-box {
-  position: relative; height: 320px; overflow: hidden; isolation: isolate;
+  position: relative; height: 380px; overflow: hidden; isolation: isolate;
   border: 1px solid var(--line); border-radius: 18px; background: var(--map-land);
   box-shadow: var(--sh);
 }
@@ -15,7 +15,8 @@
 
 /* پین: قطره‌ای به رنگ پلاک، نوکش دقیقاً وسط نقشه. موقع کشیدن کمی بلند می‌شود و سایه‌اش کوچک. */
 .lp-pin {
-  position: absolute; left: 50%; top: 50%; z-index: 2; width: 40px; height: 52px; margin: -52px 0 0 -20px;
+  /* نوک پین روی مرکز نقشه است که با فاصلهٔ پایینی (engine.ts) در ۳۸٪ ارتفاع نشسته، تا برچسب نشانی زیرش جا شود */
+  position: absolute; left: 50%; top: 38%; z-index: 2; width: 40px; height: 52px; margin: -52px 0 0 -20px;
   pointer-events: none; color: var(--sale);
 }
 .lp-pin.rent { color: var(--rent); }
@@ -97,7 +98,7 @@
 .lp.full .lp-foot { padding: 10px 16px; padding-bottom: max(10px, env(safe-area-inset-bottom)); border-top: 1px solid var(--line); }
 
 @media (max-width: 640px) {
-  .lp-box { height: 260px; border-radius: 16px; }
+  .lp-box { border-radius: 16px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .lp-pin svg, .lp-dot { transition: none; }
@@ -108,9 +109,9 @@
 
 /* برچسب نشانی: مثل جاکلیدی با نخ از پین آویزان است و با کمی تاب می‌آید */
 .lp-tag {
-  position: absolute; top: calc(50% + 16px); left: 50%; z-index: 3; translate: -50% 0;
-  display: flex; align-items: center; gap: 12px; width: max-content; max-width: min(330px, calc(100% - 92px));
-  padding: 12px 12px 12px 14px; border: 1px solid var(--line); border-radius: 18px;
+  position: absolute; top: calc(38% + 16px); left: 50%; z-index: 3; translate: -50% 0;
+  display: flex; flex-direction: column; align-items: stretch; gap: 3px; width: min(360px, calc(100% - 24px));
+  padding: 18px 16px 14px; border: 1px solid var(--line); border-radius: 20px;
   background: var(--paper); color: var(--ink); box-shadow: var(--sh-lg), 0 2px 6px rgba(18, 20, 18, .08);
   transform-origin: 50% -16px; animation: lp-swing 620ms cubic-bezier(.3, 1.4, .5, 1) both;
 }
@@ -120,37 +121,37 @@
   background: linear-gradient(var(--line2), var(--mute)); border-radius: 2px;
 }
 .lp-tag::after {
-  content: ""; position: absolute; top: 5px; left: 50%; width: 8px; height: 8px; margin-left: -4px;
+  content: ""; position: absolute; top: 6px; left: 50%; width: 8px; height: 8px; margin-left: -4px;
   border-radius: 50%; background: var(--sunk); box-shadow: inset 0 1px 1px rgba(18, 20, 18, .25);
 }
-.lp-tag-tx { display: flex; flex-direction: column; min-width: 0; padding-top: 4px; }
-.lp-tag-k { font-size: 11.5px; font-weight: 600; color: var(--sale); }
+.lp-tag-k { font-size: 11.5px; font-weight: 700; color: var(--sale); }
 .lp-tag.rent .lp-tag-k { color: var(--rent); }
 .lp-tag.full .lp-tag-k { color: var(--full); }
 .app.dark .lp-tag-k { color: var(--pri-text); }
-.lp-tag-h { font-size: 17px; line-height: 1.5; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.lp-tag-s { font-size: 13px; color: var(--mute); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lp-tag-h { font-size: 19px; line-height: 1.45; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* زنجیرهٔ نشانی از بزرگ به کوچک: خیابان اصلی ‹ خیابان یا کوچه ‹ پلاک */
+.lp-tag-path { display: flex; flex-wrap: wrap; align-items: center; row-gap: 2px; font-size: 14px; font-weight: 600; color: var(--ink2); }
+.lp-tag-step { display: inline-flex; align-items: center; white-space: nowrap; }
+.lp-tag-step .ic { width: 14px; height: 14px; margin: 0 3px; color: var(--faint); }
+.lp-tag-near { display: flex; align-items: center; gap: 4px; font-size: 12.5px; color: var(--mute); }
+.lp-tag-near .ic { width: 14px; height: 14px; flex: none; }
 .lp .lp-tag-go {
-  flex: none; display: inline-flex; align-items: center; gap: 6px; height: 40px; padding: 0 14px;
-  border: 0; border-radius: 12px; background: var(--sale); color: var(--deep-ink); font-weight: 700; font-size: 14px;
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 44px; margin-top: 10px; padding: 0 14px;
+  border: 0; border-radius: 13px; background: var(--sale); color: var(--deep-ink); font-weight: 700; font-size: 14.5px;
   transition: filter var(--t-fast) ease;
 }
 .lp-tag.rent .lp-tag-go { background: var(--rent); }
 .lp-tag.full .lp-tag-go { background: var(--full); }
 .lp-tag-go:hover { filter: brightness(1.1); }
 .lp-tag-ok {
-  flex: none; display: inline-flex; align-items: center; gap: 4px; height: 32px; padding: 0 10px;
-  border-radius: 10px; background: var(--pri-tint); color: var(--pri-text); font-size: 13px; font-weight: 600;
+  display: flex; align-items: center; justify-content: center; gap: 6px; height: 44px; margin-top: 10px; padding: 0 10px;
+  border-radius: 13px; background: var(--pri-tint); color: var(--pri-text); font-size: 13.5px; font-weight: 600;
 }
 @keyframes lp-swing {
   0% { opacity: 0; transform: translateY(-10px) rotate(-7deg); }
   45% { opacity: 1; transform: rotate(3.5deg); }
   72% { transform: rotate(-1.5deg); }
   100% { transform: none; }
-}
-@media (max-width: 640px) {
-  .lp-box { height: 300px; }
-  .lp-tag { max-width: calc(100% - 24px); }
 }
 @media (prefers-reduced-motion: reduce) {
   .lp-tag { animation: none; }

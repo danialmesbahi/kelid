@@ -2,7 +2,8 @@ import { normalizeForSearch } from '@kelid/core';
 import type { CityPlaces } from '../places/places';
 
 // «این‌جا کجاست؟» بدون سرور و بدون سرویس نشانی‌یابی: از همان کاشی‌های نقشه که روی دستگاه است،
-// نزدیک‌ترین نقطهٔ محله و نزدیک‌ترین خیابان به پین پیدا می‌شود و با فهرست محله‌های شهر دفتر یکی می‌شود.
+// محله، خیابان اصلی، خیابان یا کوچهٔ خود ملک، پلاک و یک نشانهٔ معروف نزدیک پین پیدا می‌شود
+// و یک نشانی کامل به شکل معمول ایران (از بزرگ به کوچک) ساخته می‌شود.
 
 type Pos = number[];
 type Geometry =
@@ -12,17 +13,30 @@ type Geometry =
   | { type: 'MultiLineString'; coordinates: Pos[][] }
   | { type: string; coordinates?: unknown };
 export type GeoFeature = { properties: Record<string, unknown>; geometry: Geometry };
-export type Spot = { hood?: string; street?: string };
+export type Spot = {
+  hood?: string;
+  /** خیابان اصلی نزدیک (اگر با خیابان خود ملک فرق دارد) */
+  main?: string;
+  /** خیابان، کوچه یا بن‌بستی که ملک رویش است؛ با نوعش، مثل «خیابان هجدهم» */
+  street?: string;
+  number?: string;
+  /** نشانهٔ معروف نزدیک، مثل «بیمارستان جم» */
+  landmark?: string;
+};
+export type Layers = { places: GeoFeature[]; roads: GeoFeature[]; numbers: GeoFeature[]; pois: GeoFeature[] };
 
 /** محله دورتر از این، محلهٔ پین نیست. */
 const HOOD_MAX_M = 1500;
 /** خیابان دورتر از این، خیابان ملک نیست. */
 const STREET_MAX_M = 120;
+const MAIN_MAX_M = 600;
+/** پلاک فقط وقتی که پین تقریباً روی همان ساختمان است. */
+const NUMBER_MAX_M = 25;
+const LANDMARK_MAX_M = 300;
 
-const nameOf = (f: GeoFeature) => {
-  const v = f.properties['name:fa'] ?? f.properties.name;
-  return typeof v === 'string' ? v.trim() : '';
-};
+const str = (v: unknown) => (typeof v === 'string' ? v.trim() : '');
+const nameOf = (f: GeoFeature) => str(f.properties['name:fa']) || str(f.properties.name);
+const cls = (f: GeoFeature) => String(f.properties.class ?? '');
 
 /** فاصله به متر روی صفحهٔ محلی؛ برای چند کیلومتر دقتش کافی است. */
 function project(lng: number, lat: number, at: { lng: number; lat: number }): [number, number] {
@@ -54,29 +68,78 @@ function distance(g: Geometry, at: { lng: number; lat: number }): number {
   }
 }
 
-function closest(fs: GeoFeature[], at: { lng: number; lat: number }, max: number, ok: (f: GeoFeature) => boolean = () => true): string | undefined {
-  let best: { name: string; d: number } | undefined;
+function closest(fs: GeoFeature[], at: { lng: number; lat: number }, max: number, ok: (f: GeoFeature) => boolean = () => true, cost: (f: GeoFeature, d: number) => number = (_f, d) => d): GeoFeature | undefined {
+  let best: { f: GeoFeature; c: number } | undefined;
   for (const f of fs) {
-    const name = nameOf(f);
-    if (!name || !ok(f)) continue;
+    if (!ok(f)) continue;
     const d = distance(f.geometry, at);
-    if (d <= max && (!best || d < best.d)) best = { name, d };
+    if (d > max) continue;
+    const c = cost(f, d);
+    if (!best || c < best.c) best = { f, c };
   }
-  return best?.name;
+  return best?.f;
 }
 
 // «منطقه ۶ شهرداری تهران» و «ناحیه ۵» محله نیستند؛ تقسیم‌های شهرداری‌اند.
 const DISTRICT = /^(منطقه|ناحیه)\s|شهرداری/;
+const KIND = /^(خیابان|بلوار|بزرگراه|اتوبان|آزادراه|کوچه|بن‌بست|بن بست|میدان|کوی|جاده|کنارگذر|فرعی|پل)\s/;
+const MAIN = ['motorway', 'trunk', 'primary', 'secondary', 'tertiary'];
 
 /**
- * محله و خیابان جای پین. places: نقطه‌های لایهٔ place کاشی‌ها، roads: خط‌های transportation_name.
- * محلهٔ کوچک (neighbourhood/quarter) بر ناحیهٔ بزرگ (suburb) مقدم است.
+ * نوع راه برای نشانی: اگر نام فارسی نوعش را ندارد، از نام انگلیسی OSM («Deadend»، «Alley»…) یا ردهٔ راه.
+ * «هجدهم» → «خیابان هجدهم»، «راماتیا» (Ramatia Deadend) → «بن‌بست راماتیا».
  */
-export function spotAt(at: { lng: number; lat: number }, places: GeoFeature[], roads: GeoFeature[]): Spot {
-  const cls = (...xs: string[]) => (f: GeoFeature) => xs.includes(String(f.properties.class)) && !DISTRICT.test(nameOf(f));
-  const hood = closest(places, at, HOOD_MAX_M, cls('neighbourhood', 'quarter')) ?? closest(places, at, HOOD_MAX_M * 2, cls('suburb'));
-  const street = closest(roads, at, STREET_MAX_M);
-  return { hood, street };
+export function withKind(f: GeoFeature): string {
+  const name = nameOf(f);
+  if (!name || KIND.test(name)) return name;
+  const en = (str(f.properties['name:en']) || str(f.properties.name_en) || str(f.properties['name:latin'])).toLowerCase();
+  const kind = /dead ?end|cul-de-sac/.test(en) ? 'بن‌بست'
+    : /\balley\b|\blane\b/.test(en) ? 'کوچه'
+    : /boulevard|\bblvd\b/.test(en) ? 'بلوار'
+    : /square/.test(en) ? 'میدان'
+    : /highway|expressway|freeway/.test(en) || ['motorway', 'trunk'].includes(cls(f)) ? 'بزرگراه'
+    : cls(f) === 'service' ? 'کوچه'
+    : 'خیابان';
+  return `${kind} ${name}`;
+}
+
+// نشانه‌هایی که مشتری و همکار می‌شناسند؛ مغازه‌ها و ایستگاه اتوبوس نه.
+const LANDMARK: Record<string, string> = {
+  hospital: 'بیمارستان', school: 'مدرسه', college: 'دانشگاه', place_of_worship: 'مسجد', park: 'پارک', railway: 'ایستگاه',
+  library: '', town_hall: '', attraction: '', stadium: 'ورزشگاه', cinema: 'سینما', theatre: 'تئاتر', museum: 'موزه', police: 'کلانتری', post: 'پست', fuel: 'پمپ بنزین', bank: 'بانک',
+};
+
+/** نشانی جای پین از لایه‌های کاشی: place، transportation_name، housenumber و poi. */
+export function spotAt(at: { lng: number; lat: number }, l: Layers): Spot {
+  const named = (f: GeoFeature) => !!nameOf(f);
+  const hoodOf = (...xs: string[]) => (f: GeoFeature) => named(f) && xs.includes(cls(f)) && !DISTRICT.test(nameOf(f));
+  const hoodF = closest(l.places, at, HOOD_MAX_M, hoodOf('neighbourhood', 'quarter')) ?? closest(l.places, at, HOOD_MAX_M * 2, hoodOf('suburb'));
+  // پله و پیاده‌رو نشانی نیستند
+  const road = (f: GeoFeature) => named(f) && cls(f) !== 'path';
+  const streetF = closest(l.roads, at, STREET_MAX_M, road);
+  const street = streetF && withKind(streetF);
+  const mainF = streetF && MAIN.includes(cls(streetF)) ? undefined : closest(l.roads, at, MAIN_MAX_M, (f) => road(f) && MAIN.includes(cls(f)) && nameOf(f) !== nameOf(streetF ?? f));
+  const numberF = closest(l.numbers, at, NUMBER_MAX_M, (f) => !!str(f.properties.housenumber));
+  // نشانهٔ مهم‌تر کمی دورتر هم بر نشانهٔ کم‌اهمیت نزدیک‌تر مقدم است
+  const markF = closest(l.pois, at, LANDMARK_MAX_M, (f) => named(f) && cls(f) in LANDMARK, (f, d) => d + Number(f.properties.rank ?? 10) * 15);
+  const mark = markF && nameOf(markF);
+  const type = markF ? LANDMARK[cls(markF)] : '';
+  return {
+    hood: hoodF && nameOf(hoodF),
+    main: mainF && withKind(mainF),
+    street,
+    number: numberF && str(numberF.properties.housenumber).replace(/^پلاک\s*/, ''),
+    landmark: mark && type && !mark.includes(type) ? `${type} ${mark}` : mark,
+  };
+}
+
+/** نشانی کامل برای فیلد «نشانی کامل»: محله، خیابان اصلی، خیابان یا کوچه، پلاک، و نشانه. */
+export function fullAddress(s: Spot): string {
+  const parts = [s.hood, s.main, s.street, s.number && `پلاک ${s.number}`].filter((x): x is string => !!x);
+  const seen = new Set<string>();
+  const out = parts.filter((x) => { const k = normalizeForSearch(x); return seen.has(k) ? false : (seen.add(k), true); });
+  if (s.landmark) out.push(`نزدیک ${s.landmark}`);
+  return out.join('، ');
 }
 
 /** نام نقشه را به همان نوشتار فهرست محله‌ها و خیابان‌های شهر دفتر برمی‌گرداند تا با پیشنهادهای فرم یکی باشد. */
@@ -85,13 +148,13 @@ export function canonical(spot: Spot, city: CityPlaces | null | undefined): Spot
   const find = (index: CityPlaces['hoodIndex'], name?: string) => {
     if (!name) return -1;
     const n = normalizeForSearch(name);
-    const bare = normalizeForSearch(name.replace(/^(خیابان|بلوار|بزرگراه|کوچه|میدان|کوی|اتوبان) /, ''));
+    const bare = normalizeForSearch(name.replace(KIND, ''));
     return index.findIndex((x) => x.norm === n || x.bare === bare);
   };
   const h = find(city.hoodIndex, spot.hood);
   const s = find(city.streetIndex, spot.street);
-  return { hood: h >= 0 ? city.hoods[h] : spot.hood, street: s >= 0 ? city.streets[s]!.name : spot.street };
+  return { ...spot, hood: h >= 0 ? city.hoods[h] : spot.hood, street: s >= 0 ? city.streets[s]!.name : spot.street };
 }
 
-/** همان است که در فرم نوشته شده؟ (فاصله، نیم‌فاصله، ی و ک عربی فرق حساب نمی‌شوند) */
+/** همان است که در فرم نوشته شده؟ (فاصله، نیم‌فاصله، ی و ک عربی و رقم فارسی/انگلیسی فرق حساب نمی‌شوند) */
 export const sameName = (a: string, b?: string) => !!b && normalizeForSearch(a) === normalizeForSearch(b);

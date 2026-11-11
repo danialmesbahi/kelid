@@ -4,7 +4,7 @@ import workerSource from 'maplibre-gl/dist/maplibre-gl-worker.mjs?raw';
 import fontUrl from 'vazirmatn/fonts/webfonts/Vazirmatn-Medium.woff2?inline';
 import { VectorTile } from '@mapbox/vector-tile';
 import { PbfReader } from 'pbf';
-import { spotAt, type GeoFeature, type Spot } from './near';
+import { spotAt, type GeoFeature, type Layers, type Spot } from './near';
 import { mapStyle, readColors } from './style';
 
 // موتور نقشه (حدود ۱.۶ مگابایت) فقط وقتی فرم فایل باز می‌شود بار می‌شود، نه با خود برنامه.
@@ -21,8 +21,12 @@ const LOCALE = {
   'CooperativeGesturesHandler.MobileHelpText': 'برای جابه‌جا کردن نقشه از دو انگشت استفاده کنید.',
 };
 
+/** مرکز نقشه (نوک پین) در ۳۸٪ ارتفاع، نه وسط؛ زیر پین جای برچسب نشانی است. با map.css (.lp-pin) یکی بماند. */
+const PIN_AT = 0.38;
+const padFor = (el: HTMLElement) => ({ top: 0, left: 0, right: 0, bottom: Math.round(el.clientHeight * (1 - 2 * PIN_AT)) });
+
 export function openMap(container: HTMLElement, center: [lng: number, lat: number], zoom: number): KelidMap {
-  return new maplibregl.Map({
+  const map = new maplibregl.Map({
     container,
     style: mapStyle(readColors(container), fontUrl),
     center,
@@ -37,6 +41,9 @@ export function openMap(container: HTMLElement, center: [lng: number, lat: numbe
     attributionControl: false,
     locale: LOCALE,
   });
+  map.setPadding(padFor(container));
+  map.on('resize', () => map.setPadding(padFor(container)));
+  return map;
 }
 
 /** رنگ‌های نقشه با عوض شدن پوستهٔ روشن/تیره. */
@@ -47,7 +54,7 @@ export function restyle(map: KelidMap, container: HTMLElement) {
 // «این‌جا کجاست؟»: کاشی‌های زوم ۱۴ دور پین (همان‌ها که نقشه گرفته و در کش مرورگر است) خوانده می‌شوند،
 // چون در زوم بالا فقط یک کاشی دیده می‌شود و نقطهٔ محله ممکن است در کاشی کناری باشد.
 const Z = 14;
-const decoded = new Map<string, Promise<{ places: GeoFeature[]; roads: GeoFeature[] }>>();
+const decoded = new Map<string, Promise<Layers>>();
 
 function readTile(url: string, x: number, y: number) {
   const key = `${url}|${x}|${y}`;
@@ -63,7 +70,7 @@ function readTile(url: string, x: number, y: number) {
           for (let i = 0; layer && i < layer.length; i++) out.push(layer.feature(i).toGeoJSON(x, y, Z) as unknown as GeoFeature);
           return out;
         };
-        return { places: all('place'), roads: all('transportation_name') };
+        return { places: all('place'), roads: all('transportation_name'), numbers: all('housenumber'), pois: all('poi') };
       });
     p.catch(() => decoded.delete(key));
     decoded.set(key, p);
@@ -73,7 +80,7 @@ function readTile(url: string, x: number, y: number) {
   return p;
 }
 
-/** محله و خیابان نزدیک یک نقطه؛ اگر کاشی‌ها نرسیدند، خالی. */
+/** نشانی نزدیک یک نقطه؛ اگر کاشی‌ها نرسیدند، خالی. */
 export async function spotNear(map: KelidMap, at: { lng: number; lat: number }): Promise<Spot> {
   const url = (map.getSource('omt') as maplibregl.VectorTileSource | undefined)?.tiles?.[0];
   if (!url) return {};
@@ -83,5 +90,10 @@ export async function spotNear(map: KelidMap, at: { lng: number; lat: number }):
   const ty = Math.floor(((1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2) * n);
   const tiles = await Promise.allSettled([-1, 0, 1].flatMap((dx) => [-1, 0, 1].map((dy) => readTile(url, tx + dx, ty + dy))));
   const ok = tiles.flatMap((t) => (t.status === 'fulfilled' ? [t.value] : []));
-  return spotAt(at, ok.flatMap((t) => t.places), ok.flatMap((t) => t.roads));
+  return spotAt(at, {
+    places: ok.flatMap((t) => t.places),
+    roads: ok.flatMap((t) => t.roads),
+    numbers: ok.flatMap((t) => t.numbers),
+    pois: ok.flatMap((t) => t.pois),
+  });
 }

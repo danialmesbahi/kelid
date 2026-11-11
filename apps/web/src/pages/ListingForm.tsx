@@ -323,8 +323,8 @@ export function ListingForm({ listing, title, submitLabel, cancelTo, showStatus,
           <Section legend="۲. کجاست؟">
             <PlaceFields hood={f.neighborhood} street={f.street} onHood={set('neighborhood')} onStreet={set('street')} hoodError={errs.neighborhood} />
             <label className="lbl">نشانی کامل <span className="hint">فقط برای دفتر؛ به مشتری نشان داده نمی‌شود</span><input className="fld" value={f.address} onChange={(e) => set('address')(e.target.value)} /></label>
-            <LocationPick value={f.location} onChange={set('location')} deal={f.deal} hood={f.neighborhood} street={f.street}
-              onPlace={(h, s) => { if (h) set('neighborhood')(h); if (s) set('street')(s); }} />
+            <LocationPick value={f.location} onChange={set('location')} deal={f.deal} hood={f.neighborhood} street={f.street} address={f.address}
+              onPlace={(p) => { if (p.hood) set('neighborhood')(p.hood); if (p.street) set('street')(p.street); if (p.address) set('address')(p.address); }} />
           </Section>
 
           <Section legend="۳. مشخصات">

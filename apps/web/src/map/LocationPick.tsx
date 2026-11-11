@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Icon } from '@kelid/ui';
-import type { DealType, GeoPoint } from '@kelid/core';
+import { toEnDigits, toFaDigits, type DealType, type GeoPoint } from '@kelid/core';
 import { useSlow } from '../data';
 import type { KelidMap } from './engine';
 import { useCityPlaces, useOfficeCity } from '../places/hooks';
-import { canonical, sameName, type Spot } from './near';
+import { canonical, fullAddress, sameName, type Spot } from './near';
 import './map.css';
 
 // جای ملک روی نقشه: پین وسط نقشه ثابت است و مشاور نقشه را زیرش می‌کشد (مثل اسنپ)؛ برای دست لرزان و
@@ -24,10 +24,10 @@ function lastView(): { center: [number, number]; zoom: number } {
 
 const round = (n: number) => Math.round(n * 1e6) / 1e6;
 
-export function LocationPick({ value, onChange, deal, hood, street, onPlace }: {
+export function LocationPick({ value, onChange, deal, hood, street, address: addressNow, onPlace }: {
   value?: GeoPoint; onChange: (p: GeoPoint | undefined) => void; deal: DealType;
   /** محله و خیابان فعلی فرم، و نوشتن پیشنهاد نقشه در آن‌ها */
-  hood: string; street: string; onPlace: (hood?: string, street?: string) => void;
+  hood: string; street: string; address: string; onPlace: (p: { hood?: string; street?: string; address: string }) => void;
 }) {
   const box = useRef<HTMLDivElement>(null);
   const mapRef = useRef<KelidMap | null>(null);
@@ -132,7 +132,11 @@ export function LocationPick({ value, onChange, deal, hood, street, onPlace }: {
     return () => window.removeEventListener('keydown', onKey, true);
   }, [full, ready]);
 
-  const written = !!spot && (!spot.hood || sameName(hood, spot.hood)) && (!spot.street || sameName(street, spot.street));
+  // نشانی کامل برای فیلد: رقم‌ها انگلیسی، مثل هر چیزی که در فیلد تایپ می‌شود
+  const address = spot ? toEnDigits(fullAddress(spot)) : '';
+  // زنجیرهٔ نشانی روی برچسب، بی محله (که درشت بالایش آمده)
+  const path = spot ? [spot.main, spot.street !== spot.hood ? spot.street : undefined, spot.number && `پلاک ${spot.number}`].filter((x): x is string => !!x) : [];
+  const written = !!spot && (!spot.hood || sameName(hood, spot.hood)) && (!spot.street || sameName(street, spot.street)) && (!address || sameName(addressNow, address));
 
   const zoom = (d: number) => mapRef.current?.easeTo({ zoom: mapRef.current.getZoom() + d, duration: 250 });
 
@@ -178,18 +182,23 @@ export function LocationPick({ value, onChange, deal, hood, street, onPlace }: {
               <span className="lp-dot" />
             </div>
             {spot && value && !moving && (
-              // برچسب نشانی مثل جاکلیدی از پین آویزان است؛ یک لمس، محله و خیابان را در فرم می‌نویسد.
+              // برچسب نشانی مثل جاکلیدی از پین آویزان است؛ یک لمس، محله، خیابان و نشانی کامل را در فرم می‌نویسد.
               <div className={`lp-tag ${deal}`} role="group" aria-label="نشانی پیشنهادی نقشه">
-                <span className="lp-tag-tx">
-                  <span className="lp-tag-k">این‌جا</span>
-                  <b className="lp-tag-h">{spot.hood ?? spot.street}</b>
-                  {spot.hood && spot.street && <span className="lp-tag-s">{spot.street}</span>}
-                </span>
+                <span className="lp-tag-k">این‌جا</span>
+                <b className="lp-tag-h">{toFaDigits(spot.hood ?? spot.street ?? '')}</b>
+                {path.length > 0 && (
+                  <span className="lp-tag-path">
+                    {path.map((x, i) => (
+                      <span key={x} className="lp-tag-step">{i > 0 && <Icon name="chl" size="s" />}{toFaDigits(x)}</span>
+                    ))}
+                  </span>
+                )}
+                {spot.landmark && <span className="lp-tag-near"><Icon name="pin" size="s" />نزدیک {toFaDigits(spot.landmark)}</span>}
                 {written ? (
-                  <span className="lp-tag-ok"><Icon name="check" size="s" thick />در فرم</span>
+                  <span className="lp-tag-ok"><Icon name="check" size="s" thick />محله، خیابان و نشانی در فرم نوشته شد</span>
                 ) : (
-                  <button type="button" className="lp-tag-go" onClick={() => onPlace(spot.hood, spot.street)}>
-                    <Icon name="edit" size="s" />بنویس
+                  <button type="button" className="lp-tag-go" onClick={() => onPlace({ hood: spot.hood, street: spot.street, address })}>
+                    <Icon name="edit" size="s" />{spot.hood && spot.street ? 'محله، خیابان و نشانی را بنویس' : 'در فرم بنویس'}
                   </button>
                 )}
               </div>
