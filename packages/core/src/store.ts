@@ -37,6 +37,8 @@ export interface KelidStore {
   listListings(filter?: ListingFilter): Promise<Listing[]>;
   getListing(id: string): Promise<Listing | undefined>;
   addListing(input: NewListing): Promise<Listing>;
+  /** چند فایل با هم (ورود از اکسل): یک تراکنش، پلاک‌های پشت سر هم، یک بار خبر تغییر. */
+  addListings(inputs: NewListing[]): Promise<Listing[]>;
   updateListing(id: string, patch: Partial<NewListing>): Promise<Listing>;
   /** حذف نرم؛ با restoreListing برمی‌گردد. */
   archiveListing(id: string): Promise<void>;
@@ -207,6 +209,15 @@ export class MemoryStore implements KelidStore {
     this.listings.push(listing);
     this.emit();
     return listing;
+  }
+
+  async addListings(inputs: NewListing[]) {
+    const now = new Date().toISOString();
+    let next = Math.max(0, ...this.listings.map((l) => l.plaque ?? 0));
+    const made = inputs.map((input): Listing => ({ ...input, id: newId(), plaque: ++next, createdAt: now, updatedAt: now }));
+    this.listings.push(...made);
+    if (made.length) this.emit();
+    return made;
   }
 
   async updateListing(id: string, patch: Partial<NewListing>) {

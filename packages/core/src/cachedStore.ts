@@ -21,6 +21,7 @@ const READS = {
 // هر نوشتن کدام جدول‌ها را عوض می‌کند. شمار عکس در جدول فایل‌هاست، پس کارهای عکس فایل‌ها را هم کهنه می‌کنند.
 const WRITES = {
   addListing: ['listings'],
+  addListings: ['listings'],
   updateListing: ['listings'],
   archiveListing: ['listings'],
   restoreListing: ['listings'],
@@ -124,6 +125,7 @@ export class CachedStore implements KelidStore {
   getPhoto: KelidStore['getPhoto'] = (id) => this.inner.getPhoto(id);
 
   addListing: KelidStore['addListing'] = (...a) => this.write('addListing', a);
+  addListings: KelidStore['addListings'] = (...a) => this.write('addListings', a);
   updateListing: KelidStore['updateListing'] = (...a) => this.write('updateListing', a);
   archiveListing: KelidStore['archiveListing'] = (...a) => this.write('archiveListing', a);
   restoreListing: KelidStore['restoreListing'] = (...a) => this.write('restoreListing', a);

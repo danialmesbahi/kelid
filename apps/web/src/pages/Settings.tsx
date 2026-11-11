@@ -1,3 +1,4 @@
+import { Link } from 'react-router';
 import { useState } from 'react';
 import { Icon, Segmented } from '@kelid/ui';
 import { usePrefsContext } from '../App';
@@ -114,6 +115,14 @@ export function SettingsPage() {
                 {status === 'signedIn' && !storage.persistent ? syncedTemp : whereText[storage.where].detail}
               </span>
             </div>
+          </div>
+          {/* ورود از اکسل کار یک‌بارهٔ اسباب‌کشی است، نه کار هر روز؛ برای همین اینجا و در صفحهٔ خالی فایل‌هاست. */}
+          <div className="rw soft" style={{ gap: 12, padding: '14px 16px', borderRadius: 14, flexWrap: 'wrap' }}>
+            <span className="col sp" style={{ lineHeight: 1.6 }}>
+              <span className="sb">ورود فایل‌ها از اکسل</span>
+              <span className="xs mute">فایل‌هایی که در اکسل یا برنامهٔ دیگری دارید، یک‌جا به کلید بیاورید.</span>
+            </span>
+            <Link viewTransition className="btn btn-s" to="/import"><Icon name="up" size="s" />انتخاب جدول</Link>
           </div>
           {hasSample && (
             <div className="rw soft" style={{ gap: 12, padding: '14px 16px', borderRadius: 14, flexWrap: 'wrap' }}>
