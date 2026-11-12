@@ -45,7 +45,7 @@ export function useOfficeCity(): { city: string; setCity: (c: string) => void; c
       setCity(c);
       if (!signedIn || !c) return;
       queueProfile({ city: c });
-      void flushProfile(api, withToken, (r) => void setNames(r.name, r.officeName, r.city));
+      void flushProfile(api, withToken, (r) => void setNames(r.name, r.officeName, r.city, r.rentRate));
     },
   };
 }

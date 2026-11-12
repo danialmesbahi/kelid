@@ -1,6 +1,7 @@
 import { Link } from 'react-router';
 import { useState } from 'react';
 import { Icon, Segmented } from '@kelid/ui';
+import { formatToman, MAX_RENT_RATE, toFaDigits } from '@kelid/core';
 import { usePrefsContext } from '../App';
 import { useQuery, useStorageInfo, useStore } from '../data';
 import { useToast } from '../layout/Toasts';
@@ -14,6 +15,7 @@ import { UpdateSection } from '../updates';
 import { SubscriptionSection } from '../billing/SubscriptionSection';
 import { CityField } from '../places/CityField';
 import { useOfficeCity } from '../places/hooks';
+import { amountText, onlyAmount } from '../layout/Field';
 
 const whereText = {
   desktop: { title: 'روی همین کامپیوتر، رمزگذاری‌شده', detail: 'دیتابیس با AES-256 رمز شده و کلیدش را خود ویندوز برای حساب کاربری شما نگه می‌دارد.' },
@@ -24,7 +26,7 @@ const whereText = {
 const syncedTemp = 'اطلاعات از سرور دفتر می‌آید و هر تغییر همان لحظه فرستاده می‌شود؛ فقط بدون اینترنت چیزی روی این مرورگر نگه داشته نمی‌شود.';
 
 export function SettingsPage() {
-  const { theme, setTheme, textSize, setTextSize, userName, setUserName, officeName, setOfficeName, setWelcomed } = usePrefsContext();
+  const { theme, setTheme, textSize, setTextSize, userName, setUserName, officeName, setOfficeName, setWelcomed, rentRate } = usePrefsContext();
   const storage = useStorageInfo();
   const store = useStore();
   const toast = useToast();
@@ -41,7 +43,7 @@ export function SettingsPage() {
     else setOfficeName(value);
     if (status !== 'signedIn' || !api || !value) return;
     queueProfile({ [key]: value });
-    void flushProfile(api, withToken, (r) => void setNames(r.name, r.officeName, r.city));
+    void flushProfile(api, withToken, (r) => void setNames(r.name, r.officeName, r.city, r.rentRate));
   };
 
   return (
@@ -68,6 +70,8 @@ export function SettingsPage() {
               {!manager && <span id="office-only" className="xs mute">نام دفتر را مدیر دفتر عوض می‌کند.</span>}
             </label>
             <OfficeCity />
+            {/* با نرخ تازه از دستگاه دیگر، فیلد از نو شروع می‌شود */}
+            <RentRate key={rentRate} />
           </div>
           <button type="button" className="lnk sm" style={{ alignSelf: 'flex-start', border: 0, background: 'none', padding: '4px 0', display: 'inline-flex', alignItems: 'center', gap: 6 }} onClick={() => setWelcomed(false)}>
             <Icon name="spark" size="s" />
@@ -155,6 +159,46 @@ export function SettingsPage() {
         <UpdateSection />
       </div>
     </div>
+  );
+}
+
+/** نرخ تبدیل رهن و اجاره؛ درصد تطبیق مشتری و فایل خودکار با آن حساب می‌شود. نرخ دفتر است و فقط مدیر عوضش می‌کند. */
+function RentRate() {
+  const { rentRate, setRentRate } = usePrefsContext();
+  const { status, api, withToken, setNames } = useAuth();
+  const { manager } = useMember();
+  const signedIn = status === 'signedIn' && !!api;
+  const canEdit = !signedIn || manager;
+  const [draft, setDraft] = useState(amountText(rentRate));
+  const n = Number(draft.replace(/\D/g, ''));
+  const save = () => {
+    // نرخ بیرون از بازهٔ سرور در صف می‌ماند و جلوی ذخیرهٔ نام و شهر را هم می‌گیرد
+    // مدیری که وسط نوشتن نقشش عوض شده، دیگر نمی‌تواند ذخیره کند (سرور هم رد می‌کند و صف گیر می‌کند)
+    if (!canEdit || !n || n > MAX_RENT_RATE || n === rentRate) return setDraft(amountText(rentRate));
+    setRentRate(n);
+    if (!signedIn) return;
+    queueProfile({ rentRate: n });
+    void flushProfile(api, withToken, (r) => void setNames(r.name, r.officeName, r.city, r.rentRate));
+  };
+  return (
+    <label className="lbl">
+      اجاره هر ۱۰۰ میلیون رهن
+      <input
+        className="fld num"
+        inputMode="numeric"
+        value={canEdit ? draft : amountText(rentRate)}
+        readOnly={!canEdit}
+        onChange={(e) => setDraft(onlyAmount(e.target.value))}
+        onBlur={save}
+        onKeyDown={(e) => e.key === 'Enter' && save()}
+        placeholder="به تومان"
+        aria-describedby="rent-rate"
+      />
+      <span id="rent-rate" className="xs mute" style={{ fontWeight: 400 }}>
+        {n ? `${formatToman(n)} تومان در ماه (${toFaDigits(Math.round((n / 1_000_000) * 100) / 100)}٪)؛ ` : ''}
+        {canEdit ? 'فایل رهن کامل «قابل تبدیل» با همین نرخ به رهن و اجاره حساب می‌شود.' : 'این نرخ را مدیر دفتر عوض می‌کند.'}
+      </span>
+    </label>
   );
 }
 

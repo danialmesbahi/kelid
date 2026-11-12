@@ -24,11 +24,15 @@ export interface Session {
   // نشست‌های ذخیره‌شده از پیش از رمز عبور و همکاران این‌ها را ندارند؛ آن موقع هر حساب مدیر دفتر خودش بود.
   user: { id: string; name: string; phone: string; hasPassword?: boolean; role?: Role; seeOwnerPhones?: boolean };
   /** شهر دفتر برای پیشنهاد محله و خیابان؛ سرور قدیمی و دفترهای قدیمی ندارند. */
-  office: { id: string; name: string; city?: string };
+  office: { id: string; name: string; city?: string; rentRate?: number | null };
   invite?: InviteInfo | null;
   /** مجوز امضاشدهٔ اشتراک دفتر؛ سرور قدیمی ندارد. */
   license?: string;
 }
+
+/** rentRate: اجارهٔ ماهانهٔ هر ۱۰۰ میلیون ودیعه برای تبدیل رهن و اجاره در تطبیق. */
+export type ProfilePatch = { name?: string; officeName?: string; city?: string; rentRate?: number };
+export type ProfileReply = { name: string; officeName: string; city?: string; rentRate?: number | null };
 
 export type PaymentStatus = 'pending' | 'paid' | 'failed' | 'canceled';
 
@@ -228,7 +232,7 @@ export interface AuthApi {
   devices(accessToken: string): Promise<Device[]>;
   removeDevice(accessToken: string, id: string): Promise<void>;
   /** نام شما و نام و شهر دفتر روی سرور، تا دستگاه‌های دیگر دفتر هم ببینند. */
-  updateProfile(accessToken: string, p: { name?: string; officeName?: string; city?: string }): Promise<{ name: string; officeName: string; city?: string }>;
+  updateProfile(accessToken: string, p: ProfilePatch): Promise<ProfileReply>;
   /** نظر کاربر برای تیم بوملک (ابزار بتا). */
   sendFeedback(accessToken: string, f: { id: string; kind: string; body: string; page: string; appVersion: string; platform: string }): Promise<void>;
   /** تیکت‌های پشتیبانی همین کاربر، تازه‌ترین اول. */
@@ -395,7 +399,7 @@ export function demoApi(): AuthApi {
   // حساب‌های پیش‌نمایش در همین مرورگر می‌مانند تا «ثبت‌نام، خروج، ورود دوباره» مثل سرور واقعی کار کند.
   // فقط پیش‌نمایش: رمز ساده در حافظهٔ مرورگر می‌ماند؛ سرور واقعی فقط هش scrypt نگه می‌دارد.
   // officeId/role فقط برای همکارِ دعوت‌شده؛ بقیه مدیر دفتر خودشان‌اند.
-  type Account = { name: string; office: string; city?: string; password?: string; officeId?: string; role?: Role; seeOwnerPhones?: boolean };
+  type Account = { name: string; office: string; city?: string; rentRate?: number; password?: string; officeId?: string; role?: Role; seeOwnerPhones?: boolean };
   const KEY = 'kelid.demo.accounts';
   const SEED: Account = { name: 'علی رضایی', office: 'املاک پارسا', password: '12345678' };
   // دفتری که اشتراکش تمام شده، برای دیدن حالت فقط‌خواندنی.
@@ -481,7 +485,7 @@ export function demoApi(): AuthApi {
       deviceId: 'd-this',
       user: { id: `u${phone}`, name: a.name, phone, hasPassword: !!a.password, role: a.role ?? 'manager', seeOwnerPhones: (a.role ?? 'manager') === 'manager' || !!a.seeOwnerPhones },
       // هر حساب دفتر خودش را دارد، مثل سرور واقعی.
-      office: { id: officeOf(phone), name: a.office, city: a.city ?? '' },
+      office: { id: officeOf(phone), name: a.office, city: a.city ?? '', rentRate: a.rentRate ?? null },
       invite: null,
       license: demoLicense(officeOf(phone)),
     };
@@ -717,9 +721,9 @@ export function demoApi(): AuthApi {
       const phone = token.startsWith('demo:') ? token.slice('demo:'.length) : '';
       const a = accounts()[phone];
       if (!a) throw new ApiError('unauthorized');
-      const next = { ...a, name: p.name?.trim() || a.name, office: p.officeName?.trim() || a.office, city: p.city?.trim() || a.city };
+      const next = { ...a, name: p.name?.trim() || a.name, office: p.officeName?.trim() || a.office, city: p.city?.trim() || a.city, rentRate: p.rentRate ?? a.rentRate };
       remember(phone, next);
-      return { name: next.name, officeName: next.office, city: next.city ?? '' };
+      return { name: next.name, officeName: next.office, city: next.city ?? '', rentRate: next.rentRate ?? null };
     },
     // پیش‌نمایش: نظر و خطا جایی نمی‌روند، فقط در کنسول دیده می‌شوند.
     async sendFeedback(_t, f) {

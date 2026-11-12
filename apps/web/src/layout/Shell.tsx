@@ -23,6 +23,7 @@ const NAV: Array<{ to: string; icon: IconName; label: string }> = [
   { to: '/clients', icon: 'users', label: 'مشتری‌ها' },
   { to: '/calendar', icon: 'cal', label: 'تقویم' },
   { to: '/deals', icon: 'deal', label: 'قراردادها' },
+  { to: '/reports', icon: 'chart', label: 'گزارش‌ها' },
 ];
 
 const ROW = 46; // ارتفاع هر گزینه + فاصله، برای نشانگر لغزان
@@ -255,6 +256,7 @@ function MoreSheet({ onClose, support, unread, office, user }: { onClose: () => 
   }, [onClose]);
   const items: Array<{ to: string; icon: IconName; label: string; hint: string; badge?: number }> = [
     { to: '/deals', icon: 'deal', label: 'قراردادها', hint: 'امضاها، کمیسیون و پرداخت‌ها' },
+    { to: '/reports', icon: 'chart', label: 'گزارش‌ها', hint: 'درآمد، معامله‌ها و محله‌های پرکار' },
     ...(support ? [{ to: '/support', icon: 'msg' as const, label: 'پشتیبانی', hint: 'پرسش و پیام به تیم بوملک', badge: unread }] : []),
     { to: '/plans', icon: 'card', label: 'اشتراک', hint: 'پلن دفتر و تمدید' },
     { to: '/settings', icon: 'set', label: 'تنظیمات', hint: 'دفتر، همکاران، نوشته و رنگ صفحه' },

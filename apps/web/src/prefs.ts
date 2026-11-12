@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { DEFAULT_RENT_RATE } from '@kelid/core';
 
 export type ThemePref = 'light' | 'dark' | 'auto';
 export type TextSize = 0 | 1 | 2;
@@ -37,6 +38,8 @@ export function usePrefs() {
   // شهر دفتر؛ محله‌ها و خیابان‌های پیشنهادی فرم فایل از همین شهر می‌آیند.
   const [city, setCity] = useState<string>(() => read('kelid.city', ''));
   const [welcomed, setWelcomed] = useState<boolean>(() => read('kelid.welcomed', false));
+  // نرخ تبدیل رهن و اجارهٔ دفتر (اجارهٔ هر ۱۰۰ میلیون ودیعه)؛ تطبیق مشتری و فایل با آن حساب می‌کند.
+  const [rentRate, setRentRate] = useState<number>(() => read('kelid.rentRate', DEFAULT_RENT_RATE));
 
   useEffect(() => {
     const apply = () => {
@@ -60,8 +63,9 @@ export function usePrefs() {
   useEffect(() => write('kelid.officeName', officeName), [officeName]);
   useEffect(() => write('kelid.city', city), [city]);
   useEffect(() => write('kelid.welcomed', welcomed), [welcomed]);
+  useEffect(() => write('kelid.rentRate', rentRate), [rentRate]);
 
-  return { theme, setTheme, textSize, setTextSize, userName, setUserName, officeName, setOfficeName, city, setCity, welcomed, setWelcomed };
+  return { theme, setTheme, textSize, setTextSize, userName, setUserName, officeName, setOfficeName, city, setCity, welcomed, setWelcomed, rentRate, setRentRate };
 }
 
 /** «علی» از «علی رضایی»؛ «آقای رضایی» و «خانم احمدی» همان‌طور می‌مانند. */
