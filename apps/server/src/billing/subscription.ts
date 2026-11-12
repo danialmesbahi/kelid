@@ -9,7 +9,7 @@ export interface Subscription {
   trial: boolean;
   expiresAt: Date;
   seats: number;
-  /** تیم کلید دفتر را معلق کرده (پنل فروشنده)؛ مثل اشتراک تمام‌شده فقط خواندن باز است. */
+  /** تیم بوملک دفتر را معلق کرده (پنل فروشنده)؛ مثل اشتراک تمام‌شده فقط خواندن باز است. */
   suspended: boolean;
   active: boolean;
 }

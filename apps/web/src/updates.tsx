@@ -60,7 +60,7 @@ export function useUpdatedToast() {
   useEffect(() => {
     if (!v || greeted) return;
     greeted = true;
-    toast(`کلید به نسخه ${v} به‌روز شد`, { label: 'تازه‌ها', run: () => navigate('/settings#app-version', { viewTransition: true }) });
+    toast(`بوملک به نسخه ${v} به‌روز شد`, { label: 'تازه‌ها', run: () => navigate('/settings#app-version', { viewTransition: true }) });
   }, [v, toast, navigate]);
 }
 
@@ -85,7 +85,7 @@ export function UpdateSection() {
   if (!s) return null;
 
   const b = bridge();
-  let title: ReactNode = 'کلید به‌روز است';
+  let title: ReactNode = 'بوملک به‌روز است';
   let detail: string | null = null;
   let tone: 'ok' | 'busy' | 'quiet' = 'ok';
   if (s.phase === 'off') {
@@ -100,7 +100,7 @@ export function UpdateSection() {
     tone = 'busy';
   } else if (s.phase === 'ready') {
     title = <>نسخه <Ver v={s.version ?? ''} /> آماده است</>;
-    detail = 'دفعه بعد که کلید را باز کنید، خودبه‌خود نصب می‌شود. اطلاعاتتان دست نمی‌خورد.';
+    detail = 'دفعه بعد که بوملک را باز کنید، خودبه‌خود نصب می‌شود. اطلاعاتتان دست نمی‌خورد.';
   } else if (s.phase === 'error') {
     title = 'نسخه تازه بررسی نشد';
     detail = 'احتمالاً اینترنت وصل نیست؛ کمی بعد خودش دوباره امتحان می‌کند.';

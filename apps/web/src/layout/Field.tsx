@@ -11,7 +11,7 @@ export function Req() {
   );
 }
 
-/** پیام خطای خود کلید زیر فیلد، به جای پیام انگلیسی مرورگر. */
+/** پیام خطای خود بوملک زیر فیلد، به جای پیام انگلیسی مرورگر. */
 export function FieldError({ id, text }: { id: string; text?: string }) {
   if (!text) return null;
   return (

@@ -61,7 +61,7 @@ export interface Billing {
   used: number;
   /** دستگاه‌های وارد دفتر؛ سرور قدیمی ندارد. */
   devices?: number;
-  /** پلن‌های فروشی (و پلن خود دفتر با hidden اگر دیگر فروخته نمی‌شود)؛ از پنل کلید عوض می‌شوند. */
+  /** پلن‌های فروشی (و پلن خود دفتر با hidden اگر دیگر فروخته نمی‌شود)؛ از پنل بوملک عوض می‌شوند. */
   plans: Plan[];
   /** مدت‌های خرید؛ سرور قدیمی ندارد. */
   terms?: Term[];
@@ -154,7 +154,7 @@ export class ApiError extends Error {
 export type TicketTopic = 'problem' | 'question' | 'billing' | 'idea';
 export type TicketStatus = 'open' | 'answered' | 'closed';
 
-/** تیکت پشتیبانی؛ unread = پاسخی از تیم کلید که هنوز دیده نشده. */
+/** تیکت پشتیبانی؛ unread = پاسخی از تیم بوملک که هنوز دیده نشده. */
 export interface Ticket {
   id: string;
   topic: TicketTopic;
@@ -229,7 +229,7 @@ export interface AuthApi {
   removeDevice(accessToken: string, id: string): Promise<void>;
   /** نام شما و نام و شهر دفتر روی سرور، تا دستگاه‌های دیگر دفتر هم ببینند. */
   updateProfile(accessToken: string, p: { name?: string; officeName?: string; city?: string }): Promise<{ name: string; officeName: string; city?: string }>;
-  /** نظر کاربر برای تیم کلید (ابزار بتا). */
+  /** نظر کاربر برای تیم بوملک (ابزار بتا). */
   sendFeedback(accessToken: string, f: { id: string; kind: string; body: string; page: string; appVersion: string; platform: string }): Promise<void>;
   /** تیکت‌های پشتیبانی همین کاربر، تازه‌ترین اول. */
   tickets(accessToken: string): Promise<Ticket[]>;
@@ -284,7 +284,7 @@ const CODES: readonly string[] = [
   'subscription', 'too_small', 'no_gateway', 'gateway', 'device_limit', 'no_ai', 'ai_failed', 'bad_audio', 'bad_text', 'bad_link', 'link_failed', 'not_property', 'closed', 'bad_file', 'too_big', 'quota',
 ];
 
-/** یک درخواست به سرور کلید؛ قطع اینترنت ApiError('offline') و 401 ApiError('unauthorized') می‌شود. */
+/** یک درخواست به سرور بوملک؛ قطع اینترنت ApiError('offline') و 401 ApiError('unauthorized') می‌شود. */
 export async function request<T>(root: string, method: 'GET' | 'POST' | 'DELETE', path: string, body?: object, token?: string, timeoutMs = 12_000): Promise<T> {
   let res: Response;
   try {
@@ -759,7 +759,7 @@ export function demoApi(): AuthApi {
       const description = 'نورگیر، کابینت‌های تازه، مشاعات تمیز.';
       return { transcript: text, fields: { ...ruleDraft('listing', text, [...v.hints, ...(v.places ?? [])], jalaliOf(tehranDayKey()).y), description }, description };
     },
-    // پیش‌نمایش پشتیبانی: تیکت‌ها در همین مرورگر می‌مانند و «تیم کلید» چند ثانیه بعد خودش جواب می‌دهد.
+    // پیش‌نمایش پشتیبانی: تیکت‌ها در همین مرورگر می‌مانند و «تیم بوملک» چند ثانیه بعد خودش جواب می‌دهد.
     async tickets() {
       await wait(250);
       return demoTickets().map((t) => t.ticket);

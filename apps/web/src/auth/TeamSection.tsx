@@ -50,7 +50,7 @@ function failText(e: unknown): string {
 /** متنی که مدیر برای همکار تازه می‌فرستد؛ دعوت خودش پیامک نمی‌فرستد. */
 function inviteText(i: { name: string; phone: string }, office: string): string {
   const site = typeof window !== 'undefined' && !window.kelid && /^https:/.test(location.origin) ? `\n${location.origin}` : '';
-  return `سلام ${i.name}، شما را به دفتر «${office}» در کلید دعوت کرده‌ام. کلید را باز کنید، «ورود با کد پیامکی» را بزنید و با شماره ${formatPhone(i.phone)} وارد شوید.${site}`;
+  return `سلام ${i.name}، شما را به دفتر «${office}» در بوملک دعوت کرده‌ام. بوملک را باز کنید، «ورود با کد پیامکی» را بزنید و با شماره ${formatPhone(i.phone)} وارد شوید.${site}`;
 }
 
 /**
@@ -246,7 +246,7 @@ export function TeamSection() {
           <span className="col" style={{ minWidth: 0, lineHeight: 1.8 }}>
             <span className="sb">{sent.name} دعوت شد</span>
             <span className="xs mute">
-              به {sent.name} بگویید کلید را باز کند، «ورود با کد پیامکی» را بزند و با شماره <span className="tm-num" dir="ltr">{formatPhone(sent.phone)}</span> وارد شود؛ همان‌جا به «{office}» می‌پیوندد.
+              به {sent.name} بگویید بوملک را باز کند، «ورود با کد پیامکی» را بزند و با شماره <span className="tm-num" dir="ltr">{formatPhone(sent.phone)}</span> وارد شود؛ همان‌جا به «{office}» می‌پیوندد.
             </span>
           </span>
           <span className="acc-ask">

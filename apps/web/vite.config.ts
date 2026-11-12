@@ -28,8 +28,8 @@ const config = {
       includeAssets: ['favicon.ico', 'icons/apple-touch-icon.png'],
       manifest: {
         id: './',
-        name: 'کلید — سامانهٔ فایل املاک',
-        short_name: 'کلید',
+        name: 'بوملک — سامانهٔ فایل املاک',
+        short_name: 'بوملک',
         description: 'فایل‌ها، مشتری‌ها و بازدیدهای دفتر املاک؛ روی همین دستگاه و بدون اینترنت.',
         lang: 'fa',
         dir: 'rtl',

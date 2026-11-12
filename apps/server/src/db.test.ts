@@ -979,7 +979,7 @@ describe.skipIf(!appUrl || !ownerUrl)('database (PostgreSQL)', () => {
       expect(paid.statusCode).toBe(200);
       expect(paid.body).toContain('پرداخت انجام شد');
       // ویندوز نشانی برگشت نمی‌فرستد: صفحه فقط می‌گوید به برنامه برگردید، بی پیوند و بی رفتن خودکار.
-      expect(paid.body).toContain('به برنامهٔ کلید برگردید');
+      expect(paid.body).toContain('به برنامهٔ بوملک برگردید');
       expect(paid.body).not.toContain('http-equiv="refresh"');
 
       const r = (await get(a, `/billing/payments/${id}`, s.accessToken)).json();

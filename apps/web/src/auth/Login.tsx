@@ -51,7 +51,7 @@ function errorText(e: unknown, step: Step): string {
     case 'sms_failed':
       return 'پیامک فرستاده نشد. چند لحظه بعد دوباره بزنید.';
     case 'offline':
-      return 'به اینترنت وصل نیستید. اولین ورود اینترنت می‌خواهد؛ بعد از آن کلید بدون اینترنت هم کار می‌کند.';
+      return 'به اینترنت وصل نیستید. اولین ورود اینترنت می‌خواهد؛ بعد از آن بوملک بدون اینترنت هم کار می‌کند.';
     case 'bad_name':
       return step === 'join' ? 'نامتان را بنویسید.' : step === 'details' ? 'نام خودتان و نام دفتر را بنویسید.' : step === 'place' ? 'استان و شهر دفتر را انتخاب کنید.' : 'نام شما، نام دفتر، استان و شهر دفتر را بنویسید.';
     case 'no_seat':
@@ -59,7 +59,7 @@ function errorText(e: unknown, step: Step): string {
     case 'not_found':
       return 'این دعوت دیگر برقرار نیست. اگر لازم است، مدیر دفتر دوباره دعوتتان کند؛ یا دفتر خودتان را بسازید.';
     default:
-      return 'سرور کلید جواب نداد. چند لحظه بعد دوباره امتحان کنید.';
+      return 'سرور بوملک جواب نداد. چند لحظه بعد دوباره امتحان کنید.';
   }
 }
 
@@ -273,7 +273,7 @@ export function Login({ onDone }: { onDone: (mode: AuthMode) => void }) {
       const r = await api.verify(phone, value, deviceLabel());
       if ('session' in r) {
         // ثبت‌نام با شماره‌ای که از قبل حساب دارد: همان حساب و همان رمز قبلی باز می‌شود، چیزی دوباره ساخته نمی‌شود.
-        if (flow === 'signup') toast('این شماره از قبل در کلید حساب داشت؛ وارد همان حساب شدید');
+        if (flow === 'signup') toast('این شماره از قبل در بوملک حساب داشت؛ وارد همان حساب شدید');
         await signedIn(r.session);
       } else if (r.invite) {
         // دعوت شده: پیوستن به همان دفتر راه اصلی است؛ ساختن دفتر جدا هم یک دکمه آن‌طرف‌تر است.
@@ -479,7 +479,7 @@ export function Login({ onDone }: { onDone: (mode: AuthMode) => void }) {
                 <Icon name="chl" size="s" />
               </button>
               <p className="lg-switch">
-                دفترتان هنوز در کلید حساب ندارد؟
+                دفترتان هنوز در بوملک حساب ندارد؟
                 <button type="button" className="lnk lg-link" onClick={() => switchTo('signup')}>ثبت‌نام دفتر تازه</button>
               </p>
               {api?.demoCode && <span className="lg-demo">پیش‌نمایش: شماره <b className="lg-num" dir="ltr">{formatPhone('09120000000')}</b> با رمز <b className="lg-num">۱۲۳۴۵۶۷۸</b></span>}
@@ -508,7 +508,7 @@ export function Login({ onDone }: { onDone: (mode: AuthMode) => void }) {
           {step === 'details' && (
             <>
               <span className="eb">ثبت‌نام دفتر تازه</span>
-              <h1 id="lg-title" className="wl-h">دفترتان را در کلید بسازیم</h1>
+              <h1 id="lg-title" className="wl-h">دفترتان را در بوملک بسازیم</h1>
               <p className="wl-lead">اول نام خودتان و دفترتان. بعداً از تنظیمات هم عوض می‌شوند.</p>
               <div className="wl-fields">
                 <label className="lbl">نام شما<input className="fld wl-fld" value={name} onChange={(e) => { setName(e.target.value); if (error) setError(''); }} maxLength={100} enterKeyHint="next" placeholder="مثلاً علی رضایی" autoComplete="name" aria-invalid={!!error && !name.trim()} /></label>
@@ -645,7 +645,7 @@ export function Login({ onDone }: { onDone: (mode: AuthMode) => void }) {
           {step === 'nouser' && (
             <>
               <span className="eb">حسابی پیدا نشد</span>
-              <h1 id="lg-title" className="wl-h">این شماره هنوز در کلید حساب ندارد</h1>
+              <h1 id="lg-title" className="wl-h">این شماره هنوز در بوملک حساب ندارد</h1>
               <p className="wl-lead">
                 اگر دفترتان حساب دارد، با شماره‌ای وارد شوید که در دفتر ثبت شده. اگر نه، همین حالا با{' '}
                 <b className="lg-num" dir="ltr">{formatPhone(phone)}</b> دفتر تازه بسازید؛ کد دوباره لازم نیست.
@@ -700,7 +700,7 @@ export function Login({ onDone }: { onDone: (mode: AuthMode) => void }) {
               <span className="eb">دستگاه‌های دفتر پر است</span>
               <h1 id="lg-title" className="wl-h">همه دستگاه‌های دفتر وارد شده‌اند</h1>
               <p className="wl-lead">
-                اشتراک دفترتان برای {toFaDigits(limit.seats)} نفر است و همین تعداد دستگاه در کلید وارد شده. برای ورود از این‌جا، یکی را خارج کنید؛ فایل‌ها و اطلاعات دفتر سر جایشان می‌مانند.
+                اشتراک دفترتان برای {toFaDigits(limit.seats)} نفر است و همین تعداد دستگاه در بوملک وارد شده. برای ورود از این‌جا، یکی را خارج کنید؛ فایل‌ها و اطلاعات دفتر سر جایشان می‌مانند.
               </p>
               <div className="lg-devs" role="radiogroup" aria-label="دستگاهی که خارج می‌شود">
                 {limit.devices.map((d) => (
@@ -745,7 +745,7 @@ export function Login({ onDone }: { onDone: (mode: AuthMode) => void }) {
               />
               <Message id="lg-msg" error={error}>
                 <Icon name="shield" size="s" />
-                رمز را فقط خودتان بدانید؛ کلید هیچ‌وقت آن را از شما نمی‌پرسد.
+                رمز را فقط خودتان بدانید؛ بوملک هیچ‌وقت آن را از شما نمی‌پرسد.
               </Message>
             </>
           )}

@@ -13,15 +13,15 @@ const parse = (yml: string) => load(yml) as SignedInfo & { releaseNotes: string;
 
 describe('desktop update manifest', () => {
   it('writes a latest.yml that electron-updater reads and the app accepts', () => {
-    const yml = manifest({ version: '0.2.0', file: 'Kelid-Setup-0.2.0.exe', sha512, size: 1234, notes: 'جست‌وجوی سریع‌تر\n- عکس‌ها: «بندانگشتی» اول', staging: 20, signature: signed('0.2.0') });
+    const yml = manifest({ version: '0.2.0', file: 'Boomelk-Setup-0.2.0.exe', sha512, size: 1234, notes: 'جست‌وجوی سریع‌تر\n- عکس‌ها: «بندانگشتی» اول', staging: 20, signature: signed('0.2.0') });
     const info = parse(yml);
-    expect(info).toMatchObject({ version: '0.2.0', path: 'Kelid-Setup-0.2.0.exe', sha512, stagingPercentage: 20, releaseNotes: 'جست‌وجوی سریع‌تر\n- عکس‌ها: «بندانگشتی» اول' });
-    expect(info.files).toEqual([{ url: 'Kelid-Setup-0.2.0.exe', sha512, size: 1234 }]);
+    expect(info).toMatchObject({ version: '0.2.0', path: 'Boomelk-Setup-0.2.0.exe', sha512, stagingPercentage: 20, releaseNotes: 'جست‌وجوی سریع‌تر\n- عکس‌ها: «بندانگشتی» اول' });
+    expect(info.files).toEqual([{ url: 'Boomelk-Setup-0.2.0.exe', sha512, size: 1234 }]);
     expect(verifyUpdate(pub, info)).toBe(true);
   });
 
   it('rejects anything the release key did not sign', () => {
-    const base = { version: '0.2.0', file: 'Kelid-Setup-0.2.0.exe', sha512, size: 1, notes: '' };
+    const base = { version: '0.2.0', file: 'Boomelk-Setup-0.2.0.exe', sha512, size: 1, notes: '' };
     // نصب‌کنندهٔ دیگری با امضای نسخهٔ واقعی
     expect(verifyUpdate(pub, parse(manifest({ ...base, sha512: 'other==', signature: signed('0.2.0') })))).toBe(false);
     // امضای نسخهٔ قدیمی روی شمارهٔ نسخهٔ تازه

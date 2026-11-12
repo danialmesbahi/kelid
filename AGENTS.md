@@ -1,12 +1,13 @@
-# AGENTS.md — Kelid (کلید)
+# AGENTS.md — Boomelk (بوملک)
 
 Instructions for every AI coding agent (Claude Code, Codex, Cursor, Copilot, Gemini…) and the humans driving them.
 Keep this file short: it is loaded into every session. Details live in the files it points to.
 
 ## What this is
-Kelid is a subscription SaaS for Iranian real-estate offices (املاکی‌ها): property files (sale / rent / full-mortgage),
+Boomelk (بوملک; called Kelid/کلید until the Nov 2026 rebrand) is a subscription SaaS for Iranian real-estate offices (املاکی‌ها): property files (sale / rent / full-mortgage),
 clients, visits, showing files to customers. One React codebase ships as a Windows app (Electron), a web app and a phone PWA.
 **Offline-first**: every device has its own local SQLite DB; a server + sync arrives in phase 2.
+Only the user-facing name and logo changed: the repo, `@kelid/*` packages, `window.kelid`, `KelidStore`, `kelid.css`, env vars, DB/storage names, the desktop `appId` and the `%APPDATA%\Kelid` data folder keep the old name on purpose (renaming them would lose installed users' data). Write «بوملک» / Boomelk in anything a user reads.
 Users are often older and non-technical → the UI must stay calm, obvious, fast and premium. Simplicity beats features.
 
 ## Read before exploring (saves tokens)

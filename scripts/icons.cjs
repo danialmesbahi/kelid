@@ -1,4 +1,4 @@
-// ساخت آیکون‌ها و تصویرهای نصب‌کننده از روی نشان «کلید شمسه» (packages/ui/src/logo.svg).
+// ساخت آیکون‌ها و تصویرهای نصب‌کننده از روی نشان بوملک (packages/ui/src/logo.svg).
 // اجرا: npm run icons   (با Electron خود پروژه؛ کتابخانهٔ تصویر لازم نیست)
 // خروجی‌ها در مخزن ثبت می‌شوند؛ فقط وقتی طرح عوض شد دوباره اجرا کنید.
 const { app, BrowserWindow } = require('electron');
@@ -7,12 +7,12 @@ const path = require('node:path');
 
 const root = path.join(__dirname, '..');
 const font = fs.readFileSync(path.join(root, 'node_modules/vazirmatn/fonts/webfonts/Vazirmatn-Black.woff2')).toString('base64');
-const EMERALD = '#0E4D3F';
+const EMERALD = '#0A2F2C';
 const logo = fs.readFileSync(path.join(root, 'packages/ui/src/logo.svg'), 'utf8');
 // پنل فروشنده: همان نشان روی زمینهٔ زغالی، تا روی صفحهٔ گوشی با برنامهٔ دفترها اشتباه نشود.
-const adminLogo = logo.replace('#17654F', '#3A3F3A').replace('#0E4D3F', '#232723').replace('#0A3A30', '#121412');
+const adminLogo = logo.replace('#0F4640', '#3A3F3A').replace('#0A2F2C', '#232723').replace('#082522', '#121412');
 
-/** نشان «کلید شمسه» از روی packages/ui/src/logo.svg. full: زمینه تا لبه (maskable/apple)، safe: اندازهٔ نشان داخل زمینه. */
+/** نشان بوملک از روی packages/ui/src/logo.svg. full: زمینه تا لبه (maskable/apple)، safe: اندازهٔ نشان داخل زمینه. */
 function plaque(s, { full = false, safe = 1, src = logo } = {}) {
   const off = 32 - 32 * safe;
   const svg = src
@@ -24,7 +24,7 @@ function plaque(s, { full = false, safe = 1, src = logo } = {}) {
 /** نوار کنار پنجرهٔ نصب (۱۶۴×۳۱۴) */
 function sidebar() {
   return `
-  <div style="width:164px;height:314px;background:linear-gradient(170deg,#17654F,${EMERALD} 60%,#0A3A30);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;direction:rtl">
+  <div style="width:164px;height:314px;background:linear-gradient(170deg,#0F4640,${EMERALD} 60%,#082522);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;direction:rtl">
     ${plaque(112)}
     <span style="font:900 13px/1.7 Vazirmatn;color:rgba(255,255,255,.88);text-align:center">سامانهٔ فایل املاک</span>
   </div>`;

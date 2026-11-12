@@ -17,7 +17,7 @@ const HINT: Record<TicketTopic, string> = {
 };
 const MAX = 4000;
 
-/** تیکت تازه برای تیم کلید: موضوع، عنوان و متن. بعد از فرستادن، خود تیکت باز می‌شود. */
+/** تیکت تازه برای تیم بوملک: موضوع، عنوان و متن. بعد از فرستادن، خود تیکت باز می‌شود. */
 export function NewTicketDialog({
   onClose,
   topic: initial = 'problem',

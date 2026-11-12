@@ -1,6 +1,6 @@
 # راه‌اندازی روی سرور واقعی (پیش‌انتشار)
 
-فهرست کامل چیزهایی که برای بالا آمدن کلید روی سرور لازم است. متغیرها و پیش‌فرض‌هایشان در `.env.example` توضیح داده شده‌اند؛
+فهرست کامل چیزهایی که برای بالا آمدن بوملک روی سرور لازم است. متغیرها و پیش‌فرض‌هایشان در `.env.example` توضیح داده شده‌اند؛
 سرور در `NODE_ENV=production` بدون تنظیمات امن بالا نمی‌آید و می‌گوید چه چیزی کم است (`apps/server/src/config.ts`).
 
 ## ۱. چیزهایی که باید تهیه شود
@@ -41,7 +41,7 @@ VITE_KELID_API_URL=https://api.kelid.ir VITE_KELID_LICENSE_KEY=… npm run build
 VITE_ADMIN_API_URL=https://api.kelid.ir npm run build -w @kelid/admin                              # خروجی: apps/admin/dist
 npm run build -w @kelid/site                                                                       # سایت معرفی kelid.ir، خروجی: apps/site/dist
 ```
-سایت معرفی پیش‌فرض‌هایش را دارد (`VITE_SITE_*` در `.env.example`). پلن‌ها و قیمت‌ها را موقع ساخت و در مرورگر از `GET /plans` سرور (`VITE_SITE_API_URL`) می‌خواند و پنل فروشنده عوضشان می‌کند؛ نصب‌کنندهٔ ویندوز را کنار آن در `download/Kelid-Setup.exe` بگذارید.
+سایت معرفی پیش‌فرض‌هایش را دارد (`VITE_SITE_*` در `.env.example`). پلن‌ها و قیمت‌ها را موقع ساخت و در مرورگر از `GET /plans` سرور (`VITE_SITE_API_URL`) می‌خواند و پنل فروشنده عوضشان می‌کند؛ نصب‌کنندهٔ ویندوز را کنار آن در `download/Boomelk-Setup.exe` بگذارید.
 هر سه پوشه ایستا هستند و nginx همان‌ها را سرو می‌کند. برنامهٔ ویندوز هم با همین دو متغیر ساخته می‌شود (`npm run dist:win`).
 
 ## ۵. nginx

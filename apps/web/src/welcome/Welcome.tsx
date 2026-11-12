@@ -120,7 +120,7 @@ export function Welcome({
           {step === 0 && signedUp && (
             <>
               <span className="wl-done pop-in" aria-hidden="true"><Icon name="check" size="l" thick /></span>
-              <h1 id="wl-title" className="wl-h">{who ? `${who}، خوش آمدید` : 'به کلید خوش آمدید'}</h1>
+              <h1 id="wl-title" className="wl-h">{who ? `${who}، خوش آمدید` : 'به بوملک خوش آمدید'}</h1>
               <p className="wl-lead">
                 دفتر <b>«{office.trim() || 'شما'}»</b> ساخته شد و آماده است.
               </p>
@@ -143,7 +143,7 @@ export function Welcome({
           {step === 0 && !signedUp && (
             <>
               <span className="eb">آشنایی کوتاه · کمتر از یک دقیقه</span>
-              <h1 id="wl-title" className="wl-h">به کلید خوش آمدید</h1>
+              <h1 id="wl-title" className="wl-h">به بوملک خوش آمدید</h1>
               <p className="wl-lead">دفتر املاکتان، مرتب و همیشه دم دست؛ حتی وقتی اینترنت نیست.</p>
               <ul className="wl-points">
                 <Point icon="shield" title="اطلاعات فقط روی همین دستگاه" text="فایل‌ها و شماره مالک‌ها رمزگذاری‌شده نگه داشته می‌شوند." />
@@ -251,7 +251,7 @@ export function Welcome({
           )}
           <span className="sp" />
           <button type="submit" className="btn btn-p btn-lg wl-primary">
-            {step === 0 && !signedUp ? 'شروع آشنایی' : at === order.length - 1 ? (signedUp && startTo === '/add' ? 'ثبت اولین فایل' : 'ورود به کلید') : `بعدی: ${STEPS[order[at + 1]!]}`}
+            {step === 0 && !signedUp ? 'شروع آشنایی' : at === order.length - 1 ? (signedUp && startTo === '/add' ? 'ثبت اولین فایل' : 'ورود به بوملک') : `بعدی: ${STEPS[order[at + 1]!]}`}
             <Icon name="chl" size="s" />
           </button>
         </footer>

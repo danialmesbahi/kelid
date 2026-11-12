@@ -11,12 +11,12 @@ export function Icon({ name, size = 'm', thick = false, className = '' }: { name
   return <svg className={cls} viewBox="0 0 24 24" aria-hidden="true" dangerouslySetInnerHTML={{ __html: iconPaths[name] }} />;
 }
 
-/** نشان «کلید» (کلید شمسه). با word نام «کلید» کنارش می‌آید و تصویر فقط تزئینی می‌شود. */
+/** نشان «بوملک» (جغد و خانه). با word نام «بوملک» کنارش می‌آید و تصویر فقط تزئینی می‌شود. */
 export function Logo({ size = 32, word = false, className = '' }: { size?: number; word?: boolean; className?: string }) {
   return (
     <span className={['logo', className].filter(Boolean).join(' ')} style={word ? { fontSize: Math.round(size * 0.6) } : undefined}>
-      <img src={logoUrl} width={size} height={size} alt={word ? '' : 'کلید'} draggable={false} />
-      {word && <b>کلید</b>}
+      <img src={logoUrl} width={size} height={size} alt={word ? '' : 'بوملک'} draggable={false} />
+      {word && <b>بوملک</b>}
     </span>
   );
 }

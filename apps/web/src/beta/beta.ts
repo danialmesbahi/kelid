@@ -3,7 +3,7 @@ import { ApiError, type AuthApi } from '../auth/api';
 import { ReadOnlyError } from '../billing/readOnly';
 
 // ابزار بتا: خطاهای برنامه و نظر کاربر. هر دو اول روی همین دستگاه صف می‌شوند (بی‌اینترنت هم گم نمی‌شوند)
-// و وقتی وارد حساب‌اید به سرور خود کلید می‌روند؛ هیچ سرویس بیرونی در کار نیست.
+// و وقتی وارد حساب‌اید به سرور خود بوملک می‌روند؛ هیچ سرویس بیرونی در کار نیست.
 
 declare const __KELID_VERSION__: string;
 export const APP_VERSION = typeof __KELID_VERSION__ === 'string' ? __KELID_VERSION__ : '';
