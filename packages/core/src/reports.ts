@@ -1,5 +1,6 @@
 // گزارش دفتر: همه از داده‌های خود دستگاه حساب می‌شود؛ نه جدول تازه‌ای لازم است نه سرور.
 import { dealCommission } from './deals';
+import { pricePerMeter } from './format';
 import { addDays, addJalaliMonths, jalaliOf, JALALI_MONTHS, startOfJalaliMonth, tehranDayKey } from './jalali';
 import { bestMatches } from './match';
 import type { Client, Deal, DealStage, DealType, Listing, PropertyKind, Visit } from './model';
@@ -32,17 +33,23 @@ export interface OfficeReport extends ReportTotals {
   stock: Record<DealType, number>;
   /** فایل‌های در جریان به تفکیک نوع ملک، پرتعدادتر اول؛ نوع‌های خالی نمی‌آیند */
   kinds: Array<{ kind: PropertyKind; count: number }>;
+  /** میانگین‌های فایل‌های در جریان؛ نبودِ داده = null */
+  averages: { area: number | null; salePerMeter: number | null; rent: number | null };
   /** فایل‌های در جریانی که کار دارند */
   health: { noPhoto: number; stale: number };
   /** معامله‌های در جریان در هر مرحله؛ «تمام شد» و «منصرف شد» فقط در همین بازه */
   stages: Record<DealStage, number>;
   /** ماه‌ها، قدیمی به جدید: شش ماه آخر، یا برای «امسال» همهٔ ماه‌های سال تا حالا */
-  months: Array<{ label: string; income: number; closed: number; newListings: number }>;
+  months: Array<{ label: string; income: number; closed: number; newListings: number; visits: number }>;
   /** محله‌هایی که بیشترین فایل یا مشتری دارند */
   places: Array<{ name: string; listings: number; clients: number }>;
   clients: { hot: number; warm: number; cold: number; waiting: number; noMatch: number };
   /** فایل‌هایی که در این بازه بیشتر بازدید داشتند */
   topVisited: Array<{ listingId: string; visits: number }>;
+  /** فایل‌های در جریانی که در این بازه هیچ بازدیدی نداشتند */
+  unvisited: number;
+  /** امضا یا محضرهای پیش رو (از امروز)، نزدیک‌ترین اول */
+  upcoming: Array<{ dealId: string; listingId: string; day: string }>;
   /** کار هر همکار در این بازه (با شناسهٔ ثبت‌کننده)؛ رکوردهای بی‌ثبت‌کننده حساب نمی‌شوند */
   byMember: Array<{ id: string; listings: number; clients: number; closed: number }>;
 }
@@ -57,6 +64,11 @@ export function periodStart(period: ReportPeriod, today: string): string {
   return addJalaliMonths(today, -(jalaliOf(today).m - 1));
 }
 
+/** میانگین عددهای مثبت؛ صفرها (قیمت یا متراژِ ننوشته) حساب نمی‌شوند. */
+const avg = (ns: number[]): number | null => {
+  const ok = ns.filter((n) => n > 0);
+  return ok.length ? Math.round(ok.reduce((a, b) => a + b, 0) / ok.length) : null;
+};
 const dayOf = (iso: string) => tehranDayKey(new Date(iso));
 const daysBetween = (a: string, b: string) => Math.round((Date.parse(`${b}T12:00:00Z`) - Date.parse(`${a}T12:00:00Z`)) / 86_400_000);
 
@@ -113,6 +125,7 @@ export function officeReport(data: Data, period: ReportPeriod, now = new Date())
       income: c.reduce((s, d) => s + dealCommission(d), 0),
       closed: c.length,
       newListings: data.listings.filter((l) => within(l.createdAt)).length,
+      visits: data.visits.filter((v) => v.kind === 'visit' && within(v.startsAt) && new Date(v.startsAt) <= now).length,
     });
   }
 
@@ -175,6 +188,11 @@ export function officeReport(data: Data, period: ReportPeriod, now = new Date())
     winRate: ended ? Math.round((closedIn.length / ended) * 100) : null,
     avgDays: durations.length ? Math.round(durations.reduce((s, n) => s + n, 0) / durations.length) : null,
     stock,
+    averages: {
+      area: avg(open.map((l) => l.area)),
+      salePerMeter: avg(open.filter((l) => l.deal === 'sale').map((l) => pricePerMeter(l.price.total ?? 0, l.area) ?? 0)),
+      rent: avg(open.filter((l) => l.deal === 'rent').map((l) => l.price.monthlyRent ?? 0)),
+    },
     kinds: [...kindCount].map(([kind, count]) => ({ kind, count })).sort((a, b) => b.count - a.count),
     health: {
       noPhoto: open.filter((l) => !l.photoCount).length,
@@ -188,6 +206,12 @@ export function officeReport(data: Data, period: ReportPeriod, now = new Date())
       waiting: data.clients.filter((c) => c.waitingForNews).length,
       noMatch: data.clients.filter((c) => c.temperature !== 'cold' && bestMatches(open, c.need).length === 0).length,
     },
+    unvisited: open.filter((l) => !visitsOf.has(l.id)).length,
+    upcoming: live
+      .filter((d) => d.dueDay && d.dueDay >= today)
+      .sort((a, b) => a.dueDay!.localeCompare(b.dueDay!))
+      .slice(0, 3)
+      .map((d) => ({ dealId: d.id, listingId: d.listingId, day: d.dueDay! })),
     topVisited: [...visitsOf].map(([listingId, visits]) => ({ listingId, visits })).sort((a, b) => b.visits - a.visits).slice(0, 5),
     byMember: [...members.values()].filter((m) => m.listings + m.clients + m.closed > 0).sort((a, b) => b.closed - a.closed || b.listings - a.listings),
   };

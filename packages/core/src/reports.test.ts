@@ -70,7 +70,8 @@ describe('office report', () => {
           deal({ id: 'early', stage: 'done', closedAt: at('2026-09-27'), commissionBuyer: 2 }),
           // ۲۸ مهر: بعد از روزی که امروز در آن هستیم، پس در مقایسه نمی‌آید
           deal({ id: 'late', stage: 'done', closedAt: at('2026-10-20'), commissionBuyer: 7 }),
-          deal({ id: 'open', stage: 'signed', commissionSeller: 4 }),
+          deal({ id: 'open', stage: 'signed', commissionSeller: 4, dueDay: '2026-11-15', listingId: 'x' }),
+          deal({ id: 'past', stage: 'deposit', dueDay: '2026-11-01' }),
         ],
         visits: [],
       },
@@ -79,6 +80,7 @@ describe('office report', () => {
     );
     expect(r.prev).toMatchObject({ closed: 1, income: 2 });
     expect(r.pending).toBe(4);
+    expect(r.upcoming).toEqual([{ dealId: 'open', listingId: 'x', day: '2026-11-15' }]);
   });
 
   it('flags files that need work and credits each colleague', () => {
@@ -98,6 +100,10 @@ describe('office report', () => {
       NOW,
     );
     expect(r.health).toEqual({ noPhoto: 1, stale: 1 });
+    expect(r.unvisited).toBe(0);
+    expect(r.averages.area).toBe(seedListings[0]!.area);
+    expect(r.averages.rent).toBeNull();
+    expect(r.months.at(-1)!.visits).toBe(4);
     expect(r.topVisited).toEqual([{ listingId: 'q', visits: 2 }, { listingId: 'p', visits: 1 }]);
     expect(r.byMember).toEqual([
       { id: 'u1', listings: 1, clients: 0, closed: 1 },

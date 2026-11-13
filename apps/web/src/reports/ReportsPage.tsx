@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react';
 import { Link } from 'react-router';
-import { Icon, Segmented } from '@kelid/ui';
+import { Icon, Segmented, type IconName } from '@kelid/ui';
 import {
-  formatPlaque, formatToman, jalaliOf, JALALI_MONTHS, listingTitle, officeReport, toFaDigits,
-  type DealType, type Listing, type PropertyKind, type ReportPeriod,
+  formatJalaliDay, formatPlaque, formatToman, jalaliOf, JALALI_MONTHS, listingTitle, officeReport, toFaDigits,
+  type DealType, type Listing, type OfficeReport, type PropertyKind, type ReportPeriod,
 } from '@kelid/core';
 import { useQuery, useSlow } from '../data';
 import { reportsQuery } from '../queries';
@@ -92,7 +92,6 @@ export function ReportsPage() {
   const listings = new Map<string, Listing>(data.listings.map((l) => [l.id, l]));
   const vs = prevLabel(period, r.from);
   const stock = r.stock.sale + r.stock.rent + r.stock.full;
-  const top = Math.max(...r.months.map((m) => m.income), 1);
   const pipe = [
     { label: 'در مذاکره', n: r.stages.talking },
     { label: 'بیعانه', n: r.stages.deposit },
@@ -133,29 +132,7 @@ export function ReportsPage() {
         </div>
 
         <div className="rp-grid">
-          <section className="card rp-card rp-wide" aria-labelledby="rp-income">
-            <div className="rp-card-h">
-              <h2 id="rp-income" className="t2">{period === 'year' ? 'درآمد ماه‌های امسال' : 'درآمد شش ماه اخیر'}</h2>
-              <div className="rp-sums">
-                <span><span className="xs mute">کمیسیون در راه</span><b className="num">{r.pending ? formatToman(r.pending) : '—'}</b></span>
-                <span><span className="xs mute">میانگین هر معامله</span><b className="num">{r.closed ? formatToman(Math.round(r.income / r.closed)) : '—'}</b></span>
-              </div>
-            </div>
-            {r.months.some((m) => m.income) ? (
-              <ol className="rp-bars" style={{ '--n': r.months.length } as CSSProperties}>
-                {r.months.map((m, i) => (
-                  <li key={`${m.label}${i}`} className={`rp-bar${i === r.months.length - 1 ? ' now' : ''}`} style={{ '--v': m.income / top } as CSSProperties}>
-                    <span className="rp-bar-v num">{m.income ? <><span className="rp-s">{formatToman(m.income, true)}</span><span className="rp-f">{formatToman(m.income)}</span></> : '—'}</span>
-                    <span className="rp-bar-col" aria-hidden><span /></span>
-                    <span className="rp-bar-l">{m.label}</span>
-                    <span className="rp-bar-n xs mute num">{m.closed ? `${toFaDigits(m.closed)} معامله` : ''}</span>
-                  </li>
-                ))}
-              </ol>
-            ) : (
-              <p className="rp-empty">هنوز معامله‌ای تمام نشده. وقتی معامله‌ای در «قراردادها» به «تمام شد» برسد، کمیسیونش اینجا می‌آید.</p>
-            )}
-          </section>
+          <MonthChart r={r} period={period} />
 
           <section className="card rp-card" aria-labelledby="rp-pipe">
             <h2 id="rp-pipe" className="t2">خط معامله</h2>
@@ -172,6 +149,24 @@ export function ReportsPage() {
               <Pill label="موفقیت" value={r.winRate === null ? '—' : `${toFaDigits(r.winRate)}٪`} hint="از معامله‌هایی که در این بازه تمام یا منصرف شدند" />
               <Pill label="میانگین تا امضا" value={r.avgDays === null ? '—' : `${toFaDigits(r.avgDays)} روز`} hint="از شروع معامله تا «تمام شد»" />
               <Pill label="منصرف" value={toFaDigits(r.stages.lost)} />
+            </div>
+            <div className="rp-sub">
+              <h3 className="sm rp-sub-h">امضاهای پیش رو</h3>
+              {r.upcoming.length ? (
+                <ul className="rp-facts">
+                  {r.upcoming.map((u) => {
+                    const l = listings.get(u.listingId);
+                    return (
+                      <li key={u.dealId}>
+                        <Link viewTransition to={`/deals?d=${u.dealId}`} className="sp rp-ell rp-hover">{l ? listingTitle(l) : 'فایل پاک‌شده'}</Link>
+                        <span className="xs mute">{formatJalaliDay(u.day)}</span>
+                      </li>
+                    );
+                  })}
+                </ul>
+              ) : (
+                <p className="rp-empty sm">قرار امضایی ثبت نشده. روز محضر را در خود معامله بنویسید تا اینجا و در تقویم بیاید.</p>
+              )}
             </div>
             <Link viewTransition to="/deals" className="lnk sm rp-go">دیدن قراردادها<Icon name="chl" size="s" /></Link>
           </section>
@@ -199,12 +194,15 @@ export function ReportsPage() {
                   {r.kinds.map((k) => <span key={k.kind} className="rp-chip">{KINDS[k.kind]} <b className="num">{toFaDigits(k.count)}</b></span>)}
                 </div>
                 <ul className="rp-facts">
+                  <li><span className="sp">میانگین متراژ</span><b className="num">{r.averages.area === null ? '—' : `${toFaDigits(r.averages.area)} متر`}</b></li>
+                  {r.averages.salePerMeter !== null && <li><span className="sp">میانگین قیمت هر متر (فروش)</span><b className="num">{formatToman(r.averages.salePerMeter)}</b></li>}
+                  {r.averages.rent !== null && <li><span className="sp">میانگین اجارهٔ ماهانه</span><b className="num">{formatToman(r.averages.rent)}</b></li>}
                   <li><span className="sp">فایل بی‌عکس</span><b className={`num${r.health.noPhoto ? ' rp-warn' : ''}`}>{toFaDigits(r.health.noPhoto)}</b></li>
                   <li><span className="sp">یک ماه بی‌تغییر (شاید باید با مالک تماس بگیرید)</span><b className={`num${r.health.stale ? ' rp-warn' : ''}`}>{toFaDigits(r.health.stale)}</b></li>
                 </ul>
               </>
             ) : (
-              <p className="rp-empty">فایل فعالی ندارید.</p>
+              <EmptyBox icon="files" text="فایل فعالی ندارید. با «فایل جدید» یا ورود از اکسل شروع کنید." />
             )}
             <Link viewTransition to="/files" className="lnk sm rp-go">دیدن فایل‌ها<Icon name="chl" size="s" /></Link>
           </section>
@@ -249,8 +247,12 @@ export function ReportsPage() {
                 })}
               </ol>
             ) : (
-              <p className="rp-empty">در این بازه بازدیدی ثبت نشده. بازدیدها را در «تقویم» با فایلشان ثبت کنید تا اینجا بیایند.</p>
+              <EmptyBox icon="eye" text="در این بازه بازدیدی ثبت نشده. بازدیدها را در «تقویم» با فایلشان ثبت کنید تا اینجا بیایند." />
             )}
+            <ul className="rp-facts">
+              <li><span className="sp">فایل فعالی که در این بازه بازدید نداشت</span><b className={`num${r.unvisited ? ' rp-warn' : ''}`}>{toFaDigits(r.unvisited)}</b></li>
+            </ul>
+            <Link viewTransition to="/calendar" className="lnk sm rp-go">ثبت بازدید در تقویم<Icon name="chl" size="s" /></Link>
           </section>
 
           <section className={`card rp-card${people.length ? '' : ' rp-wide-2'}`} aria-labelledby="rp-places">
@@ -276,7 +278,7 @@ export function ReportsPage() {
                 ))}
               </ul>
             ) : (
-              <p className="rp-empty">با ثبت فایل و مشتری، محله‌های پرکار اینجا دیده می‌شوند.</p>
+              <EmptyBox icon="pin" text="با ثبت فایل و مشتری، محله‌های پرکار و جاهایی که فایل کم دارید اینجا دیده می‌شوند." />
             )}
           </section>
 
@@ -304,6 +306,91 @@ export function ReportsPage() {
           )}
         </div>
       </div>
+    </div>
+  );
+}
+
+type Metric = 'income' | 'closed' | 'newListings' | 'visits';
+const METRICS: Array<{ value: Metric; label: string; unit: string }> = [
+  { value: 'income', label: 'درآمد', unit: '' },
+  { value: 'closed', label: 'معامله', unit: 'معامله' },
+  { value: 'newListings', label: 'فایل تازه', unit: 'فایل' },
+  { value: 'visits', label: 'بازدید', unit: 'بازدید' },
+];
+const EMPTY: Record<Metric, string> = {
+  income: 'هنوز معامله‌ای تمام نشده. وقتی معامله‌ای در «قراردادها» به «تمام شد» برسد، کمیسیونش اینجا می‌آید.',
+  closed: 'در این ماه‌ها معامله‌ای تمام نشده.',
+  newListings: 'در این ماه‌ها فایلی ثبت نشده.',
+  visits: 'در این ماه‌ها بازدیدی ثبت نشده. بازدیدها را در «تقویم» ثبت کنید.',
+};
+
+/**
+ * نمودار ماه‌ها؛ چهار سنجه با یک کلید. اگر درآمدی نیست، از اول «فایل تازه» را نشان می‌دهد تا جای نمودار خالی نماند،
+ * و اگر سنجه‌ای هیچ عددی ندارد، قاب ماه‌ها با یک پیام وسطش می‌ماند (نه یک خط متن در جای خالی).
+ */
+function MonthChart({ r, period }: { r: OfficeReport; period: ReportPeriod }) {
+  const first = (['income', 'newListings', 'visits', 'closed'] as const).find((k) => r.months.some((m) => m[k] > 0)) ?? 'income';
+  const [picked, setMetric] = useState<Metric | null>(null);
+  const metric = picked ?? first;
+  const spec = METRICS.find((x) => x.value === metric)!;
+  const values = r.months.map((m) => m[metric]);
+  const top = Math.max(...values, 1);
+  const total = values.reduce((a, b) => a + b, 0);
+  const best = values.indexOf(Math.max(...values));
+  const fmt = (n: number, short = false) => (metric === 'income' ? formatToman(n, short) : toFaDigits(n));
+  const span = period === 'year' ? 'ماه‌های امسال' : 'شش ماه اخیر';
+
+  return (
+    <section className="card rp-card rp-wide" aria-labelledby="rp-income">
+      <div className="rp-card-h">
+        <div className="col rp-chart-t">
+          <h2 id="rp-income" className="t2">{spec.label} {span}</h2>
+          <div className="rp-metric"><Segmented<Metric> label="نمودار" value={metric} onChange={setMetric} options={METRICS} /></div>
+        </div>
+        <div className="rp-sums">
+          {metric === 'income' ? (
+            <>
+              <span><span className="xs mute">کمیسیون در راه</span><b className="num">{r.pending ? formatToman(r.pending) : '—'}</b></span>
+              <span><span className="xs mute">میانگین هر معامله</span><b className="num">{r.closed ? formatToman(Math.round(r.income / r.closed)) : '—'}</b></span>
+            </>
+          ) : (
+            <>
+              <span><span className="xs mute">جمع {span}</span><b className="num">{toFaDigits(total)} {spec.unit}</b></span>
+              <span><span className="xs mute">پرکارترین ماه</span><b>{total ? r.months[best]!.label : '—'}</b></span>
+            </>
+          )}
+        </div>
+      </div>
+      <div className="rp-plot">
+        <ol className={`rp-bars${total ? '' : ' ghost'}`} style={{ '--n': r.months.length } as CSSProperties} aria-hidden={!total}>
+          {r.months.map((m, i) => (
+            <li key={`${m.label}${i}`} className={`rp-bar${i === r.months.length - 1 ? ' now' : ''}`} style={{ '--v': m[metric] / top } as CSSProperties}>
+              <span className="rp-bar-v num">{m[metric] ? <><span className="rp-s">{fmt(m[metric], true)}</span><span className="rp-f">{fmt(m[metric])}</span></> : '—'}</span>
+              <span className="rp-bar-col" aria-hidden><span /></span>
+              <span className="rp-bar-l">{m.label}</span>
+              <span className="rp-bar-n xs mute num">{metric === 'income' && m.closed ? `${toFaDigits(m.closed)} معامله` : ''}</span>
+            </li>
+          ))}
+        </ol>
+        {!total && (
+          <p className="rp-plot-msg">
+            <span>
+              <Icon name="chart" />
+              {EMPTY[metric]}
+            </span>
+          </p>
+        )}
+      </div>
+    </section>
+  );
+}
+
+/** جای خالی یک کارت: قاب نرم با نشانه و یک جمله، نه یک خط متن تنها در فضای سفید. */
+function EmptyBox({ icon, text }: { icon: IconName; text: string }) {
+  return (
+    <div className="rp-emptybox">
+      <span className="rp-emptybox-i"><Icon name={icon} /></span>
+      <span>{text}</span>
     </div>
   );
 }

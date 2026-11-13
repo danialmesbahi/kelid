@@ -75,7 +75,7 @@
 .rp-pills { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .rp-pill { display: flex; flex-direction: column; gap: 1px; padding: 8px 10px; border-radius: 12px; background: var(--paper2); border: 1px solid var(--line); min-width: 0; }
 .rp-pill b { font-size: 16px; font-weight: 600; white-space: nowrap; }
-.rp-pill > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rp-pill > span, .rp-pill b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 /* مشتری‌ها */
 .rp-temps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
@@ -164,4 +164,28 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .rp-track > span { transition: none; }
+}
+
+/* نمودار ماه‌ها: کلید سنجه زیر عنوان، و قاب ماه‌ها حتی وقتی عددی نیست */
+.rp-chart-t { gap: 8px; flex: 1; min-width: 0; }
+.rp-metric .seg button { height: 32px; padding: 0 12px; font-size: 13.5px; }
+.rp-plot { position: relative; }
+.rp-bars.ghost .rp-bar-v, .rp-bars.ghost .rp-bar-n { visibility: hidden; }
+.rp-bars.ghost .rp-bar-col { background: repeating-linear-gradient(-45deg, var(--sunk) 0 6px, transparent 6px 12px); opacity: .9; }
+.rp-plot-msg { position: absolute; inset: 0 0 34px; margin: auto; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; max-width: 420px; padding: 16px 20px; text-align: center; color: var(--ink2); font-size: 14px; line-height: 1.9; }
+.rp-plot-msg > span { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 14px 20px; border-radius: 16px; background: var(--paper); box-shadow: 0 0 0 1px var(--line), var(--sh); }
+.rp-plot-msg .ic { width: 28px; height: 28px; color: var(--pri-text); }
+
+/* زیربخش داخل کارت (امضاهای پیش رو) */
+.rp-sub { display: flex; flex-direction: column; gap: 4px; }
+.rp-sub-h { margin: 0; font-weight: 700; color: var(--ink2); }
+.rp-hover:hover { text-decoration: underline; }
+
+/* جای خالی کارت */
+.rp-emptybox { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; min-height: 140px; padding: 18px; border-radius: 14px; border: 1px dashed var(--line2); background: var(--paper2); color: var(--mute); font-size: 14px; line-height: 1.9; text-align: center; }
+.rp-emptybox-i { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 14px; background: var(--pri-tint); color: var(--pri-text); }
+@container rp (max-width: 720px) {
+  .rp-plot-msg { position: static; margin: 4px auto 0; padding: 0; }
+  .rp-plot-msg .ic { display: none; }
+  .rp-bars.ghost { display: none; }
 }
