@@ -15,6 +15,13 @@ describe('voice rules (no language model)', () => {
     expect(listing('مالک آقای رضایی ۹۱۲۳۴۵۶۷۸۹').ownerPhone).toBe('09123456789');
   });
 
+  it('reads a typed client request: area range, «اقای» without madda, two kinds, «25 خواب»', () => {
+    expect(client('خونه 200 متری تا 500 متر برای اقای سعادت رهن و اجاره ویلایی اپارتمان 25 خواب')).toEqual({
+      name: 'آقای سعادت', deal: 'rent', kinds: ['villa', 'apartment'], areaMin: 200, areaMax: 500, bedroomsMin: 2,
+    });
+    expect(client('آپارتمان سه خواب برای خانم احمدی').bedroomsMin).toBe(3);
+  });
+
   it('reads a full sale file', () => {
     expect(
       listing('آپارتمان فروشی در سعادت آباد صد و بیست متر دو خواب طبقه سوم از پنج طبقه، ده سال ساخت، پارکینگ و آسانسور داره انباری نداره، قیمت هشت و نیم میلیارد قابل مذاکره، مالک آقای رضایی شماره صفر نهصد و دوازده سیصد و چهل و پنج شصت و هفت هشتاد و نه'),
