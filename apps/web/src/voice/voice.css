@@ -52,6 +52,11 @@
 .vf-linkin::placeholder {
   color: var(--mute);
 }
+/* راهنمای فارسی خالی راست‌چین؛ خود لینک چپ‌چین می‌ماند */
+.vf-linkin:placeholder-shown {
+  direction: rtl;
+  text-align: right;
+}
 .vf-linkgo {
   flex: none;
   height: 46px;

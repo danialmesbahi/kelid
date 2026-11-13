@@ -426,7 +426,7 @@ export function VoiceFill<F extends VoiceForm>({ form, onDraft }: { form: F; onD
                 inputMode="url"
                 autoComplete="off"
                 spellCheck={false}
-                placeholder="divar.ir/v/…  |  sheypoor.com/v/…"
+                placeholder="لینک آگهی را اینجا بچسبانید"
                 value={link}
                 readOnly={busy || rec}
                 onChange={(e) => setLink(e.target.value)}
