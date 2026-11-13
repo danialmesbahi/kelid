@@ -5,6 +5,7 @@ import { RateLimiter } from '../auth/rateLimit';
 import { requireActive } from '../billing/subscription';
 import { TEXT_MAX, VOICE_MIMES, type VoiceAi, type VoiceResult } from './voice';
 import { DivarError, divarToken, fetchDivar } from './divar';
+import { fetchSheypoor, sheypoorId } from './sheypoor';
 import { ruleDraft } from '@kelid/core/voiceRules';
 import { jalaliOf, tehranDayKey } from '@kelid/core/jalali';
 
@@ -94,22 +95,23 @@ export async function aiRoutes(app: FastifyInstance, { pool, jwtSecret, voice, f
     }
   });
 
-  // لینک آگهی دیوار → متن مشخصات از دادهٔ خود دیوار → همان پر کردن متن. بی هوش مصنوعی هم با قاعده‌ها کار می‌کند.
+  // لینک آگهی دیوار یا شیپور → متن مشخصات از دادهٔ خود سایت → همان پر کردن متن. بی هوش مصنوعی هم با قاعده‌ها کار می‌کند.
   app.post('/ai/link', { preHandler: writable, schema: linkSchema }, async (req, reply) => {
     const wait = byUser.take(req.auth!.sub);
     if (wait) return reply.status(429).header('retry-after', String(wait)).send({ error: 'too_many', retryAfter: wait });
     const b = req.body as { url: string; hints?: string[]; places?: string[] };
     const token = divarToken(b.url);
-    if (!token) return reply.status(400).send({ error: 'bad_link' });
+    const sheypoor = token ? null : sheypoorId(b.url);
+    if (!token && !sheypoor) return reply.status(400).send({ error: 'bad_link' });
     const hints = [...new Set((b.hints ?? []).map((h) => h.trim()).filter(Boolean))].slice(0, 40);
     const places = [...new Set((b.places ?? []).map((h) => h.trim()).filter(Boolean))];
     let ad: { text: string; description: string };
     try {
-      ad = await fetchDivar(token, fetchImpl);
+      ad = token ? await fetchDivar(token, fetchImpl) : await fetchSheypoor(sheypoor ?? '', jalaliOf(tehranDayKey()).y, fetchImpl);
     } catch (e) {
       if (e instanceof DivarError && e.code === 'not_found') return reply.status(404).send({ error: 'not_found' });
       if (e instanceof DivarError && e.code === 'not_property') return reply.status(422).send({ error: 'not_property' });
-      req.log.warn({ err: e }, 'divar fetch failed');
+      req.log.warn({ err: e }, 'ad link fetch failed');
       return reply.status(502).send({ error: 'link_failed' });
     }
     let filled: VoiceResult<'listing'> | null = null;
