@@ -135,9 +135,10 @@ button.pcard { font: inherit; text-align: right; cursor: pointer; }
 .pstage-th:hover { opacity: .85; }
 .pstage-th[aria-current="true"] { opacity: 1; outline-color: var(--pri-text); }
 .pstage-th img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.pgal-empty { position: relative; height: 260px; border-radius: 20px; overflow: hidden; }
-/* بدون عکس: ماکت در بالای قاب و دعوت به افزودن عکس زیر آن، تا روی هم نیفتند */
-.pgal-empty .ph-art { height: 72%; }
+/* بدون عکس: نوار جمع‌وجور با ماکت کوچک کنار متن، نه یک قاب بزرگ خالی */
+.pgal-empty { display: flex; align-items: center; gap: 16px; width: 100%; padding: 10px; border: 1.5px dashed var(--line2); border-radius: 18px; background: var(--paper2); color: var(--ink); font: inherit; text-align: start; cursor: pointer; transition: border-color .15s, background .15s; }
+.pgal-empty:hover { border-color: var(--pri-text); }
+.pgal-empty .ph { flex: none; width: 128px; height: 88px; border-radius: 12px; }
 @media (max-width: 767px) {
   .pstage { height: auto; aspect-ratio: 4 / 3; border-radius: 16px; }
   .pstage-th { width: 64px; height: 48px; border-radius: 8px; }
@@ -168,7 +169,8 @@ button.pcard { font: inherit; text-align: right; cursor: pointer; }
 .lb-th img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .pgrid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; }
 @media (max-width: 767px) {
-  .pgal-empty { height: 200px; }
+  .pgal-empty { gap: 12px; }
+  .pgal-empty .ph { width: 96px; height: 72px; }
   .lb-img { inset: 0; width: 100%; }
   .lb-nav { display: none; }
   .lb-th { width: 54px; height: 42px; }
