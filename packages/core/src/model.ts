@@ -29,6 +29,8 @@ export interface Listing {
   deal: DealType;
   status: ListingStatus;
   kind: PropertyKind;
+  /** شهر ملک، همان برچسب فهرست شهرها («بوشهر» یا «کنگان (بوشهر)»). نبودنش (فایل‌های قدیمی) یعنی شهر دفتر. */
+  city?: string;
   neighborhood: string;
   street: string;
   /** نشانی کامل؛ فقط برای دفتر. */

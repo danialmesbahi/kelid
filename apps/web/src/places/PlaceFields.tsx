@@ -1,10 +1,10 @@
 import { memo, useMemo, useState, type CSSProperties } from 'react';
-import { Link } from 'react-router';
 import { Icon } from '@kelid/ui';
 import { normalizeForSearch, toFaDigits } from '@kelid/core';
 import { FieldError, Req } from '../layout/Field';
 import { Combo, type ComboItem } from './Combo';
-import { useCityPlaces, useOfficeCity } from './hooks';
+import { useCityPlaces } from './hooks';
+import { CityField } from './CityField';
 import { Select } from '../layout/Select';
 import { PlaceSheet, type SheetTab } from './PlaceSheet';
 import { match, rank, streetKind, type CityPlaces } from './places';
@@ -15,33 +15,39 @@ const QUICK_STREETS = 6;
 const fa = (n: number) => toFaDigits(n.toLocaleString('en-US').replace(/,/g, '٬'));
 
 /**
- * «کجاست؟» فرم فایل: محله و خیابان فقط از شهر دفتر (همان که در ثبت‌نام یا تنظیمات انتخاب شده) پیشنهاد می‌شوند.
+ * «کجاست؟» فرم فایل: شهر هر فایل جداست و پیش‌فرضش شهر دفتر (همان که در ثبت‌نام یا تنظیمات انتخاب شده) است.
+ * محله و خیابان از همان شهر پیشنهاد می‌شوند.
  * منطقه (مثل بهمنی، شهر و ریشهر در بوشهر یا ۲۲ منطقهٔ تهران) فهرست محله‌ها را کوتاه می‌کند، محلهٔ انتخاب‌شده خیابان‌های خودش را جلو می‌آورد. هر چیزی هم دستی نوشته می‌شود.
  */
-export function PlaceFields(props: { hood: string; street: string; onHood: (v: string) => void; onStreet: (v: string) => void; hoodError?: string }) {
-  const { city } = useOfficeCity();
+export function PlaceFields({ city, onCity, ...props }: { city: string; onCity: (v: string) => void; hood: string; street: string; onHood: (v: string) => void; onStreet: (v: string) => void; hoodError?: string }) {
   const data = useCityPlaces(city);
+  // فایلی که شهر ندارد (دفتر هم شهر ندارد) از اول با انتخاب شهر باز می‌شود
+  const [editing, setEditing] = useState(!city);
   return (
     <div className="loc">
-      <CityHead city={city} data={data} />
-      <Places data={city ? data : null} {...props} />
+      {editing
+        ? <CityEdit city={city} onCity={onCity} onDone={() => setEditing(false)} />
+        : <CityHead city={city} data={data} onEdit={() => setEditing(true)} />}
+      {/* منطقهٔ انتخابی شمارهٔ منطقه‌های همان شهر است؛ با عوض شدن شهر از نو */}
+      <Places key={city} data={city ? data : null} {...props} />
     </div>
   );
 }
 
-function CityHead({ city, data }: { city: string; data: CityPlaces | null | undefined }) {
-  if (!city) {
-    return (
-      <div className="loc-head loc-none">
-        <span className="loc-pin" aria-hidden="true"><Icon name="pin" /></span>
-        <span className="col" style={{ gap: 2, flex: 1, minWidth: 0 }}>
-          <span className="b">شهر دفتر انتخاب نشده</span>
-          <span className="xs mute">با انتخاب شهر در تنظیمات، محله‌ها و خیابان‌های همان شهر اینجا پیشنهاد می‌شوند.</span>
-        </span>
-        <Link to="/settings" viewTransition className="btn btn-s">تنظیمات</Link>
-      </div>
-    );
-  }
+function CityEdit({ city, onCity, onDone }: { city: string; onCity: (v: string) => void; onDone: () => void }) {
+  return (
+    <div className="loc-edit">
+      <CityField value={city} onChange={onCity} onPick={onDone} hint="محله‌ها و خیابان‌های پیشنهادی از همین شهر می‌آیند." />
+      {city.trim() && (
+        <div className="loc-edit-foot">
+          <button type="button" className="btn btn-s" onClick={onDone}>تأیید شهر</button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function CityHead({ city, data, onEdit }: { city: string; data: CityPlaces | null | undefined; onEdit: () => void }) {
   return (
     <div className="loc-head">
       <span className="loc-pin" aria-hidden="true"><Icon name="pin" /></span>
@@ -53,6 +59,7 @@ function CityHead({ city, data }: { city: string; data: CityPlaces | null | unde
             : 'برای این شهر هنوز فهرست محله نداریم؛ محله و خیابان را بنویسید.'}
         </span>
       </span>
+      <button type="button" className="btn btn-s" onClick={onEdit}>تغییر شهر</button>
     </div>
   );
 }

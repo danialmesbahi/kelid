@@ -26,6 +26,7 @@ const SPECS: Record<SyncKind, Record<string, Check>> = {
     deal,
     status: oneOf('active', 'reserved', 'negotiating', 'closed', 'archived'),
     kind: propertyKind,
+    city: optStr,
     neighborhood: str,
     street: str,
     address: optStr,

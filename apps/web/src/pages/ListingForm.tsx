@@ -59,7 +59,7 @@ const numText = (n?: number) => (n === undefined ? '' : String(n));
 
 type FormState = {
   deal: DealType; kind: PropertyKind; status: ListingStatus;
-  neighborhood: string; street: string; address: string; location?: GeoPoint;
+  city: string; neighborhood: string; street: string; address: string; location?: GeoPoint;
   area: string; bedrooms: string; floor: string; floorsTotal: string; unit: string; yearBuilt: string;
   features: string[]; total: string; deposit: string; rent: string; negotiable: boolean; convert: boolean; altDeposit: string; altRent: string;
   /** نرخ ذخیره‌شدهٔ فایل؛ تا وقتی حالت دوم دست نخورده همین می‌ماند (حالت دوم فقط نمونه‌ای از روی آن است) */
@@ -67,10 +67,11 @@ type FormState = {
   description: string; ownerName: string; ownerPhone: string; ownerBestTime: string; private: boolean;
 };
 
-function toState(l?: Listing): FormState {
+/** officeCity: شهر پیش‌فرض فایل تازه و فایل‌های قدیمی که شهر ندارند. */
+function toState(l: Listing | undefined, officeCity: string): FormState {
   return {
     deal: l?.deal ?? 'sale', kind: l?.kind ?? 'apartment', status: l?.status ?? 'active',
-    neighborhood: l?.neighborhood ?? '', street: l?.street ?? '', address: l?.address ?? '', location: l?.location,
+    city: l?.city ?? officeCity, neighborhood: l?.neighborhood ?? '', street: l?.street ?? '', address: l?.address ?? '', location: l?.location,
     area: numText(l?.area), bedrooms: numText(l?.bedrooms), floor: numText(l?.floor), floorsTotal: numText(l?.floorsTotal), unit: numText(l?.unit), yearBuilt: numText(l?.yearBuilt),
     features: l?.features ?? [],
     total: amountText(l?.price.total), deposit: amountText(l?.price.deposit), rent: amountText(l?.price.monthlyRent), negotiable: l?.negotiable ?? false,
@@ -139,7 +140,7 @@ function toFields(f: FormState, keep: readonly string[] = []): ListingFields | s
   if (f.deal === 'full' && f.convert && (!convertRate || convertRate > MAX_RENT_RATE)) return 'برای تبدیل، حالت دیگر رهن و اجاره را درست بنویسید.';
   return {
     deal: f.deal, kind: f.kind, status: f.status,
-    neighborhood: f.neighborhood.trim(), street: f.street.trim(), address: f.address.trim() || undefined, location: f.location,
+    city: f.city.trim() || undefined, neighborhood: f.neighborhood.trim(), street: f.street.trim(), address: f.address.trim() || undefined, location: f.location,
     // مشخصاتی که این نوع ملک ندارد (مثلاً طبقهٔ زمین) با عوض شدن نوع پاک می‌شوند.
     area, bedrooms: hasBedrooms(f) ? (parseNum(f.bedrooms) ?? 0) : 0,
     floor: only(f, 'floor', f.floor), floorsTotal: only(f, 'floorsTotal', f.floorsTotal), unit: only(f, 'unit', f.unit), yearBuilt: only(f, 'yearBuilt', f.yearBuilt),
@@ -248,8 +249,8 @@ export function ListingForm({ listing, title, submitLabel, cancelTo, showStatus,
   /** photos: عکس‌های اختیاری فایل تازه (فقط با photoNote). */
   onSubmit: (fields: ListingFields, edited: Partial<ListingFields>, photos: File[]) => Promise<void>;
 }) {
-  const [f, setF] = useState(() => toState(listing));
-  const { rentRate } = usePrefsContext();
+  const { rentRate, city: officeCity } = usePrefsContext();
+  const [f, setF] = useState(() => toState(listing, officeCity));
   // با زدن «قابل تبدیل»، رهن و اجاره با نرخ تنظیمات دفتر پر می‌شود؛ نرخ ذخیره‌شدهٔ خود فایل یا حالتی که نوشته‌اند می‌ماند
   const setConvert = (convert: boolean) =>
     setF((x) => ({ ...x, convert, keptRate: x.keptRate ?? (convert && !x.altDeposit && !x.altRent ? rentRate || DEFAULT_RENT_RATE : undefined) }));
@@ -259,8 +260,8 @@ export function ListingForm({ listing, title, submitLabel, cancelTo, showStatus,
   const canSetPrivate = useCanSetPrivate()(listing);
   // امکاناتی که فایل با نوع فعلی‌اش داشت، با عوض کردن نوع و برگشتن گم نمی‌شوند.
   const keep = listing && listing.kind === f.kind ? listing.features : [];
-  const [start] = useState(() => toFields(toState(listing), listing?.features));
-  const [initial] = useState(() => JSON.stringify(toState(listing)));
+  const [start] = useState(() => toFields(toState(listing, officeCity), listing?.features));
+  const [initial] = useState(() => JSON.stringify(toState(listing, officeCity)));
   const [error, setError] = useState('');
   const [errs, setErrs] = useState<Partial<Record<Required, string>>>({});
   // همهٔ فیلدهای ضروری که پر شد، پیام پایین فرم هم می‌رود
@@ -399,9 +400,9 @@ export function ListingForm({ listing, title, submitLabel, cancelTo, showStatus,
           </Section>
 
           <Section legend={`${no(2)}. کجاست؟`}>
-            <PlaceFields hood={f.neighborhood} street={f.street} onHood={set('neighborhood')} onStreet={set('street')} hoodError={errs.neighborhood} />
+            <PlaceFields city={f.city} onCity={set('city')} hood={f.neighborhood} street={f.street} onHood={set('neighborhood')} onStreet={set('street')} hoodError={errs.neighborhood} />
             <label className="lbl">نشانی کامل <span className="hint">فقط برای دفتر؛ به مشتری نشان داده نمی‌شود</span><input className="fld" value={f.address} onChange={(e) => set('address')(e.target.value)} /></label>
-            <LocationPick value={f.location} onChange={set('location')} deal={f.deal} hood={f.neighborhood} street={f.street} address={f.address}
+            <LocationPick city={f.city} value={f.location} onChange={set('location')} deal={f.deal} hood={f.neighborhood} street={f.street} address={f.address}
               onPlace={(p) => { if (p.hood) set('neighborhood')(p.hood); if (p.street) set('street')(p.street); if (p.address) set('address')(p.address); }} />
           </Section>
 
