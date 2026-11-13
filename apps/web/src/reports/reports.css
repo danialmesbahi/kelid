@@ -1,7 +1,7 @@
 /* گزارش دفتر: نمودارها با خود CSS، بی کتابخانه؛ رنگ‌ها فقط از توکن‌ها و پلاک.
    چیدمان با پهنای خود صفحه (container query) عوض می‌شود، نه پهنای پنجره؛ روی تبلت منوی کناری جا می‌گیرد و
    پهنای واقعی گزارش خیلی کمتر از پنجره است. */
-.rp-page { container: rp / inline-size; max-width: 1240px; }
+.rp-page { container: rp / inline-size; }
 
 .rp-hd { row-gap: 14px; }
 .rp-tools { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
@@ -99,7 +99,7 @@
 .rp-key { display: inline-flex; gap: 14px; }
 .rp-key > span { display: inline-flex; align-items: center; gap: 6px; }
 .rp-places { gap: 12px; }
-.rp-places li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); align-items: center; gap: 12px; font-size: 14.5px; }
+.rp-places li { display: grid; grid-template-columns: minmax(110px, 220px) minmax(0, 1fr); align-items: center; gap: 12px; font-size: 14.5px; }
 .rp-place-n { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .rp-pair { display: grid; grid-template-columns: minmax(0, 1fr) 22px; align-items: center; column-gap: 8px; row-gap: 1px; line-height: 1.3; }
 .rp-tag { font-size: 11.5px; font-weight: 600; padding: 1px 8px; border-radius: 99px; background: var(--warn-tint); color: var(--warn); flex: none; }
