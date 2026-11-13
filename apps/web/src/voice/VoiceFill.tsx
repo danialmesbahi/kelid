@@ -93,7 +93,7 @@ function errorText(e: unknown): string {
     if (e.code === 'not_found') return 'این آگهی در دیوار پیدا نشد؛ شاید حذف یا منقضی شده باشد.';
     if (e.code === 'bad_link') return 'این لینک آگهی دیوار نیست؛ لینک خود آگهی را از دکمهٔ «اشتراک‌گذاری» دیوار کپی کنید.';
     if (e.code === 'not_property') return 'این آگهی دربارهٔ ملک نیست؛ فقط لینک آگهی‌های بخش «املاک» دیوار خوانده می‌شود.';
-    if (e.code === 'link_failed') return 'دیوار الان جواب نداد؛ کمی بعد دوباره بزنید یا متن آگهی را کپی کنید و اینجا بچسبانید.';
+    if (e.code === 'link_failed') return 'دیوار جواب نداد. اگر فیلترشکن (VPN) روشن است خاموشش کنید و دوباره بزنید؛ دیوار فقط از داخل ایران باز می‌شود. یا متن آگهی را کپی کنید و اینجا بچسبانید.';
   }
   return 'پردازش نشد؛ دوباره امتحان کنید.';
 }
@@ -442,7 +442,7 @@ export function VoiceFill<F extends VoiceForm>({ form, onDraft }: { form: F; onD
                 خواندن آگهی
               </button>
             </div>
-            <span className="xs mute">مشخصات، قیمت و توضیحات آگهی خودکار در فرم می‌نشیند.</span>
+            <span className="xs mute">مشخصات، قیمت و توضیحات آگهی خودکار در فرم می‌نشیند. فیلترشکن (VPN) باید خاموش باشد.</span>
           </div>
           <div className="vf-or" aria-hidden="true"><span className="xs mute">یا</span></div>
           <label className="sm b vf-sub" htmlFor={`vf-${form}`}>مشخصات را بنویسید یا با صدا بگویید</label>
