@@ -47,12 +47,12 @@ button.pcard { font: inherit; text-align: right; cursor: pointer; }
 .page-back { display: flex; padding: 18px 28px 0; margin-bottom: -12px; }
 /* سرتیتر صفحه با همان حاشیهٔ منفی روی پایین دکمه می‌افتاد و کلیک آن قسمت به دکمه نمی‌رسید؛ دکمه روی آن می‌ماند */
 .page-back .btn-back { position: relative; z-index: 1; }
-.set-page { max-width: 900px; }
 /* روی گوشی گروه‌ها کنار نمی‌روند؛ کارت‌ها با همان فاصلهٔ صفحه زیر هم می‌آیند */
 .set-col { display: contents; }
-/* تنظیمات روی صفحهٔ پهن دو ستون جدا دارد (شما و حساب | دفتر و برنامه) تا کارت‌ها درهم نریزند */
-@media (min-width: 1360px) {
-  .set-page { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; column-gap: 26px; max-width: 1320px; }
+/* تنظیمات روی صفحهٔ پهن دو ستون جدا دارد (شما و حساب | دفتر و برنامه) تا کارت‌ها درهم نریزند؛
+   سقف عرض ندارد تا گوشهٔ چپ صفحه خالی نماند */
+@media (min-width: 1100px) {
+  .set-page { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; column-gap: 26px; }
   .set-page > h1 { grid-column: 1 / -1; }
   .set-col { display: flex; flex-direction: column; gap: 26px; min-width: 0; }
 }
@@ -252,6 +252,9 @@ button.pcard { font: inherit; text-align: right; cursor: pointer; }
   .hd { padding: 18px 16px 12px; }
   .bd { padding: 6px 16px 32px; gap: 22px; }
   .t1 { font-size: 24px; }
+  /* آمار امروز روی گوشی تمام عرض را پر کند، نه یک گوشه */
+  .td-stats { flex: 1 1 100%; }
+  .td-stats > * { flex: 1; }
   .facts { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
   .facts > div:nth-child(2n) { border-left: 0; }
   .facts > div:nth-child(n + 3) { border-top: 1px solid var(--line); }
