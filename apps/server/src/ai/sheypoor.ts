@@ -79,9 +79,15 @@ export function sheypoorText(body: unknown, year: number): string {
   const area = num(rows.get('متراژ') ?? '');
   const age = num(rows.get('سن بنا') ?? '');
   const rooms = num(rows.get('تعداد اتاق') ?? '');
-  const info = [area !== null && `${toFaDigits(area)} متر`, age !== null && `سال ساخت ${toFaDigits(year - age)}`, rooms !== null && `${toFaDigits(rooms)} خواب`].filter(Boolean);
+  const info = [
+    area !== null && `${toFaDigits(area)} متر`,
+    age !== null && `سال ساخت ${toFaDigits(year - age)}`,
+    rooms !== null && `${toFaDigits(rooms)} خواب`,
+  ].filter(Boolean);
   if (info.length) lines.push(info.join('، '));
-  const total = arr(a.price).map((p) => Number(obj(p).amount)).find((n) => Number.isFinite(n) && n > 0);
+  const total = arr(a.price)
+    .map((p) => Number(obj(p).amount))
+    .find((n) => Number.isFinite(n) && n > 0);
   if (total && !renting) lines.push(`قیمت کل ${fa(total)} تومان`);
   if (deposit) lines.push(`ودیعه ${fa(deposit)} تومان`);
   if (rent) lines.push(`اجارهٔ ماهانه ${fa(rent)} تومان`);
@@ -98,7 +104,11 @@ export function sheypoorText(body: unknown, year: number): string {
 
 /** آگهی را از API عمومی شیپور می‌گیرد؛ خطاها همان خطاهای لینک دیوار‌اند. */
 export async function fetchSheypoor(id: string, year: number, fetchImpl: typeof fetch = fetch): Promise<{ text: string; description: string }> {
-  const res = await fetchImpl(`${API}${encodeURIComponent(id)}`, { headers: { accept: 'application/json' }, redirect: 'error', signal: AbortSignal.timeout(15_000) }).catch(() => {
+  const res = await fetchImpl(`${API}${encodeURIComponent(id)}`, {
+    headers: { accept: 'application/json' },
+    redirect: 'error',
+    signal: AbortSignal.timeout(15_000),
+  }).catch(() => {
     throw new DivarError('link_failed');
   });
   if (res.status === 404 || res.status === 410) throw new DivarError('not_found');

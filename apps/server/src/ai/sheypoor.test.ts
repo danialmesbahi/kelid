@@ -21,7 +21,16 @@ function listing(deal: 'sale' | 'rent', rows: object[], price: object[] | null =
           { title: cat, type: 'category' },
           { title: 'ونک', type: 'neighbourhood' },
         ],
-        attributes: [attr('متراژ', '85'), attr('نوع ملک', 'آپارتمان'), attr('تعداد اتاق', '2'), ...rows, attr('پارکینگ', 'دارد'), attr('انباری', 'ندارد'), attr('آسانسور', 'دارد'), attr('سن بنا', '7 سال')],
+        attributes: [
+          attr('متراژ', '85'),
+          attr('نوع ملک', 'آپارتمان'),
+          attr('تعداد اتاق', '2'),
+          ...rows,
+          attr('پارکینگ', 'دارد'),
+          attr('انباری', 'ندارد'),
+          attr('آسانسور', 'دارد'),
+          attr('سن بنا', '7 سال'),
+        ],
         description: 'نورگیر و دنج\nبازدید همه روزه <br><span class="blue link  dir-ltr">0912XXX1234(نمایش کامل)</span>',
       },
     },
@@ -39,10 +48,29 @@ describe('sheypoor link', () => {
   });
 
   it('turns a sale ad into text the rules can fill from', () => {
-    const text = sheypoorText(listing('sale', [attr('طبقه ملک', '3'), attr('قیمت هر متر', '111,000,000')], [{ amount: 9_500_000_000, currency: 'تومان' }]), 1405);
-    expect(text.split('\n').slice(0, 7)).toEqual(['فروش', 'فروش آپارتمان 85 متر در ونک', 'در محله ونک', '۸۵ متر، سال ساخت ۱۳۹۸، ۲ خواب', 'قیمت کل ۹٬۵۰۰٬۰۰۰٬۰۰۰ تومان', 'طبقه ۳', 'آسانسور دارد، پارکینگ دارد، انباری ندارد']);
+    const text = sheypoorText(
+      listing('sale', [attr('طبقه ملک', '3'), attr('قیمت هر متر', '111,000,000')], [{ amount: 9_500_000_000, currency: 'تومان' }]),
+      1405,
+    );
+    expect(text.split('\n').slice(0, 7)).toEqual([
+      'فروش',
+      'فروش آپارتمان 85 متر در ونک',
+      'در محله ونک',
+      '۸۵ متر، سال ساخت ۱۳۹۸، ۲ خواب',
+      'قیمت کل ۹٬۵۰۰٬۰۰۰٬۰۰۰ تومان',
+      'طبقه ۳',
+      'آسانسور دارد، پارکینگ دارد، انباری ندارد',
+    ]);
     expect(text).not.toContain('XXX');
-    expect(ruleDraft('listing', text, ['ونک'], 1405)).toMatchObject({ deal: 'sale', area: 85, bedrooms: 2, total: 9_500_000_000, neighborhood: 'ونک', floor: 3, yearBuilt: 1398 });
+    expect(ruleDraft('listing', text, ['ونک'], 1405)).toMatchObject({
+      deal: 'sale',
+      area: 85,
+      bedrooms: 2,
+      total: 9_500_000_000,
+      neighborhood: 'ونک',
+      floor: 3,
+      yearBuilt: 1398,
+    });
   });
 
   it('reads rent ads and treats no monthly rent as full mortgage', () => {
