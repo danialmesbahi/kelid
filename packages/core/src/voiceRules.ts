@@ -483,7 +483,8 @@ function titleOf(chain: string[]): string {
 
 /** «آقای محمد رضایی»، «مالکش خانم احمدی»، «اسم مالک علی کریمی»: نام و نام خانوادگی تا دو کلمه. */
 function personOf(t: string, near?: RegExp): string | undefined {
-  const words = t.replace(/[،,.:؛!?؟()«»]/g, ' ').split(/\s+/).filter(Boolean);
+  // «اقای»/«اقا» بی مد هم تایپ می‌شود.
+  const words = t.replace(/[،,.:؛!?؟()«»]/g, ' ').split(/\s+/).filter(Boolean).map((w) => w.replace(/^اقا(ی?)$/, 'آقا$1'));
   type Hit = { name: string; at: number; near: boolean };
   const hits: Hit[] = [];
   const take = (i: number) => {
@@ -849,6 +850,9 @@ export function ruleDraft<F extends VoiceForm>(form: F, transcript: string, hint
     // «حداکثر دو خواب» حداقل نیست.
     const maxBeds = bedrooms && /(حداکثر|نهایتا|نهایت|زیر|کمتر از)$/.test(before(t, bedrooms));
     raw.bedroomsMin = maxBeds ? undefined : lowBeds !== undefined && lowBeds >= 1 && bedrooms && lowBeds < bedrooms.value ? lowBeds : bedroomsValue;
+    // «25 خواب» بی فاصله تایپ شده یعنی دو تا پنج خواب، نه بیست و پنج خواب.
+    const runBeds = raw.bedroomsMin === undefined && !maxBeds ? /(?:^|\s)([1-9])([1-9])\s*(?:تا\s+)?(?:اتاق|خواب)/.exec(toEnDigits(t)) : null;
+    if (runBeds && runBeds[1]! < runBeds[2]!) raw.bedroomsMin = Number(runBeds[1]);
     // «قراردادش ماه دیگه تموم میشه»، «باید تا آخر ماه جابجا بشه»: فوری است، حتی اگر «ماه دیگه» شبیه «بعداً» باشد.
     const moving = /قرارداد(ش|شون)? (\S+ ){0,3}(تموم|تمام)|باید (\S+ ){0,3}(جابجا|جابه ?جا|اسباب ?کشی|تخلیه|بلند)/.test(t);
     if (!moving && /عجله ?(ای )?(نداره|ندارد|نداریم|نیست)|فقط نگاه|فعلا نگاه|سر فرصت|(?<!\S)بعدا(?!\S)|قیمت میگیر|قیمت می گیر|استعلام|تحقیق|(سال|ماه) (دیگه|بعد|آینده)|هنوز (مطمئن|تصمیم|قطعی)|مرده?د/.test(t)) raw.temperature = 'cold';

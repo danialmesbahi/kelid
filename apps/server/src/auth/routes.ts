@@ -53,8 +53,8 @@ export interface Session {
   deviceId: string;
   /** seeOwnerPhones همان اجازهٔ مؤثر است: مدیر همیشه می‌بیند. */
   user: { id: string; name: string; phone: string; hasPassword: boolean; role: Role; seeOwnerPhones: boolean };
-  /** city: شهر دفتر برای پیشنهاد محله و خیابان؛ خالی یعنی هنوز انتخاب نشده. */
-  office: { id: string; name: string; city: string };
+  /** city: شهر دفتر برای پیشنهاد محله و خیابان؛ خالی یعنی هنوز انتخاب نشده. rentRate: نرخ تبدیل رهن و اجاره، null یعنی پیش‌فرض. */
+  office: { id: string; name: string; city: string; rentRate: number | null };
   /** دعوت دفتر دیگری برای این شماره، اگر باشد. */
   invite: InviteInfo | null;
   /** مجوز امضاشدهٔ اشتراک دفتر (billing/license.ts). */
@@ -284,23 +284,25 @@ export async function authRoutes(app: FastifyInstance, { pool, sms, jwtSecret, d
   /** نام شما و نام دفتر؛ روی همهٔ دستگاه‌های دفتر با تمدید بعدی ورود دیده می‌شود. */
   app.post(
     '/auth/profile',
-    { preHandler: requireAuth, schema: bodySchema({ name: { type: 'string', maxLength: 100 }, officeName: { type: 'string', maxLength: 200 }, city: { type: 'string', maxLength: 60 } }, []) },
+    { preHandler: requireAuth, schema: bodySchema({ name: { type: 'string', maxLength: 100 }, officeName: { type: 'string', maxLength: 200 }, city: { type: 'string', maxLength: 60 }, rentRate: { type: 'integer', minimum: 1, maximum: 100_000_000 } }, []) },
     async (req, reply) => {
-      const body = req.body as { name?: string; officeName?: string; city?: string };
+      const body = req.body as { name?: string; officeName?: string; city?: string; rentRate?: number };
+      const { rentRate } = body;
       const name = body.name?.trim();
       const officeName = body.officeName?.trim();
       const city = body.city?.trim();
       if (name === '' || officeName === '' || city === '') return reply.status(400).send({ error: 'bad_name' });
-      // نام و شهر دفتر را فقط مدیر عوض می‌کند.
-      if ((officeName !== undefined || city !== undefined) && req.member!.role !== 'manager') return reply.status(403).send({ error: 'forbidden' });
+      // نام، شهر و نرخ تبدیل دفتر را فقط مدیر عوض می‌کند.
+      if ((officeName !== undefined || city !== undefined || rentRate !== undefined) && req.member!.role !== 'manager') return reply.status(403).send({ error: 'forbidden' });
       const { sub, off } = req.auth!;
       if (name !== undefined) await pool.query('update users set name = $2 where id = $1', [sub, name]);
       // جدول دفترها پشت RLS است؛ فقط دفتر خود کاربر.
       if (officeName !== undefined) await withOffice(pool, off, (db) => db.query('update offices set name = $2 where id = $1', [off, officeName]));
       if (city !== undefined) await withOffice(pool, off, (db) => db.query('update offices set city = $2 where id = $1', [off, city]));
+      if (rentRate !== undefined) await withOffice(pool, off, (db) => db.query('update offices set rent_rate = $2 where id = $1', [off, rentRate]));
       const u = await pool.query<{ name: string }>('select name from users where id = $1', [sub]);
-      const o = await withOffice(pool, off, (db) => db.query<{ name: string; city: string | null }>('select name, city from offices where id = $1', [off]));
-      return { name: u.rows[0]?.name ?? '', officeName: o.rows[0]?.name ?? '', city: o.rows[0]?.city ?? '' };
+      const o = await withOffice(pool, off, (db) => db.query<{ name: string; city: string | null; rent_rate: number | null }>('select name, city, rent_rate from offices where id = $1', [off]));
+      return { name: u.rows[0]?.name ?? '', officeName: o.rows[0]?.name ?? '', city: o.rows[0]?.city ?? '', rentRate: o.rows[0]?.rent_rate ?? null };
     },
   );
 
@@ -550,7 +552,7 @@ export async function authRoutes(app: FastifyInstance, { pool, sms, jwtSecret, d
     const invite = me ? await pendingInvite(db, me.phone, officeId) : null;
     // نام دفتر پشت RLS است؛ فقط در تراکنشی که دفتر خودش تنظیم شده دیده می‌شود.
     await db.query("select set_config('kelid.office_id', $1, true)", [officeId]);
-    const o = await db.query<{ name: string; city: string | null }>('select name, city from offices where id = $1', [officeId]);
+    const o = await db.query<{ name: string; city: string | null; rent_rate: number | null }>('select name, city, rent_rate from offices where id = $1', [officeId]);
     const sub = licenseKey ? await readSubscription(db, officeId) : null;
     return {
       accessToken: signAccess(accessKey, { sub: userId, off: officeId, dev: deviceId }, ACCESS_TTL),
@@ -558,7 +560,7 @@ export async function authRoutes(app: FastifyInstance, { pool, sms, jwtSecret, d
       refreshToken,
       deviceId,
       user: { id: userId, name: me?.name ?? '', phone: me?.phone ?? '', hasPassword: me?.has_password ?? false, role: me?.role ?? 'agent', seeOwnerPhones: me?.phones ?? false },
-      office: { id: officeId, name: o.rows[0]?.name ?? '', city: o.rows[0]?.city ?? '' },
+      office: { id: officeId, name: o.rows[0]?.name ?? '', city: o.rows[0]?.city ?? '', rentRate: o.rows[0]?.rent_rate ?? null },
       invite,
       ...(licenseKey && sub ? { license: licenseOf(licenseKey, officeId, sub) } : {}),
     };

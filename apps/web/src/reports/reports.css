@@ -1,0 +1,88 @@
+/* گزارش دفتر: نمودارها با خود CSS، بی کتابخانه؛ رنگ‌ها فقط از توکن‌ها و پلاک. */
+.rp-page { max-width: 1240px; }
+
+.rp-kpis { display: grid; grid-template-columns: 1.4fr repeat(4, minmax(0, 1fr)); gap: 12px; }
+.rp-kpi { display: flex; flex-direction: column; gap: 2px; padding: 14px 18px; }
+.rp-kpi .num { font-size: 26px; font-weight: 300; line-height: 1.35; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rp-kpi.gold { background: linear-gradient(to bottom, color-mix(in srgb, var(--brass) 10%, var(--paper)), var(--paper)); }
+.rp-kpi.gold .num { color: var(--brass-text); font-weight: 600; }
+
+.rp-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.rp-card { display: flex; flex-direction: column; gap: 14px; padding: 20px 22px; min-width: 0; }
+.rp-wide { grid-column: 1 / -1; }
+.rp-big { font-size: 26px; font-weight: 300; line-height: 1; }
+.rp-empty { margin: 0; color: var(--mute); font-size: 14px; line-height: 1.9; }
+.rp-go { align-self: flex-start; margin-top: auto; display: inline-flex; align-items: center; gap: 4px; }
+
+/* درآمد ماه‌ها */
+.rp-bars { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 12px; align-items: end; }
+.rp-bar { display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 0; }
+.rp-bar-v { font-size: 12.5px; color: var(--mute); min-height: 20px; white-space: nowrap; }
+.rp-bar-col { width: 100%; max-width: 64px; height: 150px; display: flex; align-items: flex-end; border-radius: 10px; background: var(--sunk); overflow: hidden; }
+.rp-bar-col > span { width: 100%; border-radius: 10px; background: color-mix(in srgb, var(--pri) 45%, var(--paper)); transition: height .5s cubic-bezier(.2, .8, .2, 1); }
+.rp-bar.now .rp-bar-col > span { background: var(--brass); }
+.rp-bar.now .rp-bar-v { color: var(--brass-text); font-weight: 600; }
+.rp-bar-l { font-size: 13.5px; font-weight: 600; }
+
+/* فایل‌های در جریان: یک نوار با رنگ پلاک‌ها */
+.rp-stack { display: flex; height: 14px; border-radius: 99px; overflow: hidden; gap: 3px; }
+.rp-stack > span { min-width: 6px; }
+.rp-stack .sale, .rp-dot.sale { background: var(--sale); }
+.rp-stack .rent, .rp-dot.rent { background: var(--rent); }
+.rp-stack .full, .rp-dot.full { background: var(--full); }
+.rp-dot { display: inline-block; width: 10px; height: 10px; border-radius: 3px; flex: none; }
+.rp-dot.want { background: var(--line2); }
+.rp-legend, .rp-rows, .rp-facts, .rp-places { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.rp-legend { gap: 8px; }
+.rp-legend li { display: flex; align-items: center; gap: 10px; font-size: 14.5px; }
+
+/* خط معامله */
+.rp-rows { gap: 10px; }
+.rp-rows li { display: grid; grid-template-columns: 76px minmax(0, 1fr) 32px; align-items: center; gap: 10px; font-size: 14.5px; }
+.rp-track { height: 10px; border-radius: 99px; background: var(--sunk); overflow: hidden; }
+.rp-track > span { display: block; height: 100%; min-width: 0; border-radius: 99px; background: color-mix(in srgb, var(--pri) 45%, var(--paper)); transition: width .5s cubic-bezier(.2, .8, .2, 1); }
+.rp-track > span.ok { background: var(--pri); }
+.rp-track.thin { height: 6px; }
+.rp-track.want > span { background: var(--line2); }
+.rp-row-n { text-align: end; color: var(--ink2); }
+
+/* مشتری‌ها */
+.rp-temps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.rp-temp { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border-radius: 12px; background: var(--paper2); border: 1px solid var(--line); font-size: 13px; color: var(--mute); }
+.rp-temp b { font-size: 20px; font-weight: 400; color: var(--ink); line-height: 1.3; }
+.rp-temp.hot { background: var(--pri-tint); border-color: transparent; }
+.rp-temp.hot b { color: var(--pri-text); font-weight: 600; }
+.rp-facts { gap: 0; }
+.rp-facts li { display: flex; align-items: center; gap: 10px; padding: 9px 0; font-size: 14.5px; border-top: 1px solid var(--line); }
+.rp-facts b { font-weight: 600; }
+.rp-warn { color: var(--warn); }
+
+/* محله‌ها: فایل (سبز) کنار مشتری (خاکستری) */
+.rp-place-h { display: flex; align-items: center; gap: 14px; margin-bottom: -6px; }
+.rp-place-h > span { display: inline-flex; align-items: center; gap: 6px; }
+.rp-places { gap: 12px; }
+.rp-places li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); align-items: center; gap: 12px; font-size: 14.5px; }
+.rp-place-n { display: flex; align-items: center; gap: 8px; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rp-pair { display: grid; grid-template-columns: minmax(0, 1fr) 22px; align-items: center; column-gap: 8px; row-gap: 1px; line-height: 1.3; }
+.rp-pair .rp-track:not(.want) > span { background: var(--sale); }
+.rp-tag { font-size: 11.5px; font-weight: 600; padding: 1px 8px; border-radius: 99px; background: var(--warn-tint); color: var(--warn); flex: none; }
+
+@media (max-width: 980px) {
+  .rp-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .rp-kpi.gold { grid-column: 1 / -1; }
+  .rp-grid { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 560px) {
+  .rp-page .hd { padding: 18px 16px 12px; }
+  .rp-page .bd { padding-inline: 16px; gap: 16px; }
+  .rp-kpi { padding: 12px 14px; }
+  .rp-kpi .num { font-size: 21px; }
+  .rp-card { padding: 16px; }
+  .rp-bars { gap: 6px; }
+  .rp-bar-col { height: 110px; }
+  .rp-bar-v { font-size: 11px; }
+  .rp-bar-l { font-size: 12.5px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rp-bar-col > span, .rp-track > span { transition: none; }
+}

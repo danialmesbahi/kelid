@@ -496,6 +496,10 @@ export const migrations: readonly string[] = [
   alter table photo_blobs drop constraint photo_blobs_bytes_check;
   alter table photo_blobs add constraint photo_blobs_bytes_check check (octet_length(bytes) <= case when mime like 'video/%' then 41943040 else 2097152 end);
   `,
+  `
+  -- نرخ تبدیل رهن و اجارهٔ دفتر: اجارهٔ ماهانهٔ هر ۱۰۰ میلیون تومان ودیعه. خالی یعنی نرخ پیش‌فرض.
+  alter table offices add column rent_rate int check (rent_rate between 1 and 100000000);
+  `,
 ];
 
 /** migrationهای اجرانشده را در یک تراکنش اجرا می‌کند؛ قفل advisory دو نمونهٔ هم‌زمان سرور را پشت هم می‌گذارد. */
