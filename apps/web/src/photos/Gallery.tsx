@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type 
 import { Cover, Icon } from '@kelid/ui';
 import { toFaDigits, type Listing, type PhotoThumb } from '@kelid/core';
 import { useQuery, useStore } from '../data';
+import { frameRatio } from './frame';
 import { useToast } from '../layout/Toasts';
 import { useConfirm } from '../layout/ConfirmDialog';
 import { coverUrl, forgetPhotoUrls, photoUrl, prefetchFullPhoto, useCoverThumbs, useFullPhotoUrl, usePhotoUpload } from './photos';
@@ -131,12 +132,6 @@ function PhotoGrid({ listing, photos, loaded, onOpen, onPick }: { listing: Listi
   }
 
   return <PhotoStage listing={listing} photos={photos} onOpen={onOpen} />;
-}
-
-/** نسبت قاب از عکس کاور می‌آید، در بازهٔ استاندارد ۴:۵ (عمودی) تا ۱۶:۹ (افقی)، تا حاشیهٔ اضافه نماند. */
-function frameRatio(p: PhotoThumb | undefined): number {
-  if (!p?.width || !p.height) return 4 / 3;
-  return Math.min(16 / 9, Math.max(4 / 5, p.width / p.height));
 }
 
 /**
