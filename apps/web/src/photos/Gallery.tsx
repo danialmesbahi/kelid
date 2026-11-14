@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type DragEvent } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type DragEvent } from 'react';
 import { Cover, Icon } from '@kelid/ui';
 import { toFaDigits, type Listing, type PhotoThumb } from '@kelid/core';
 import { useQuery, useStore } from '../data';
@@ -133,9 +133,15 @@ function PhotoGrid({ listing, photos, loaded, onOpen, onPick }: { listing: Listi
   return <PhotoStage listing={listing} photos={photos} onOpen={onOpen} />;
 }
 
+/** نسبت قاب از عکس کاور می‌آید، در بازهٔ استاندارد ۴:۵ (عمودی) تا ۱۶:۹ (افقی)، تا حاشیهٔ اضافه نماند. */
+function frameRatio(p: PhotoThumb | undefined): number {
+  if (!p?.width || !p.height) return 4 / 3;
+  return Math.min(16 / 9, Math.max(4 / 5, p.width / p.height));
+}
+
 /**
- * عکس کامل و بی‌برش، روی نسخهٔ محو خودش (مثل حالت نمایش به مشتری). ورق زدن: کشیدن انگشت، فلش‌ها
- * یا بندانگشتی‌های پایین؛ زدن روی عکس، نمایش تمام‌صفحه. نسخهٔ کامل فقط برای عکس جاری و بعدی بارگذاری می‌شود.
+ * عکس قاب را پر می‌کند (بی نوار کناری). ورق زدن: کشیدن انگشت، فلش‌ها یا بندانگشتی‌های پایین؛
+ * زدن روی عکس، عکس کامل و بی‌برش را تمام‌صفحه نشان می‌دهد. نسخهٔ کامل فقط برای عکس جاری و بعدی بارگذاری می‌شود.
  */
 function PhotoStage({ listing, photos, onOpen }: { listing: Listing; photos: PhotoThumb[]; onOpen: (i: number) => void }) {
   const trackRef = useRef<HTMLDivElement>(null);
@@ -175,7 +181,7 @@ function PhotoStage({ listing, photos, onOpen }: { listing: Listing; photos: Pho
 
   return (
     <div className="pstage-wrap">
-      <div className="pstage">
+      <div className="pstage" style={{ '--ratio': frameRatio(photos[0]) } as CSSProperties}>
         <div ref={trackRef} className="pstage-track" onScroll={onScroll}>
           {photos.map((p, i) => (
             <button
@@ -212,7 +218,7 @@ function PhotoStage({ listing, photos, onOpen }: { listing: Listing; photos: Pho
   );
 }
 
-/** پس‌زمینهٔ محو + عکس کامل بی‌برش؛ بندانگشتی تا رسیدن نسخهٔ کامل جای آن را نگه می‌دارد. */
+/** عکسِ پرکنندهٔ قاب؛ بندانگشتی تا رسیدن نسخهٔ کامل جای آن را نگه می‌دارد. */
 function StagePhoto({ photo, load }: { photo: PhotoThumb; load: boolean }) {
   // ویدیو اینجا فقط تصویر خودش را با نشان پخش دارد؛ پخش در نمایش بزرگ است.
   const video = isVideo(photo);
@@ -222,10 +228,9 @@ function StagePhoto({ photo, load }: { photo: PhotoThumb; load: boolean }) {
   const thumb = thumbSrc(photo);
   return (
     <>
-      <img className="pstage-bg" src={thumb} alt="" draggable={false} />
       <img className="pstage-img" src={thumb} alt="" draggable={false} style={{ opacity: sharp ? 0 : 1 }} />
       {full && <img className="pstage-img" src={full} alt="" draggable={false} decoding="async" onLoad={() => setReady(full)} style={{ opacity: sharp ? 1 : 0 }} />}
-      {video && <VideoBadge large />}
+      {video ? <VideoBadge large /> : <span className="pstage-full" aria-hidden="true"><Icon name="expand" size="s" /></span>}
     </>
   );
 }
