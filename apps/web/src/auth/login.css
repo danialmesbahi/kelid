@@ -91,6 +91,25 @@ html[dir="rtl"] .lg-otp { justify-content: end; }
 .lg-plan-price { display: flex; flex-direction: column; align-items: flex-end; gap: 0; white-space: nowrap; }
 .lg-plan-price b { color: var(--ink); font-size: 16px; }
 .lg-plan.on .lg-plan-price b { color: var(--pri-text); }
+/* دورهٔ رایگان بالای پلن‌ها: عدد درشت روزها، یک جملهٔ مکمل و خط زمانی امروز تا پایان دوره؛ بی‌سایه و بی‌گرادینت، فقط سبز کم‌رنگ. */
+.lg-trial { display: flex; flex-direction: column; gap: 14px; padding: 16px 18px; border: 1.5px solid color-mix(in srgb, var(--pri-text) 22%, var(--line)); border-radius: 20px; background: color-mix(in srgb, var(--pri-tint) 40%, var(--paper)); }
+.lg-trial-head { display: flex; align-items: center; gap: 14px; }
+.lg-trial-n { flex: none; min-width: 64px; padding-inline-end: 14px; border-inline-end: 1.5px solid color-mix(in srgb, var(--pri-text) 20%, var(--line)); font-size: 54px; font-weight: 800; line-height: 1; letter-spacing: -1px; text-align: center; color: var(--pri-text); }
+.lg-trial-copy { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.lg-trial-copy b { font-size: 20px; font-weight: 800; line-height: 1.5; color: var(--ink); }
+.lg-trial-copy > span { font-size: 14.5px; line-height: 1.7; color: var(--ink2); }
+/* خط زمانی: نقطهٔ پر = امروز، نقطهٔ توخالی = پایان دوره؛ خط میانشان همان ۱۴ روز است */
+.lg-trial-line { position: relative; display: flex; justify-content: space-between; gap: 12px; margin: 0; padding: 14px 0 0; border-top: 1px solid color-mix(in srgb, var(--pri-text) 14%, var(--line)); list-style: none; }
+.lg-trial-line::before { content: ''; position: absolute; top: 19px; inset-inline: 6px; height: 2px; border-radius: 2px; background: color-mix(in srgb, var(--pri-text) 30%, var(--line2)); }
+.lg-trial-line li { position: relative; display: flex; flex-direction: column; gap: 0; min-width: 0; padding-top: 20px; font-size: 13px; line-height: 1.6; color: var(--mute); }
+.lg-trial-line li::before { content: ''; position: absolute; top: 0; inset-inline-start: 0; width: 12px; height: 12px; border-radius: 50%; background: var(--pri); }
+.lg-trial-line li:last-child { align-items: flex-end; text-align: end; }
+.lg-trial-line li:last-child::before { inset-inline-start: auto; inset-inline-end: 0; border: 2px solid var(--pri); background: var(--paper); box-sizing: border-box; }
+.lg-trial-line b { font-size: 14px; font-weight: 700; color: var(--ink); }
+.lg-trial-nb { white-space: nowrap; }
+.lg-plan-h { margin-top: 4px; }
+/* سرستون کارت‌ها: روشن می‌کند قیمت کنار هر پلن برای بعد از دورهٔ رایگان است */
+.lg-plan-cap { display: flex; justify-content: space-between; gap: 12px; margin: 0 0 -6px; padding-inline: 18px; font-size: 13px; color: var(--mute); }
 
 @media (prefers-reduced-motion: reduce) {
   .lg-otp.shake, .lg-phone.shake { animation: none; }
@@ -107,4 +126,31 @@ html[dir="rtl"] .lg-otp { justify-content: end; }
   .lg-plan { gap: 12px; padding: 14px; }
   /* روی گوشی «یک نفر / تا ۵ نفر» کافی است تا هر سه کارت و پیام دورهٔ رایگان در یک صفحه جا شوند. */
   .lg-plan-blurb { display: none; }
+  .lg-trial { gap: 12px; padding: 14px; border-radius: 18px; }
+  .lg-trial-head { gap: 12px; }
+  .lg-trial-n { min-width: 54px; padding-inline-end: 12px; font-size: 46px; }
+  .lg-trial-copy b { font-size: 18px; }
+  .lg-trial-copy > span { font-size: 14px; }
+  .lg-trial-line { padding-top: 12px; }
+  .lg-trial-line::before { top: 17px; }
+  .lg-plan-cap { margin: 0 0 -2px; padding-inline: 14px; font-size: 12.5px; }
+}
+/* صفحه‌های کوتاه: قدم پلن بی‌اسکرول جا شود؛ اول فاصله‌ها کم می‌شوند و در کوتاه‌ترها خط زمانی می‌رود، عدد و جملهٔ رایگان همیشه می‌مانند */
+@media (max-width: 767px) and (max-height: 720px) {
+  .lg-trial-line { display: none; }
+  .lg-trial { padding: 12px 14px; }
+  .lg-trial-n { font-size: 40px; }
+  .lg-plan { padding-block: 9px; }
+  .lg-plan-h { margin-top: 0; font-size: 22px; }
+}
+@media (min-width: 768px) and (max-height: 860px) {
+  .wl-body > .eb:has(+ .lg-trial) { display: none; }
+  .lg-trial { gap: 10px; padding: 12px 16px; }
+  .lg-trial-n { font-size: 46px; }
+  .lg-trial-line { padding-top: 10px; }
+  .lg-trial-line::before { top: 15px; }
+  .lg-plan { padding-block: 10px; }
+}
+@media (min-width: 768px) and (max-height: 780px) {
+  .lg-trial-line { display: none; }
 }
