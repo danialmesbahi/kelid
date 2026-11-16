@@ -4,7 +4,7 @@ import workerSource from 'maplibre-gl/dist/maplibre-gl-worker.mjs?raw';
 import fontUrl from 'vazirmatn/fonts/webfonts/Vazirmatn-Medium.woff2?inline';
 import { VectorTile } from '@mapbox/vector-tile';
 import { PbfReader } from 'pbf';
-import { spotAt, type GeoFeature, type Layers, type Spot } from './near';
+import { spotAt, streetPoint, type GeoFeature, type Layers, type Spot } from './near';
 import { mapStyle, readColors } from './style';
 
 // موتور نقشه (حدود ۱.۶ مگابایت) فقط وقتی فرم فایل باز می‌شود بار می‌شود، نه با خود برنامه.
@@ -80,16 +80,27 @@ function readTile(url: string, x: number, y: number) {
   return p;
 }
 
-/** نشانی نزدیک یک نقطه؛ اگر کاشی‌ها نرسیدند، خالی. */
-export async function spotNear(map: KelidMap, at: { lng: number; lat: number }): Promise<Spot> {
+/** کاشی‌های ۳×۳ دور یک نقطه؛ آن‌ها که نرسیدند کنار گذاشته می‌شوند. */
+async function tilesAround(map: KelidMap, at: { lng: number; lat: number }): Promise<Layers[]> {
   const url = (map.getSource('omt') as maplibregl.VectorTileSource | undefined)?.tiles?.[0];
-  if (!url) return {};
+  if (!url) return [];
   const n = 2 ** Z;
   const tx = Math.floor(((at.lng + 180) / 360) * n);
   const r = (at.lat * Math.PI) / 180;
   const ty = Math.floor(((1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2) * n);
   const tiles = await Promise.allSettled([-1, 0, 1].flatMap((dx) => [-1, 0, 1].map((dy) => readTile(url, tx + dx, ty + dy))));
-  const ok = tiles.flatMap((t) => (t.status === 'fulfilled' ? [t.value] : []));
+  return tiles.flatMap((t) => (t.status === 'fulfilled' ? [t.value] : []));
+}
+
+/** جای خیابانی که در فرم نوشته شده، نزدیک محله‌اش؛ پیدا نشد: undefined. */
+export async function streetNear(map: KelidMap, at: { lng: number; lat: number }, name: string) {
+  return streetPoint((await tilesAround(map, at)).flatMap((t) => t.roads), at, name);
+}
+
+/** نشانی نزدیک یک نقطه؛ اگر کاشی‌ها نرسیدند، خالی. */
+export async function spotNear(map: KelidMap, at: { lng: number; lat: number }): Promise<Spot> {
+  const ok = await tilesAround(map, at);
+  if (!ok.length) return {};
   return spotAt(at, {
     places: ok.flatMap((t) => t.places),
     roads: ok.flatMap((t) => t.roads),

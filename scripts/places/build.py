@@ -255,7 +255,9 @@ def build(work):
         while key in used:
             key, n = f'{slug(c["en"], name)}-{n}', n + 1
         used.add(key)
-        data = {'n': name, 'p': province(c), 'z': zones_for(ci), 'h': hs,
+        # جای هر محله (طول، عرض جغرافیایی) تا نقشهٔ فرم با نوشتن محله همان‌جا برود
+        g = [[round(p.x, 4), round(p.y, 4)] for p in hood_pts.get(ci, [])]
+        data = {'n': name, 'p': province(c), 'z': zones_for(ci), 'h': hs, 'g': g,
                 's': [[v[2].most_common(1)[0][0], *[k for k, _ in v[1].most_common(3)]] for _, v in st]}
         with open(os.path.join(OUT, key + '.json'), 'w', encoding='utf-8') as fp:
             json.dump(data, fp, ensure_ascii=False, separators=(',', ':'))

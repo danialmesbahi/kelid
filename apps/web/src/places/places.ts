@@ -3,7 +3,7 @@ import { normalizeForSearch } from '@kelid/core';
 // محله‌ها و خیابان‌های هر شهر از نقشهٔ باز (OpenStreetMap از راه Overture)، ساختهٔ scripts/places/build.py.
 // هر شهر فایل جدای خودش را دارد و فقط وقتی بار می‌شود که لازم است؛ نه به سرور سر می‌زند نه برنامه را سنگین می‌کند.
 
-type RawCity = { n: string; p: string; z: Array<[string, number[]]>; h: string[]; s: Array<[string, ...number[]]> };
+type RawCity = { n: string; p: string; z: Array<[string, number[]]>; h: string[]; g?: number[][]; s: Array<[string, ...number[]]> };
 type RawIndex = Array<[key: string, name: string, province: string, dup: 0 | 1]>;
 
 export type CityRef = { key: string; name: string; province: string; label: string };
@@ -14,6 +14,8 @@ export type CityPlaces = {
   province: string;
   zones: Zone[];
   hoods: string[];
+  /** جای هر محله روی نقشه [طول، عرض]؛ برای بردن نقشهٔ فرم به محلهٔ نوشته‌شده */
+  hoodAt: Array<[lng: number, lat: number] | undefined>;
   streets: Street[];
   /** زون هر محله (-1 = بی‌زون) و خیابان‌های هر محله؛ یک بار ساخته می‌شوند تا تایپ کند نشود. */
   zoneOf: number[];
@@ -59,6 +61,10 @@ export function loadCity(label: string): Promise<CityPlaces | null> {
         province: r.p,
         zones: r.z.map(([name, hoods]) => ({ name, hoods })),
         hoods: r.h,
+        hoodAt: r.h.map((_, i) => {
+          const [lng, lat] = r.g?.[i] ?? [];
+          return lng !== undefined && lat !== undefined ? [lng, lat] : undefined;
+        }),
         streets: r.s.map(([name, ...hoods]) => ({ name, hoods })),
         zoneOf,
         streetsOf,

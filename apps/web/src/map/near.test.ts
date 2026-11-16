@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { canonical, fullAddress, sameName, spotAt, withKind, type GeoFeature } from './near';
+import { canonical, fullAddress, sameName, spotAt, streetPoint, withKind, type GeoFeature } from './near';
 import { indexed, type CityPlaces } from '../places/places';
 
 const at = { lng: 51.41, lat: 35.73 };
@@ -52,5 +52,15 @@ describe('where the pin is', () => {
     expect(canonical({ hood: 'يوسف‌آباد', street: 'خیابان مطهری', number: '3' }, city)).toEqual({ hood: 'یوسف آباد', street: 'خیابان مطهری', number: '3' });
     expect(canonical({ hood: 'ناشناس' }, city)).toEqual({ hood: 'ناشناس', street: undefined });
     expect(sameName('یوسف‌آباد', 'يوسف آباد')).toBe(true);
+  });
+
+  it('finds the typed street nearest to its neighbourhood', () => {
+    const roads = [road({ name: 'معلم', class: 'secondary' }, 35.7305), road({ name: 'معلم', class: 'secondary' }, 35.76), road({ name: 'مطهری' }, 35.7301)];
+    const p = streetPoint(roads, at, 'خیابان معلم');
+    expect(p?.lng).toBeCloseTo(51.41, 4);
+    expect(p?.lat).toBeCloseTo(35.7305, 4);
+    // هم‌نام در محلهٔ دیگر (بیش از ۳ کیلومتر) نه
+    expect(streetPoint([roads[1]!], at, 'معلم')).toBeUndefined();
+    expect(streetPoint(roads, at, 'ناشناس')).toBeUndefined();
   });
 });
