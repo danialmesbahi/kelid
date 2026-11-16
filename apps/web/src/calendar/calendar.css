@@ -2,6 +2,11 @@
 .calpage { display: flex; flex-direction: column; }
 .cal-new { height: 46px; padding: 0 18px; }
 .cal-body { display: grid; grid-template-columns: minmax(300px, 360px) minmax(0, 1fr); gap: 24px; align-items: start; }
+/* تبلت: ستون برنامه کنار ماه آن‌قدر باریک می‌شد که هر عنوان چند خط می‌شکست؛ زیر هم می‌آیند */
+@media (min-width: 768px) and (max-width: 1099px) {
+  .cal-body { grid-template-columns: minmax(0, 1fr); }
+  .cal-d { aspect-ratio: auto; height: 52px; }
+}
 
 /* ── جدول ماه ── */
 .cal-month { padding: 16px 16px 14px; display: flex; flex-direction: column; gap: 10px; }

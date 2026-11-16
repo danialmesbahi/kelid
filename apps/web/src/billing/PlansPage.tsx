@@ -115,7 +115,11 @@ export function PlansPage() {
     return (
       <div className="bd enter" style={{ paddingTop: 26 }}>
         <h1 className="t1">اشتراک</h1>
-        <p className="mute">این نسخه کلید فقط روی همین دستگاه کار می‌کند و اشتراکی لازم ندارد.</p>
+        <div className="card pl-off">
+          <Icon name="gem" size="l" />
+          <span className="t2">این نسخه اشتراک لازم ندارد</span>
+          <span className="mute">کلید فقط روی همین دستگاه کار می‌کند و همهٔ امکاناتش باز است.</span>
+        </div>
       </div>
     );
   }
