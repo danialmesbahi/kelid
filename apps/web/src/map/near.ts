@@ -133,6 +133,42 @@ export function spotAt(at: { lng: number; lat: number }, l: Layers): Spot {
   };
 }
 
+const bareName = (s: string) => normalizeForSearch(s.trim().replace(KIND, ''));
+
+/**
+ * خیابانی که در فرم نوشته شده، روی کاشی‌ها: نزدیک‌ترین نقطه‌اش به `at` (وسط محله‌اش).
+ * «خیابان معلم» با «معلم» یکی است؛ دورتر از `max` متر خیابان هم‌نام محلهٔ دیگری است.
+ */
+export function streetPoint(roads: GeoFeature[], at: { lng: number; lat: number }, name: string, max = 3000): { lng: number; lat: number } | undefined {
+  const want = bareName(name);
+  if (!want) return undefined;
+  const k = (Math.PI / 180) * 6_371_000;
+  const cos = Math.cos((at.lat * Math.PI) / 180);
+  let best: { d: number; x: number; y: number } | undefined;
+  const line = (cs: Pos[]) => {
+    const ps = cs.map((c) => project(c[0] ?? 0, c[1] ?? 0, at));
+    for (let i = 0; i < ps.length; i++) {
+      const a = ps[i]!;
+      const b = ps[i + 1] ?? a;
+      const dx = b[0] - a[0];
+      const dy = b[1] - a[1];
+      const len = dx * dx + dy * dy;
+      const t = len ? Math.max(0, Math.min(1, -(a[0] * dx + a[1] * dy) / len)) : 0;
+      const x = a[0] + t * dx;
+      const y = a[1] + t * dy;
+      const d = Math.hypot(x, y);
+      if (d <= max && (!best || d < best.d)) best = { d, x, y };
+    }
+  };
+  for (const f of roads) {
+    const n = nameOf(f);
+    if (!n || bareName(n) !== want) continue;
+    if (f.geometry.type === 'LineString') line(f.geometry.coordinates as Pos[]);
+    else if (f.geometry.type === 'MultiLineString') (f.geometry.coordinates as Pos[][]).forEach(line);
+  }
+  return best && { lng: at.lng + best.x / (k * cos), lat: at.lat + best.y / k };
+}
+
 /** نشانی کامل برای فیلد «نشانی کامل»: محله، خیابان اصلی، خیابان یا کوچه، پلاک، و نشانه. */
 export function fullAddress(s: Spot): string {
   const parts = [s.hood, s.main, s.street, s.number && `پلاک ${s.number}`].filter((x): x is string => !!x);

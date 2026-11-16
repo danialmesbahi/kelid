@@ -47,12 +47,12 @@ button.pcard { font: inherit; text-align: right; cursor: pointer; }
 .page-back { display: flex; padding: 18px 28px 0; margin-bottom: -12px; }
 /* سرتیتر صفحه با همان حاشیهٔ منفی روی پایین دکمه می‌افتاد و کلیک آن قسمت به دکمه نمی‌رسید؛ دکمه روی آن می‌ماند */
 .page-back .btn-back { position: relative; z-index: 1; }
-.set-page { max-width: 900px; }
 /* روی گوشی گروه‌ها کنار نمی‌روند؛ کارت‌ها با همان فاصلهٔ صفحه زیر هم می‌آیند */
 .set-col { display: contents; }
-/* تنظیمات روی صفحهٔ پهن دو ستون جدا دارد (شما و حساب | دفتر و برنامه) تا کارت‌ها درهم نریزند */
-@media (min-width: 1360px) {
-  .set-page { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; column-gap: 26px; max-width: 1320px; }
+/* تنظیمات روی صفحهٔ پهن دو ستون جدا دارد (شما و حساب | دفتر و برنامه) تا کارت‌ها درهم نریزند؛
+   سقف عرض ندارد تا گوشهٔ چپ صفحه خالی نماند */
+@media (min-width: 1100px) {
+  .set-page { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; column-gap: 26px; }
   .set-page > h1 { grid-column: 1 / -1; }
   .set-col { display: flex; flex-direction: column; gap: 26px; min-width: 0; }
 }
@@ -115,13 +115,15 @@ button.pcard { font: inherit; text-align: right; cursor: pointer; }
 }
 /* گالری عکس پرونده: عکس کامل و بی‌برش روی نسخهٔ محو خودش، با بندانگشتی‌ها زیرش */
 .pstage-wrap { display: flex; flex-direction: column; gap: 10px; }
-.pstage { position: relative; height: clamp(260px, 38vw, 520px); border-radius: 20px; overflow: hidden; background: var(--sunk); }
+/* قاب هم‌نسبت عکس کاور (--ratio)؛ روی صفحهٔ پهن حداکثر ۵۶۰ پیکسل بلندی و وسط */
+.pstage { position: relative; aspect-ratio: var(--ratio, 4 / 3); width: min(100%, calc(560px * var(--ratio, 4 / 3))); margin-inline: auto; border-radius: 20px; overflow: hidden; background: var(--sunk); }
 .pstage-track { position: absolute; inset: 0; display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; overscroll-behavior-x: contain; }
 .pstage-track::-webkit-scrollbar { display: none; }
 .pstage-slide { position: relative; flex: 0 0 100%; scroll-snap-align: center; scroll-snap-stop: always; padding: 0; border: 0; background: none; overflow: hidden; cursor: zoom-in; }
 .pstage-slide:focus-visible { outline: 3px solid var(--pri-text); outline-offset: -3px; }
-.pstage-bg { position: absolute; top: -40px; left: -40px; width: calc(100% + 80px); height: calc(100% + 80px); object-fit: cover; filter: blur(32px) brightness(.5) saturate(1.15); pointer-events: none; }
-.pstage-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; pointer-events: none; transition: opacity .25s ease; }
+.pstage-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; pointer-events: none; transition: opacity .25s ease; }
+/* نشانِ «بزن تا کامل ببینی» */
+.pstage-full { position: absolute; bottom: 12px; right: 12px; width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; background: rgba(18, 20, 18, .62); color: #FFFFFF; pointer-events: none; }
 .pstage-nav { position: absolute; top: 50%; translate: 0 -50%; width: 46px; height: 46px; border-radius: 50%; border: 0; display: grid; place-items: center; background: rgba(255, 255, 255, .92); color: #161816; box-shadow: 0 4px 14px rgba(0, 0, 0, .22); transition: background-color .15s ease; }
 .pstage-nav:hover { background: #FFFFFF; }
 /* «.app button» رنگ را از والد می‌گیرد؛ این‌جا رنگ ثابت لازم است تا فلش در حالت تیره روی زمینهٔ سفید دیده شود */
@@ -135,11 +137,12 @@ button.pcard { font: inherit; text-align: right; cursor: pointer; }
 .pstage-th:hover { opacity: .85; }
 .pstage-th[aria-current="true"] { opacity: 1; outline-color: var(--pri-text); }
 .pstage-th img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.pgal-empty { position: relative; height: 260px; border-radius: 20px; overflow: hidden; }
-/* بدون عکس: ماکت در بالای قاب و دعوت به افزودن عکس زیر آن، تا روی هم نیفتند */
-.pgal-empty .ph-art { height: 72%; }
+/* بدون عکس: نوار جمع‌وجور با ماکت کوچک کنار متن، نه یک قاب بزرگ خالی */
+.pgal-empty { display: flex; align-items: center; gap: 16px; width: 100%; padding: 10px; border: 1.5px dashed var(--line2); border-radius: 18px; background: var(--paper2); color: var(--ink); font: inherit; text-align: start; cursor: pointer; transition: border-color .15s, background .15s; }
+.pgal-empty:hover { border-color: var(--pri-text); }
+.pgal-empty .ph { flex: none; width: 128px; height: 88px; border-radius: 12px; }
 @media (max-width: 767px) {
-  .pstage { height: auto; aspect-ratio: 4 / 3; border-radius: 16px; }
+  .pstage { border-radius: 16px; }
   .pstage-th { width: 64px; height: 48px; border-radius: 8px; }
 }
 @media (pointer: coarse) {
@@ -168,7 +171,8 @@ button.pcard { font: inherit; text-align: right; cursor: pointer; }
 .lb-th img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .pgrid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; }
 @media (max-width: 767px) {
-  .pgal-empty { height: 200px; }
+  .pgal-empty { gap: 12px; }
+  .pgal-empty .ph { width: 96px; height: 72px; }
   .lb-img { inset: 0; width: 100%; }
   .lb-nav { display: none; }
   .lb-th { width: 54px; height: 42px; }
@@ -252,6 +256,9 @@ button.pcard { font: inherit; text-align: right; cursor: pointer; }
   .hd { padding: 18px 16px 12px; }
   .bd { padding: 6px 16px 32px; gap: 22px; }
   .t1 { font-size: 24px; }
+  /* آمار امروز روی گوشی تمام عرض را پر کند، نه یک گوشه */
+  .td-stats { flex: 1 1 100%; }
+  .td-stats > * { flex: 1; }
   .facts { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
   .facts > div:nth-child(2n) { border-left: 0; }
   .facts > div:nth-child(n + 3) { border-top: 1px solid var(--line); }

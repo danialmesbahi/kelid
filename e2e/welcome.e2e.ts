@@ -22,3 +22,16 @@ test('first run welcome saves the name and greets on Today', async ({ page }) =>
   await expect(page.getByRole('heading', { level: 1 })).toContainText('، علی');
   await expect(page.getByRole('dialog')).toHaveCount(0);
 });
+
+test('on phones the name fields stack full width', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 740 });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'شروع آشنایی' }).click();
+  const name = await page.getByLabel('نام شما').boundingBox();
+  const office = await page.getByLabel('نام دفتر').boundingBox();
+  if (!name || !office) throw new Error('name fields are not visible');
+  // زیر هم، نه کنار هم، و هم‌عرض
+  expect(office.y).toBeGreaterThanOrEqual(name.y + name.height);
+  expect(Math.abs(office.width - name.width)).toBeLessThan(2);
+  expect(name.width).toBeGreaterThan(375 * 0.7);
+});

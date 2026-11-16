@@ -66,7 +66,7 @@ export function TodayPage() {
           </span>
         </div>
         <span className="sp" />
-        <div className="rw" style={{ border: '1px solid var(--line)', borderRadius: 14 }}>
+        <div className="rw td-stats" style={{ border: '1px solid var(--line)', borderRadius: 14 }}>
           <Stat label="فایل فعال" value={toFaDigits(listings.length)} border />
           <Stat label="مشتری در جستجو" value={toFaDigits(clients.length)} />
         </div>
@@ -79,8 +79,8 @@ export function TodayPage() {
             <PhoneTodos todos={todos} />
           </div>
         ) : (
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 24, alignItems: 'flex-start' }}>
-          <section aria-labelledby="ag" className="card" style={{ flex: '3 1 480px', minWidth: 0, padding: '20px 22px' }}>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 24, alignItems: 'stretch' }}>
+          <section aria-labelledby="ag" className="card" style={{ flex: '1 1 420px', minWidth: 0, padding: '20px 22px' }}>
             <div className="rw" style={{ gap: 10, marginBottom: 8 }}>
               <h2 id="ag" className="t2" style={{ whiteSpace: 'nowrap' }}>برنامه امروز</h2>
               <span className="sp" />
@@ -96,7 +96,7 @@ export function TodayPage() {
             ))}
           </section>
 
-          <section aria-labelledby="td" className="card col" style={{ flex: '2 1 340px', minWidth: 0, padding: '20px 22px', gap: 6 }}>
+          <section aria-labelledby="td" className="card col" style={{ flex: '1 1 340px', minWidth: 0, padding: '20px 22px', gap: 6 }}>
             <div className="rw" style={{ gap: 10, marginBottom: 6 }}>
               <h2 id="td" className="t2">کارهای امروز</h2>
               <span className="sp" />

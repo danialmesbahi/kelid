@@ -120,7 +120,7 @@ export type ApiErrorCode =
   | 'subscription' | 'too_small' | 'no_gateway' | 'gateway'
   // پر کردن فرم با صدا: سرور سرویس هوش مصنوعی ندارد، سرویس جواب نداد، یا صدا خراب بود.
   | 'no_ai' | 'ai_failed' | 'bad_audio' | 'bad_text'
-  // لینک آگهی دیوار: لینک درست نیست، یا دیوار جواب نداد.
+  // لینک آگهی دیوار یا شیپور: لینک درست نیست، یا سایت آگهی جواب نداد.
   | 'bad_link' | 'link_failed' | 'not_property'
   // دستگاه‌های دفتر به سقف نفرات اشتراک رسیده؛ ApiError.limit فهرست و بلیت ادامه را دارد.
   | 'device_limit'
@@ -273,7 +273,7 @@ export interface AuthApi {
   voiceFill<F extends VoiceForm>(accessToken: string, v: { form: F; audio: string; mime: string; hints: string[]; places?: string[] }): Promise<VoiceFill<F>>;
   /** متن نوشته یا چسبانده‌شده (مثلاً آگهی دیوار) → فیلدهای فرم. */
   textFill<F extends VoiceForm>(accessToken: string, v: { form: F; text: string; hints: string[]; places?: string[] }): Promise<VoiceFill<F>>;
-  /** لینک آگهی دیوار → متن آگهی (برای دیدن و درست کردن) و فیلدهای فایل. */
+  /** لینک آگهی دیوار یا شیپور → متن آگهی (برای دیدن و درست کردن) و فیلدهای فایل. */
   linkFill(accessToken: string, v: { url: string; hints: string[]; places?: string[] }): Promise<VoiceFill<'listing'> & { description: string }>;
 }
 
@@ -758,7 +758,7 @@ export function demoApi(): AuthApi {
     // پیش‌نمایش لینک دیوار: یک آگهی نمونه به همان شکلی که سرور از دیوار می‌سازد.
     async linkFill(_t, v) {
       await wait(900);
-      if (!/^https?:\/\/(www\.)?divar\.ir\/v\//.test(v.url.trim())) throw new ApiError('bad_link');
+      if (!/^https?:\/\/(www\.)?(divar\.ir|sheypoor\.com)\/v\//.test(v.url.trim())) throw new ApiError('bad_link');
       const text = ['فروش', 'آپارتمان ۹۵ متری نوساز', 'در محله سعادت‌آباد', 'خیابان سرو', '۹۵ متر، سال ساخت ۱۴۰۱، ۲ خواب', 'قیمت کل ۸٬۹۰۰٬۰۰۰٬۰۰۰ تومان', 'طبقه ۳ از ۵', 'آسانسور دارد، پارکینگ دارد، انباری دارد', 'نورگیر، کابینت‌های تازه، مشاعات تمیز.'].join('\n');
       const description = 'نورگیر، کابینت‌های تازه، مشاعات تمیز.';
       return { transcript: text, fields: { ...ruleDraft('listing', text, [...v.hints, ...(v.places ?? [])], jalaliOf(tehranDayKey()).y), description }, description };

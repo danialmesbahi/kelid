@@ -20,7 +20,7 @@ const threadCache = new Map<string, TicketThread>();
 
 function NeedAccount() {
   return (
-    <div className="bd" style={{ paddingTop: 26, maxWidth: 900 }}>
+    <div className="bd" style={{ paddingTop: 26 }}>
       <h1 className="t1">پشتیبانی</h1>
       <div className="card tk-empty">
         <Icon name="msg" size="l" />
@@ -89,7 +89,7 @@ export function SupportPage() {
   const done = list?.filter((t) => t.status === 'closed') ?? [];
 
   return (
-    <div className={first ? 'bd enter' : 'bd'} style={{ paddingTop: 26, maxWidth: 900 }}>
+    <div className={first ? 'bd enter' : 'bd'} style={{ paddingTop: 26 }}>
       <div className="rw" style={{ gap: 14, flexWrap: 'wrap', alignItems: 'flex-end' }}>
         <div className="col sp" style={{ gap: 4, minWidth: 220 }}>
           <h1 className="t1">پشتیبانی</h1>
@@ -251,7 +251,7 @@ function TicketPage({ id }: { id: string }) {
 
   if (!thread) {
     return (
-      <div className="bd" style={{ paddingTop: 22, maxWidth: 900 }}>
+      <div className="bd" style={{ paddingTop: 22 }}>
         {back}
         {failed ? (
           <div className="card tk-empty">
@@ -279,7 +279,7 @@ function TicketPage({ id }: { id: string }) {
   const t = thread.ticket;
   const closed = t.status === 'closed';
   return (
-    <div className="bd tk-page" style={{ paddingTop: 22, maxWidth: 900 }}>
+    <div className="bd tk-page" style={{ paddingTop: 22 }}>
       {back}
       <header className="card tk-head">
         <span className="tk-ic" aria-hidden="true">

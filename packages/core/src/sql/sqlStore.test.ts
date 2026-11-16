@@ -132,4 +132,15 @@ describe('SqlStore on encrypted SQLite', () => {
     expect((await store.getListing(added.id))?.convertRate).toBe(3_000_000);
     db.close();
   });
+  it("keeps each file's own city and leaves old files without one", async () => {
+    const db = openEncrypted(Database as never, tempFile(), 'k1');
+    const store = await SqlStore.open(nodeSqliteDriver(db), seed);
+    const old = await store.addListing(sample);
+    expect((await store.getListing(old.id))?.city).toBeUndefined();
+    const added = await store.addListing({ ...sample, city: 'شیراز' });
+    expect((await store.getListing(added.id))?.city).toBe('شیراز');
+    await store.updateListing(added.id, { city: 'کنگان (بوشهر)' });
+    expect((await store.getListing(added.id))?.city).toBe('کنگان (بوشهر)');
+    db.close();
+  });
 });
