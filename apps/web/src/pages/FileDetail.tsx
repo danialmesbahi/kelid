@@ -27,7 +27,7 @@ export function FileDetailPage() {
   const [confirm, confirmDialog] = useConfirm();
   const goBack = useGoBack();
   const phone = usePhone();
-  const { officeName } = usePrefsContext();
+  const { officeName, city: officeCity } = usePrefsContext();
   const data = useQuery(`file:${id}`, async (s) => ({ l: await s.getListing(id), clients: await s.listClients() }), () => cachedListing(id));
 
   if (!data) return <PageSkeleton aside />;
@@ -84,7 +84,7 @@ export function FileDetailPage() {
         <div className="col" style={{ flex: '1 1 360px', gap: 2 }}>
           <h1 className="t1">{listingTitle(l)}</h1>
           <span className="mute rw" style={{ flexWrap: 'wrap', gap: '6px 14px' }}>
-            <span className="rw" style={{ gap: 6 }}><Icon name="pin" size="s" />{listingPlace(l)}</span>
+            <span className="rw" style={{ gap: 6 }}><Icon name="pin" size="s" />{listingPlace(l)}{l.city && l.city !== officeCity ? `، ${l.city}` : ''}</span>
             <span>{dealLabel[l.deal]}</span>
           </span>
         </div>
