@@ -21,7 +21,7 @@ const whereText = {
   desktop: { title: 'روی همین کامپیوتر، رمزگذاری‌شده', detail: 'دیتابیس با AES-256 رمز شده و کلیدش را خود ویندوز برای حساب کاربری شما نگه می‌دارد.' },
   browser: { title: 'روی همین مرورگر', detail: 'داده در حافظه ماندگار مرورگر ذخیره می‌شود و بدون اینترنت هم در دسترس است.' },
   memory: { title: 'موقت', detail: 'این مرورگر حافظه ماندگار ندارد؛ با بستن صفحه داده‌ها پاک می‌شوند. از Chrome یا Edge به‌روز استفاده کنید.' },
-  locked: { title: 'موقت (تب دیگری باز است)', detail: 'کلید در یک تب یا پنجره دیگر همین مرورگر باز است. آن را ببندید و این صفحه را دوباره باز کنید تا به اطلاعات اصلی وصل شوید.' },
+  locked: { title: 'موقت (تب دیگری باز است)', detail: 'بوملک در یک تب یا پنجره دیگر همین مرورگر باز است. آن را ببندید و این صفحه را دوباره باز کنید تا به اطلاعات اصلی وصل شوید.' },
 } as const;
 const syncedTemp = 'اطلاعات از سرور دفتر می‌آید و هر تغییر همان لحظه فرستاده می‌شود؛ فقط بدون اینترنت چیزی روی این مرورگر نگه داشته نمی‌شود.';
 
@@ -37,7 +37,7 @@ export function SettingsPage() {
   // نام دفتر مال همهٔ همکاران است؛ فقط مدیر عوضش می‌کند.
   const { manager } = useMember();
 
-  // با حساب کلید، نام‌ها روی سرور هم عوض می‌شوند تا دستگاه‌های دیگر دفتر ببینند؛ بی‌اینترنت در صف می‌مانند.
+  // با حساب بوملک، نام‌ها روی سرور هم عوض می‌شوند تا دستگاه‌های دیگر دفتر ببینند؛ بی‌اینترنت در صف می‌مانند.
   const saveName = (key: 'name' | 'officeName', value: string) => {
     if (key === 'name') setUserName(value);
     else setOfficeName(value);
@@ -75,7 +75,7 @@ export function SettingsPage() {
           </div>
           <button type="button" className="lnk sm" style={{ alignSelf: 'flex-start', border: 0, background: 'none', padding: '4px 0', display: 'inline-flex', alignItems: 'center', gap: 6 }} onClick={() => setWelcomed(false)}>
             <Icon name="spark" size="s" />
-            نمایش دوباره آشنایی با کلید
+            نمایش دوباره آشنایی با بوملک
           </button>
         </section>
 
@@ -124,7 +124,7 @@ export function SettingsPage() {
           <div className="rw soft" style={{ gap: 12, padding: '14px 16px', borderRadius: 14, flexWrap: 'wrap' }}>
             <span className="col sp" style={{ lineHeight: 1.6 }}>
               <span className="sb">ورود فایل‌ها از اکسل</span>
-              <span className="xs mute">فایل‌هایی که در اکسل یا برنامهٔ دیگری دارید، یک‌جا به کلید بیاورید.</span>
+              <span className="xs mute">فایل‌هایی که در اکسل یا برنامهٔ دیگری دارید، یک‌جا به بوملک بیاورید.</span>
             </span>
             <Link viewTransition className="btn btn-s" to="/import"><Icon name="up" size="s" />انتخاب جدول</Link>
           </div>

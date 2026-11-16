@@ -2,7 +2,7 @@
   "name": "@kelid/admin",
   "version": "0.1.0",
   "private": true,
-  "description": "کلید — پنل فروشنده (دفترها، اشتراک‌ها، پرداخت‌ها)",
+  "description": "بوملک — پنل فروشنده (دفترها، اشتراک‌ها، پرداخت‌ها)",
   "type": "module",
   "scripts": {
     "dev": "vite",

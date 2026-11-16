@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import { DEFAULT_CATALOG, type Catalog } from '@kelid/core';
 
-// پلن‌ها و مدت‌های خرید از سرور (پنل کلید عوضشان می‌کند). روی دستگاه می‌ماند تا بی‌اینترنت هم نام پلن درست دیده شود؛
+// پلن‌ها و مدت‌های خرید از سرور (پنل بوملک عوضشان می‌کند). روی دستگاه می‌ماند تا بی‌اینترنت هم نام پلن درست دیده شود؛
 // پیش از اولین بار، فهرست پیش‌فرض.
 const KEY = 'kelid.catalog';
 const subs = new Set<() => void>();

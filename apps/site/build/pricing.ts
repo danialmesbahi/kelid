@@ -1,5 +1,5 @@
 // بخش قیمت سایت: هم موقع ساخت (HTML کامل برای گوگل و مرورگر بی جاوااسکریپت) و هم در مرورگر با فهرست تازهٔ سرور
-// (src/live.ts) از همین تابع ساخته می‌شود تا هر پلنی که پنل کلید بسازد یا بردارد همان لحظه در سایت باشد.
+// (src/live.ts) از همین تابع ساخته می‌شود تا هر پلنی که پنل بوملک بسازد یا بردارد همان لحظه در سایت باشد.
 import { bestTerm, perMonthOf, priceOf, type Catalog, type Plan, type Term } from '../../../packages/core/src/plans';
 import { toFaDigits } from '../../../packages/core/src/persian';
 import { icon } from './icon';

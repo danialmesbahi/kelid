@@ -62,7 +62,7 @@ export function Greeting({ kind, name, office, onClose, onStart }: { kind: 'back
           <b className="gr-h">{kind === 'back' ? `${who ? `${who}، ` : ''}خوش برگشتید` : `خوش آمدید${who ? `، ${who}` : ''}!`}</b>
           <span className="gr-sub">
             {kind === 'new' ? (
-              <>«{office}» در کلید ساخته شد. با ثبت اولین فایل شروع کنید.</>
+              <>«{office}» در بوملک ساخته شد. با ثبت اولین فایل شروع کنید.</>
             ) : kind === 'joined' ? (
               <>حالا عضو «{office}» هستید؛ فایل‌ها و مشتری‌های دفتر چند لحظه دیگر روی همین دستگاه می‌رسند.</>
             ) : (

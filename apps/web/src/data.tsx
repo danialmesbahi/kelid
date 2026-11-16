@@ -32,7 +32,7 @@ export function openStore(): Promise<{ store: KelidStore; storage: StorageInfo }
   opening ??= (async () => {
     try {
       const { driver, persistent, where } = await openDriver();
-      // با حساب کلید فقط دادهٔ واقعی دفتر؛ نمونه‌ها مال حالت بی‌سرور (فقط همین دستگاه) است.
+      // با حساب بوملک فقط دادهٔ واقعی دفتر؛ نمونه‌ها مال حالت بی‌سرور (فقط همین دستگاه) است.
       const sql = await SqlStore.open(driver, API_URL ? undefined : seed);
       const cached = new CachedStore(sql);
       // حافظهٔ موقت (مرورگر بی‌OPFS، یا تب دوم) هم همگام می‌شود: داده از سرور دفتر می‌آید و تغییرها همان لحظه می‌روند.
@@ -67,7 +67,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     let cancelled = false;
     void openStore().then((s) => {
-      // با حساب کلید، بعد از پایان اشتراک فقط خواندن؛ بی سرور اشتراکی در کار نیست.
+      // با حساب بوملک، بعد از پایان اشتراک فقط خواندن؛ بی سرور اشتراکی در کار نیست.
       if (!cancelled) setState(API_URL ? { ...s, store: guardWrites(s.store) } : s);
     });
     return () => {

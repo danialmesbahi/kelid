@@ -177,7 +177,7 @@ export async function billingRoutes(app: FastifyInstance, o: BillingOptions) {
       try {
         started = await gateway.request({
           amount,
-          description: `اشتراک کلید، پلن ${plan.name}${seats > plan.seats ? ` برای ${seats} نفر` : ''} (${term.name})`,
+          description: `اشتراک بوملک، پلن ${plan.name}${seats > plan.seats ? ` برای ${seats} نفر` : ''} (${term.name})`,
           callbackUrl: callbackUrl(off, id, backTo(body.back), body.theme),
           mobile: made.phone,
         });
@@ -212,8 +212,8 @@ export async function billingRoutes(app: FastifyInstance, o: BillingOptions) {
     // ویندوز: درگاه در مرورگر سیستم باز شده و کلید سر جایش منتظر است؛ پیوند «برگشت» یک کلید دوم باز می‌کرد.
     const back = backTo(q.b);
     const home = back ? `${back}/#/plans?pay=${q.p}` : null;
-    const homeAction = home ? [{ label: 'بازگشت به کلید', href: home, primary: true }] : [];
-    const closeNote = home ? undefined : 'این صفحه را ببندید و به برنامهٔ کلید برگردید؛ اشتراک همان‌جا خودکار به‌روز می‌شود.';
+    const homeAction = home ? [{ label: 'بازگشت به بوملک', href: home, primary: true }] : [];
+    const closeNote = home ? undefined : 'این صفحه را ببندید و به برنامهٔ بوملک برگردید؛ اشتراک همان‌جا خودکار به‌روز می‌شود.';
     const refund = 'اگر مبلغی از حسابتان کم شده، بانک تا ۷۲ ساعت خودکار برمی‌گرداند.';
 
     const row = await withOffice(
@@ -273,7 +273,7 @@ export async function billingRoutes(app: FastifyInstance, o: BillingOptions) {
             ...(r.card ? ([['کارت', toFaDigits(r.card)]] as [string, string][]) : []),
           ],
           actions: homeAction,
-          refresh: home ? { seconds: 6, url: home, text: 'چند ثانیهٔ دیگر خودکار به کلید برمی‌گردید.' } : undefined,
+          refresh: home ? { seconds: 6, url: home, text: 'چند ثانیهٔ دیگر خودکار به بوملک برمی‌گردید.' } : undefined,
           note: closeNote,
         }),
       );
@@ -285,7 +285,7 @@ export async function billingRoutes(app: FastifyInstance, o: BillingOptions) {
         tone: 'bad',
         title: status === 'canceled' ? 'پرداخت لغو شد' : 'پرداخت انجام نشد',
         lines: ['اشتراک تغییری نکرد.', refund],
-        actions: home ? [{ label: 'بازگشت به کلید', href: home, primary: true }] : [],
+        actions: home ? [{ label: 'بازگشت به بوملک', href: home, primary: true }] : [],
         note: closeNote,
       }),
     );

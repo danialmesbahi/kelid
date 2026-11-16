@@ -48,7 +48,7 @@ function main() {
   if (publicKey !== cfg.publicKey) fail('این کلید خصوصی با کلید عمومی build/update.json نمی‌خواند؛ برنامه‌های نصب‌شده این نسخه را نمی‌پذیرند');
 
   const { version } = JSON.parse(readFileSync(path.join(root, 'package.json'), 'utf8'));
-  const file = `Kelid-Setup-${version}.exe`;
+  const file = `Boomelk-Setup-${version}.exe`;
   const exe = path.join(root, 'release', file);
   if (!existsSync(exe)) fail(`${file} در release/ نیست؛ اول npm run dist:win`);
   // نصب‌کنندهٔ ساخته‌شده باید همین تنظیمات را داشته باشد، وگرنه برنامه‌ها دیگر به‌روز نمی‌شوند.

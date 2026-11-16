@@ -2,8 +2,8 @@
   "name": "@kelid/desktop",
   "version": "0.1.0",
   "private": true,
-  "description": "کلید — نسخهٔ ویندوز",
-  "author": "Kelid",
+  "description": "بوملک — نسخهٔ ویندوز",
+  "author": "Boomelk",
   "main": "dist-electron/main.cjs",
   "scripts": {
     "build:main": "esbuild src/main.ts src/preload.ts --bundle --platform=node --format=cjs --outdir=dist-electron --out-extension:.js=.cjs --external:electron --external:better-sqlite3-multiple-ciphers",
@@ -23,7 +23,7 @@
   },
   "build": {
     "appId": "ir.kelid.desktop",
-    "productName": "کلید",
+    "productName": "بوملک",
     "directories": {
       "output": "release"
     },
@@ -53,8 +53,8 @@
       "oneClick": false,
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
-      "shortcutName": "کلید",
-      "artifactName": "Kelid-Setup-${version}.${ext}",
+      "shortcutName": "بوملک",
+      "artifactName": "Boomelk-Setup-${version}.${ext}",
       "language": "1065"
     },
     "electronVersion": "44.5.1",

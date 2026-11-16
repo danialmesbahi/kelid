@@ -66,7 +66,7 @@ export function Offices() {
         <div className="col" style={{ gap: 4 }}>
           <span className="eb">پنل فروشنده</span>
           <h1 className="t1">دفترها</h1>
-          <span className="mute sm ad-sub">همهٔ دفترهایی که با کلید کار می‌کنند؛ برای تمدید، تعلیق یا یادداشت روی هر دفتر بزنید.</span>
+          <span className="mute sm ad-sub">همهٔ دفترهایی که با بوملک کار می‌کنند؛ برای تمدید، تعلیق یا یادداشت روی هر دفتر بزنید.</span>
         </div>
       </header>
       <div className="bd">

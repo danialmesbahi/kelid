@@ -7,6 +7,7 @@ import { startUpdater } from './updater';
 const DEV_URL = process.env.KELID_DEV_URL;
 
 // پوشهٔ اطلاعات برنامه در ویندوز: %APPDATA%\Kelid (دیتابیس رمزگذاری‌شده و کلیدش اینجاست).
+// نام برنامه «بوملک» شد، ولی این دو نام همان Kelid می‌ماند: با عوض شدنش دیتابیس و کلید نصب‌های قبلی (و Keychain مک) گم می‌شود.
 app.setName('Kelid');
 app.setPath('userData', path.join(app.getPath('appData'), 'Kelid'));
 
@@ -25,7 +26,7 @@ function createWindow() {
     height: Math.min(940, height),
     minWidth: 1024,
     minHeight: 680,
-    title: 'کلید',
+    title: 'بوملک',
     backgroundColor: '#EFEEEA',
     // در نسخهٔ نصب‌شده آیکون داخل خود exe است؛ این فقط برای اجرای توسعه است تا نوار وظیفه آیکون Electron نشان ندهد.
     icon: app.isPackaged ? undefined : path.join(__dirname, '..', 'build', 'icon.ico'),
@@ -76,7 +77,7 @@ if (!app.requestSingleInstanceLock()) {
     try {
       openDatabase();
     } catch (err) {
-      dialog.showErrorBox('کلید', `دیتابیس باز نشد.
+      dialog.showErrorBox('بوملک', `دیتابیس باز نشد.
 ${err instanceof Error ? err.message : String(err)}`);
       app.quit();
       return;

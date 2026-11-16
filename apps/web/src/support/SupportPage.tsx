@@ -24,7 +24,7 @@ function NeedAccount() {
       <h1 className="t1">پشتیبانی</h1>
       <div className="card tk-empty">
         <Icon name="msg" size="l" />
-        <span className="t2">برای پیام به پشتیبانی وارد حساب کلید شوید</span>
+        <span className="t2">برای پیام به پشتیبانی وارد حساب بوملک شوید</span>
         <Link viewTransition className="btn btn-p" to="/settings">
           رفتن به تنظیمات
         </Link>
@@ -61,7 +61,7 @@ function TicketRow({ t }: { t: Ticket }) {
   );
 }
 
-/** پشتیبانی: تیکت‌های همین کاربر با تیم کلید؛ در جریان‌ها بالا، بسته‌شده‌ها پایین. */
+/** پشتیبانی: تیکت‌های همین کاربر با تیم بوملک؛ در جریان‌ها بالا، بسته‌شده‌ها پایین. */
 export function SupportPage() {
   const { status, api, withToken } = useAuth();
   const first = useFirstVisit('support');
@@ -93,7 +93,7 @@ export function SupportPage() {
       <div className="rw" style={{ gap: 14, flexWrap: 'wrap', alignItems: 'flex-end' }}>
         <div className="col sp" style={{ gap: 4, minWidth: 220 }}>
           <h1 className="t1">پشتیبانی</h1>
-          <span className="mute sm">سؤال، مشکل یا درخواستی دارید؟ تیکت بزنید؛ تیم کلید همین‌جا جواب می‌دهد.</span>
+          <span className="mute sm">سؤال، مشکل یا درخواستی دارید؟ تیکت بزنید؛ تیم بوملک همین‌جا جواب می‌دهد.</span>
         </div>
         <button type="button" className="btn btn-p" onClick={() => setCreating(true)}>
           <Icon name="plus" size="s" thick />
@@ -304,7 +304,7 @@ function TicketPage({ id }: { id: string }) {
               <span className="tk-av" aria-hidden="true">
                 {m.from === 'support' ? <Logo size={30} /> : <Icon name="user" size="s" />}
               </span>
-              <span className="b sm">{m.from === 'support' ? 'پاسخ پشتیبانی کلید' : i === 0 ? 'درخواست شما' : 'توضیح شما'}</span>
+              <span className="b sm">{m.from === 'support' ? 'پاسخ پشتیبانی بوملک' : i === 0 ? 'درخواست شما' : 'توضیح شما'}</span>
               <span className="sp" />
               <span className="xs mute">{seen(m.createdAt)}</span>
             </div>
@@ -398,7 +398,7 @@ function TicketPage({ id }: { id: string }) {
               </>
             ) : (
               <>
-                <span className="b">درخواستتان به تیم کلید رسید.</span>
+                <span className="b">درخواستتان به تیم بوملک رسید.</span>
                 <span className="sm mute">جواب همین‌جا می‌آید و کنار «پشتیبانی» نشان پاسخ تازه روشن می‌شود.</span>
               </>
             )}
