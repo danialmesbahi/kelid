@@ -53,11 +53,69 @@ describe('office report', () => {
     expect(r.places[0]).toEqual({ name: 'تجریش', listings: 2, clients: 1 });
     expect(r.places).toContainEqual({ name: 'ونک', listings: 0, clients: 1 });
     expect(r.clients).toMatchObject({ hot: 1, warm: 0, cold: 1, waiting: 1, noMatch: 1 });
+    // یک تمام‌شده و یک منصرف در این ماه
+    expect(r.winRate).toBe(50);
+    expect(r.avgDays).toBe(32);
+    expect(r.kinds).toEqual([{ kind: seedListings[0]!.kind, count: 2 }]);
+  });
+
+  it('compares with the same days of the previous period', () => {
+    const r = officeReport(
+      {
+        listings: [],
+        clients: [],
+        deals: [
+          deal({ id: 'now', stage: 'done', closedAt: at('2026-11-05'), commissionBuyer: 3 }),
+          // ۵ مهر: در همان ۲۰ روز اول ماه قبل
+          deal({ id: 'early', stage: 'done', closedAt: at('2026-09-27'), commissionBuyer: 2 }),
+          // ۲۸ مهر: بعد از روزی که امروز در آن هستیم، پس در مقایسه نمی‌آید
+          deal({ id: 'late', stage: 'done', closedAt: at('2026-10-20'), commissionBuyer: 7 }),
+          deal({ id: 'open', stage: 'signed', commissionSeller: 4, dueDay: '2026-11-15', listingId: 'x' }),
+          deal({ id: 'past', stage: 'deposit', dueDay: '2026-11-01' }),
+        ],
+        visits: [],
+      },
+      'month',
+      NOW,
+    );
+    expect(r.prev).toMatchObject({ closed: 1, income: 2 });
+    expect(r.pending).toBe(4);
+    expect(r.upcoming).toEqual([{ dealId: 'open', listingId: 'x', day: '2026-11-15' }]);
+  });
+
+  it('flags files that need work and credits each colleague', () => {
+    const old = at('2026-09-01');
+    const r = officeReport(
+      {
+        listings: [
+          listing({ id: 'p', status: 'active', photoCount: 0, updatedAt: old, createdBy: 'u1', createdAt: at('2026-11-01') }),
+          listing({ id: 'q', status: 'active', photoCount: 3, updatedAt: at('2026-11-10'), createdBy: 'u2', createdAt: at('2026-11-02') }),
+          listing({ id: 'z', status: 'archived', photoCount: 0, updatedAt: old }),
+        ],
+        clients: [client({ createdBy: 'u2', createdAt: at('2026-11-03') })],
+        deals: [deal({ listingId: 'p', stage: 'done', closedAt: at('2026-11-06') })],
+        visits: [visit(at('2026-11-03')), { ...visit(at('2026-11-04')), listingId: 'q' }, { ...visit(at('2026-11-05')), listingId: 'q' }, { ...visit(at('2026-11-06')), listingId: 'p' }],
+      },
+      'month',
+      NOW,
+    );
+    expect(r.health).toEqual({ noPhoto: 1, stale: 1 });
+    expect(r.unvisited).toBe(0);
+    expect(r.averages.area).toBe(seedListings[0]!.area);
+    expect(r.averages.rent).toBeNull();
+    expect(r.months.at(-1)!.visits).toBe(4);
+    expect(r.topVisited).toEqual([{ listingId: 'q', visits: 2 }, { listingId: 'p', visits: 1 }]);
+    expect(r.byMember).toEqual([
+      { id: 'u1', listings: 1, clients: 0, closed: 1 },
+      { id: 'u2', listings: 1, clients: 1, closed: 0 },
+    ]);
   });
 
   it('widens to the whole year', () => {
     const r = officeReport({ listings: [], clients: [], deals: [deal({ stage: 'done', closedAt: at('2026-04-01'), commissionSeller: 1 })], visits: [] }, 'year', NOW);
-    expect(r).toMatchObject({ closed: 1, income: 1 });
+    expect(r).toMatchObject({ closed: 1, income: 1, winRate: 100 });
+    // آبان ماه هشتم است: هشت ستون از فروردین
+    expect(r.months.map((m) => m.label)).toEqual(['فروردین', 'اردیبهشت', 'خرداد', 'تیر', 'مرداد', 'شهریور', 'مهر', 'آبان']);
     expect(officeReport({ listings: [], clients: [], deals: [], visits: [] }, 'quarter', NOW).places).toEqual([]);
   });
 });
