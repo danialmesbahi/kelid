@@ -446,16 +446,18 @@ export function Login({ onDone }: { onDone: (mode: AuthMode) => void }) {
 
       <form className="wl-main" onSubmit={submit} noValidate>
         <header className="wl-top">
-          {/* قدم قبلی: فقط یک فلش بالای فرم، جدا از دکمهٔ اصلی پایین (خواست مهدی) */}
-          {back && (
-            <button type="button" className="ib lg-back" onClick={() => go(back, backFlow(back))} disabled={busy} aria-label={step === 'nouser' ? 'شماره دیگر' : 'قبلی'} title={step === 'nouser' ? 'شماره دیگر' : 'قبلی'}>
-              <Icon name="back" />
-            </button>
-          )}
           <Logo size={34} word className="lg-brand" />
           <span className="sp" />
         </header>
         {steps.length > 0 && <StepBar at={idx} total={steps.length} label={STEP_LABEL[step]} />}
+        {/* قدم قبلی: فقط یک فلش زیر خط پیشرفت، جدا از دکمهٔ اصلی پایین (خواست مهدی) */}
+        {back && (
+          <div className="lg-backrow">
+            <button type="button" className="ib lg-back" onClick={() => go(back, backFlow(back))} disabled={busy} aria-label={step === 'nouser' ? 'شماره دیگر' : 'قبلی'} title={step === 'nouser' ? 'شماره دیگر' : 'قبلی'}>
+              <Icon name="back" />
+            </button>
+          </div>
+        )}
 
         <div ref={bodyRef} key={`${flow}-${step}`} className={`wl-body ${dir > 0 ? 'fwd' : 'back'}`}>
           {step === 'phone' && (
@@ -789,9 +791,9 @@ export function Login({ onDone }: { onDone: (mode: AuthMode) => void }) {
               ? step === 'otp' || (step === 'account' && !ticket) ? 'در حال فرستادن…' : 'لحظه‌ای صبر کنید…'
               : step === 'phone' ? 'ورود'
               : step === 'otp' ? 'دریافت کد'
-              : step === 'plan' ? 'بعدی: نام دفتر'
-              : step === 'details' ? 'بعدی: شهر دفتر'
-              : step === 'place' ? 'بعدی: شماره و رمز'
+              : step === 'plan' ? 'بعدی'
+              : step === 'details' ? 'بعدی'
+              : step === 'place' ? 'بعدی'
               : step === 'account' ? (ticket ? 'ساختن دفتر و ورود' : 'دریافت کد تأیید')
               : step === 'code' ? (flow === 'signup' ? 'ساختن دفتر' : 'ورود')
               : step === 'newpass' ? 'ذخیره و ورود'

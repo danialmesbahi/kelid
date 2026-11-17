@@ -155,8 +155,8 @@ html[dir="rtl"] .lg-otp { justify-content: end; }
   .lg-trial-line { display: none; }
 }
 
-/* دکمهٔ قدم قبلی: فلش تنها، بالا سمت راست */
-.lg .wl-top { min-height: 44px; }
+/* دکمهٔ قدم قبلی: فلش تنها، زیر خط پیشرفت سمت راست */
+.lg-backrow { display: flex; margin-top: 12px; }
 .lg-back .ic { color: var(--pri-text); }
 .lg-back:hover { background: var(--sunk); }
 .lg-back:focus-visible { outline: 2px solid var(--pri-text); outline-offset: 2px; }
