@@ -154,3 +154,9 @@ html[dir="rtl"] .lg-otp { justify-content: end; }
 @media (min-width: 768px) and (max-height: 780px) {
   .lg-trial-line { display: none; }
 }
+
+/* دکمهٔ قدم قبلی: فلش تنها، بالا سمت راست */
+.lg .wl-top { min-height: 44px; }
+.lg-back .ic { color: var(--pri-text); }
+.lg-back:hover { background: var(--sunk); }
+.lg-back:focus-visible { outline: 2px solid var(--pri-text); outline-offset: 2px; }

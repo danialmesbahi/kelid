@@ -446,6 +446,12 @@ export function Login({ onDone }: { onDone: (mode: AuthMode) => void }) {
 
       <form className="wl-main" onSubmit={submit} noValidate>
         <header className="wl-top">
+          {/* قدم قبلی: فقط یک فلش بالای فرم، جدا از دکمهٔ اصلی پایین (خواست مهدی) */}
+          {back && (
+            <button type="button" className="ib lg-back" onClick={() => go(back, backFlow(back))} disabled={busy} aria-label={step === 'nouser' ? 'شماره دیگر' : 'قبلی'} title={step === 'nouser' ? 'شماره دیگر' : 'قبلی'}>
+              <Icon name="back" />
+            </button>
+          )}
           <Logo size={34} word className="lg-brand" />
           <span className="sp" />
         </header>
@@ -775,7 +781,6 @@ export function Login({ onDone }: { onDone: (mode: AuthMode) => void }) {
         </div>
 
         <footer className="wl-ft">
-          {back && <button type="button" className="btn btn-back btn-lg" onClick={() => go(back, backFlow(back))} disabled={busy}><Icon name="back" size="s" />{step === 'nouser' ? 'شماره دیگر' : 'قبلی'}</button>}
           {step === 'newpass' && <button type="button" className="btn btn-back btn-lg" onClick={() => void saveNewPassword(true)} disabled={busy}>بعداً</button>}
           {step === 'join' && invite && <button type="button" className="btn btn-back btn-lg" onClick={() => go(flow === 'signup' ? 'details' : 'plan', 'signup')} disabled={busy}>دفتر جدا می‌سازم</button>}
           <span className="sp" />
@@ -793,7 +798,6 @@ export function Login({ onDone }: { onDone: (mode: AuthMode) => void }) {
               : step === 'join' && invite ? 'پیوستن به دفتر'
               : step === 'devices' ? 'خروج آن دستگاه و ورود'
               : 'ساختن دفتر تازه'}
-            <Icon name="chl" size="s" />
           </button>
         </footer>
       </form>
