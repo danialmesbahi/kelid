@@ -79,6 +79,8 @@ export function Welcome({
   };
 
   const at = order.indexOf(step);
+  // بعد از ثبت‌نام فقط قدم اول «بعداً» دارد؛ آشنایی معمولی در همهٔ قدم‌ها
+  const canSkip = !signedUp || at === 0;
   const next = (e?: FormEvent) => {
     e?.preventDefault();
     if (at < order.length - 1) go(order[at + 1]!);
@@ -106,15 +108,15 @@ export function Welcome({
       <WelcomeHero office={office} />
 
       <form className="wl-main" onSubmit={next}>
-        {/* روی گوشی «بعداً» کنار خط پیشرفت می‌نشیند تا یک ردیف کامل از ارتفاع صفحه نگیرد */}
+        {/* «بعداً» همیشه بالای صفحه است، نه کنار دکمهٔ اصلی (خواست مهدی)؛ روی گوشی کنار خط پیشرفت می‌نشیند تا یک ردیف کامل از ارتفاع صفحه نگیرد */}
         {!phone && (
           <header className="wl-top">
             <Logo size={34} word className="lg-brand" />
             <span className="sp" />
-            {!signedUp && <button type="button" className="btn btn-s" onClick={skip}>بعداً</button>}
+            {canSkip && <button type="button" className="btn btn-s" onClick={skip}>بعداً</button>}
           </header>
         )}
-        <StepBar at={at} total={order.length} label={STEPS[step] ?? ''} aside={phone && !signedUp && <button type="button" className="wl-skip" onClick={skip}>بعداً</button>} />
+        <StepBar at={at} total={order.length} label={STEPS[step] ?? ''} aside={phone && canSkip && <button type="button" className="wl-skip" onClick={skip}>بعداً</button>} />
         {/* قدم قبلی: فقط یک فلش زیر خط پیشرفت، جدا از دکمهٔ اصلی پایین (خواست مهدی) */}
         {at > 0 && (
           <div className="wl-backrow">
@@ -252,8 +254,6 @@ export function Welcome({
         </div>
 
         <footer className="wl-ft">
-          {at === 0 && signedUp && <button type="button" className="btn btn-back btn-lg" onClick={skip}>بعداً</button>}
-          <span className="sp" />
           <button type="submit" className="btn btn-p btn-lg wl-primary">
             {step === 0 && !signedUp ? 'شروع آشنایی' : at === order.length - 1 ? (signedUp && startTo === '/add' ? 'ثبت اولین فایل' : 'ورود به بوملک') : 'بعدی'}
           </button>
