@@ -115,6 +115,14 @@ export function Welcome({
           </header>
         )}
         <StepBar at={at} total={order.length} label={STEPS[step] ?? ''} aside={phone && !signedUp && <button type="button" className="wl-skip" onClick={skip}>بعداً</button>} />
+        {/* قدم قبلی: فقط یک فلش زیر خط پیشرفت، جدا از دکمهٔ اصلی پایین (خواست مهدی) */}
+        {at > 0 && (
+          <div className="wl-backrow">
+            <button type="button" className="ib wl-back" onClick={() => go(order[at - 1]!)} aria-label="قبلی" title="قبلی">
+              <Icon name="back" />
+            </button>
+          </div>
+        )}
 
         <div ref={bodyRef} key={step} className={`wl-body ${dir > 0 ? 'fwd' : 'back'}`}>
           {step === 0 && signedUp && (
@@ -244,15 +252,10 @@ export function Welcome({
         </div>
 
         <footer className="wl-ft">
-          {at > 0 ? (
-            <button type="button" className="btn btn-back btn-lg" onClick={() => go(order[at - 1]!)}><Icon name="back" size="s" />قبلی</button>
-          ) : (
-            signedUp && <button type="button" className="btn btn-back btn-lg" onClick={skip}>بعداً</button>
-          )}
+          {at === 0 && signedUp && <button type="button" className="btn btn-back btn-lg" onClick={skip}>بعداً</button>}
           <span className="sp" />
           <button type="submit" className="btn btn-p btn-lg wl-primary">
-            {step === 0 && !signedUp ? 'شروع آشنایی' : at === order.length - 1 ? (signedUp && startTo === '/add' ? 'ثبت اولین فایل' : 'ورود به بوملک') : `بعدی: ${STEPS[order[at + 1]!]}`}
-            <Icon name="chl" size="s" />
+            {step === 0 && !signedUp ? 'شروع آشنایی' : at === order.length - 1 ? (signedUp && startTo === '/add' ? 'ثبت اولین فایل' : 'ورود به بوملک') : 'بعدی'}
           </button>
         </footer>
       </form>
