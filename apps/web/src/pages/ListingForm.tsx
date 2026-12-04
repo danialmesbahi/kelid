@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'rea
 import { useBlocker } from 'react-router';
 import { useGoBack } from '../layout/useGoBack';
 import { LeaveDialog } from '../layout/LeaveDialog';
-import { amountText, FieldError, onlyAmount, onlyDigits, phoneDigits, PhoneInput, Req } from '../layout/Field';
+import { amountText, FieldError, onlyAmount, onlyDecimal, onlyDigits, phoneDigits, PhoneInput, Req } from '../layout/Field';
 import { useMember } from '../auth/AuthContext';
 import { usePrefsContext } from '../App';
 import { useCanSetPrivate, VisibilityPick } from '../layout/Visibility';
@@ -53,6 +53,12 @@ function parseAmount(s: string): number | undefined {
 function parseNum(s: string): number | undefined {
   const digits = toEnDigits(s).replace(/[^\d]/g, '');
   return digits ? Number(digits) : undefined;
+}
+
+/** متراژ اعشار دارد («85.5»)؛ نقطهٔ تنها در آخر («85.») هم همان ۸۵ است. */
+function parseDecimal(s: string): number | undefined {
+  const n = Number(toEnDigits(s).replace(/[٫/,،]/g, '.').replace(/[^\d.]/g, ''));
+  return Number.isFinite(n) && n > 0 ? Math.round(n * 100) / 100 : undefined;
 }
 
 const numText = (n?: number) => (n === undefined ? '' : String(n));
@@ -120,7 +126,7 @@ const PHONE_FOOT = 'شماره مالک درست نیست.';
 function missing(f: FormState): Partial<Record<Required, string>> {
   const out: Partial<Record<Required, string>> = {};
   if (!f.neighborhood.trim()) out.neighborhood = 'محله ملک را بنویسید.';
-  if (!parseNum(f.area)) out.area = 'متراژ را بنویسید.';
+  if (!parseDecimal(f.area)) out.area = 'متراژ را بنویسید.';
   // شمارهٔ مالک اختیاری است؛ ولی اگر نوشته شد باید درست باشد (موبایل یا ثابت با کد شهر: ۱۱ رقم، با ۰)
   if (f.ownerPhone && !/^0\d{10}$/.test(toEnDigits(f.ownerPhone))) out.ownerPhone = PHONE_MSG;
   return out;
@@ -128,7 +134,7 @@ function missing(f: FormState): Partial<Record<Required, string>> {
 
 /** keep: امکاناتی که فایل از قبل با همین نوع ملک داشت. */
 function toFields(f: FormState, keep: readonly string[] = []): ListingFields | string {
-  const area = parseNum(f.area);
+  const area = parseDecimal(f.area);
   if (!f.neighborhood.trim() || !area) return 'محله و متراژ را بنویسید.';
   // کلیدهای undefined عمداً نوشته می‌شوند تا با عوض شدن نوع معامله، قیمت قبلی پاک شود.
   const price: Listing['price'] =
@@ -174,7 +180,7 @@ function AmountField({ label, value, onChange, example }: { label: string; value
 /** قیمت هر متر از قیمت کل و متراژ؛ فقط نمایش است و دستی عوض نمی‌شود. */
 function PerMeterField({ total, area }: { total: string; area: string }) {
   const t = parseAmount(total);
-  const a = parseNum(area);
+  const a = parseDecimal(area);
   const n = t && a ? pricePerMeter(t, a) : undefined;
   return (
     <label className="lbl">
@@ -427,7 +433,7 @@ export function ListingForm({ listing, title, submitLabel, cancelTo, showStatus,
             <div style={grid(120)}>
               <label className="lbl">
                 <span>متراژ<Req /></span>
-                <input className="fld num" inputMode="numeric" value={f.area} onChange={(e) => set('area')(onlyDigits(e.target.value, 6))} aria-required="true" aria-invalid={!!errs.area} aria-describedby={errs.area ? 'err-area' : undefined} />
+                <input className="fld num" inputMode="decimal" value={f.area} onChange={(e) => set('area')(onlyDecimal(e.target.value))} aria-required="true" aria-invalid={!!errs.area} aria-describedby={errs.area ? 'err-area' : undefined} />
                 <FieldError id="err-area" text={errs.area} />
               </label>
               {hasBedrooms(f) && <label className="lbl">خواب<input className="fld num" inputMode="numeric" value={f.bedrooms} onChange={(e) => set('bedrooms')(onlyDigits(e.target.value, 2))} /></label>}

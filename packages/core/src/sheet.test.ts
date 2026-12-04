@@ -31,7 +31,7 @@ describe('sheet import', () => {
     const table = parseCsv(sheetTemplate());
     const cols = guessColumns(table[0]!);
     const extra = [
-      ['اجاره', 'آپارتمان', 'ونک', '', '', '۸۵', '۲', 'همکف', '', '۰۲', '', '۵۰۰ میلیون', '۲۰ میلیون', 'خانم احمدی', '۹۱۲۱۱۱۲۲۳۳', '', ''],
+      ['اجاره', 'آپارتمان', 'ونک', '', '', '۸۵٫۵', '۲', 'همکف', '', '۰۲', '', '۵۰۰ میلیون', '۲۰ میلیون', 'خانم احمدی', '۹۱۲۱۱۱۲۲۳۳', '', ''],
       ['', 'زمین', 'لواسان', '', '', '500', '', '', '', '2015', '', '۲ میلیارد', '', '', '12345', '', ''],
       ['فروش', '', '', '', '', '90', '', '', '', '', '', '', '', '', '', '', ''],
       ['', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', ''],
@@ -39,7 +39,7 @@ describe('sheet import', () => {
     const rows = sheetRows([...table, ...extra], cols, 1405);
     expect(rows).toHaveLength(4);
     expect(rows[0]!.listing).toMatchObject({ deal: 'sale', kind: 'apartment', neighborhood: 'سعادت‌آباد', street: 'سرو', area: 120, bedrooms: 2, floor: 3, floorsTotal: 5, yearBuilt: 1398, price: { total: 8_500_000_000 }, owner: { name: 'آقای رضایی', phone: '09121234567' }, features: ['پارکینگ', 'انباری', 'آسانسور'] });
-    expect(rows[1]!.listing).toMatchObject({ deal: 'rent', floor: 0, yearBuilt: 1402, price: { deposit: 500_000_000, monthlyRent: 20_000_000 }, owner: { phone: '09121112233' } });
+    expect(rows[1]!.listing).toMatchObject({ deal: 'rent', area: 85.5, floor: 0, yearBuilt: 1402, price: { deposit: 500_000_000, monthlyRent: 20_000_000 }, owner: { phone: '09121112233' } });
     // بی نوع معامله و فقط ودیعه: رهن کامل؛ شمارهٔ خراب کنار می‌رود ولی فایل وارد می‌شود
     expect(rows[2]!.listing).toMatchObject({ deal: 'full', kind: 'land', yearBuilt: 1394, price: { deposit: 2_000_000_000 }, owner: { phone: '' } });
     expect(rows[2]!.notes).toEqual(['شمارهٔ مالک درست نبود و وارد نشد']);
