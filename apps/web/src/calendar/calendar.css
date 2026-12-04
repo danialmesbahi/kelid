@@ -1,7 +1,8 @@
 /* تقویم ساده: جدول ماه کنار برنامهٔ روز. روی گوشی زیر هم. */
 .calpage { display: flex; flex-direction: column; }
 .cal-new { height: 46px; padding: 0 18px; }
-.cal-body { display: grid; grid-template-columns: minmax(300px, 360px) minmax(0, 1fr); gap: 24px; align-items: start; }
+/* دو کارت هم‌قدند تا بالا و پایینشان هم‌تراز باشد */
+.cal-body { display: grid; grid-template-columns: minmax(300px, 360px) minmax(0, 1fr); gap: 24px; align-items: stretch; }
 /* تبلت: ستون برنامه کنار ماه آن‌قدر باریک می‌شد که هر عنوان چند خط می‌شکست؛ زیر هم می‌آیند */
 @media (min-width: 768px) and (max-width: 1099px) {
   .cal-body { grid-template-columns: minmax(0, 1fr); }
@@ -9,7 +10,7 @@
 }
 
 /* ── جدول ماه ── */
-.cal-month { padding: 16px 16px 14px; display: flex; flex-direction: column; gap: 10px; }
+.cal-month { padding: 16px; display: flex; flex-direction: column; gap: 10px; }
 .cal-mhd { display: flex; align-items: center; gap: 6px; }
 .cal-mhd .ib { width: 40px; height: 40px; }
 .cal-mname { flex: 1; text-align: center; font-size: 17px; }
@@ -19,7 +20,7 @@
 .cal-days { animation: kl-cal-fade 220ms var(--ease-out) both; }
 @keyframes kl-cal-fade { from { opacity: 0; } }
 .cal-d {
-  position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+  position: relative; display: flex; align-items: center; justify-content: center;
   aspect-ratio: 1; min-height: 40px; border: 0; border-radius: 12px; background: transparent; color: var(--ink);
   font-size: 16px; transition: background-color var(--t-fast) ease, color var(--t-fast) ease;
 }
@@ -29,13 +30,14 @@
 .cal-d.fri:not(.out):not([aria-pressed="true"]) { color: var(--bad); }
 .cal-d.today { box-shadow: inset 0 0 0 2px var(--pri); font-weight: 700; }
 .cal-d[aria-pressed="true"] { background: var(--pri); color: var(--pri-ink); font-weight: 700; }
-.cal-dots { display: flex; gap: 3px; height: 5px; }
+/* نقطه‌ها بیرون از جریان‌اند تا عدد روز همیشه درست وسط خانه بماند */
+.cal-dots { position: absolute; inset-inline: 0; bottom: 4px; display: flex; justify-content: center; gap: 3px; height: 5px; }
 .cal-dots i { width: 5px; height: 5px; border-radius: 50%; background: var(--brass); }
 .cal-d[aria-pressed="true"] .cal-dots i { background: var(--pri-ink); }
 .cal-back { align-self: center; border: 0; background: none; padding: 6px 10px; min-height: 40px; }
 
 /* ── برنامهٔ روز ── */
-.cal-list { padding: 8px 20px; min-height: 320px; }
+.cal-list { display: flex; flex-direction: column; padding: 8px 16px; min-height: 320px; }
 .cal-row { display: flex; align-items: center; gap: 14px; padding: 14px 0; border-top: 1px solid var(--line); }
 .cal-list > div:first-child .cal-row { border-top: 0; }
 .cal-row.past { opacity: .55; }
@@ -51,7 +53,7 @@
 .cal-now span:first-child { width: 58px; }
 .cal-now i { width: 9px; height: 9px; border-radius: 50%; background: var(--brass); }
 .cal-now .sp { height: 1px; background: var(--brass); }
-.cal-empty { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; min-height: 300px; text-align: center; font-size: 16px; }
+.cal-empty { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; min-height: 300px; text-align: center; font-size: 16px; }
 .cal-empty-i { display: grid; place-items: center; width: 64px; height: 64px; border-radius: 20px; background: var(--pri-tint); color: var(--pri-text); }
 .cal-empty .lnk { border: 0; background: none; min-height: 40px; }
 
