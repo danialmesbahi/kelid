@@ -114,7 +114,7 @@ export function ShowPage() {
     const slides = photos ?? [];
     const pick = (k: number) => setPhotoAt((m) => ({ ...m, [p.id]: k }));
     return (
-      <div className="app dark shm">
+      <div className="shm">
         <section className="shm-hero" aria-label="عکس‌ها">
           {slides.length > 0 ? (
             <SwipeTrack photos={slides} pi={pi} listingId={p.id} alt={listingTitle(p)} onPick={pick} onTap={() => setViewer(true)} />
@@ -176,7 +176,7 @@ export function ShowPage() {
   }
 
   return (
-    <div className={`app dark sh${focus ? ' focus' : ''}`}>
+    <div className={`sh${focus ? ' focus' : ''}`}>
       <header className="sh-top">
         <Logo size={30} word />
         {/* این صفحه جلوی مشتری است: نام واقعی دفتر، یا هیچ (نه متن نمونه). */}
