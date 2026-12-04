@@ -14,6 +14,7 @@ body{margin:0}
   --sale:#0E4D3F;--rent:#8A5F1A;--full:#2F4A72;
   /* نقشه: زمین، پارک، آب، خیابان، ساختمان و نام‌ها؛ آرام و هم‌خانوادهٔ کاغذ تا پین ملک دیده شود */
   --map-land:#F4F2ED;--map-park:#DCE8DE;--map-water:#C9DCE6;--map-road:#FFFFFF;--map-road-line:#DAD7CF;--map-major:#FBF4E4;--map-major-line:#E3D3AF;--map-build:#E8E5DE;--map-label:#5C625E;--map-halo:#F4F2ED;
+  --map-build-line:#D8D3C8;--map-civic:#EEEAE2;--map-poi:#8C928D;--map-poi-ink:#FFFFFF;--map-park-ink:#5F8E6A;--map-num:#9A9F9B;
   --sh:0 1px 2px rgba(18,20,18,.05);--sh-lg:0 30px 60px -30px rgba(18,20,18,.45);
   font-family:'Vazirmatn',system-ui,sans-serif;font-size:15px;line-height:1.6;color:var(--ink);background:var(--bg);
   -webkit-font-smoothing:antialiased;color-scheme:light
@@ -29,6 +30,7 @@ body{margin:0}
   --toast:#323A34;--toast-line:#56605A;--sh-toast:0 16px 40px -8px rgba(0,0,0,.9),0 2px 8px rgba(0,0,0,.6);
   --sale:#1C6A55;--rent:#9C6C22;--full:#3B5B8A;
   --map-land:#151815;--map-park:#18261F;--map-water:#14222C;--map-road:#2C302C;--map-road-line:#1B1E1B;--map-major:#3E3D36;--map-major-line:#232420;--map-build:#1E211E;--map-label:#A9AFAA;--map-halo:#151815;
+  --map-build-line:#2A2E2A;--map-civic:#191C19;--map-poi:#6E756F;--map-poi-ink:#151815;--map-park-ink:#4A7A58;--map-num:#6A706B;
   --sh:0 1px 2px rgba(0,0,0,.4);--sh-lg:0 30px 60px -30px rgba(0,0,0,.85);
   color-scheme:dark
 }}
