@@ -120,7 +120,7 @@ a.card:hover, button.card:hover { box-shadow: var(--sh-lg); border-color: var(--
 .toasts > .toast { grid-area: 1 / 1; }
 .toast {
   pointer-events: auto; display: flex; align-items: center; gap: 12px; min-width: 300px; max-width: 420px;
-  padding: 8px 14px 8px 8px; border-radius: 14px; background: var(--deep); color: var(--deep-ink); box-shadow: var(--sh-lg);
+  padding: 8px 14px 8px 8px; border-radius: 14px; background: var(--toast); border: 1px solid var(--toast-line); color: var(--deep-ink); box-shadow: var(--sh-toast);
   animation: kl-toast-in 360ms var(--ease-spring) both;
 }
 .toast.out { animation: kl-toast-out 220ms ease both; }
