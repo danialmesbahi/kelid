@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Icon, Skeleton } from '@kelid/ui';
 import { dealLabel, formatToman, normalizeForSearch, toFaDigits, type ClientDraft, type ListingDraft, type VoiceDraft, type VoiceForm } from '@kelid/core';
-import { ruleDraft } from '@kelid/core/voiceRules';
+import { mergeDrafts, ruleDraft } from '@kelid/core/voiceRules';
 import { jalaliOf, tehranDayKey } from '@kelid/core/jalali';
 import { useAuth } from '../auth/AuthContext';
 import { ApiError, type VoiceFill as Filled } from '../auth/api';
@@ -163,8 +163,6 @@ export function VoiceFill<F extends VoiceForm>({ form, onDraft }: { form: F; onD
   const cities = useCities();
   const [phase, setPhase] = useState<Phase>({ s: 'idle' });
   const [text, setText] = useState('');
-  // متنی که فرم الان از روی آن پر شده؛ تا متن عوض نشده، دکمهٔ پر کردن کاری ندارد.
-  const [filled, setFilled] = useState<string | null>(null);
   // روی گوشی فقط چند مورد اول دیده می‌شود تا کارت شلوغ نشود؛ بقیه با یک لمس.
   const phone = usePhone();
   const [allChips, setAllChips] = useState(false);
@@ -210,7 +208,6 @@ export function VoiceFill<F extends VoiceForm>({ form, onDraft }: { form: F; onD
     // کنار محلهٔ اشتباه نماند؛ چیزی که کاربر دستی در فرم نوشته و متن درباره‌اش عوض نشده، می‌ماند.
     if (undo.current) undo.current = onDraft(fields, undo.current);
     else if (chips.length) undo.current = onDraft(fields);
-    setFilled(source);
     setAllChips(false);
     // متن بلند بعد از پر شدن از اول دیده شود، نه از ته.
     if (box.current) box.current.scrollTop = 0;
@@ -261,7 +258,9 @@ export function VoiceFill<F extends VoiceForm>({ form, onDraft }: { form: F; onD
     const local = (): Filled<F> => ({ transcript: t, fields: ruleDraft(form, t, [...(hoods ?? []), ...places], jalaliOf(tehranDayKey()).y) });
     try {
       if (status !== 'signedIn' || !api) return apply(local(), t);
-      apply(await withToken((tok) => api.textFill(tok, { form, text: t, hints: hoods ?? [], places })), t);
+      const r = await withToken((tok) => api.textFill(tok, { form, text: t, hints: hoods ?? [], places }));
+      // اگر سرور چیزی نفهمید، قاعده‌های خود برنامه هم یک بار امتحان می‌کنند تا متن معقول بی‌نتیجه نماند.
+      apply({ ...r, fields: mergeDrafts(form, r.fields, local().fields) }, t);
     } catch (e) {
       if (!mounted.current) return;
       if (e instanceof ApiError && (e.code === 'offline' || e.code === 'no_ai' || e.code === 'ai_failed')) apply(local(), t);
@@ -382,26 +381,17 @@ export function VoiceFill<F extends VoiceForm>({ form, onDraft }: { form: F; onD
   const canTalk = status === 'signedIn' && !!api && supported();
   const rec = phase.s === 'rec';
   const busy = phase.s === 'work';
-  const dirty = !!text.trim() && text.trim() !== filled;
+  const canFill = !!text.trim() && !busy && !rec;
+  // دکمهٔ صدا همیشه دیده می‌شود؛ اگر کار نمی‌کند، زیرش می‌گوییم چرا.
+  const micNote = canTalk ? null : !supported() ? 'این مرورگر ضبط صدا را پشتیبانی نمی‌کند؛ متن را بنویسید یا بچسبانید.' : 'گفتن با صدا به اینترنت و ورود به حساب بوملک نیاز دارد؛ فعلاً متن را بنویسید یا بچسبانید.';
 
   const restore = () => {
     undo.current?.undo();
     undo.current = null;
-    setFilled(null);
     setPhase({ s: 'idle' });
   };
 
-  const hint = rec
-    ? 'هر وقت گفتن تمام شد، «تمام شد» را بزنید.'
-    : phase.s === 'done' && !dirty
-      ? 'چیزی اشتباه فهمیده شد؟ همین متن را درست کنید.'
-      : canTalk
-        ? form === 'listing'
-          ? 'بنویسید، متن آگهی را بچسبانید یا با میکروفون بگویید.'
-          : 'بنویسید، بچسبانید یا با میکروفون بگویید.'
-        : form === 'listing'
-          ? 'متن آگهی دیوار یا پیام واتساپ را بچسبانید.'
-          : 'متن آگهی دیوار یا پیام واتساپ را بچسبانید.';
+  const empty = phase.s === 'done' && !phase.chips.length;
 
   return (
     <section className={`vf ${rec ? 'on' : ''}`}>
@@ -410,7 +400,7 @@ export function VoiceFill<F extends VoiceForm>({ form, onDraft }: { form: F; onD
         {form === 'listing' ? (
           <span className="b">دستیار پر کردن فایل</span>
         ) : (
-          <label className="b" htmlFor={`vf-${form}`}>نیاز مشتری را بگویید یا بنویسید</label>
+          <label className="b" htmlFor={`vf-${form}`}>نیاز مشتری را بنویسید یا با صدا بگویید</label>
         )}
       </div>
       {form === 'listing' && (
@@ -439,40 +429,44 @@ export function VoiceFill<F extends VoiceForm>({ form, onDraft }: { form: F; onD
               />
               <button type="button" className="btn btn-p vf-linkgo" disabled={!link.trim() || link.trim() === readUrl || busy || rec} onClick={readLink}>
                 <Icon name="download" size="s" />
-                خواندن آگهی
+                {busy && phase.via === 'link' ? 'در حال خواندن…' : 'خواندن آگهی'}
               </button>
             </div>
             <span className="xs mute">مشخصات، قیمت و توضیحات آگهی خودکار در فرم می‌نشیند. فیلترشکن (VPN) باید خاموش باشد.</span>
           </div>
           <div className="vf-or" aria-hidden="true"><span className="xs mute">یا</span></div>
-          <label className="sm b vf-sub" htmlFor={`vf-${form}`}>مشخصات را بنویسید یا با صدا بگویید</label>
         </>
       )}
-      <div className={`vf-box ${busy ? 'busy' : ''}`}>
+      <div className={`vf-text ${busy ? 'busy' : ''}`}>
+        {form === 'listing' && <label className="sm b" htmlFor={`vf-${form}`}>مشخصات را بنویسید یا با صدا بگویید</label>}
         <textarea
           ref={box}
           id={`vf-${form}`}
           className="vf-input"
           // فقط وقتی جعبه با لینک شروع می‌شود چپ‌به‌راست؛ متن فارسی و راهنمای خالی راست‌به‌چپ می‌مانند.
           dir={/^\s*https?:\/\//i.test(text) ? 'ltr' : 'rtl'}
-          rows={2}
+          rows={3}
           maxLength={TEXT_MAX}
           value={text}
           readOnly={rec || busy}
-          onChange={(e) => setText(e.target.value)}
+          onChange={(e) => {
+            setText(e.target.value);
+            // پیام «چیزی پیدا نشد» یا خطا با شروع ویرایش کنار می‌رود تا کاربر دوباره امتحان کند.
+            if (phase.s === 'error' || empty) setPhase({ s: 'idle' });
+          }}
           onKeyDown={(e) => {
             if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
               e.preventDefault();
-              if (dirty) sendText();
+              if (canFill) sendText();
             }
           }}
           placeholder={
             form === 'listing'
-              ? 'مثلاً: آپارتمان فروشی در سعادت‌آباد، ۱۲۰ متر، دو خواب، طبقه سوم، هشت و نیم میلیارد، مالک آقای رضایی…'
-              : 'مثلاً: خانم احمدی، دنبال رهن و اجاره در ونک، ۸۰ تا ۱۰۰ متر، تا ۵۰۰ میلیون ودیعه…'
+              ? 'مثلاً: آپارتمان فروشی در سعادت‌آباد، ۱۲۰ متر، دو خواب، طبقه سوم، هشت و نیم میلیارد، مالک آقای رضایی'
+              : 'مثلاً: خانم احمدی، دنبال رهن و اجاره در ونک، ۸۰ تا ۱۰۰ متر، تا ۵۰۰ میلیون ودیعه'
           }
         />
-        <div className={`vf-bar ${!rec && !canTalk && phase.s === 'done' && !dirty ? 'quiet' : ''}`}>
+        <div className="vf-bar">
           {rec ? (
             <>
               <span className="vf-rec" aria-live="polite">
@@ -486,44 +480,54 @@ export function VoiceFill<F extends VoiceForm>({ form, onDraft }: { form: F; onD
             </>
           ) : (
             <>
-              {canTalk && (
-                <button type="button" className="vf-mic" aria-label="گفتن با صدا" title="گفتن با صدا" disabled={busy} onClick={() => void start()}>
-                  <Icon name="mic" />
-                </button>
-              )}
-              <span className="xs mute vf-hint">{busy ? (phase.via === 'voice' ? 'در حال فهمیدن صحبت شما…' : phase.via === 'link' ? 'در حال خواندن آگهی…' : 'در حال خواندن متن…') : hint}</span>
-              {/* بعد از پر شدن، دکمه فقط وقتی برمی‌گردد که متن عوض شده باشد. */}
-              {(dirty || busy || phase.s !== 'done') && (
-                <button type="button" className="btn btn-p vf-send" disabled={!dirty || busy} onClick={sendText}>
-                  <Icon name="spark" size="s" />
-                  {undo.current ? 'اصلاح فرم' : 'پر کردن فرم'}
-                </button>
-              )}
+              <button type="button" className="btn btn-s vf-mic" disabled={!canTalk || busy} onClick={() => void start()}>
+                <Icon name="mic" size="s" />
+                {busy && phase.via === 'voice' ? 'در حال فهمیدن…' : 'با صدا بگویید'}
+              </button>
+              <button type="button" className="btn btn-p vf-send" disabled={!canFill} onClick={sendText}>
+                <Icon name="spark" size="s" />
+                {busy && phase.via === 'text' ? 'در حال خواندن متن…' : undo.current ? 'اصلاح فرم' : 'پر کردن فرم'}
+              </button>
             </>
           )}
         </div>
+        <span className="xs mute">
+          {rec
+            ? 'هر وقت گفتن تمام شد، «تمام شد» را بزنید. حداکثر یک دقیقه.'
+            : micNote ?? (form === 'listing' ? 'متن آگهی دیوار یا پیام واتساپ را هم می‌توانید اینجا بچسبانید.' : 'پیام واتساپ مشتری را هم می‌توانید اینجا بچسبانید.')}
+        </span>
       </div>
       <div className="vf-res" aria-live="polite">
         {busy ? (
           <span className="vf-chips"><Skeleton w={84} h={30} /><Skeleton w={64} h={30} /><Skeleton w={96} h={30} /></span>
-        ) : phase.s === 'done' ? (
+        ) : phase.s === 'done' && phase.chips.length > 0 ? (
           <>
-            <span className="sm b">{phase.chips.length ? `${toFaDigits(phase.chips.length)} مورد پر شد؛ یک نگاه بیندازید` : 'از این متن چیزی برای فرم پیدا نشد'}</span>
-            {phase.chips.length > 0 && (
-              <span className="vf-chips stagger">
-                {(phone && !allChips ? phase.chips.slice(0, PHONE_CHIPS) : phase.chips).map((c, i) => <span key={i} className="tag">{c}</span>)}
-                {phone && !allChips && phase.chips.length > PHONE_CHIPS && (
-                  <button type="button" className="tag vf-more" onClick={() => setAllChips(true)}>{`${toFaDigits(phase.chips.length - PHONE_CHIPS)} مورد دیگر`}</button>
-                )}
-              </span>
-            )}
+            <span className="sm b vf-ok"><Icon name="check" size="s" thick />{`${toFaDigits(phase.chips.length)} مورد در فرم پر شد؛ یک نگاه بیندازید`}</span>
+            <span className="vf-chips stagger">
+              {(phone && !allChips ? phase.chips.slice(0, PHONE_CHIPS) : phase.chips).map((c, i) => <span key={i} className="tag">{c}</span>)}
+              {phone && !allChips && phase.chips.length > PHONE_CHIPS && (
+                <button type="button" className="tag vf-more" onClick={() => setAllChips(true)}>{`${toFaDigits(phase.chips.length - PHONE_CHIPS)} مورد دیگر`}</button>
+              )}
+            </span>
             {/* پر کردن خودکار (لینک، متن یا صدا) ممکن است اشتباه کند؛ مسئولیت فایل با مشاور است. */}
-            {phase.chips.length > 0 && <span className="xs vf-warn"><Icon name="warn" size="s" />پر کردن خودکار ممکن است اشتباه کند؛ پیش از ثبت، فیلدها را یک بار نگاه کنید.</span>}
-            {phase.chips.length > 0 && !dirty && <span className="xs mute vf-fix">چیزی اشتباه فهمیده شد؟ همین متن را درست کنید و «اصلاح فرم» را بزنید.</span>}
+            <span className="xs vf-warn"><Icon name="warn" size="s" />پر کردن خودکار ممکن است اشتباه کند؛ پیش از ثبت، فیلدها را یک بار نگاه کنید.</span>
+            <span className="xs mute">چیزی اشتباه فهمیده شد؟ همان متن بالا را درست کنید و «اصلاح فرم» را بزنید.</span>
             {undo.current && <button type="button" className="vf-undo xs" onClick={restore}>برگرداندن فرم به قبل</button>}
           </>
-        ) : phase.s === 'error' ? (
-          <span className="sm vf-err" role="alert"><Icon name="warn" size="s" />{phase.text}</span>
+        ) : empty || phase.s === 'error' ? (
+          <div className="vf-note" role="alert">
+            <Icon name="warn" size="s" />
+            <span>
+              <span className="sm b">{empty ? 'از این متن چیزی برای فرم فهمیده نشد' : phase.s === 'error' ? phase.text : ''}</span>
+              {empty && (
+                <span className="xs">
+                  {form === 'listing'
+                    ? 'نوع معامله، نوع ملک، متراژ، محله یا قیمت را بنویسید و دوباره «پر کردن فرم» را بزنید؛ مثلاً «آپارتمان فروشی، ۱۲۰ متر، سعادت‌آباد، ۸ میلیارد».'
+                    : 'اسم مشتری، نوع معامله، محله، متراژ یا بودجه را بنویسید و دوباره «پر کردن فرم» را بزنید؛ مثلاً «آقای کریمی، خرید آپارتمان در ونک تا ۵ میلیارد».'}
+                </span>
+              )}
+            </span>
+          </div>
         ) : null}
       </div>
     </section>
