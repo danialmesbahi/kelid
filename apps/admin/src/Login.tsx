@@ -22,7 +22,7 @@ const phoneDigits = (s: string) => {
 };
 const phoneOk = (s: string) => /^09\d{9}$/.test(s);
 
-/** ورود تیم کلید: شماره، رمز و کد شش‌رقمی برنامهٔ دومرحله‌ای. حساب فقط از خط فرمان سرور ساخته می‌شود. */
+/** ورود تیم بوملک: شماره، رمز و کد شش‌رقمی برنامهٔ دومرحله‌ای. حساب فقط از خط فرمان سرور ساخته می‌شود. */
 export function Login() {
   const { signIn, reason } = useAuth();
   const [phone, setPhone] = useState('');
@@ -65,7 +65,7 @@ export function Login() {
             <h1 id="ad-login-title" className="t2">
               پنل فروشنده
             </h1>
-            <span className="sm mute">فقط برای تیم کلید</span>
+            <span className="sm mute">فقط برای تیم بوملک</span>
           </span>
         </div>
 

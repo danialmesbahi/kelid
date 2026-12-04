@@ -24,11 +24,15 @@ export interface Session {
   // نشست‌های ذخیره‌شده از پیش از رمز عبور و همکاران این‌ها را ندارند؛ آن موقع هر حساب مدیر دفتر خودش بود.
   user: { id: string; name: string; phone: string; hasPassword?: boolean; role?: Role; seeOwnerPhones?: boolean };
   /** شهر دفتر برای پیشنهاد محله و خیابان؛ سرور قدیمی و دفترهای قدیمی ندارند. */
-  office: { id: string; name: string; city?: string };
+  office: { id: string; name: string; city?: string; rentRate?: number | null };
   invite?: InviteInfo | null;
   /** مجوز امضاشدهٔ اشتراک دفتر؛ سرور قدیمی ندارد. */
   license?: string;
 }
+
+/** rentRate: اجارهٔ ماهانهٔ هر ۱۰۰ میلیون ودیعه برای تبدیل رهن و اجاره در تطبیق. */
+export type ProfilePatch = { name?: string; officeName?: string; city?: string; rentRate?: number };
+export type ProfileReply = { name: string; officeName: string; city?: string; rentRate?: number | null };
 
 export type PaymentStatus = 'pending' | 'paid' | 'failed' | 'canceled';
 
@@ -61,7 +65,7 @@ export interface Billing {
   used: number;
   /** دستگاه‌های وارد دفتر؛ سرور قدیمی ندارد. */
   devices?: number;
-  /** پلن‌های فروشی (و پلن خود دفتر با hidden اگر دیگر فروخته نمی‌شود)؛ از پنل کلید عوض می‌شوند. */
+  /** پلن‌های فروشی (و پلن خود دفتر با hidden اگر دیگر فروخته نمی‌شود)؛ از پنل بوملک عوض می‌شوند. */
   plans: Plan[];
   /** مدت‌های خرید؛ سرور قدیمی ندارد. */
   terms?: Term[];
@@ -116,7 +120,7 @@ export type ApiErrorCode =
   | 'subscription' | 'too_small' | 'no_gateway' | 'gateway'
   // پر کردن فرم با صدا: سرور سرویس هوش مصنوعی ندارد، سرویس جواب نداد، یا صدا خراب بود.
   | 'no_ai' | 'ai_failed' | 'bad_audio' | 'bad_text'
-  // لینک آگهی دیوار: لینک درست نیست، یا دیوار جواب نداد.
+  // لینک آگهی دیوار یا شیپور: لینک درست نیست، یا سایت آگهی جواب نداد.
   | 'bad_link' | 'link_failed' | 'not_property'
   // دستگاه‌های دفتر به سقف نفرات اشتراک رسیده؛ ApiError.limit فهرست و بلیت ادامه را دارد.
   | 'device_limit'
@@ -154,7 +158,7 @@ export class ApiError extends Error {
 export type TicketTopic = 'problem' | 'question' | 'billing' | 'idea';
 export type TicketStatus = 'open' | 'answered' | 'closed';
 
-/** تیکت پشتیبانی؛ unread = پاسخی از تیم کلید که هنوز دیده نشده. */
+/** تیکت پشتیبانی؛ unread = پاسخی از تیم بوملک که هنوز دیده نشده. */
 export interface Ticket {
   id: string;
   topic: TicketTopic;
@@ -228,8 +232,8 @@ export interface AuthApi {
   devices(accessToken: string): Promise<Device[]>;
   removeDevice(accessToken: string, id: string): Promise<void>;
   /** نام شما و نام و شهر دفتر روی سرور، تا دستگاه‌های دیگر دفتر هم ببینند. */
-  updateProfile(accessToken: string, p: { name?: string; officeName?: string; city?: string }): Promise<{ name: string; officeName: string; city?: string }>;
-  /** نظر کاربر برای تیم کلید (ابزار بتا). */
+  updateProfile(accessToken: string, p: ProfilePatch): Promise<ProfileReply>;
+  /** نظر کاربر برای تیم بوملک (ابزار بتا). */
   sendFeedback(accessToken: string, f: { id: string; kind: string; body: string; page: string; appVersion: string; platform: string }): Promise<void>;
   /** تیکت‌های پشتیبانی همین کاربر، تازه‌ترین اول. */
   tickets(accessToken: string): Promise<Ticket[]>;
@@ -269,7 +273,7 @@ export interface AuthApi {
   voiceFill<F extends VoiceForm>(accessToken: string, v: { form: F; audio: string; mime: string; hints: string[]; places?: string[] }): Promise<VoiceFill<F>>;
   /** متن نوشته یا چسبانده‌شده (مثلاً آگهی دیوار) → فیلدهای فرم. */
   textFill<F extends VoiceForm>(accessToken: string, v: { form: F; text: string; hints: string[]; places?: string[] }): Promise<VoiceFill<F>>;
-  /** لینک آگهی دیوار → متن آگهی (برای دیدن و درست کردن) و فیلدهای فایل. */
+  /** لینک آگهی دیوار یا شیپور → متن آگهی (برای دیدن و درست کردن) و فیلدهای فایل. */
   linkFill(accessToken: string, v: { url: string; hints: string[]; places?: string[] }): Promise<VoiceFill<'listing'> & { description: string }>;
 }
 
@@ -284,7 +288,7 @@ const CODES: readonly string[] = [
   'subscription', 'too_small', 'no_gateway', 'gateway', 'device_limit', 'no_ai', 'ai_failed', 'bad_audio', 'bad_text', 'bad_link', 'link_failed', 'not_property', 'closed', 'bad_file', 'too_big', 'quota',
 ];
 
-/** یک درخواست به سرور کلید؛ قطع اینترنت ApiError('offline') و 401 ApiError('unauthorized') می‌شود. */
+/** یک درخواست به سرور بوملک؛ قطع اینترنت ApiError('offline') و 401 ApiError('unauthorized') می‌شود. */
 export async function request<T>(root: string, method: 'GET' | 'POST' | 'DELETE', path: string, body?: object, token?: string, timeoutMs = 12_000): Promise<T> {
   let res: Response;
   try {
@@ -395,7 +399,7 @@ export function demoApi(): AuthApi {
   // حساب‌های پیش‌نمایش در همین مرورگر می‌مانند تا «ثبت‌نام، خروج، ورود دوباره» مثل سرور واقعی کار کند.
   // فقط پیش‌نمایش: رمز ساده در حافظهٔ مرورگر می‌ماند؛ سرور واقعی فقط هش scrypt نگه می‌دارد.
   // officeId/role فقط برای همکارِ دعوت‌شده؛ بقیه مدیر دفتر خودشان‌اند.
-  type Account = { name: string; office: string; city?: string; password?: string; officeId?: string; role?: Role; seeOwnerPhones?: boolean };
+  type Account = { name: string; office: string; city?: string; rentRate?: number; password?: string; officeId?: string; role?: Role; seeOwnerPhones?: boolean };
   const KEY = 'kelid.demo.accounts';
   const SEED: Account = { name: 'علی رضایی', office: 'املاک پارسا', password: '12345678' };
   // دفتری که اشتراکش تمام شده، برای دیدن حالت فقط‌خواندنی.
@@ -481,7 +485,7 @@ export function demoApi(): AuthApi {
       deviceId: 'd-this',
       user: { id: `u${phone}`, name: a.name, phone, hasPassword: !!a.password, role: a.role ?? 'manager', seeOwnerPhones: (a.role ?? 'manager') === 'manager' || !!a.seeOwnerPhones },
       // هر حساب دفتر خودش را دارد، مثل سرور واقعی.
-      office: { id: officeOf(phone), name: a.office, city: a.city ?? '' },
+      office: { id: officeOf(phone), name: a.office, city: a.city ?? '', rentRate: a.rentRate ?? null },
       invite: null,
       license: demoLicense(officeOf(phone)),
     };
@@ -717,9 +721,9 @@ export function demoApi(): AuthApi {
       const phone = token.startsWith('demo:') ? token.slice('demo:'.length) : '';
       const a = accounts()[phone];
       if (!a) throw new ApiError('unauthorized');
-      const next = { ...a, name: p.name?.trim() || a.name, office: p.officeName?.trim() || a.office, city: p.city?.trim() || a.city };
+      const next = { ...a, name: p.name?.trim() || a.name, office: p.officeName?.trim() || a.office, city: p.city?.trim() || a.city, rentRate: p.rentRate ?? a.rentRate };
       remember(phone, next);
-      return { name: next.name, officeName: next.office, city: next.city ?? '' };
+      return { name: next.name, officeName: next.office, city: next.city ?? '', rentRate: next.rentRate ?? null };
     },
     // پیش‌نمایش: نظر و خطا جایی نمی‌روند، فقط در کنسول دیده می‌شوند.
     async sendFeedback(_t, f) {
@@ -754,12 +758,12 @@ export function demoApi(): AuthApi {
     // پیش‌نمایش لینک دیوار: یک آگهی نمونه به همان شکلی که سرور از دیوار می‌سازد.
     async linkFill(_t, v) {
       await wait(900);
-      if (!/^https?:\/\/(www\.)?divar\.ir\/v\//.test(v.url.trim())) throw new ApiError('bad_link');
+      if (!/^https?:\/\/(www\.)?(divar\.ir|sheypoor\.com)\/v\//.test(v.url.trim())) throw new ApiError('bad_link');
       const text = ['فروش', 'آپارتمان ۹۵ متری نوساز', 'در محله سعادت‌آباد', 'خیابان سرو', '۹۵ متر، سال ساخت ۱۴۰۱، ۲ خواب', 'قیمت کل ۸٬۹۰۰٬۰۰۰٬۰۰۰ تومان', 'طبقه ۳ از ۵', 'آسانسور دارد، پارکینگ دارد، انباری دارد', 'نورگیر، کابینت‌های تازه، مشاعات تمیز.'].join('\n');
       const description = 'نورگیر، کابینت‌های تازه، مشاعات تمیز.';
       return { transcript: text, fields: { ...ruleDraft('listing', text, [...v.hints, ...(v.places ?? [])], jalaliOf(tehranDayKey()).y), description }, description };
     },
-    // پیش‌نمایش پشتیبانی: تیکت‌ها در همین مرورگر می‌مانند و «تیم کلید» چند ثانیه بعد خودش جواب می‌دهد.
+    // پیش‌نمایش پشتیبانی: تیکت‌ها در همین مرورگر می‌مانند و «تیم بوملک» چند ثانیه بعد خودش جواب می‌دهد.
     async tickets() {
       await wait(250);
       return demoTickets().map((t) => t.ticket);

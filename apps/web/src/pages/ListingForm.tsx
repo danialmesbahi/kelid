@@ -4,10 +4,11 @@ import { useGoBack } from '../layout/useGoBack';
 import { LeaveDialog } from '../layout/LeaveDialog';
 import { amountText, FieldError, onlyAmount, onlyDigits, phoneDigits, PhoneInput, Req } from '../layout/Field';
 import { useMember } from '../auth/AuthContext';
+import { usePrefsContext } from '../App';
 import { useCanSetPrivate, VisibilityPick } from '../layout/Visibility';
 import { PlaceFields } from '../places/PlaceFields';
 import { CheckBox, Icon, Segmented, type IconName } from '@kelid/ui';
-import { buildingAge, buildingAgeLabel, dealLabel, featuresFor, hasBedrooms, hasSpec, formatToman, pricePerMeter, toEnDigits, toFaDigits, KIND_FEATURES, type DealType, type GeoPoint, type Listing, type ListingDraft, type ListingStatus, type NewListing, type PropertyKind } from '@kelid/core';
+import { DEFAULT_RENT_RATE, fullDepositOf, MAX_RENT_RATE, rateFromOffer, rentForDeposit, buildingAge, buildingAgeLabel, dealLabel, featuresFor, hasBedrooms, hasSpec, formatToman, pricePerMeter, toEnDigits, toFaDigits, KIND_FEATURES, type DealType, type GeoPoint, type Listing, type ListingDraft, type ListingStatus, type NewListing, type PropertyKind } from '@kelid/core';
 import { VoiceFill } from '../voice/VoiceFill';
 import { applyDraft } from '../voice/revert';
 import { PhotoPick } from '../photos/PhotoPick';
@@ -58,19 +59,23 @@ const numText = (n?: number) => (n === undefined ? '' : String(n));
 
 type FormState = {
   deal: DealType; kind: PropertyKind; status: ListingStatus;
-  neighborhood: string; street: string; address: string; location?: GeoPoint;
+  city: string; neighborhood: string; street: string; address: string; location?: GeoPoint;
   area: string; bedrooms: string; floor: string; floorsTotal: string; unit: string; yearBuilt: string;
-  features: string[]; total: string; deposit: string; rent: string; negotiable: boolean;
+  features: string[]; total: string; deposit: string; rent: string; negotiable: boolean; convert: boolean; altDeposit: string; altRent: string;
+  /** نرخ ذخیره‌شدهٔ فایل؛ تا وقتی حالت دوم دست نخورده همین می‌ماند (حالت دوم فقط نمونه‌ای از روی آن است) */
+  keptRate?: number;
   description: string; ownerName: string; ownerPhone: string; ownerBestTime: string; private: boolean;
 };
 
-function toState(l?: Listing): FormState {
+/** officeCity: شهر پیش‌فرض فایل تازه و فایل‌های قدیمی که شهر ندارند. */
+function toState(l: Listing | undefined, officeCity: string): FormState {
   return {
     deal: l?.deal ?? 'sale', kind: l?.kind ?? 'apartment', status: l?.status ?? 'active',
-    neighborhood: l?.neighborhood ?? '', street: l?.street ?? '', address: l?.address ?? '', location: l?.location,
+    city: l?.city ?? officeCity, neighborhood: l?.neighborhood ?? '', street: l?.street ?? '', address: l?.address ?? '', location: l?.location,
     area: numText(l?.area), bedrooms: numText(l?.bedrooms), floor: numText(l?.floor), floorsTotal: numText(l?.floorsTotal), unit: numText(l?.unit), yearBuilt: numText(l?.yearBuilt),
     features: l?.features ?? [],
     total: amountText(l?.price.total), deposit: amountText(l?.price.deposit), rent: amountText(l?.price.monthlyRent), negotiable: l?.negotiable ?? false,
+    convert: !!l?.convertRate, altDeposit: '', altRent: '', keptRate: l?.convertRate,
     description: l?.description ?? '', ownerName: l?.owner.name === '—' ? '' : l?.owner.name ?? '', ownerPhone: phoneDigits(l?.owner.phone ?? ''), ownerBestTime: l?.owner.bestTime ?? '',
     private: l?.private ?? false,
   };
@@ -130,13 +135,16 @@ function toFields(f: FormState, keep: readonly string[] = []): ListingFields | s
     f.deal === 'sale' ? { total: parseAmount(f.total), deposit: undefined, monthlyRent: undefined }
     : f.deal === 'rent' ? { total: undefined, deposit: parseAmount(f.deposit), monthlyRent: parseAmount(f.rent) }
     : { total: undefined, deposit: parseAmount(f.deposit), monthlyRent: undefined };
+  // فایل فروشی تبدیل ندارد؛ با عوض شدن نوع معامله نرخ هم پاک می‌شود.
+  const convertRate = f.deal === 'full' && f.convert ? offerRate(f) : undefined;
+  if (f.deal === 'full' && f.convert && (!convertRate || convertRate > MAX_RENT_RATE)) return 'برای تبدیل، نرخ یا حالت دیگر رهن و اجاره را درست بنویسید.';
   return {
     deal: f.deal, kind: f.kind, status: f.status,
-    neighborhood: f.neighborhood.trim(), street: f.street.trim(), address: f.address.trim() || undefined, location: f.location,
+    city: f.city.trim() || undefined, neighborhood: f.neighborhood.trim(), street: f.street.trim(), address: f.address.trim() || undefined, location: f.location,
     // مشخصاتی که این نوع ملک ندارد (مثلاً طبقهٔ زمین) با عوض شدن نوع پاک می‌شوند.
     area, bedrooms: hasBedrooms(f) ? (parseNum(f.bedrooms) ?? 0) : 0,
     floor: only(f, 'floor', f.floor), floorsTotal: only(f, 'floorsTotal', f.floorsTotal), unit: only(f, 'unit', f.unit), yearBuilt: only(f, 'yearBuilt', f.yearBuilt),
-    features: featuresFor(f.kind, f.features, keep), price, negotiable: f.negotiable, description: f.description.trim() || undefined,
+    features: featuresFor(f.kind, f.features, keep), price, convertRate, negotiable: f.negotiable, description: f.description.trim() || undefined,
     owner: { name: f.ownerName.trim() || '—', phone: toEnDigits(f.ownerPhone).trim(), bestTime: f.ownerBestTime.trim() || undefined },
     private: f.private,
   };
@@ -177,6 +185,67 @@ function PerMeterField({ total, area }: { total: string; area: string }) {
   );
 }
 
+/** نرخ تبدیل از حالت دومی که صاحب‌خانه گفته؛ فایل رهن کامل اجاره ندارد. */
+function offerRate(f: FormState): number | undefined {
+  if (f.keptRate) return f.keptRate;
+  // خانهٔ خالی یعنی صفر (مثلاً «یا ۲ میلیارد رهن کامل»)؛ صفر در این فیلدها نوشته نمی‌شود
+  if (!f.altDeposit && !f.altRent) return undefined;
+  const deposit = parseAmount(f.deposit) ?? 0;
+  const altDeposit = parseNum(f.altDeposit) ?? 0;
+  const altRent = parseNum(f.altRent) ?? 0;
+  return rateFromOffer(deposit, f.deal === 'rent' ? (parseAmount(f.rent) ?? 0) : 0, altDeposit, altRent);
+}
+
+/** فایل قابل تبدیلِ ذخیره‌شده: یک حالت نمونه از روی نرخش (نصف رهن، با اجارهٔ معادل؛ بی‌ودیعه = رهن کامل). */
+function altOffer(f: FormState, rate: number): { altDeposit: string; altRent: string } {
+  const deposit = parseAmount(f.deposit) ?? 0;
+  const rent = f.deal === 'rent' ? (parseAmount(f.rent) ?? 0) : 0;
+  if (!deposit) return { altDeposit: rent ? amountText(Math.round(fullDepositOf(0, rent, rate))) : '', altRent: '' };
+  const round = Math.round(deposit / 2 / 100_000_000) * 100_000_000;
+  const altDeposit = round > 0 && round < deposit ? round : Math.round(deposit / 2);
+  return { altDeposit: amountText(altDeposit), altRent: amountText(Math.round(rent + rentForDeposit(deposit - altDeposit, rate))) };
+}
+
+/**
+ * نرخ تبدیل همین فایل («اجاره صدی چند») و حالت دوم قیمت، همان‌طور که صاحب‌خانه می‌گوید؛ هر کدام عوض شود دیگری از رویش حساب می‌شود.
+ * نرخ تنظیمات دفتر فقط پیش‌فرض است.
+ */
+function ConvertField({ f, officeRate, onChange }: { f: FormState; officeRate: number; onChange: (p: Partial<FormState>) => void }) {
+  const rate = offerRate(f);
+  // با نرخ ذخیره‌شده، نمونه از روی قیمت فعلی ساخته می‌شود؛ نوشتن در آن نرخ را از حالت دوم می‌گیرد
+  const alt = f.keptRate ? altOffer(f, f.keptRate) : { altDeposit: f.altDeposit, altRent: f.altRent };
+  const edit = (k: 'altDeposit' | 'altRent') => (v: string) => onChange({ ...alt, [k]: v, keptRate: undefined });
+  // نوشتن نرخ، حالت دوم را از روی نرخ تازه می‌سازد
+  const editRate = (v: string) => onChange({ keptRate: parseAmount(v), altDeposit: '', altRent: '' });
+  const filled = !!alt.altDeposit || !!alt.altRent;
+  const valid = !!rate && rate <= MAX_RENT_RATE;
+  return (
+    <div className="col" style={{ gap: 14 }}>
+      <label className="lbl" style={{ maxWidth: 360 }}>
+        اجاره هر ۱۰۰ میلیون رهن (تومان)
+        <input className="fld num" inputMode="numeric" value={amountText(rate)} onChange={(e) => editRate(onlyAmount(e.target.value))} placeholder="مثلاً 3,000,000" style={{ fontSize: 19 }} aria-describedby="file-rate" />
+        <span id="file-rate" className="hint">
+          {valid
+            ? `${formatToman(rate)} تومان در ماه (${toFaDigits(Math.round((rate / 1_000_000) * 100) / 100)}٪)${rate === officeRate ? '؛ همان نرخ تنظیمات دفتر' : '؛ فقط برای همین فایل'}`
+            : rate ? 'این نرخ زیادی بالاست.' : 'نرخ همین فایل؛ پیش‌فرضش نرخ تنظیمات دفتر است.'}
+        </span>
+      </label>
+      <div className="col" style={{ gap: 6 }}>
+        <span className="sb">یعنی این قیمت هم قبول است:</span>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 14 }}>
+          <AmountField label="رهن (تومان)" value={alt.altDeposit} onChange={edit('altDeposit')} example="1,000,000,000" />
+          <AmountField label="اجاره ماهانه (تومان)" value={alt.altRent} onChange={edit('altRent')} example="30,000,000" />
+        </div>
+        <span className="hint">
+          {valid
+            ? 'اگر صاحب‌خانه حالت دیگری گفته، همین‌جا بنویسید؛ نرخ بالا خودکار حساب می‌شود.'
+            : filled ? 'رهن کمتر باید با اجارهٔ بیشتر باشد (یا برعکس).' : 'حالت دیگری که صاحب‌خانه قبول دارد؛ مثلاً ۱ میلیارد رهن و ۳۰ میلیون اجاره. خانهٔ خالی یعنی صفر.'}
+        </span>
+      </div>
+    </div>
+  );
+}
+
 function Section({ legend, children, boxed }: { legend: string; children: ReactNode; boxed?: boolean }) {
   return (
     <fieldset className="col" style={boxed ? { margin: 0, padding: 18, gap: 14, borderRadius: 18, background: 'var(--paper2)', border: '1px solid var(--line)' } : { border: 0, margin: 0, padding: 0, gap: 14 }}>
@@ -197,15 +266,19 @@ export function ListingForm({ listing, title, submitLabel, cancelTo, showStatus,
   /** photos: عکس‌های اختیاری فایل تازه (فقط با photoNote). */
   onSubmit: (fields: ListingFields, edited: Partial<ListingFields>, photos: File[]) => Promise<void>;
 }) {
-  const [f, setF] = useState(() => toState(listing));
+  const { rentRate, city: officeCity } = usePrefsContext();
+  const [f, setF] = useState(() => toState(listing, officeCity));
+  // با زدن «قابل تبدیل»، رهن و اجاره با نرخ تنظیمات دفتر پر می‌شود؛ نرخ ذخیره‌شدهٔ خود فایل یا حالتی که نوشته‌اند می‌ماند
+  const setConvert = (convert: boolean) =>
+    setF((x) => ({ ...x, convert, keptRate: x.keptRate ?? (convert && !x.altDeposit && !x.altRent ? rentRate || DEFAULT_RENT_RATE : undefined) }));
   // مشاورِ بی‌اجازه شمارهٔ مالکِ فایل ثبت‌شده را ندارد که ببیند یا عوض کند؛ در فایل تازه می‌نویسدش.
   const { ownerPhones } = useMember();
   const phoneLocked = !ownerPhones && !!listing;
   const canSetPrivate = useCanSetPrivate()(listing);
   // امکاناتی که فایل با نوع فعلی‌اش داشت، با عوض کردن نوع و برگشتن گم نمی‌شوند.
   const keep = listing && listing.kind === f.kind ? listing.features : [];
-  const [start] = useState(() => toFields(toState(listing), listing?.features));
-  const [initial] = useState(() => JSON.stringify(toState(listing)));
+  const [start] = useState(() => toFields(toState(listing, officeCity), listing?.features));
+  const [initial] = useState(() => JSON.stringify(toState(listing, officeCity)));
   const [error, setError] = useState('');
   const [errs, setErrs] = useState<Partial<Record<Required, string>>>({});
   // همهٔ فیلدهای ضروری که پر شد، پیام پایین فرم هم می‌رود
@@ -344,9 +417,9 @@ export function ListingForm({ listing, title, submitLabel, cancelTo, showStatus,
           </Section>
 
           <Section legend={`${no(2)}. کجاست؟`}>
-            <PlaceFields hood={f.neighborhood} street={f.street} onHood={set('neighborhood')} onStreet={set('street')} hoodError={errs.neighborhood} />
+            <PlaceFields city={f.city} onCity={set('city')} hood={f.neighborhood} street={f.street} onHood={set('neighborhood')} onStreet={set('street')} hoodError={errs.neighborhood} />
             <label className="lbl">نشانی کامل <span className="hint">فقط برای دفتر؛ به مشتری نشان داده نمی‌شود</span><input className="fld" value={f.address} onChange={(e) => set('address')(e.target.value)} /></label>
-            <LocationPick value={f.location} onChange={set('location')} deal={f.deal} hood={f.neighborhood} street={f.street} address={f.address}
+            <LocationPick city={f.city} value={f.location} onChange={set('location')} deal={f.deal} hood={f.neighborhood} street={f.street} address={f.address}
               onPlace={(p) => { if (p.hood) set('neighborhood')(p.hood); if (p.street) set('street')(p.street); if (p.address) set('address')(p.address); }} />
           </Section>
 
@@ -405,6 +478,15 @@ export function ListingForm({ listing, title, submitLabel, cancelTo, showStatus,
               <CheckBox size={22} label="قیمت قابل مذاکره است" checked={f.negotiable} onChange={set('negotiable')} />
               قیمت قابل مذاکره است
             </label>
+            {f.deal === 'full' && (
+              <>
+                <label className="chk" style={{ alignSelf: 'flex-start' }}>
+                  <CheckBox size={22} label="قابل تبدیل به رهن و اجاره" checked={f.convert} onChange={setConvert} />
+                  قابل تبدیل به رهن و اجاره
+                </label>
+                {f.convert && <ConvertField f={f} officeRate={rentRate || DEFAULT_RENT_RATE} onChange={(p) => setF((x) => ({ ...x, ...p }))} />}
+              </>
+            )}
           </Section>
 
           <Section legend={`${no(5)}. توضیحات`}>

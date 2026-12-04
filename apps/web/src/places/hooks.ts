@@ -32,7 +32,7 @@ export function useCities(): CityRef[] | undefined {
   return all;
 }
 
-/** شهر دفتر؛ عوض کردنش با حساب کلید روی سرور هم می‌رود تا همکاران همان پیشنهادها را ببینند (فقط مدیر). */
+/** شهر دفتر؛ عوض کردنش با حساب بوملک روی سرور هم می‌رود تا همکاران همان پیشنهادها را ببینند (فقط مدیر). */
 export function useOfficeCity(): { city: string; setCity: (c: string) => void; canEdit: boolean } {
   const { city, setCity } = usePrefsContext();
   const { status, api, withToken, setNames } = useAuth();
@@ -45,7 +45,7 @@ export function useOfficeCity(): { city: string; setCity: (c: string) => void; c
       setCity(c);
       if (!signedIn || !c) return;
       queueProfile({ city: c });
-      void flushProfile(api, withToken, (r) => void setNames(r.name, r.officeName, r.city));
+      void flushProfile(api, withToken, (r) => void setNames(r.name, r.officeName, r.city, r.rentRate));
     },
   };
 }

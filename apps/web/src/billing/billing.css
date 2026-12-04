@@ -1,6 +1,13 @@
 /* اشتراک: صفحهٔ پلن‌ها، کارت تنظیمات و نوار پایان اشتراک. رنگ‌ها فقط از توکن‌ها. */
-.pl-page {
-  max-width: 1040px;
+/* نسخهٔ بی‌سرور: به جای یک خط تنها، کارتی که صفحه را پر کند */
+.pl-off {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 48px 20px;
+  text-align: center;
+  color: var(--ink2);
 }
 .pl-now {
   gap: 10px;

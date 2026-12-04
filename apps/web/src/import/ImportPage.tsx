@@ -90,7 +90,7 @@ export function ImportPage() {
     const url = URL.createObjectURL(new Blob([sheetTemplate()], { type: 'text/csv;charset=utf-8' }));
     const a = document.createElement('a');
     a.href = url;
-    a.download = 'نمونه-فایل‌های-کلید.csv';
+    a.download = 'نمونه-فایل‌های-بوملک.csv';
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
@@ -127,7 +127,7 @@ export function ImportPage() {
               </div>
               {error && <span role="alert" className="im-err sm"><Icon name="warn" size="s" />{error}</span>}
               <ol className="im-steps">
-                <li><b>ردیف اول، نام ستون‌ها</b><span>مثل «محله»، «متراژ»، «قیمت»، «نام مالک». کلید خودش می‌شناسد.</span></li>
+                <li><b>ردیف اول، نام ستون‌ها</b><span>مثل «محله»، «متراژ»، «قیمت»، «نام مالک». بوملک خودش می‌شناسد.</span></li>
                 <li><b>محله و متراژ لازم است</b><span>بقیهٔ ستون‌ها اختیاری‌اند؛ ردیف ناقص فقط کنار می‌رود.</span></li>
                 <li><b>پیش از ثبت می‌بینید</b><span>اگر ستونی اشتباه شناخته شد، همان‌جا درستش کنید.</span></li>
               </ol>

@@ -401,10 +401,13 @@ describe.skipIf(!appUrl || !ownerUrl)('database (PostgreSQL)', () => {
       const phone = freshPhone();
       const s = await signUp(a, phone);
       const r = await post(a, '/auth/profile', { name: ' مریم احمدی ', officeName: 'املاک آفتاب' }, s.accessToken);
-      expect(r.json()).toEqual({ name: 'مریم احمدی', officeName: 'املاک آفتاب', city: 'بوشهر' });
+      expect(r.json()).toEqual({ name: 'مریم احمدی', officeName: 'املاک آفتاب', city: 'بوشهر', rentRate: null });
       expect((await post(a, '/auth/profile', { city: 'شیراز' }, s.accessToken)).json().city).toBe('شیراز');
+      expect((await post(a, '/auth/profile', { rentRate: 3_500_000 }, s.accessToken)).json().rentRate).toBe(3_500_000);
+      expect((await post(a, '/auth/profile', { rentRate: -1 }, s.accessToken)).statusCode).toBe(400);
+      expect((await post(a, '/auth/profile', { rentRate: 0 }, s.accessToken)).statusCode).toBe(400);
       const again = (await post(a, '/auth/refresh', { refreshToken: s.refreshToken })).json();
-      expect([again.user.name, again.office.name, again.office.city]).toEqual(['مریم احمدی', 'املاک آفتاب', 'شیراز']);
+      expect([again.user.name, again.office.name, again.office.city, again.office.rentRate]).toEqual(['مریم احمدی', 'املاک آفتاب', 'شیراز', 3_500_000]);
       expect((await post(a, '/auth/profile', { officeName: '  ' }, s.accessToken)).json().error).toBe('bad_name');
       expect((await post(a, '/auth/profile', { name: 'x' })).statusCode).toBe(401);
       await a.close();
@@ -979,7 +982,7 @@ describe.skipIf(!appUrl || !ownerUrl)('database (PostgreSQL)', () => {
       expect(paid.statusCode).toBe(200);
       expect(paid.body).toContain('پرداخت انجام شد');
       // ویندوز نشانی برگشت نمی‌فرستد: صفحه فقط می‌گوید به برنامه برگردید، بی پیوند و بی رفتن خودکار.
-      expect(paid.body).toContain('به برنامهٔ کلید برگردید');
+      expect(paid.body).toContain('به برنامهٔ بوملک برگردید');
       expect(paid.body).not.toContain('http-equiv="refresh"');
 
       const r = (await get(a, `/billing/payments/${id}`, s.accessToken)).json();

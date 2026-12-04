@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Icon } from '@kelid/ui';
-import { toEnDigits, toFaDigits, type DealType, type GeoPoint } from '@kelid/core';
+import { normalizeForSearch, toEnDigits, toFaDigits, type DealType, type GeoPoint } from '@kelid/core';
 import { useSlow } from '../data';
 import type { KelidMap } from './engine';
-import { useCityPlaces, useOfficeCity } from '../places/hooks';
+import { useCityPlaces } from '../places/hooks';
 import { canonical, fullAddress, sameName, type Spot } from './near';
 import './map.css';
 
@@ -24,7 +24,9 @@ function lastView(): { center: [number, number]; zoom: number } {
 
 const round = (n: number) => Math.round(n * 1e6) / 1e6;
 
-export function LocationPick({ value, onChange, deal, hood, street, address: addressNow, onPlace }: {
+export function LocationPick({ city: cityName, value, onChange, deal, hood, street, address: addressNow, onPlace }: {
+  /** شهر فایل؛ نام محله و خیابان نزدیک پین به نوشتار فهرست همین شهر درمی‌آید */
+  city: string;
   value?: GeoPoint; onChange: (p: GeoPoint | undefined) => void; deal: DealType;
   /** محله و خیابان فعلی فرم، و نوشتن پیشنهاد نقشه در آن‌ها */
   hood: string; street: string; address: string; onPlace: (p: { hood?: string; street?: string; address: string }) => void;
@@ -43,9 +45,9 @@ export function LocationPick({ value, onChange, deal, hood, street, address: add
   const [locating, setLocating] = useState(false);
   const [locErr, setLocErr] = useState('');
   const slow = useSlow(!ready && online && !failed);
-  // «این‌جا کجاست؟»: محله و خیابان نزدیک پین، به نوشتار فهرست شهر دفتر
+  // «این‌جا کجاست؟»: محله و خیابان نزدیک پین، به نوشتار فهرست شهر فایل
   const [raw, setRaw] = useState<Spot | null>(null);
-  const city = useCityPlaces(useOfficeCity().city);
+  const city = useCityPlaces(cityName);
   const spot = useMemo(() => (raw ? canonical(raw, city) : null), [raw, city]);
   // فقط نقطهٔ شروع؛ بعد از آن خود نقشه جای پین است
   const [start] = useState(() => (value ? { center: [value.lng, value.lat] as [number, number], zoom: 16 } : lastView()));
@@ -120,6 +122,42 @@ export function LocationPick({ value, onChange, deal, hood, street, address: add
     const c = m.getCenter();
     if (Math.abs(c.lat - value.lat) > 1e-5 || Math.abs(c.lng - value.lng) > 1e-5) m.jumpTo({ center: [value.lng, value.lat], zoom: Math.max(m.getZoom(), 15) });
   }, [value, ready]);
+
+  // محله یا خیابان در فرم نوشته شد و پین هنوز نخورده: نقشه همان‌جا برود تا مشاور فقط کمی جابه‌جایش کند.
+  // جای محله از فهرست شهر دفتر است؛ خیابان روی کاشی‌های دور محله‌اش (یا محله‌های خود خیابان) پیدا می‌شود.
+  const went = useRef('');
+  useEffect(() => {
+    const m = mapRef.current;
+    if (!m || !ready || value || !city) return;
+    const hn = normalizeForSearch(hood);
+    const h = hn ? city.hoodIndex.findIndex((x) => x.norm === hn) : -1;
+    const name = street.trim();
+    const sn = normalizeForSearch(name);
+    const si = sn ? city.streetIndex.findIndex((x) => x.norm === sn || x.bare === sn) : -1;
+    const bases = [...new Set([h, ...(city.streets[si]?.hoods ?? [])])].map((i) => city.hoodAt[i]).filter((x): x is [number, number] => !!x);
+    const first = bases[0];
+    if (!first) return;
+    const key = `${h}|${sn}`;
+    if (went.current === key) return;
+    let live = true;
+    // تا تایپ تمام شود
+    const t = setTimeout(() => {
+      void (async () => {
+        let to: { center: [number, number]; zoom: number } = { center: first, zoom: 15 };
+        if (name) {
+          const { streetNear } = await import('./engine');
+          for (const [lng, lat] of bases) {
+            const p = await streetNear(m, { lng, lat }, name).catch(() => undefined);
+            if (p) { to = { center: [p.lng, p.lat], zoom: 16.5 }; break; }
+          }
+        }
+        if (!live) return;
+        went.current = key;
+        m.flyTo({ ...to, duration: 1000 });
+      })();
+    }, 450);
+    return () => { live = false; clearTimeout(t); };
+  }, [hood, street, city, ready, value]);
 
   // بزرگ‌نمایی روی نقشه فقط نقشه را بزرگ کند، نه کل صفحه را: Ctrl/⌘ + چرخ (و نیشگون تاچ‌پد) روی برچسب نشانی،
   // دکمه‌ها یا پیش از بار شدن نقشه به مرورگر نمی‌رسد و به خود نقشه داده می‌شود؛ نیشگون آیفون (gesture) هم.

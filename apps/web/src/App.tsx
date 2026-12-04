@@ -17,6 +17,7 @@ import { ShowPage } from './pages/Show';
 import { SettingsPage } from './pages/Settings';
 import { CalendarPage } from './calendar/CalendarPage';
 import { DealsPage } from './deals/DealsPage';
+import { ReportsPage } from './reports/ReportsPage';
 import { ImportPage } from './import/ImportPage';
 import { SupportPage, TicketRoute } from './support/SupportPage';
 import { ToastProvider } from './layout/Toasts';
@@ -62,6 +63,7 @@ const router = createHashRouter([
               { path: 'clients', element: <ClientsPage /> },
               { path: 'calendar', element: <CalendarPage /> },
               { path: 'deals', element: <DealsPage /> },
+              { path: 'reports', element: <ReportsPage /> },
               { path: 'settings', element: <SettingsPage /> },
               { path: 'plans', element: <PlansPage /> },
               { path: 'support', element: <SupportPage /> },

@@ -5,7 +5,7 @@ import { flushBeta, onQueued } from './beta';
 const EVERY_MS = 5 * 60_000;
 const SOON_MS = 4_000;
 
-/** صف نظرها و خطاها را پشت صحنه به سرور کلید می‌فرستد: حالا، چند ثانیه بعد از هر مورد تازه، با برگشت اینترنت و هر چند دقیقه. */
+/** صف نظرها و خطاها را پشت صحنه به سرور بوملک می‌فرستد: حالا، چند ثانیه بعد از هر مورد تازه، با برگشت اینترنت و هر چند دقیقه. */
 export function BetaRunner() {
   const { api, withToken } = useAuth();
   const token = useRef(withToken);

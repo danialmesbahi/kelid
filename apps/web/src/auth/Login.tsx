@@ -51,7 +51,7 @@ function errorText(e: unknown, step: Step): string {
     case 'sms_failed':
       return 'پیامک فرستاده نشد. چند لحظه بعد دوباره بزنید.';
     case 'offline':
-      return 'به اینترنت وصل نیستید. اولین ورود اینترنت می‌خواهد؛ بعد از آن کلید بدون اینترنت هم کار می‌کند.';
+      return 'به اینترنت وصل نیستید. اولین ورود اینترنت می‌خواهد؛ بعد از آن بوملک بدون اینترنت هم کار می‌کند.';
     case 'bad_name':
       return step === 'join' ? 'نامتان را بنویسید.' : step === 'details' ? 'نام خودتان و نام دفتر را بنویسید.' : step === 'place' ? 'استان و شهر دفتر را انتخاب کنید.' : 'نام شما، نام دفتر، استان و شهر دفتر را بنویسید.';
     case 'no_seat':
@@ -59,7 +59,7 @@ function errorText(e: unknown, step: Step): string {
     case 'not_found':
       return 'این دعوت دیگر برقرار نیست. اگر لازم است، مدیر دفتر دوباره دعوتتان کند؛ یا دفتر خودتان را بسازید.';
     default:
-      return 'سرور کلید جواب نداد. چند لحظه بعد دوباره امتحان کنید.';
+      return 'سرور بوملک جواب نداد. چند لحظه بعد دوباره امتحان کنید.';
   }
 }
 
@@ -273,7 +273,7 @@ export function Login({ onDone }: { onDone: (mode: AuthMode) => void }) {
       const r = await api.verify(phone, value, deviceLabel());
       if ('session' in r) {
         // ثبت‌نام با شماره‌ای که از قبل حساب دارد: همان حساب و همان رمز قبلی باز می‌شود، چیزی دوباره ساخته نمی‌شود.
-        if (flow === 'signup') toast('این شماره از قبل در کلید حساب داشت؛ وارد همان حساب شدید');
+        if (flow === 'signup') toast('این شماره از قبل در بوملک حساب داشت؛ وارد همان حساب شدید');
         await signedIn(r.session);
       } else if (r.invite) {
         // دعوت شده: پیوستن به همان دفتر راه اصلی است؛ ساختن دفتر جدا هم یک دکمه آن‌طرف‌تر است.
@@ -450,6 +450,14 @@ export function Login({ onDone }: { onDone: (mode: AuthMode) => void }) {
           <span className="sp" />
         </header>
         {steps.length > 0 && <StepBar at={idx} total={steps.length} label={STEP_LABEL[step]} />}
+        {/* قدم قبلی: فقط یک فلش زیر خط پیشرفت، جدا از دکمهٔ اصلی پایین (خواست مهدی) */}
+        {back && (
+          <div className="wl-backrow">
+            <button type="button" className="ib wl-back" onClick={() => go(back, backFlow(back))} disabled={busy} aria-label={step === 'nouser' ? 'شماره دیگر' : 'قبلی'} title={step === 'nouser' ? 'شماره دیگر' : 'قبلی'}>
+              <Icon name="back" />
+            </button>
+          </div>
+        )}
 
         <div ref={bodyRef} key={`${flow}-${step}`} className={`wl-body ${dir > 0 ? 'fwd' : 'back'}`}>
           {step === 'phone' && (
@@ -479,7 +487,7 @@ export function Login({ onDone }: { onDone: (mode: AuthMode) => void }) {
                 <Icon name="chl" size="s" />
               </button>
               <p className="lg-switch">
-                دفترتان هنوز در کلید حساب ندارد؟
+                دفترتان هنوز در بوملک حساب ندارد؟
                 <button type="button" className="lnk lg-link" onClick={() => switchTo('signup')}>ثبت‌نام دفتر تازه</button>
               </p>
               {api?.demoCode && <span className="lg-demo">پیش‌نمایش: شماره <b className="lg-num" dir="ltr">{formatPhone('09120000000')}</b> با رمز <b className="lg-num">۱۲۳۴۵۶۷۸</b></span>}
@@ -508,7 +516,7 @@ export function Login({ onDone }: { onDone: (mode: AuthMode) => void }) {
           {step === 'details' && (
             <>
               <span className="eb">ثبت‌نام دفتر تازه</span>
-              <h1 id="lg-title" className="wl-h">دفترتان را در کلید بسازیم</h1>
+              <h1 id="lg-title" className="wl-h">دفترتان را در بوملک بسازیم</h1>
               <p className="wl-lead">اول نام خودتان و دفترتان. بعداً از تنظیمات هم عوض می‌شوند.</p>
               <div className="wl-fields">
                 <label className="lbl">نام شما<input className="fld wl-fld" value={name} onChange={(e) => { setName(e.target.value); if (error) setError(''); }} maxLength={100} enterKeyHint="next" placeholder="مثلاً علی رضایی" autoComplete="name" aria-invalid={!!error && !name.trim()} /></label>
@@ -520,10 +528,35 @@ export function Login({ onDone }: { onDone: (mode: AuthMode) => void }) {
 
           {step === 'plan' && (
             <>
-              <span className="eb">ثبت‌نام دفتر تازه</span>
-              <h1 id="lg-title" className="wl-h">دفترتان چند نفره است؟</h1>
-              <p className="wl-lead">پلنی را که به کارتان می‌آید انتخاب کنید. {toFaDigits(TRIAL_DAYS)} روز اول رایگان است و کارت بانکی لازم نیست.</p>
-              <div className="lg-devs lg-plans" role="radiogroup" aria-label="پلن دفتر">
+              {/* عنوان کوچک «ثبت‌نام دفتر تازه» این‌جا نمی‌آید: خط پیشرفت نام قدم را می‌گوید و قدم باید بی‌اسکرول جا شود */}
+              {/* دورهٔ رایگان پیشنهاد اصلی این قدم است: اول دیده می‌شود، و خط زمانش نشان می‌دهد پلن انتخابی از امروز تا کی رایگان است. */}
+              <section className="lg-trial" aria-labelledby="lg-trial-t">
+                <div className="lg-trial-head">
+                  <span className="lg-trial-n" aria-hidden="true">{toFaDigits(TRIAL_DAYS)}</span>
+                  <span className="lg-trial-copy">
+                    <b id="lg-trial-t">
+                      <span className="visually-hidden">{toFaDigits(TRIAL_DAYS)} </span>روز استفادهٔ رایگان
+                    </b>
+                    <span><span className="lg-trial-dup">{toFaDigits(TRIAL_DAYS)} روز اول رایگان؛ </span><span className="lg-trial-nb">بدون نیاز به ثبت کارت بانکی.</span></span>
+                  </span>
+                </div>
+                <ol className="lg-trial-line" aria-label="دورهٔ رایگان">
+                  <li>
+                    <b>امروز</b>
+                    <span>شروع با پلن «{chosen?.name ?? 'دفتر'}»</span>
+                  </li>
+                  <li>
+                    <b>{formatDate(new Date(Date.now() + TRIAL_DAYS * 86_400_000))}</b>
+                    <span>پایان دورهٔ رایگان</span>
+                  </li>
+                </ol>
+              </section>
+              <h1 id="lg-title" className="wl-h lg-plan-h">دفترتان چند نفره است؟</h1>
+              <p className="lg-plan-cap" aria-hidden="true">
+                <span>پلن</span>
+                <span>قیمت ماهانه، بعد از دورهٔ رایگان</span>
+              </p>
+              <div className="lg-devs lg-plans" role="radiogroup" aria-label="پلن دفتر؛ قیمت‌ها ماهانه و برای بعد از دورهٔ رایگان‌اند">
                 {plans.map((p) => (
                   <label key={p.id} className={`lg-dev lg-plan${chosen?.id === p.id ? ' on' : ''}`}>
                     <input type="radio" name="lg-plan" value={p.id} checked={chosen?.id === p.id} onChange={() => setPlan(p.id)} />
@@ -546,10 +579,8 @@ export function Login({ onDone }: { onDone: (mode: AuthMode) => void }) {
                 ))}
               </div>
               <Message id="lg-msg" error={error}>
-                <Icon name="gem" size="s" />
-                {chosen
-                  ? <>تا {formatDate(new Date(Date.now() + TRIAL_DAYS * 86_400_000))} همه امکانات پلن «{chosen.name}» رایگان است. پلن را بعداً هم می‌شود عوض کرد.</>
-                  : <>{toFaDigits(TRIAL_DAYS)} روز همه امکانات رایگان است.</>}
+                <Icon name="check" size="s" />
+                پلن را بعداً هم می‌شود عوض کرد. بعد از دورهٔ رایگان هیچ مبلغی خودکار پرداخت نمی‌شود.
               </Message>
               {!ticket && (
                 <p className="lg-switch">
@@ -645,7 +676,7 @@ export function Login({ onDone }: { onDone: (mode: AuthMode) => void }) {
           {step === 'nouser' && (
             <>
               <span className="eb">حسابی پیدا نشد</span>
-              <h1 id="lg-title" className="wl-h">این شماره هنوز در کلید حساب ندارد</h1>
+              <h1 id="lg-title" className="wl-h">این شماره هنوز در بوملک حساب ندارد</h1>
               <p className="wl-lead">
                 اگر دفترتان حساب دارد، با شماره‌ای وارد شوید که در دفتر ثبت شده. اگر نه، همین حالا با{' '}
                 <b className="lg-num" dir="ltr">{formatPhone(phone)}</b> دفتر تازه بسازید؛ کد دوباره لازم نیست.
@@ -700,7 +731,7 @@ export function Login({ onDone }: { onDone: (mode: AuthMode) => void }) {
               <span className="eb">دستگاه‌های دفتر پر است</span>
               <h1 id="lg-title" className="wl-h">همه دستگاه‌های دفتر وارد شده‌اند</h1>
               <p className="wl-lead">
-                اشتراک دفترتان برای {toFaDigits(limit.seats)} نفر است و همین تعداد دستگاه در کلید وارد شده. برای ورود از این‌جا، یکی را خارج کنید؛ فایل‌ها و اطلاعات دفتر سر جایشان می‌مانند.
+                اشتراک دفترتان برای {toFaDigits(limit.seats)} نفر است و همین تعداد دستگاه در بوملک وارد شده. برای ورود از این‌جا، یکی را خارج کنید؛ فایل‌ها و اطلاعات دفتر سر جایشان می‌مانند.
               </p>
               <div className="lg-devs" role="radiogroup" aria-label="دستگاهی که خارج می‌شود">
                 {limit.devices.map((d) => (
@@ -745,14 +776,13 @@ export function Login({ onDone }: { onDone: (mode: AuthMode) => void }) {
               />
               <Message id="lg-msg" error={error}>
                 <Icon name="shield" size="s" />
-                رمز را فقط خودتان بدانید؛ کلید هیچ‌وقت آن را از شما نمی‌پرسد.
+                رمز را فقط خودتان بدانید؛ بوملک هیچ‌وقت آن را از شما نمی‌پرسد.
               </Message>
             </>
           )}
         </div>
 
         <footer className="wl-ft">
-          {back && <button type="button" className="btn btn-back btn-lg" onClick={() => go(back, backFlow(back))} disabled={busy}><Icon name="back" size="s" />{step === 'nouser' ? 'شماره دیگر' : 'قبلی'}</button>}
           {step === 'newpass' && <button type="button" className="btn btn-back btn-lg" onClick={() => void saveNewPassword(true)} disabled={busy}>بعداً</button>}
           {step === 'join' && invite && <button type="button" className="btn btn-back btn-lg" onClick={() => go(flow === 'signup' ? 'details' : 'plan', 'signup')} disabled={busy}>دفتر جدا می‌سازم</button>}
           <span className="sp" />
@@ -761,16 +791,15 @@ export function Login({ onDone }: { onDone: (mode: AuthMode) => void }) {
               ? step === 'otp' || (step === 'account' && !ticket) ? 'در حال فرستادن…' : 'لحظه‌ای صبر کنید…'
               : step === 'phone' ? 'ورود'
               : step === 'otp' ? 'دریافت کد'
-              : step === 'plan' ? 'بعدی: نام دفتر'
-              : step === 'details' ? 'بعدی: شهر دفتر'
-              : step === 'place' ? 'بعدی: شماره و رمز'
+              : step === 'plan' ? 'بعدی'
+              : step === 'details' ? 'بعدی'
+              : step === 'place' ? 'بعدی'
               : step === 'account' ? (ticket ? 'ساختن دفتر و ورود' : 'دریافت کد تأیید')
               : step === 'code' ? (flow === 'signup' ? 'ساختن دفتر' : 'ورود')
               : step === 'newpass' ? 'ذخیره و ورود'
               : step === 'join' && invite ? 'پیوستن به دفتر'
               : step === 'devices' ? 'خروج آن دستگاه و ورود'
               : 'ساختن دفتر تازه'}
-            <Icon name="chl" size="s" />
           </button>
         </footer>
       </form>

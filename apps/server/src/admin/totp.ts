@@ -70,5 +70,5 @@ export function checkTotp(secret: string, code: string, after: number, now = Dat
 
 /** نشانی‌ای که برنامهٔ کد از روی آن حساب را می‌سازد (اگر به‌جای تایپ کلید، QR بسازید). */
 export function totpUri(secret: string, phone: string): string {
-  return `otpauth://totp/${encodeURIComponent(`Kelid Admin:${phone}`)}?secret=${secret}&issuer=${encodeURIComponent('Kelid Admin')}&digits=${DIGITS}&period=${STEP}`;
+  return `otpauth://totp/${encodeURIComponent(`Boomelk Admin:${phone}`)}?secret=${secret}&issuer=${encodeURIComponent('Boomelk Admin')}&digits=${DIGITS}&period=${STEP}`;
 }

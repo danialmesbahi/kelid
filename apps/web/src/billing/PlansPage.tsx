@@ -115,12 +115,16 @@ export function PlansPage() {
     return (
       <div className="bd enter" style={{ paddingTop: 26 }}>
         <h1 className="t1">اشتراک</h1>
-        <p className="mute">این نسخه کلید فقط روی همین دستگاه کار می‌کند و اشتراکی لازم ندارد.</p>
+        <div className="card pl-off">
+          <Icon name="gem" size="l" />
+          <span className="t2">این نسخه اشتراک لازم ندارد</span>
+          <span className="mute">بوملک فقط روی همین دستگاه کار می‌کند و همهٔ امکاناتش باز است.</span>
+        </div>
       </div>
     );
   }
 
-  // پلن‌ها و مدت‌ها از پنل کلید؛ پلن پنهانِ خود دفتر فقط برای صفحهٔ «اشتراک دفتر شما» می‌آید، نه برای خرید.
+  // پلن‌ها و مدت‌ها از پنل بوملک؛ پلن پنهانِ خود دفتر فقط برای صفحهٔ «اشتراک دفتر شما» می‌آید، نه برای خرید.
   const all: readonly Plan[] = billing?.plans ?? catalog.plans;
   const { plans, terms } = forSale({ plans: [...all], terms: billing?.terms ?? catalog.terms });
   const best = bestTerm(terms);
@@ -191,7 +195,7 @@ export function PlansPage() {
             <Icon name="shield" size="l" />
           </span>
           <h1 className="t2">در حال رفتن به درگاه بانک</h1>
-          <p className="mute">چند لحظه صبر کنید. بعد از پرداخت، بانک خودش شما را به کلید برمی‌گرداند.</p>
+          <p className="mute">چند لحظه صبر کنید. بعد از پرداخت، بانک خودش شما را به بوملک برمی‌گرداند.</p>
           <span className="pl-dots" aria-hidden="true">
             <i />
             <i />
@@ -295,7 +299,7 @@ export function PlansPage() {
       ? [
         `پلن ${plan.name}${plan.extra ? ` برای ${toFaDigits(seats)} نفر` : ''} و مدت ${term.name} را خودم انتخاب کرده‌ام و مبلغ ${formatGrouped(amount)} تومان را تأیید می‌کنم.`,
         `اعتبار اشتراک${until ? ` تا ${untilText(until)}` : ''} است؛ بعد از آن تا تمدید نشود برنامه فقط‌خواندنی می‌شود و اطلاعات پاک نمی‌شود.`,
-          'بعد از خرید، تمدید، ارتقا یا تغییر پلن در برنامه نیست و فقط با پیام به پشتیبانی کلید انجام می‌شود.',
+          'بعد از خرید، تمدید، ارتقا یا تغییر پلن در برنامه نیست و فقط با پیام به پشتیبانی بوملک انجام می‌شود.',
         ]
       : [];
   const ticked = (i: number) => agreed.sel === sel && agreed.ids.includes(i);
@@ -356,7 +360,7 @@ export function PlansPage() {
         <span className="eb">اشتراک</span>
         <h1 className="t1">پلن دفترتان را انتخاب کنید</h1>
         <p className="mute" style={{ margin: 0 }}>
-          همه امکانات کلید در همه پلن‌ها هست؛ فرقشان فقط در تعداد همکاران است.
+          همه امکانات بوملک در همه پلن‌ها هست؛ فرقشان فقط در تعداد همکاران است.
         </p>
         {lic && tag && (
           <p className="rw sm pl-now" style={{ margin: '6px 0 0' }}>

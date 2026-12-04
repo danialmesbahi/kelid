@@ -166,7 +166,8 @@
 .dl-tab-l { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; font-weight: 700; }
 .dl-tab .dl-tabs .dl-tab-l .num { display: inline; min-width: 0; height: auto; padding: 0; background: none !important; font-weight: 500; }
 .dl-tabs button[aria-selected="true"] .mute { color: inherit; opacity: .75; }
-.dl-tgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 14px; align-items: start; }
+/* auto-fit: ستون‌های خالی جمع می‌شوند تا یکی دو کارت هم کل عرض را پر کنند، نه نصفش */
+.dl-tgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 14px; align-items: start; }
 .dl-tgrid > .dl-empty, .dl-tgrid > .dl-more { grid-column: 1 / -1; }
 .dl-tab .dl-card { cursor: pointer; }
 

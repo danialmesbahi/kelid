@@ -24,7 +24,7 @@ export function UpdateNotice() {
   const toast = useToast();
   useEffect(() => {
     const show = () => {
-      if (apply) toast('نسخه تازه کلید آماده است', { label: 'به‌روزرسانی', run: apply });
+      if (apply) toast('نسخه تازه بوملک آماده است', { label: 'به‌روزرسانی', run: apply });
     };
     show();
     listeners.add(show);

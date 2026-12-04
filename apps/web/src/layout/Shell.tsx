@@ -23,6 +23,7 @@ const NAV: Array<{ to: string; icon: IconName; label: string }> = [
   { to: '/clients', icon: 'users', label: 'مشتری‌ها' },
   { to: '/calendar', icon: 'cal', label: 'تقویم' },
   { to: '/deals', icon: 'deal', label: 'قراردادها' },
+  { to: '/reports', icon: 'chart', label: 'گزارش‌ها' },
 ];
 
 const ROW = 46; // ارتفاع هر گزینه + فاصله، برای نشانگر لغزان
@@ -58,7 +59,7 @@ function useActiveTab(): string | undefined {
   return tabByEntry.get(key);
 }
 
-const storageLabel = { desktop: 'ذخیره رمزگذاری‌شده روی این سیستم', browser: 'ذخیره روی همین مرورگر', memory: 'این مرورگر حافظه ماندگار ندارد', locked: 'کلید در تب دیگری باز است' } as const;
+const storageLabel = { desktop: 'ذخیره رمزگذاری‌شده روی این سیستم', browser: 'ذخیره روی همین مرورگر', memory: 'این مرورگر حافظه ماندگار ندارد', locked: 'بوملک در تب دیگری باز است' } as const;
 
 // هر دعوت یک بار در هر اجرای برنامه خبر داده می‌شود؛ خود دعوت در تنظیمات می‌ماند.
 let toldInvite = '';
@@ -66,7 +67,7 @@ let toldInvite = '';
 export function Shell() {
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [more, setMore] = useState(false);
-  // پشتیبانی روی سرور کلید است؛ بی حساب جایی برای فرستادن نیست.
+  // پشتیبانی روی سرور بوملک است؛ بی حساب جایی برای فرستادن نیست.
   const signedIn = useAuth().status === 'signedIn';
   useSupportUnreadSync();
   const unread = useSupportUnread();
@@ -255,7 +256,8 @@ function MoreSheet({ onClose, support, unread, office, user }: { onClose: () => 
   }, [onClose]);
   const items: Array<{ to: string; icon: IconName; label: string; hint: string; badge?: number }> = [
     { to: '/deals', icon: 'deal', label: 'قراردادها', hint: 'امضاها، کمیسیون و پرداخت‌ها' },
-    ...(support ? [{ to: '/support', icon: 'msg' as const, label: 'پشتیبانی', hint: 'پرسش و پیام به تیم کلید', badge: unread }] : []),
+    { to: '/reports', icon: 'chart', label: 'گزارش‌ها', hint: 'درآمد، معامله‌ها و محله‌های پرکار' },
+    ...(support ? [{ to: '/support', icon: 'msg' as const, label: 'پشتیبانی', hint: 'پرسش و پیام به تیم بوملک', badge: unread }] : []),
     { to: '/plans', icon: 'card', label: 'اشتراک', hint: 'پلن دفتر و تمدید' },
     { to: '/settings', icon: 'set', label: 'تنظیمات', hint: 'دفتر، همکاران، نوشته و رنگ صفحه' },
   ];

@@ -15,8 +15,8 @@ export default defineConfig(async ({ mode }) => {
   const cfg: SiteConfig = {
     site: (env.VITE_SITE_URL ?? 'https://kelid.ir').replace(/\/$/, ''),
     app: env.VITE_SITE_APP_URL ?? 'https://app.kelid.ir',
-    windows: env.VITE_SITE_WINDOWS_URL ?? '/download/Kelid-Setup.exe',
-    mac: env.VITE_SITE_MAC_URL ?? '/download/Kelid.dmg',
+    windows: env.VITE_SITE_WINDOWS_URL ?? '/download/Boomelk-Setup.exe',
+    mac: env.VITE_SITE_MAC_URL ?? '/download/Boomelk.dmg',
     api: api === 'off' ? '' : api.replace(/\/+$/, ''),
   };
   return {
@@ -27,7 +27,7 @@ export default defineConfig(async ({ mode }) => {
   };
 });
 
-/** پلن‌ها و قیمت‌ها از همان سروری که پنل کلید عوضشان می‌کند؛ بی سرور (توسعه، CI) فهرست پیش‌فرض. */
+/** پلن‌ها و قیمت‌ها از همان سروری که پنل بوملک عوضشان می‌کند؛ بی سرور (توسعه، CI) فهرست پیش‌فرض. */
 async function catalogFor(api: string): Promise<Catalog> {
   if (!api) return DEFAULT_CATALOG;
   try {

@@ -13,7 +13,7 @@ import { usePhone } from '../layout/usePhone';
 import { toWav16k } from './wav';
 import './voice.css';
 
-// دکمهٔ «با صدا بگویید»: مشاور مشخصات را یک‌نفس می‌گوید، سرور کلید با هوش مصنوعی گفته را به فیلدها
+// دکمهٔ «با صدا بگویید»: مشاور مشخصات را یک‌نفس می‌گوید، سرور بوملک با هوش مصنوعی گفته را به فیلدها
 // تبدیل می‌کند و فرم پر می‌شود. فقط فیلدهایی که گفته شده عوض می‌شوند و یک دکمه همه را برمی‌گرداند.
 // «چسباندن متن» همین کار را با متن کپی‌شده (آگهی دیوار، پیام واتساپ) می‌کند؛ بی سرور و بی اینترنت هم
 // قاعده‌های خود برنامه فیلدها را پر می‌کنند.
@@ -85,21 +85,21 @@ function errorText(e: unknown): string {
   if (e instanceof DOMException && (e.name === 'NotAllowedError' || e.name === 'SecurityError')) return 'اجازه میکروفون داده نشد. از تنظیمات مرورگر اجازه دهید و دوباره بزنید.';
   if (e instanceof DOMException && e.name === 'NotFoundError') return 'میکروفونی به این دستگاه وصل نیست.';
   if (e instanceof ApiError) {
-    // خطای شبکه با اینترنت وصل یعنی سرور کلید در دسترس نبود یا جواب دیر آمد.
-    if (e.code === 'offline') return navigator.onLine ? 'به سرور کلید وصل نشد؛ چند لحظه دیگر دوباره امتحان کنید.' : 'اینترنت وصل نیست؛ برای پر کردن با صدا اینترنت لازم است.';
-    if (e.code === 'no_ai') return 'پر کردن با صدا هنوز روی سرور کلید روشن نشده است.';
+    // خطای شبکه با اینترنت وصل یعنی سرور بوملک در دسترس نبود یا جواب دیر آمد.
+    if (e.code === 'offline') return navigator.onLine ? 'به سرور بوملک وصل نشد؛ چند لحظه دیگر دوباره امتحان کنید.' : 'اینترنت وصل نیست؛ برای پر کردن با صدا اینترنت لازم است.';
+    if (e.code === 'no_ai') return 'پر کردن با صدا هنوز روی سرور بوملک روشن نشده است.';
     if (e.code === 'too_many') return 'کمی صبر کنید و دوباره امتحان کنید.';
     if (e.code === 'bad_audio') return 'صدا درست ضبط نشد؛ دوباره بگویید.';
-    if (e.code === 'not_found') return 'این آگهی در دیوار پیدا نشد؛ شاید حذف یا منقضی شده باشد.';
-    if (e.code === 'bad_link') return 'این لینک آگهی دیوار نیست؛ لینک خود آگهی را از دکمهٔ «اشتراک‌گذاری» دیوار کپی کنید.';
-    if (e.code === 'not_property') return 'این آگهی دربارهٔ ملک نیست؛ فقط لینک آگهی‌های بخش «املاک» دیوار خوانده می‌شود.';
-    if (e.code === 'link_failed') return 'دیوار الان جواب نداد؛ کمی بعد دوباره بزنید یا متن آگهی را کپی کنید و اینجا بچسبانید.';
+    if (e.code === 'not_found') return 'این آگهی پیدا نشد؛ شاید حذف یا منقضی شده باشد.';
+    if (e.code === 'bad_link') return 'این لینک آگهی دیوار یا شیپور نیست؛ لینک خود آگهی را از دکمهٔ «اشتراک‌گذاری» کپی کنید.';
+    if (e.code === 'not_property') return 'این آگهی دربارهٔ ملک نیست؛ فقط لینک آگهی‌های بخش «املاک» دیوار و شیپور خوانده می‌شود.';
+    if (e.code === 'link_failed') return 'سایت آگهی جواب نداد. اگر فیلترشکن (VPN) روشن است خاموشش کنید و دوباره بزنید؛ دیوار و شیپور فقط از داخل ایران باز می‌شوند. یا متن آگهی را کپی کنید و اینجا بچسبانید.';
   }
   return 'پردازش نشد؛ دوباره امتحان کنید.';
 }
 
-// لینک آگهی دیوار در متن؛ فقط برای فرم فایل.
-const DIVAR = /https?:\/\/(?:www\.)?divar\.ir\/v\/\S+/i;
+// لینک آگهی دیوار یا شیپور در متن؛ فقط برای فرم فایل.
+const AD_LINK = /https?:\/\/(?:www\.)?(?:divar\.ir|sheypoor\.com)\/v\/\S+/i;
 
 const toBase64 = (blob: Blob) =>
   new Promise<string>((resolve, reject) => {
@@ -152,7 +152,7 @@ const mmss = (sec: number) => `${toFaDigits(Math.floor(sec / 60))}:${toFaDigits(
  * دستیار بالای فرم: یک خانهٔ متن که مشاور در آن می‌نویسد، متن آگهی می‌چسباند یا با صدا می‌گوید (گفته همین‌جا نوشته می‌شود).
  * اگر چیزی اشتباه فهمیده شد، همین متن را درست می‌کند و «اصلاح فرم» فیلدها را دوباره پر می‌کند.
  * onDraft پیش‌نویس را روی فرم می‌نشاند (یا با prev، پیش‌نویس قبلی را با آن عوض می‌کند) و دستهٔ برگرداندن می‌دهد.
- * صدا فقط با سرور کلید هست؛ متن همیشه.
+ * صدا فقط با سرور بوملک هست؛ متن همیشه.
  */
 export function VoiceFill<F extends VoiceForm>({ form, onDraft }: { form: F; onDraft: (d: VoiceDraft<F>, prev?: DraftHandle<VoiceDraft<F>>) => DraftHandle<VoiceDraft<F>> }) {
   const { status, api, withToken } = useAuth();
@@ -254,7 +254,7 @@ export function VoiceFill<F extends VoiceForm>({ form, onDraft }: { form: F; onD
   const fillFrom = async (raw: string) => {
     const t = raw.trim().slice(0, TEXT_MAX);
     if (!t) return;
-    const link = form === 'listing' ? DIVAR.exec(t)?.[0] : undefined;
+    const link = form === 'listing' ? AD_LINK.exec(t)?.[0] : undefined;
     if (link) return fillFromLink(link, t.replace(link, '').trim());
     setPhase({ s: 'work', via: 'text' });
     // بی سرور، بی اینترنت یا وقتی هوش مصنوعی روی سرور روشن نیست، قاعده‌های خود برنامه همین‌جا پر می‌کنند.
@@ -269,10 +269,10 @@ export function VoiceFill<F extends VoiceForm>({ form, onDraft }: { form: F; onD
     }
   };
 
-  // لینک دیوار: سرور آگهی را می‌خواند و متنش جای لینک در جعبه می‌نشیند تا کاربر ببیند و اگر لازم شد درستش کند.
+  // لینک دیوار یا شیپور: سرور آگهی را می‌خواند و متنش جای لینک در جعبه می‌نشیند تا کاربر ببیند و اگر لازم شد درستش کند.
   const fillFromLink = async (url: string, rest: string) => {
     if (status !== 'signedIn' || !api) {
-      setPhase({ s: 'error', text: 'خواندن لینک دیوار به اینترنت و حساب کلید نیاز دارد؛ فعلاً متن آگهی را کپی کنید و اینجا بچسبانید.' });
+      setPhase({ s: 'error', text: 'خواندن لینک آگهی به اینترنت و حساب بوملک نیاز دارد؛ فعلاً متن آگهی را کپی کنید و اینجا بچسبانید.' });
       return;
     }
     setPhase({ s: 'work', via: 'link' });
@@ -289,7 +289,7 @@ export function VoiceFill<F extends VoiceForm>({ form, onDraft }: { form: F; onD
       else apply(r as unknown as Filled<F>, all);
     } catch (e) {
       if (!mounted.current) return;
-      if (e instanceof ApiError && e.code === 'offline' && !navigator.onLine) setPhase({ s: 'error', text: 'اینترنت وصل نیست؛ برای خواندن لینک دیوار اینترنت لازم است.' });
+      if (e instanceof ApiError && e.code === 'offline' && !navigator.onLine) setPhase({ s: 'error', text: 'اینترنت وصل نیست؛ برای خواندن لینک آگهی اینترنت لازم است.' });
       else setPhase({ s: 'error', text: errorText(e) });
     }
   };
@@ -297,7 +297,7 @@ export function VoiceFill<F extends VoiceForm>({ form, onDraft }: { form: F; onD
   const readLink = () => {
     const url = link.trim();
     if (!url || url === readUrl || busy || rec) return;
-    if (!DIVAR.test(url)) return setPhase({ s: 'error', text: errorText(new ApiError('bad_link')) });
+    if (!AD_LINK.test(url)) return setPhase({ s: 'error', text: errorText(new ApiError('bad_link')) });
     void fillFromLink(url, '');
   };
 
@@ -416,7 +416,7 @@ export function VoiceFill<F extends VoiceForm>({ form, onDraft }: { form: F; onD
       {form === 'listing' && (
         <>
           <div className="vf-link">
-            <label className="sm b" htmlFor="vf-link">لینک آگهی دیوار</label>
+            <label className="sm b" htmlFor="vf-link">لینک آگهی دیوار یا شیپور</label>
             <div className="vf-linkrow">
               <input
                 id="vf-link"
@@ -426,7 +426,7 @@ export function VoiceFill<F extends VoiceForm>({ form, onDraft }: { form: F; onD
                 inputMode="url"
                 autoComplete="off"
                 spellCheck={false}
-                placeholder="https://divar.ir/v/…"
+                placeholder="لینک آگهی را اینجا بچسبانید"
                 value={link}
                 readOnly={busy || rec}
                 onChange={(e) => setLink(e.target.value)}
@@ -442,7 +442,7 @@ export function VoiceFill<F extends VoiceForm>({ form, onDraft }: { form: F; onD
                 خواندن آگهی
               </button>
             </div>
-            <span className="xs mute">مشخصات، قیمت و توضیحات آگهی خودکار در فرم می‌نشیند.</span>
+            <span className="xs mute">مشخصات، قیمت و توضیحات آگهی خودکار در فرم می‌نشیند. فیلترشکن (VPN) باید خاموش باشد.</span>
           </div>
           <div className="vf-or" aria-hidden="true"><span className="xs mute">یا</span></div>
           <label className="sm b vf-sub" htmlFor={`vf-${form}`}>مشخصات را بنویسید یا با صدا بگویید</label>
@@ -491,7 +491,7 @@ export function VoiceFill<F extends VoiceForm>({ form, onDraft }: { form: F; onD
                   <Icon name="mic" />
                 </button>
               )}
-              <span className="xs mute vf-hint">{busy ? (phase.via === 'voice' ? 'در حال فهمیدن صحبت شما…' : phase.via === 'link' ? 'در حال خواندن آگهی از دیوار…' : 'در حال خواندن متن…') : hint}</span>
+              <span className="xs mute vf-hint">{busy ? (phase.via === 'voice' ? 'در حال فهمیدن صحبت شما…' : phase.via === 'link' ? 'در حال خواندن آگهی…' : 'در حال خواندن متن…') : hint}</span>
               {/* بعد از پر شدن، دکمه فقط وقتی برمی‌گردد که متن عوض شده باشد. */}
               {(dirty || busy || phase.s !== 'done') && (
                 <button type="button" className="btn btn-p vf-send" disabled={!dirty || busy} onClick={sendText}>

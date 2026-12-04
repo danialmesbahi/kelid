@@ -29,6 +29,8 @@ export interface Listing {
   deal: DealType;
   status: ListingStatus;
   kind: PropertyKind;
+  /** شهر ملک، همان برچسب فهرست شهرها («بوشهر» یا «کنگان (بوشهر)»). نبودنش (فایل‌های قدیمی) یعنی شهر دفتر. */
+  city?: string;
   neighborhood: string;
   street: string;
   /** نشانی کامل؛ فقط برای دفتر. */
@@ -44,6 +46,8 @@ export interface Listing {
   location?: GeoPoint;
   features: string[];
   price: Price;
+  /** رهن و اجاره / رهن کامل: قابل تبدیل با این نرخ (اجارهٔ ماهانهٔ هر ۱۰۰ میلیون تومان ودیعه). نبودنش یعنی تبدیل نمی‌شود. */
+  convertRate?: number;
   negotiable: boolean;
   description?: string;
   owner: { name: string; phone: string; bestTime?: string };

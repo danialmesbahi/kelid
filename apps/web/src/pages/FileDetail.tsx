@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { Icon, Plaque, Segmented } from '@kelid/ui';
-import { hasBedrooms, listingFacts, listingPlace, dealLabel, floorLabel, formatPlaque, headlinePrice, listingTitle, matchListing, secondaryPrice, toFaDigits, type Listing } from '@kelid/core';
+import { hasBedrooms, listingFacts, listingPlace, dealLabel, floorLabel, formatPlaque, formatToman, fullDepositOf, headlinePrice, listingTitle, matchListing, secondaryPrice, toFaDigits, type Listing } from '@kelid/core';
 import { usePrefsContext } from '../App';
 import { useMember } from '../auth/AuthContext';
 import { useQuery, useStore } from '../data';
@@ -15,6 +15,7 @@ import { PhotoGallery } from '../photos/Gallery';
 import { cachedListing } from '../queries';
 import { useGoBack } from '../layout/useGoBack';
 import { usePhone } from '../layout/usePhone';
+import { amountText, onlyAmount } from '../layout/Field';
 
 export function FileDetailPage() {
   const { id = '' } = useParams();
@@ -26,7 +27,7 @@ export function FileDetailPage() {
   const [confirm, confirmDialog] = useConfirm();
   const goBack = useGoBack();
   const phone = usePhone();
-  const { officeName } = usePrefsContext();
+  const { officeName, city: officeCity } = usePrefsContext();
   const data = useQuery(`file:${id}`, async (s) => ({ l: await s.getListing(id), clients: await s.listClients() }), () => cachedListing(id));
 
   if (!data) return <PageSkeleton aside />;
@@ -83,7 +84,7 @@ export function FileDetailPage() {
         <div className="col" style={{ flex: '1 1 360px', gap: 2 }}>
           <h1 className="t1">{listingTitle(l)}</h1>
           <span className="mute rw" style={{ flexWrap: 'wrap', gap: '6px 14px' }}>
-            <span className="rw" style={{ gap: 6 }}><Icon name="pin" size="s" />{listingPlace(l)}</span>
+            <span className="rw" style={{ gap: 6 }}><Icon name="pin" size="s" />{listingPlace(l)}{l.city && l.city !== officeCity ? `، ${l.city}` : ''}</span>
             <span>{dealLabel[l.deal]}</span>
           </span>
         </div>
@@ -152,7 +153,8 @@ export function FileDetailPage() {
           <section aria-label="قیمت" className="card col" style={{ padding: '22px 24px', gap: 4 }}>
             <span className="eb">{l.deal === 'sale' ? 'قیمت کل' : l.deal === 'rent' ? 'ودیعه و اجاره' : 'رهن کامل'}</span>
             <span className="big" style={{ fontSize: 40 }}>{headlinePrice(l)}</span>
-            <span className="mute">{secondaryPrice(l)}{l.negotiable ? ' · قابل مذاکره' : ''}</span>
+            <span className="mute">{secondaryPrice(l)}{l.negotiable ? ' · قابل مذاکره' : ''}{l.convertRate && l.deal === 'full' && l.price.deposit ? ` · قابل تبدیل: یا ${convertText(l.price.deposit, l.convertRate)}` : ''}</span>
+            {l.convertRate && l.deal === 'full' ? <ConvertCalc key={`${l.price.deposit}-${l.price.monthlyRent}-${l.convertRate}`} l={l} rate={l.convertRate} /> : null}
           </section>
 
           <section aria-labelledby="ow" className="deep col np" style={{ padding: '22px 24px', gap: 14 }}>
@@ -255,4 +257,56 @@ async function copyText(text: string): Promise<boolean> {
     ta.remove();
     prev?.focus();
   }
+}
+
+/** ماشین‌حساب تبدیل: رهن یا اجاره را عوض کنید، دیگری با نرخ فایل خودش حساب می‌شود. قیمت ثبت‌شدهٔ فایل دست نمی‌خورد. */
+/** نمونهٔ تبدیل رهن کامل: نصف رهن (گرد به ۱۰۰ میلیون) و اجارهٔ معادل بقیه. */
+function convertExample(full: number, rate: number): { deposit: number; rent: number } {
+  const PER = 100_000_000;
+  const round = Math.round(full / 2 / PER) * PER;
+  const deposit = round > 0 && round < full ? round : Math.round(full / 2);
+  return { deposit, rent: Math.round(((full - deposit) * rate) / PER) };
+}
+
+function convertText(full: number, rate: number): string {
+  const e = convertExample(full, rate);
+  return `${formatToman(e.deposit)} رهن + ${formatToman(e.rent)} اجاره`;
+}
+
+function ConvertCalc({ l, rate }: { l: Listing; rate: number }) {
+  const PER = 100_000_000;
+  const full = fullDepositOf(l.price.deposit ?? 0, l.deal === 'rent' ? (l.price.monthlyRent ?? 0) : 0, rate);
+  // از اول یک حالت تبدیل‌شده نشان می‌دهد تا مبلغ اجاره دیده شود
+  const start = convertExample(full, rate);
+  const [deposit, setDeposit] = useState(amountText(start.deposit) || '0');
+  const [rent, setRent] = useState(amountText(start.rent) || '0');
+  const num = (s: string) => Number(s.replace(/\D/g, '')) || 0;
+  // هر کدام عوض شد، دیگری طوری حساب می‌شود که کل (معادل رهن کامل) ثابت بماند؛ منفی نمی‌شود.
+  const onDeposit = (v: string) => {
+    const d = Math.min(num(v), Math.floor(full));
+    setDeposit(v === '' ? '' : amountText(d) || '0');
+    setRent(amountText(Math.max(0, Math.round(((full - d) * rate) / PER))) || '0');
+  };
+  const onRent = (v: string) => {
+    const r = Math.min(num(v), Math.floor((full * rate) / PER));
+    setRent(v === '' ? '' : amountText(r) || '0');
+    setDeposit(amountText(Math.max(0, Math.round(full - (r * PER) / rate))) || '0');
+  };
+  const field = (label: string, value: string, onChange: (v: string) => void) => (
+    <label className="lbl" style={{ flex: '1 1 140px' }}>
+      {label}
+      <input className="fld num" inputMode="numeric" value={value} onChange={(e) => onChange(onlyAmount(e.target.value))} />
+      <span className="hint">{num(value) ? `${formatToman(num(value))} تومان` : 'صفر'}</span>
+    </label>
+  );
+  return (
+    <div className="col np" style={{ gap: 10, marginTop: 14, paddingTop: 14, borderTop: '1px solid var(--line)' }}>
+      <span className="sb">تبدیل رهن و اجاره</span>
+      <div className="rw" style={{ gap: 12, flexWrap: 'wrap', alignItems: 'flex-start' }}>
+        {field('رهن', deposit, onDeposit)}
+        {field('اجاره ماهانه', rent, onRent)}
+      </div>
+      <span className="xs mute">معادل رهن کامل {formatToman(Math.round(full))} تومان؛ یکی را عوض کنید، دیگری خودش حساب می‌شود.</span>
+    </div>
+  );
 }
