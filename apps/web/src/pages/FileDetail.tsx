@@ -149,45 +149,55 @@ export function FileDetailPage() {
           </section>
         </div>
 
-        <div className="col" style={{ flex: '2 1 330px', minWidth: 0, gap: 18 }}>
-          <section aria-label="قیمت" className="card col" style={{ padding: '22px 24px', gap: 4 }}>
-            <span className="eb">{l.deal === 'sale' ? 'قیمت کل' : l.deal === 'rent' ? 'ودیعه و اجاره' : 'رهن کامل'}</span>
-            <span className="big" style={{ fontSize: 40 }}>{headlinePrice(l)}</span>
-            <span className="mute">{secondaryPrice(l)}{l.negotiable ? ' · قابل مذاکره' : ''}{l.convertRate && l.deal === 'full' && l.price.deposit ? ` · قابل تبدیل: یا ${convertText(l.price.deposit, l.convertRate)}` : ''}</span>
-            {l.convertRate && l.deal === 'full' ? <ConvertCalc key={`${l.price.deposit}-${l.price.monthlyRent}-${l.convertRate}`} l={l} rate={l.convertRate} /> : null}
+        {/* ستون کناری هم مثل ستون اصلی: تیتر بیرون، جعبه زیرش؛ تا لبه‌ها در هر عرضی هم‌تراز بمانند. */}
+        <div className="col" style={{ flex: '2 1 330px', minWidth: 0, gap: 28 }}>
+          <section aria-labelledby="pr" className="col" style={{ gap: 12 }}>
+            <h2 id="pr" className="t2">{l.deal === 'sale' ? 'قیمت کل' : l.deal === 'rent' ? 'ودیعه و اجاره' : 'رهن کامل'}</h2>
+            <div className="card fd-box col" style={{ gap: 4 }}>
+              {/* قیمت و توضیحش در یک ردیف، تا جعبه هم‌قد جدول «مشخصات» بماند */}
+              <div className="rw" style={{ flexWrap: 'wrap', alignItems: 'baseline', justifyContent: 'space-between', gap: '0 14px' }}>
+                <span className="big">{headlinePrice(l)}</span>
+                <span className="mute">{secondaryPrice(l)}{l.negotiable ? ' · قابل مذاکره' : ''}{l.convertRate && l.deal === 'full' && l.price.deposit ? ` · قابل تبدیل: یا ${convertText(l.price.deposit, l.convertRate)}` : ''}</span>
+              </div>
+              {l.convertRate && l.deal === 'full' ? <ConvertCalc key={`${l.price.deposit}-${l.price.monthlyRent}-${l.convertRate}`} l={l} rate={l.convertRate} /> : null}
+            </div>
           </section>
 
-          <section aria-labelledby="ow" className="deep col np" style={{ padding: '22px 24px', gap: 14 }}>
+          <section aria-labelledby="ow" className="col np" style={{ gap: 12 }}>
             <div className="rw" style={{ justifyContent: 'space-between' }}>
-              <h2 id="ow" className="t3" style={{ color: 'var(--deep-mute)', fontWeight: 600 }}>مالک</h2>
+              <h2 id="ow" className="t2">مالک</h2>
               <span className="rw xs" style={{ gap: 6, color: 'var(--brass)' }}><Icon name="lock" size="s" />فقط برای دفتر</span>
             </div>
-            <span style={{ fontSize: 18, fontWeight: 700 }}>{l.owner.name}</span>
-            {l.owner.phone ? (
-              <div className="rw" style={{ gap: 8 }}>
-                <CallLink className="btn sp" phone={l.owner.phone} style={{ background: 'var(--deep-ink)', color: 'var(--deep)' }}><Icon name="phone" size="s" />تماس</CallLink>
-                <button type="button" className="btn sp" onClick={() => setShowPhone((v) => !v)} style={{ borderColor: 'var(--deep-line)', background: 'transparent', color: 'var(--deep-ink)', direction: 'ltr' }}>
-                  {showPhone ? toFaDigits(l.owner.phone) : 'نمایش شماره'}
-                </button>
-              </div>
-            ) : (
-              <span className="rw sm" style={{ gap: 8, color: 'var(--deep-mute)', lineHeight: 1.8 }}>
-                <Icon name={ownerPhones ? 'phone' : 'lock'} size="s" />
-                {ownerPhones ? 'شماره‌ای ثبت نشده است.' : 'شماره مالک را مدیر دفتر دارد؛ برای تماس با او هماهنگ کنید.'}
-              </span>
-            )}
+            <div className="deep fd-box col" style={{ gap: 12 }}>
+              <span style={{ fontSize: 18, fontWeight: 700 }}>{l.owner.name}</span>
+              {l.owner.phone ? (
+                <div className="rw" style={{ gap: 8 }}>
+                  <CallLink className="btn sp" phone={l.owner.phone} style={{ background: 'var(--deep-ink)', color: 'var(--deep)' }}><Icon name="phone" size="s" />تماس</CallLink>
+                  <button type="button" className="btn sp" onClick={() => setShowPhone((v) => !v)} style={{ borderColor: 'var(--deep-line)', background: 'transparent', color: 'var(--deep-ink)', direction: 'ltr' }}>
+                    {showPhone ? toFaDigits(l.owner.phone) : 'نمایش شماره'}
+                  </button>
+                </div>
+              ) : (
+                <span className="rw sm" style={{ gap: 8, color: 'var(--deep-mute)', lineHeight: 1.8 }}>
+                  <Icon name={ownerPhones ? 'phone' : 'lock'} size="s" />
+                  {ownerPhones ? 'شماره‌ای ثبت نشده است.' : 'شماره مالک را مدیر دفتر دارد؛ برای تماس با او هماهنگ کنید.'}
+                </span>
+              )}
+            </div>
           </section>
 
           {matches.length > 0 && (
-            <section aria-labelledby="mc" className="card col np" style={{ padding: '18px 20px', gap: 4 }}>
-              <h2 id="mc" className="t3" style={{ marginBottom: 6 }}>مشتری‌های مناسب</h2>
-              {matches.map(({ c, m }) => (
-                <Link key={c.id} viewTransition className="row hov" to={`/clients?c=${c.id}`} style={{ padding: 8 }}>
-                  <span className="av">{c.name.replace(/^(آقای|خانم|خانوادهٔ?)\s*/, '').charAt(0)}</span>
-                  <span className="col sp" style={{ lineHeight: 1.5 }}><span className="sb">{c.name}</span><span className="xs mute">{m.reasons.join('، ')} جور است</span></span>
-                  <span className="num b lnk">{toFaDigits(m.score)}٪</span>
-                </Link>
-              ))}
+            <section aria-labelledby="mc" className="col np" style={{ gap: 12 }}>
+              <h2 id="mc" className="t2">مشتری‌های مناسب</h2>
+              <div className="card fd-box col" style={{ padding: 8, gap: 2 }}>
+                {matches.map(({ c, m }) => (
+                  <Link key={c.id} viewTransition className="row hov" to={`/clients?c=${c.id}`} style={{ padding: 8 }}>
+                    <span className="av">{c.name.replace(/^(آقای|خانم|خانوادهٔ?)\s*/, '').charAt(0)}</span>
+                    <span className="col sp" style={{ lineHeight: 1.5 }}><span className="sb">{c.name}</span><span className="xs mute">{m.reasons.join('، ')} جور است</span></span>
+                    <span className="num b lnk">{toFaDigits(m.score)}٪</span>
+                  </Link>
+                ))}
+              </div>
             </section>
           )}
         </div>
