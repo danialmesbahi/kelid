@@ -450,6 +450,14 @@ export function Login({ onDone }: { onDone: (mode: AuthMode) => void }) {
           <span className="sp" />
         </header>
         {steps.length > 0 && <StepBar at={idx} total={steps.length} label={STEP_LABEL[step]} />}
+        {/* قدم قبلی: فقط یک فلش زیر خط پیشرفت، جدا از دکمهٔ اصلی پایین (خواست مهدی) */}
+        {back && (
+          <div className="wl-backrow">
+            <button type="button" className="ib wl-back" onClick={() => go(back, backFlow(back))} disabled={busy} aria-label={step === 'nouser' ? 'شماره دیگر' : 'قبلی'} title={step === 'nouser' ? 'شماره دیگر' : 'قبلی'}>
+              <Icon name="back" />
+            </button>
+          </div>
+        )}
 
         <div ref={bodyRef} key={`${flow}-${step}`} className={`wl-body ${dir > 0 ? 'fwd' : 'back'}`}>
           {step === 'phone' && (
@@ -520,7 +528,7 @@ export function Login({ onDone }: { onDone: (mode: AuthMode) => void }) {
 
           {step === 'plan' && (
             <>
-              <span className="eb">ثبت‌نام دفتر تازه</span>
+              {/* عنوان کوچک «ثبت‌نام دفتر تازه» این‌جا نمی‌آید: خط پیشرفت نام قدم را می‌گوید و قدم باید بی‌اسکرول جا شود */}
               {/* دورهٔ رایگان پیشنهاد اصلی این قدم است: اول دیده می‌شود، و خط زمانش نشان می‌دهد پلن انتخابی از امروز تا کی رایگان است. */}
               <section className="lg-trial" aria-labelledby="lg-trial-t">
                 <div className="lg-trial-head">
@@ -529,7 +537,7 @@ export function Login({ onDone }: { onDone: (mode: AuthMode) => void }) {
                     <b id="lg-trial-t">
                       <span className="visually-hidden">{toFaDigits(TRIAL_DAYS)} </span>روز استفادهٔ رایگان
                     </b>
-                    <span>{toFaDigits(TRIAL_DAYS)} روز اول رایگان؛ <span className="lg-trial-nb">بدون نیاز به ثبت کارت بانکی.</span></span>
+                    <span><span className="lg-trial-dup">{toFaDigits(TRIAL_DAYS)} روز اول رایگان؛ </span><span className="lg-trial-nb">بدون نیاز به ثبت کارت بانکی.</span></span>
                   </span>
                 </div>
                 <ol className="lg-trial-line" aria-label="دورهٔ رایگان">
@@ -775,7 +783,6 @@ export function Login({ onDone }: { onDone: (mode: AuthMode) => void }) {
         </div>
 
         <footer className="wl-ft">
-          {back && <button type="button" className="btn btn-back btn-lg" onClick={() => go(back, backFlow(back))} disabled={busy}><Icon name="back" size="s" />{step === 'nouser' ? 'شماره دیگر' : 'قبلی'}</button>}
           {step === 'newpass' && <button type="button" className="btn btn-back btn-lg" onClick={() => void saveNewPassword(true)} disabled={busy}>بعداً</button>}
           {step === 'join' && invite && <button type="button" className="btn btn-back btn-lg" onClick={() => go(flow === 'signup' ? 'details' : 'plan', 'signup')} disabled={busy}>دفتر جدا می‌سازم</button>}
           <span className="sp" />
@@ -784,16 +791,15 @@ export function Login({ onDone }: { onDone: (mode: AuthMode) => void }) {
               ? step === 'otp' || (step === 'account' && !ticket) ? 'در حال فرستادن…' : 'لحظه‌ای صبر کنید…'
               : step === 'phone' ? 'ورود'
               : step === 'otp' ? 'دریافت کد'
-              : step === 'plan' ? 'بعدی: نام دفتر'
-              : step === 'details' ? 'بعدی: شهر دفتر'
-              : step === 'place' ? 'بعدی: شماره و رمز'
+              : step === 'plan' ? 'بعدی'
+              : step === 'details' ? 'بعدی'
+              : step === 'place' ? 'بعدی'
               : step === 'account' ? (ticket ? 'ساختن دفتر و ورود' : 'دریافت کد تأیید')
               : step === 'code' ? (flow === 'signup' ? 'ساختن دفتر' : 'ورود')
               : step === 'newpass' ? 'ذخیره و ورود'
               : step === 'join' && invite ? 'پیوستن به دفتر'
               : step === 'devices' ? 'خروج آن دستگاه و ورود'
               : 'ساختن دفتر تازه'}
-            <Icon name="chl" size="s" />
           </button>
         </footer>
       </form>
