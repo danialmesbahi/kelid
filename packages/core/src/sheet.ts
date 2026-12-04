@@ -121,6 +121,12 @@ export function parseAmount(raw: string): number | undefined {
   return found && sum > 0 ? Math.round(sum) : undefined;
 }
 
+/** متراژ اعشار هم می‌تواند داشته باشد («۸۵٫۵»، «85/5»)؛ تا دو رقم نگه داشته می‌شود. */
+function parseArea(raw: string): number | undefined {
+  const m = toEnDigits(raw).replace(/[٬,]/g, '').replace(/(\d)\s*[٫/]\s*(\d)/g, '$1.$2').match(/\d+(?:\.\d+)?/);
+  return m ? Math.round(Number(m[0]) * 100) / 100 : undefined;
+}
+
 function parseInt0(raw: string): number | undefined {
   const t = toEnDigits(raw).replace(/[٬,]/g, '');
   if (/همکف/.test(t)) return 0;
@@ -194,7 +200,7 @@ export function sheetRows(table: readonly (readonly string[])[], columns: readon
     const deposit = v.deposit ? parseAmount(v.deposit) : undefined;
     const monthlyRent = v.monthlyRent ? parseAmount(v.monthlyRent) : undefined;
     const deal = (v.deal ? dealOf(v.deal) : undefined) ?? (monthlyRent ? 'rent' : deposit ? 'full' : 'sale');
-    const area = v.area ? parseInt0(v.area) : undefined;
+    const area = v.area ? parseArea(v.area) : undefined;
     const neighborhood = v.neighborhood ?? '';
     if (!neighborhood || !area || area <= 0) {
       out.push({ line, notes, error: !neighborhood && !area ? 'محله و متراژ ندارد' : !neighborhood ? 'محله ندارد' : 'متراژ ندارد' });

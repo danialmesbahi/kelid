@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Icon, Skeleton } from '@kelid/ui';
-import { dealLabel, formatToman, normalizeForSearch, toFaDigits, type ClientDraft, type ListingDraft, type VoiceDraft, type VoiceForm } from '@kelid/core';
+import { dealLabel, formatArea, formatToman, normalizeForSearch, toFaDigits, type ClientDraft, type ListingDraft, type VoiceDraft, type VoiceForm } from '@kelid/core';
 import { mergeDrafts, ruleDraft } from '@kelid/core/voiceRules';
 import { jalaliOf, tehranDayKey } from '@kelid/core/jalali';
 import { useAuth } from '../auth/AuthContext';
@@ -38,7 +38,7 @@ export function draftChips(form: VoiceForm, d: ListingDraft | ClientDraft): stri
     push(l.neighborhood);
     push(l.street && (/^(خیابان|خ\.|بلوار|کوچه|میدان)/.test(l.street) ? l.street : `خیابان ${l.street}`));
     push(l.address && 'نشانی کامل');
-    push(l.area !== undefined && `${fa(l.area)} متر`);
+    push(l.area !== undefined && `${formatArea(l.area)} متر`);
     push(l.bedrooms !== undefined && `${fa(l.bedrooms)} خواب`);
     push(l.floor !== undefined && (l.floor === 0 ? 'همکف' : `طبقه ${fa(l.floor)}`));
     push(l.floorsTotal !== undefined && `${fa(l.floorsTotal)} طبقه`);

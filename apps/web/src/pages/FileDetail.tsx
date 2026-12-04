@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { Icon, Plaque, Segmented } from '@kelid/ui';
-import { hasBedrooms, listingFacts, listingPlace, dealLabel, floorLabel, formatPlaque, formatToman, fullDepositOf, headlinePrice, listingTitle, matchListing, secondaryPrice, toFaDigits, type Listing } from '@kelid/core';
+import { hasBedrooms, listingFacts, listingPlace, dealLabel, floorLabel, formatArea, formatPlaque, formatToman, fullDepositOf, headlinePrice, listingTitle, matchListing, secondaryPrice, toFaDigits, type Listing } from '@kelid/core';
 import { usePrefsContext } from '../App';
 import { useMember } from '../auth/AuthContext';
 import { useQuery, useStore } from '../data';
@@ -209,7 +209,7 @@ export function FileDetailPage() {
 
 /** متن کوتاه فایل برای مشتری (بدون اطلاعات مالک)؛ برای پیام‌رسان‌ها و پیامک. */
 function listingShareText(l: Listing, officeName: string): string {
-  const facts = [`${toFaDigits(l.area)} متر`];
+  const facts = [`${formatArea(l.area)} متر`];
   if (hasBedrooms(l) && l.bedrooms > 0) facts.push(`${toFaDigits(l.bedrooms)} خواب`);
   if (l.floor !== undefined) facts.push(`طبقه ${floorLabel(l)}`);
   const second = secondaryPrice(l);

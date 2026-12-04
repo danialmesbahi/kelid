@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { bedroomsLabel, buildingAge, buildingAgeLabel, persianYear, pricePerMeter, featuresFor, floorLabel, hasSpec, listingFacts, listingPlace, formatPlaque, formatToman, matchListing, fullDepositOf, rateFromOffer, rentForDeposit, normalizeForSearch, filterListings, seedListings, seedClients, newId } from './index';
+import { bedroomsLabel, buildingAge, buildingAgeLabel, persianYear, pricePerMeter, featuresFor, floorLabel, formatArea, hasSpec, listingFacts, listingPlace, formatPlaque, formatToman, matchListing, fullDepositOf, rateFromOffer, rentForDeposit, normalizeForSearch, filterListings, seedListings, seedClients, newId } from './index';
 
 describe('persian', () => {
   it('normalizes spacing, letters and digits for search', () => {
@@ -15,6 +15,11 @@ describe('persian', () => {
 });
 
 describe('format', () => {
+  it('shows decimal areas with the Persian decimal mark', () => {
+    expect(formatArea(120)).toBe('۱۲۰');
+    expect(formatArea(85.5)).toBe('۸۵٫۵');
+    expect(formatArea(72.255)).toBe('۷۲٫۲۶');
+  });
   it('formats toman amounts', () => {
     expect(formatToman(28_000_000_000)).toBe('۲۸ میلیارد');
     expect(formatToman(2_200_000_000)).toBe('۲٫۲ میلیارد');
