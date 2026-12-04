@@ -137,7 +137,7 @@ function toFields(f: FormState, keep: readonly string[] = []): ListingFields | s
     : { total: undefined, deposit: parseAmount(f.deposit), monthlyRent: undefined };
   // فایل فروشی تبدیل ندارد؛ با عوض شدن نوع معامله نرخ هم پاک می‌شود.
   const convertRate = f.deal === 'full' && f.convert ? offerRate(f) : undefined;
-  if (f.deal === 'full' && f.convert && (!convertRate || convertRate > MAX_RENT_RATE)) return 'برای تبدیل، حالت دیگر رهن و اجاره را درست بنویسید.';
+  if (f.deal === 'full' && f.convert && (!convertRate || convertRate > MAX_RENT_RATE)) return 'برای تبدیل، نرخ یا حالت دیگر رهن و اجاره را درست بنویسید.';
   return {
     deal: f.deal, kind: f.kind, status: f.status,
     city: f.city.trim() || undefined, neighborhood: f.neighborhood.trim(), street: f.street.trim(), address: f.address.trim() || undefined, location: f.location,
@@ -206,25 +206,42 @@ function altOffer(f: FormState, rate: number): { altDeposit: string; altRent: st
   return { altDeposit: amountText(altDeposit), altRent: amountText(Math.round(rent + rentForDeposit(deposit - altDeposit, rate))) };
 }
 
-/** حالت دوم قیمت، همان‌طور که صاحب‌خانه می‌گوید؛ نرخ تبدیل و درصد تطبیق مشتری‌ها خودکار از آن حساب می‌شود. */
-function ConvertField({ f, onChange }: { f: FormState; onChange: (p: Partial<FormState>) => void }) {
+/**
+ * نرخ تبدیل همین فایل («اجاره صدی چند») و حالت دوم قیمت، همان‌طور که صاحب‌خانه می‌گوید؛ هر کدام عوض شود دیگری از رویش حساب می‌شود.
+ * نرخ تنظیمات دفتر فقط پیش‌فرض است.
+ */
+function ConvertField({ f, officeRate, onChange }: { f: FormState; officeRate: number; onChange: (p: Partial<FormState>) => void }) {
   const rate = offerRate(f);
   // با نرخ ذخیره‌شده، نمونه از روی قیمت فعلی ساخته می‌شود؛ نوشتن در آن نرخ را از حالت دوم می‌گیرد
   const alt = f.keptRate ? altOffer(f, f.keptRate) : { altDeposit: f.altDeposit, altRent: f.altRent };
   const edit = (k: 'altDeposit' | 'altRent') => (v: string) => onChange({ ...alt, [k]: v, keptRate: undefined });
+  // نوشتن نرخ، حالت دوم را از روی نرخ تازه می‌سازد
+  const editRate = (v: string) => onChange({ keptRate: parseAmount(v), altDeposit: '', altRent: '' });
   const filled = !!alt.altDeposit || !!alt.altRent;
+  const valid = !!rate && rate <= MAX_RENT_RATE;
   return (
-    <div className="col" style={{ gap: 6 }}>
-      <span className="sb">یا با این قیمت:</span>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 14 }}>
-        <AmountField label="رهن (تومان)" value={alt.altDeposit} onChange={edit('altDeposit')} example="1,000,000,000" />
-        <AmountField label="اجاره ماهانه (تومان)" value={alt.altRent} onChange={edit('altRent')} example="30,000,000" />
+    <div className="col" style={{ gap: 14 }}>
+      <label className="lbl" style={{ maxWidth: 360 }}>
+        اجاره هر ۱۰۰ میلیون رهن (تومان)
+        <input className="fld num" inputMode="numeric" value={amountText(rate)} onChange={(e) => editRate(onlyAmount(e.target.value))} placeholder="مثلاً 3,000,000" style={{ fontSize: 19 }} aria-describedby="file-rate" />
+        <span id="file-rate" className="hint">
+          {valid
+            ? `${formatToman(rate)} تومان در ماه (${toFaDigits(Math.round((rate / 1_000_000) * 100) / 100)}٪)${rate === officeRate ? '؛ همان نرخ تنظیمات دفتر' : '؛ فقط برای همین فایل'}`
+            : rate ? 'این نرخ زیادی بالاست.' : 'نرخ همین فایل؛ پیش‌فرضش نرخ تنظیمات دفتر است.'}
+        </span>
+      </label>
+      <div className="col" style={{ gap: 6 }}>
+        <span className="sb">یعنی این قیمت هم قبول است:</span>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 14 }}>
+          <AmountField label="رهن (تومان)" value={alt.altDeposit} onChange={edit('altDeposit')} example="1,000,000,000" />
+          <AmountField label="اجاره ماهانه (تومان)" value={alt.altRent} onChange={edit('altRent')} example="30,000,000" />
+        </div>
+        <span className="hint">
+          {valid
+            ? 'اگر صاحب‌خانه حالت دیگری گفته، همین‌جا بنویسید؛ نرخ بالا خودکار حساب می‌شود.'
+            : filled ? 'رهن کمتر باید با اجارهٔ بیشتر باشد (یا برعکس).' : 'حالت دیگری که صاحب‌خانه قبول دارد؛ مثلاً ۱ میلیارد رهن و ۳۰ میلیون اجاره. خانهٔ خالی یعنی صفر.'}
+        </span>
       </div>
-      <span className="hint">
-        {rate && rate <= MAX_RENT_RATE
-          ? `یعنی هر ۱۰۰ میلیون رهن = ${formatToman(rate)} تومان اجاره`
-          : filled ? 'رهن کمتر باید با اجارهٔ بیشتر باشد (یا برعکس).' : 'حالت دیگری که صاحب‌خانه قبول دارد؛ مثلاً ۱ میلیارد رهن و ۳۰ میلیون اجاره. خانهٔ خالی یعنی صفر.'}
-      </span>
     </div>
   );
 }
@@ -467,7 +484,7 @@ export function ListingForm({ listing, title, submitLabel, cancelTo, showStatus,
                   <CheckBox size={22} label="قابل تبدیل به رهن و اجاره" checked={f.convert} onChange={setConvert} />
                   قابل تبدیل به رهن و اجاره
                 </label>
-                {f.convert && <ConvertField f={f} onChange={(p) => setF((x) => ({ ...x, ...p }))} />}
+                {f.convert && <ConvertField f={f} officeRate={rentRate || DEFAULT_RENT_RATE} onChange={(p) => setF((x) => ({ ...x, ...p }))} />}
               </>
             )}
           </Section>
