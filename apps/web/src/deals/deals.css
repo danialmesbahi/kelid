@@ -12,11 +12,11 @@
 .dl-act { display: flex; flex-direction: column; align-items: flex-end; gap: 12px; }
 
 /* ── ستون‌ها ── */
-/* ستون‌ها تا پایین صفحه می‌آیند تا زیر تخته جای خالی نماند و همهٔ ستون‌ها جای رها کردن کارت باشند */
 /* هیچ‌وقت اسکرول افقی ندارد؛ زیر ۱۲۴۰ به جای تخته زبانهٔ مرحله می‌آید (useTablet) */
-.dl-board { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; padding: 6px 24px 24px; align-items: start; }
+/* ستون‌ها هم‌قدِ پرترین ستون‌اند (نه تا ته صفحه) تا پایینِ گردشان همیشه پیدا باشد؛ بیشتر از صفحه که شد، داخل خودش اسکرول می‌خورد. */
+.dl-board { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; padding: 6px 24px 24px; align-items: stretch; }
 .dl-col {
-  display: flex; flex-direction: column; gap: 10px; height: max(380px, calc(100dvh - 300px)); padding: 10px; border: 1px solid var(--line); border-radius: 22px; background: var(--paper2);
+  display: flex; flex-direction: column; gap: 10px; min-height: 260px; max-height: max(320px, calc(100dvh - var(--dl-top, 300px) - 36px)); padding: 10px; border: 1px solid var(--line); border-radius: 22px; background: var(--paper2);
   transition: background-color var(--t-med) ease, box-shadow var(--t-med) ease, border-color var(--t-med) ease;
 }
 .dl-col.done { background: linear-gradient(to bottom, color-mix(in srgb, var(--brass) 9%, var(--paper2)), var(--paper2) 60%); }
@@ -44,7 +44,6 @@
 /* راهنمای کشیدن: کارت چند بار به سمت ستون بعد (چپ) تکان می‌خورد و برمی‌گردد، تا اولین کشیدن.
    دامنه کم است تا کارت (با حلقهٔ دورش) در حاشیهٔ ۱۰ پیکسلی ستون بماند و از کادر بیرون نزند. */
 .dl-hint { display: flex; align-items: center; gap: 8px; margin: 0 24px 8px; padding: 6px 8px 6px 14px; border-radius: 12px; background: var(--pri-tint); color: var(--pri-text); font-weight: 600; }
-.dl-hint + .dl-board .dl-col { height: max(380px, calc(100dvh - 352px)); }
 .dl-hint .ib { width: 32px; height: 32px; color: inherit; }
 @keyframes dl-nudge {
   0%, 30%, 100% { transform: none; }

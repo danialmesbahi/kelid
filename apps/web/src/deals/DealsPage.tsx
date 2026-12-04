@@ -215,6 +215,20 @@ function Board({ deals, onMove, render, more }: { deals: Deal[]; onMove: (d: Dea
   const frame = useRef(0);
   const boardRef = useRef<HTMLDivElement>(null);
   const swallow = useRef(false);
+  // فاصلهٔ بالای تخته تا بالای صفحه را اندازه می‌گیرد تا ستونِ پر درست تا پایین پنجره برسد و پایینش هیچ‌وقت بیرون نزند.
+  useLayoutEffect(() => {
+    const board = boardRef.current;
+    if (!board) return;
+    const measure = () => board.style.setProperty('--dl-top', `${Math.round(board.getBoundingClientRect().top + window.scrollY)}px`);
+    measure();
+    const ro = new ResizeObserver(measure);
+    if (board.parentElement) ro.observe(board.parentElement);
+    window.addEventListener('resize', measure);
+    return () => {
+      ro.disconnect();
+      window.removeEventListener('resize', measure);
+    };
+  }, []);
   // تا کاربر یک بار کارتی را نکشیده، یک کارت تکان می‌خورد و یک خط راهنما هست که بفهمد کارت‌ها کشیدنی‌اند.
   const [hint, setHint] = useState(() => {
     try {
