@@ -218,5 +218,7 @@ body{background:var(--bg,#EFEEEA)}
 .app{min-height:100vh}
 .app.dark{background:var(--bg)}
 .app input,.app select,.app textarea{color:var(--ink)}
+/* پرشدن خودکار مرورگر (شماره، رمز، نشانی) پسِ فیلد را تیره/آبی می‌کند و از توکن‌ها بیرون می‌زند؛ رنگ مرورگر هیچ‌وقت اعمال نشود. */
+.app :is(input,textarea,select):is(:-webkit-autofill,:autofill){-webkit-text-fill-color:var(--ink);caret-color:var(--ink);transition:background-color 0s 600000s,color 0s 600000s}
 .scroll{overflow:auto}
 .visually-hidden{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
