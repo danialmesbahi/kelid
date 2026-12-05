@@ -90,7 +90,7 @@ export function sheypoorText(body: unknown, year: number): string {
     .find((n) => Number.isFinite(n) && n > 0);
   if (total && !renting) lines.push(`قیمت کل ${fa(total)} تومان`);
   if (deposit) lines.push(`ودیعه ${fa(deposit)} تومان`);
-  if (rent) lines.push(`اجارهٔ ماهانه ${fa(rent)} تومان`);
+  if (rent) lines.push(`اجاره ماهانه ${fa(rent)} تومان`);
   // طبقه گاهی فقط در اول توضیحات آمده است: «طبقه ملک: 1»
   const floorText = /طبقه(?: ملک)?\s*:\s*([\d۰-۹]+)/.exec(str(a.description))?.[1];
   const floor = num(rows.get('طبقه ملک') ?? rows.get('طبقه') ?? floorText ?? '');

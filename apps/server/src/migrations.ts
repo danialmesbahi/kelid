@@ -500,6 +500,16 @@ export const migrations: readonly string[] = [
   -- نرخ تبدیل رهن و اجارهٔ دفتر: اجارهٔ ماهانهٔ هر ۱۰۰ میلیون تومان ودیعه. خالی یعنی نرخ پیش‌فرض.
   alter table offices add column rent_rate int check (rent_rate between 1 and 100000000);
   `,
+  // متن پلن‌ها بی همزه روی «ه» (خواست مهدی). chr(1607) ه است، chr(1620) همزه بالا و chr(1728) شکل یک‌تکه‌اش.
+  `
+  select set_config('kelid.vendor', 'on', true);
+  update plans set
+    name = replace(replace(name, chr(1607) || chr(1620), chr(1607)), chr(1728), chr(1607)),
+    blurb = replace(replace(blurb, chr(1607) || chr(1620), chr(1607)), chr(1728), chr(1607)),
+    badge = replace(replace(badge, chr(1607) || chr(1620), chr(1607)), chr(1728), chr(1607)),
+    features = array(select replace(replace(f, chr(1607) || chr(1620), chr(1607)), chr(1728), chr(1607)) from unnest(features) with ordinality as t(f, i) order by i);
+  update terms set name = replace(replace(name, chr(1607) || chr(1620), chr(1607)), chr(1728), chr(1607));
+  `,
 ];
 
 /** migrationهای اجرانشده را در یک تراکنش اجرا می‌کند؛ قفل advisory دو نمونهٔ هم‌زمان سرور را پشت هم می‌گذارد. */

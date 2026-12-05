@@ -42,7 +42,7 @@ describe('sheet import', () => {
     expect(rows[1]!.listing).toMatchObject({ deal: 'rent', area: 85.5, floor: 0, yearBuilt: 1402, price: { deposit: 500_000_000, monthlyRent: 20_000_000 }, owner: { phone: '09121112233' } });
     // بی نوع معامله و فقط ودیعه: رهن کامل؛ شمارهٔ خراب کنار می‌رود ولی فایل وارد می‌شود
     expect(rows[2]!.listing).toMatchObject({ deal: 'full', kind: 'land', yearBuilt: 1394, price: { deposit: 2_000_000_000 }, owner: { phone: '' } });
-    expect(rows[2]!.notes).toEqual(['شمارهٔ مالک درست نبود و وارد نشد']);
+    expect(rows[2]!.notes).toEqual(['شماره مالک درست نبود و وارد نشد']);
     expect(rows[3]).toMatchObject({ line: 5, error: 'محله ندارد' });
   });
 });

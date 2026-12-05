@@ -191,9 +191,8 @@ export function Select<T extends string>({ value, options, onChange, label, plac
   const ready = phone ? open : !!place;
   useEffect(() => {
     if (!ready) return;
-    // روی گوشی جستجو خودش فوکوس نمی‌گیرد تا صفحه‌کلید بی‌خواسته باز نشود و فهرست را نپوشاند
-    if (searchable && !phone) search.current?.focus();
-    else list.current?.focus({ preventScroll: true });
+    // جستجو خودش فوکوس نمی‌گیرد (خواست مالک): اول فهرست دیده شود و صفحه‌کلید گوشی بی‌خواسته باز نشود
+    list.current?.focus({ preventScroll: true });
     if (phone) return;
     const away = (e: PointerEvent) => {
       const t = e.target as Node;
@@ -224,6 +223,8 @@ export function Select<T extends string>({ value, options, onChange, label, plac
       const o = shown[active];
       if (o) choose(o);
     } else if (e.key === 'Tab') close(false);
+    // با صفحه‌کلید: نوشتن روی فهرست یکراست به جعبهٔ جستجو می‌رود
+    else if (searchable && e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey && document.activeElement !== search.current) search.current?.focus();
   };
 
   const searchBox = searchable && (

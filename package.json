@@ -2,7 +2,7 @@
   "name": "kelid",
   "private": true,
   "version": "0.1.0",
-  "description": "کلید — سامانهٔ فایل املاک (ویندوز، وب، موبایل)",
+  "description": "کلید — سامانه فایل املاک (ویندوز، وب، موبایل)",
   "workspaces": [
     "packages/*",
     "apps/*"

@@ -8,7 +8,7 @@ import path from 'node:path';
 const keyFile = process.env.KELID_UPDATE_PRIVATE_KEY_FILE || path.join(homedir(), '.kelid', 'update-private.pem');
 if (existsSync(keyFile)) {
   // کلید تازه یعنی همهٔ برنامه‌های نصب‌شده دیگر هیچ نسخه‌ای را نمی‌پذیرند.
-  console.error(`✗ کلید از قبل هست: ${keyFile}. پاکش نکنید؛ از آن نسخهٔ پشتیبان امن بگیرید.`);
+  console.error(`✗ کلید از قبل هست: ${keyFile}. پاکش نکنید؛ از آن نسخه پشتیبان امن بگیرید.`);
   process.exit(1);
 }
 const { privateKey, publicKey } = generateKeyPairSync('ed25519');

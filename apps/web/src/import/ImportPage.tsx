@@ -128,7 +128,7 @@ export function ImportPage() {
               {error && <span role="alert" className="im-err sm"><Icon name="warn" size="s" />{error}</span>}
               <ol className="im-steps">
                 <li><b>ردیف اول، نام ستون‌ها</b><span>مثل «محله»، «متراژ»، «قیمت»، «نام مالک». بوملک خودش می‌شناسد.</span></li>
-                <li><b>محله و متراژ لازم است</b><span>بقیهٔ ستون‌ها اختیاری‌اند؛ ردیف ناقص فقط کنار می‌رود.</span></li>
+                <li><b>محله و متراژ لازم است</b><span>بقیه ستون‌ها اختیاری‌اند؛ ردیف ناقص فقط کنار می‌رود.</span></li>
                 <li><b>پیش از ثبت می‌بینید</b><span>اگر ستونی اشتباه شناخته شد، همان‌جا درستش کنید.</span></li>
               </ol>
               <button type="button" className="vf-undo sm" style={{ alignSelf: 'center' }} onClick={download}>جدول نمونه را بگیرید</button>
@@ -138,7 +138,7 @@ export function ImportPage() {
               <div className="col" style={{ gap: 6 }}>
                 <span className="im-count">
                   <span className="num">{toFaDigits(ready.length)}</span>
-                  <span>{ready.length ? 'فایل آمادهٔ ثبت' : 'فایلی آماده نیست'}</span>
+                  <span>{ready.length ? 'فایل آماده ثبت' : 'فایلی آماده نیست'}</span>
                 </span>
                 <span className="rw sm mute" style={{ gap: 8, minWidth: 0 }}>
                   <Icon name="doc" size="s" />

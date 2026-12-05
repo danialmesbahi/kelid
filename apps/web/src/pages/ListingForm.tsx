@@ -13,6 +13,7 @@ import { DEFAULT_RENT_RATE, fullDepositOf, MAX_RENT_RATE, rateFromOffer, rentFor
 import { VoiceFill } from '../voice/VoiceFill';
 import { applyDraft } from '../voice/revert';
 import { PhotoPick } from '../photos/PhotoPick';
+import { PhotoGallery } from '../photos/Gallery';
 import { LocationPick } from '../map/LocationPick';
 
 /** همهٔ فیلدهای فرم؛ کاور و تعداد عکس جدا مدیریت می‌شوند. */
@@ -79,7 +80,8 @@ function toState(l: Listing | undefined, officeCity: string): FormState {
   return {
     deal: l?.deal ?? 'sale', kind: l?.kind ?? 'apartment', status: l?.status ?? 'active',
     city: l?.city ?? officeCity, neighborhood: l?.neighborhood ?? '', street: l?.street ?? '', address: l?.address ?? '', location: l?.location,
-    area: numText(l?.area), bedrooms: numText(l?.bedrooms), floor: numText(l?.floor), floorsTotal: numText(l?.floorsTotal), unit: numText(l?.unit), yearBuilt: numText(l?.yearBuilt),
+    // خواب ۰ یعنی «ننوشته»؛ مثل فرم تازه خالی می‌ماند
+    area: numText(l?.area), bedrooms: l?.bedrooms ? String(l.bedrooms) : '', floor: numText(l?.floor), floorsTotal: numText(l?.floorsTotal), unit: numText(l?.unit), yearBuilt: numText(l?.yearBuilt),
     features: l?.features ?? [],
     total: amountText(l?.price.total), deposit: amountText(l?.price.deposit), rent: amountText(l?.price.monthlyRent), negotiable: l?.negotiable ?? false,
     convert: !!l?.convertRate, altDeposit: '', altRent: '', keptRate: l?.convertRate,
@@ -249,7 +251,7 @@ function ConvertField({ f, officeRate, onChange }: { f: FormState; officeRate: n
         <span className="hint">
           {valid
             ? 'اگر صاحب‌خانه حالت دیگری گفته، همین‌جا بنویسید؛ نرخ بالا خودکار حساب می‌شود.'
-            : filled ? 'رهن کمتر باید با اجارهٔ بیشتر باشد (یا برعکس).' : 'حالت دیگری که صاحب‌خانه قبول دارد؛ مثلاً ۱ میلیارد رهن و ۳۰ میلیون اجاره. خانهٔ خالی یعنی صفر.'}
+            : filled ? 'رهن کمتر باید با اجاره بیشتر باشد (یا برعکس).' : 'حالت دیگری که صاحب‌خانه قبول دارد؛ مثلاً ۱ میلیارد رهن و ۳۰ میلیون اجاره. خانه خالی یعنی صفر.'}
         </span>
       </div>
     </div>
@@ -270,10 +272,10 @@ const grid = (min: number) => ({ display: 'grid', gridTemplateColumns: `repeat(a
 /**
  * فرم مشترک ثبت و ویرایش فایل. اگر چیزی عوض شده و کاربر بی‌ذخیره بیرون برود، یک بار می‌پرسد.
  */
-export function ListingForm({ listing, title, submitLabel, cancelTo, showStatus, photoNote, onSubmit }: {
-  listing?: Listing; title: string; submitLabel: string; cancelTo: string; showStatus?: boolean; photoNote?: boolean;
+export function ListingForm({ listing, title, submitLabel, cancelTo, showStatus, onSubmit }: {
+  listing?: Listing; title: string; submitLabel: string; cancelTo: string; showStatus?: boolean;
   /** `edited` فقط فیلدهای عوض‌شده نسبت به فایلی است که فرم با آن باز شد؛ ویرایش باید همین را بفرستد. */
-  /** photos: عکس‌های اختیاری فایل تازه (فقط با photoNote). */
+  /** photos: عکس‌های اختیاری فایل تازه؛ در ویرایش عکس‌ها همان‌جا در گالری ذخیره می‌شوند. */
   onSubmit: (fields: ListingFields, edited: Partial<ListingFields>, photos: File[]) => Promise<void>;
 }) {
   const { rentRate, city: officeCity } = usePrefsContext();
@@ -309,7 +311,7 @@ export function ListingForm({ listing, title, submitLabel, cancelTo, showStatus,
 
   // گوشی: هر بخش فرم یک مرحله است، نه یک صفحهٔ بلند.
   const parts: Array<{ key: Part; title: string }> = [
-    ...(photoNote ? [{ key: 'photos' as const, title: 'عکس' }] : []),
+    { key: 'photos', title: 'عکس' },
     { key: 'deal', title: 'نوع' },
     { key: 'where', title: 'کجا' },
     { key: 'specs', title: 'مشخصات' },
@@ -394,8 +396,8 @@ export function ListingForm({ listing, title, submitLabel, cancelTo, showStatus,
     }
   };
 
-  // عکس‌ها در فایل تازه (زیر دستیار) اولین بخش شماره‌دارند؛ شمارهٔ بقیهٔ بخش‌ها یکی جلو می‌رود.
-  const no = (i: number) => toFaDigits(i + (photoNote ? 1 : 0));
+  // عکس‌ها (زیر دستیار) اولین بخش شماره‌دارند؛ شمارهٔ بقیهٔ بخش‌ها یکی جلو می‌رود.
+  const no = (i: number) => toFaDigits(i + 1);
   const yb = parseNum(f.yearBuilt);
   const age = yb ? buildingAge(yb) : undefined;
   const kindFeatures = KIND_FEATURES[f.kind];
@@ -417,10 +419,13 @@ export function ListingForm({ listing, title, submitLabel, cancelTo, showStatus,
 
         <div key={steps.at} className="col enter" style={{ width: '100%', maxWidth: 760, margin: '0 auto', padding: steps.on ? '20px 20px 28px' : '28px 20px 40px', gap: steps.on ? 24 : 36, flex: 1 }}>
           <StepBar steps={steps} titles={parts.map((p) => p.title)} />
-          {!listing && steps.first && (
+          {/* ثبت و ویرایش یک فرم‌اند: دستیار پر کردن در ویرایش هم فقط آنچه گفته شده را عوض می‌کند. */}
+          {steps.first && (
             <VoiceFill
               form="listing"
-              onDraft={(d, prev) => {
+              onDraft={(said, prev) => {
+                // شمارهٔ مالکِ قفل‌شده با دستیار هم عوض نمی‌شود
+                const d = phoneLocked ? { ...said, ownerPhone: undefined } : said;
                 setErrs((e) => {
                   const n = { ...e };
                   if (d.neighborhood) delete n.neighborhood;
@@ -432,9 +437,10 @@ export function ListingForm({ listing, title, submitLabel, cancelTo, showStatus,
               }}
             />
           )}
-          {photoNote && show('photos') && (
-            <Section legend="۱. عکس و ویدیوی ملک (اختیاری)">
-              <PhotoPick files={photos} onChange={setPhotos} />
+          {show('photos') && (
+            <Section legend={`۱. عکس و ویدیوی ملک${listing ? '' : ' (اختیاری)'}`}>
+              {/* فایل ثبت‌شده عکس‌های خودش را دارد؛ افزودن، مرتب کردن و حذف مثل صفحهٔ فایل همان لحظه ذخیره می‌شود. */}
+              {listing ? <PhotoGallery listing={listing} bare /> : <PhotoPick files={photos} onChange={setPhotos} />}
             </Section>
           )}
           {show('deal') && (

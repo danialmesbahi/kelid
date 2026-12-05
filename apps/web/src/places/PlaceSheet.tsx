@@ -48,9 +48,8 @@ export function PlaceSheet({ title, sub, names, index, tabs, tab0, value, kinds,
     // گوشی: پوستهٔ مشترک برگه (PhoneSheet) قفل اسکرول و برگرداندن جای صفحه را خودش انجام می‌دهد
     if (phone) return;
     const prev = document.activeElement as HTMLElement | null;
-    // روی گوشی صفحه‌کلید بی‌اجازه باز نشود؛ فهرست اول دیده شود
-    if (matchMedia('(min-width: 768px)').matches) input.current?.focus();
-    else body.current?.focus();
+    // جستجو خودش فوکوس نمی‌گیرد (خواست مالک)؛ فهرست اول دیده شود
+    body.current?.focus();
     const html = document.documentElement;
     const was = html.style.overflow;
     html.style.overflow = 'hidden';

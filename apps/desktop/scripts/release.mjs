@@ -53,7 +53,7 @@ function main() {
   if (!existsSync(exe)) fail(`${file} در release/ نیست؛ اول npm run dist:win`);
   // نصب‌کنندهٔ ساخته‌شده باید همین تنظیمات را داشته باشد، وگرنه برنامه‌ها دیگر به‌روز نمی‌شوند.
   const packed = path.join(root, 'release', 'win-unpacked', 'resources', 'update.json');
-  if (existsSync(packed) && readFileSync(packed, 'utf8') !== readFileSync(path.join(root, 'build/update.json'), 'utf8')) fail('update.json داخل نسخهٔ ساخته‌شده کهنه است؛ دوباره npm run dist:win');
+  if (existsSync(packed) && readFileSync(packed, 'utf8') !== readFileSync(path.join(root, 'build/update.json'), 'utf8')) fail('update.json داخل نسخه ساخته‌شده کهنه است؛ دوباره npm run dist:win');
 
   let staging;
   if (values.staging !== undefined) {
@@ -69,7 +69,7 @@ function main() {
   writeFileSync(path.join(root, 'release', 'latest.yml'), manifest({ version, file, sha512, size: statSync(exe).size, notes, staging, signature }));
 
   const blockmap = existsSync(`${exe}.blockmap`) ? `${file}.blockmap` : null;
-  console.log(`✓ release/latest.yml برای نسخهٔ ${version}${staging ? ` (${staging}٪ دستگاه‌ها)` : ''}`);
+  console.log(`✓ release/latest.yml برای نسخه ${version}${staging ? ` (${staging}٪ دستگاه‌ها)` : ''}`);
   console.log(`به ${cfg.url} بفرستید، به همین ترتیب:\n  1. ${file}${blockmap ? `\n  2. ${blockmap}` : ''}\n  ${blockmap ? 3 : 2}. latest.yml (آخر از همه)`);
   console.log('فایل‌های نسخه‌های قبل را پاک نکنید: دریافت تکه‌ای به blockmap آن‌ها نیاز دارد.');
 }

@@ -40,7 +40,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
  * سیاست‌های RLS هر ردیفی را که office_id دیگری داشته باشد پنهان می‌کنند؛ بیرون از این تابع هیچ ردیفی دیده نمی‌شود.
  */
 export async function withOffice<T>(pool: Pool, officeId: string, fn: (db: Db) => Promise<T>): Promise<T> {
-  if (!UUID.test(officeId)) throw new Error('شناسهٔ دفتر نامعتبر است');
+  if (!UUID.test(officeId)) throw new Error('شناسه دفتر نامعتبر است');
   return transaction(pool, async (db) => {
     // true = محلی برای همین تراکنش؛ بعد از commit/rollback به اتصال بعدی در pool نشت نمی‌کند.
     await db.query("select set_config('kelid.office_id', $1, true)", [officeId]);
