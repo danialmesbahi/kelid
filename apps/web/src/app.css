@@ -257,7 +257,8 @@ button.pcard { font: inherit; text-align: right; cursor: pointer; }
   /* کش آمدن صفحه در آیفون (بالا و پایین) نوار جستجو را پایین می‌کشید و پشتش سیاه دیده می‌شد؛ صفحه سر جایش بماند */
   html, body { overscroll-behavior: none; }
   html.app, html.app.dark, body { background: var(--paper); }
-  .mset { display: inline-flex !important; }
+  /* روی گوشی «منو» سمت راست (اول خط) و جستجو کنارش؛ خواستهٔ مالک */
+  .mset { display: inline-flex !important; order: -1; }
   .gs-long { display: none; }
   .gs-short { display: block; }
   .hd { padding: 18px 16px 12px; }
