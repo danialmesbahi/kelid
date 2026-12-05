@@ -171,8 +171,8 @@
 .dl-tab .dl-card { cursor: pointer; }
 
 /* ── پروندهٔ معامله ── */
-/* پنجرهٔ وسط صفحه به جای پنل کناری؛ پایینش جا می‌ماند تا پیام «برگرداندن» روی دکمه‌های پایین نیفتد. */
-.dl-ov { align-items: center; padding: 32px 24px 88px; }
+/* پنجرهٔ وسط صفحه به جای پنل کناری؛ اعلان‌ها وقتی پنجره باز است بالای صفحه می‌آیند (motion.css)، پس پایین جا نمی‌خواهد. */
+.dl-ov { align-items: center; padding: 40px 24px 32px; }
 .dl-panel {
   display: flex; flex-direction: column; width: min(560px, 100%); max-height: 100%;
   border-radius: 24px; background: var(--paper); box-shadow: var(--sh-lg), 0 0 0 1px var(--line); animation: kl-dl-in 320ms var(--ease-out) both;
@@ -209,6 +209,41 @@
 .dl-st:last-child.on .dl-st-dot { background: var(--brass); border-color: var(--brass); color: #FFFFFF; box-shadow: 0 0 0 5px color-mix(in srgb, var(--brass) 22%, transparent); }
 .dl-st-l { font-size: 13px; font-weight: 600; color: var(--mute); }
 .dl-st.on .dl-st-l { color: var(--ink); font-weight: 800; }
+/* رفتن به مرحلهٔ تازه: خط از مرحلهٔ قبل تا این‌جا پر می‌شود، دایره می‌پرد و حلقه‌ای از آن باز می‌شود */
+.dl-st.wiping::before { background: var(--line2); transition: none; }
+.dl-st-wipe { position: absolute; top: 18px; left: 50%; width: 100%; height: 2px; background: var(--pri); transform-origin: right; animation: kl-dl-wipe 420ms var(--ease-out) both; }
+@keyframes kl-dl-wipe { from { transform: scaleX(0); } }
+.dl-st-dot.pop { animation: kl-dl-pop 560ms var(--ease-spring) backwards; }
+.dl-st-dot.pop.late { animation-delay: 300ms; }
+.dl-st-dot.pop::after { content: ""; position: absolute; inset: -2px; border-radius: 50%; border: 2px solid var(--pri); opacity: 0; animation: kl-dl-ring 900ms ease-out both; animation-delay: inherit; pointer-events: none; }
+.dl-st:last-child .dl-st-dot.pop::after { border-color: var(--brass); }
+@keyframes kl-dl-pop { 0% { transform: scale(.7); } 60% { transform: scale(1.18); } 100% { transform: scale(1); } }
+@keyframes kl-dl-ring { 0% { opacity: .7; transform: scale(1); } 100% { opacity: 0; transform: scale(2); } }
+.dl-st.on .dl-st-l { transition: color var(--t-med) ease; }
+/* خط «الان در مرحلهٔ …» زیر مرحله‌ها؛ با هر تغییر دوباره ظاهر می‌شود */
+.dl-st-now { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px; align-self: center; text-align: center; margin-top: -6px; padding: 6px 14px; border-radius: 99px; background: var(--pri-tint); color: var(--pri-text); }
+.dl-st-now b { font-weight: 800; }
+.dl-st-now.done { background: color-mix(in srgb, var(--brass) 14%, var(--paper)); color: var(--brass-text); }
+.dl-st-now.lost { background: var(--warn-tint); color: var(--warn); }
+.dl-undo { margin-inline-start: 4px; padding: 2px 10px; min-height: 28px; border: 0; border-radius: 99px; background: var(--paper); color: var(--ink); font: inherit; font-weight: 700; box-shadow: 0 0 0 1px var(--line2); cursor: pointer; }
+.dl-undo:hover { background: var(--sunk); }
+.dl-st-now.fresh { animation: kl-dl-now 520ms var(--ease-spring) 200ms backwards; }
+@keyframes kl-dl-now { from { opacity: 0; transform: translateY(-6px) scale(.96); } }
+/* نوشتهٔ دکمهٔ «رفتن به …» هم عوض شدنش دیده می‌شود */
+.dl-ft-l { display: inline-flex; align-items: center; gap: inherit; }
+.dl-ft-l.fresh { animation: kl-dl-ft 380ms var(--ease-out) 150ms backwards; }
+@keyframes kl-dl-ft { from { opacity: 0; transform: translateX(10px); } }
+/* کارتی که در پنجره مرحله‌اش عوض شد، در ستون تازه یک لحظه می‌درخشد */
+.dl-card.dl-flash { animation: kl-dl-flash 1600ms ease-out; }
+@keyframes kl-dl-flash { 0%, 35% { box-shadow: 0 0 0 3px var(--pri-text), 0 12px 28px -14px var(--pri); } 100% { box-shadow: 0 0 0 0 transparent; } }
+
+/* دکمه‌های پایین پنجره: معنی هر کدام از رنگ و آیکونش پیداست */
+.dl-close { height: 40px; padding: 0 14px 0 12px; gap: 6px; font-size: 14px; flex: none; }
+.dl-ft-lost, .dl-ft-del { gap: 6px; background: transparent; }
+.dl-ft-lost { color: var(--warn) !important; border-color: color-mix(in srgb, var(--warn) 45%, transparent); }
+.dl-ft-lost:hover { background: var(--warn-tint); }
+.dl-ft-del { color: var(--bad) !important; border-color: transparent; }
+.dl-ft-del:hover { background: var(--bad-tint); }
 
 .dl-grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; }
 .dl-money { position: relative; display: block; }
