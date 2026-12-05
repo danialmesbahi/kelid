@@ -37,6 +37,8 @@ body{margin:0}
 .app a{color:inherit;text-decoration:none}
 .app button,.app input,.app select,.app textarea{font:inherit;color:inherit}
 .app button{cursor:pointer}
+/* سافاریِ آیفون روی هر چیزِ لمس‌شده یک لکهٔ تیره می‌اندازد؛ بازخوردِ فشار را خودمان با :active و توکن‌ها می‌دهیم. */
+.app{-webkit-tap-highlight-color:transparent}
 .app :focus-visible{outline:2px solid var(--pri-text);outline-offset:2px}
 /* راهنمای داخل فیلد ریزتر و نازک‌تر از متن تایپ‌شده تا با مقدار واقعی اشتباه نشود؛ رنگ کامل برای خوانایی (opacity پیش‌فرض فایرفاکس هم خنثی می‌شود) */
 .app ::placeholder{color:var(--faint);opacity:1;font-size:14px;font-weight:400;letter-spacing:0}
