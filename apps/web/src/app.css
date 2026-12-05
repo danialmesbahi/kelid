@@ -403,8 +403,8 @@ button.nav { border: 0; background: none; width: 100%; text-align: right; font-f
 .shell > .lf-page, .shell > .ro-page, .shell > .rterr { flex: 999 1 640px; min-width: 0; }
 .lf-card { flex: 1; min-width: 0; background: var(--paper); border: 1px solid var(--line); border-radius: 20px; }
 .lf-top { position: sticky; top: 0; z-index: 2; background: var(--paper); border-radius: 20px 20px 0 0; }
-/* مثل صفحهٔ فایل: «برگشت» سر جای همیشگی (راست) و نام فرم آن طرف */
-.lf-title { margin-inline-start: auto; font-size: 18px; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* «برگشت» سر جای همیشگی (راست) و نام فرم کنارش با خط جداکننده؛ آن طرف نوار جای دکمهٔ «فایل جدید» است و عنوان آنجا با دکمه اشتباه می‌شد */
+.lf-title { font-size: 20px; font-weight: 800; color: var(--ink); min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-inline-start: 14px; border-inline-start: 1px solid var(--line2); line-height: 1.5; cursor: default; }
 @media (max-width: 767px) {
   .lf-page { padding: 0; background: var(--paper); }
   .lf-card { border: 0; border-radius: 0; }
