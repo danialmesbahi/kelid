@@ -18,7 +18,10 @@ test('start a deal from a file and move it along', async ({ page }) => {
   // کمیسیون پیشنهادی: نیم درصد از هر طرف
   await expect(panel.getByText('۳۰۰ میلیون')).toBeVisible();
   await panel.getByRole('button', { name: /رفتن به «بیعانه»/ }).click();
-  await expect(page.getByText('معامله به «بیعانه» رفت')).toBeVisible();
+  // تغییر مرحله در خود پنجره دیده می‌شود (نه با اعلان) و «برگرداندن» همان‌جاست
+  await expect(panel.getByRole('navigation', { name: 'مرحله معامله' }).getByRole('button', { name: /بیعانه/ })).toHaveAttribute('aria-current', 'step');
+  await expect(panel.getByText('الان در مرحلهٔ «بیعانه»')).toBeVisible();
+  await expect(panel.getByRole('button', { name: 'برگرداندن به «مذاکره»' })).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(panel).toBeHidden();
 
