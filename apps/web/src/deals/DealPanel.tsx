@@ -13,7 +13,7 @@ import { Select } from '../layout/Select';
 import { coverUrl, useCoverThumbs } from '../photos/photos';
 import { JalaliPicker } from '../visits/JalaliPicker';
 import { VisitDialog } from '../visits/VisitDialog';
-import { STAGES, amountText, parseAmount } from './actions';
+import { STAGES, STAGE_LABEL, amountText, parseAmount } from './actions';
 
 /** فیلد مبلغ: هنگام نوشتن ارقام فارسی و جداکننده می‌گیرد، با بیرون رفتن ذخیره می‌شود. */
 function Money({ label, value, onSave, hint }: { label: string; value?: number; onSave: (v: number | undefined) => void; hint?: string }) {
@@ -47,7 +47,9 @@ function Money({ label, value, onSave, hint }: { label: string; value?: number; 
  * پروندهٔ یک معامله، پنجره‌ای وسط صفحه: مرحله‌ها بالا، مبلغ و کمیسیون و روز محضر یک طرف، چک‌لیست قرارداد طرف دیگر.
  * هر تغییر همان لحظه ذخیره می‌شود؛ دکمهٔ ذخیره ندارد.
  */
-export function DealPanel({ d, l, clients, onMove, onClose }: { d: Deal; l?: Listing; clients: Client[]; onMove: (s: DealStage) => void; onClose: () => void }) {
+export function DealPanel({ d, l, clients, onMove, onClose }: {
+  d: Deal; l?: Listing; clients: Client[]; onMove: (s: DealStage) => Promise<(() => void) | undefined>; onClose: () => void;
+}) {
   const store = useStore();
   const toast = useToast();
   const [confirm, confirmDialog] = useConfirm();
@@ -62,6 +64,23 @@ export function DealPanel({ d, l, clients, onMove, onClose }: { d: Deal; l?: Lis
   const lease = l && l.deal !== 'sale';
   const suggestion = l ? suggestedCommission(l.deal, d.price, d.rent) : 0;
   const stageIdx = STAGES.findIndex((s) => s.id === d.stage);
+  // رفتن به مرحلهٔ دیگر باید در خود پنجره دیده شود، نه فقط در اعلان: خط تا مرحلهٔ تازه پر می‌شود و دایره‌اش می‌پرد.
+  // bump با هر تغییر مرحله یکی زیاد می‌شود و کلید حرکت‌هاست تا با هر بار زدن دوباره پخش شوند؛ با باز شدن پنجره صفر است.
+  const [seen, setSeen] = useState({ stage: d.stage, idx: stageIdx, bump: 0, fwd: false });
+  if (seen.stage !== d.stage) setSeen({ stage: d.stage, idx: stageIdx, bump: seen.bump + 1, fwd: stageIdx > seen.idx && stageIdx > 0 });
+  const bump = seen.bump;
+  const cur = STAGES[stageIdx];
+  // «برگرداندن» همین‌جا کنار مرحله‌ها، نه در اعلانی که روی پنجره بیفتد
+  const [undo, setUndo] = useState<{ run: () => void; to: DealStage } | null>(null);
+  const move = (stage: DealStage) => {
+    const from = d.stage;
+    void onMove(stage).then((run) => run && setUndo({ run, to: from }));
+  };
+  const undoBtn = undo && bump > 0 && (
+    <button type="button" className="dl-undo" onClick={() => { undo.run(); setUndo(null); }}>
+      برگرداندن به «{STAGE_LABEL[undo.to]}»
+    </button>
+  );
 
   useEffect(() => {
     const prev = document.activeElement as HTMLElement | null;
@@ -98,25 +117,46 @@ export function DealPanel({ d, l, clients, onMove, onClose }: { d: Deal; l?: Lis
             <h2 className="t2 dl-ell">{l ? listingTitle(l) : 'فایل حذف شده'}</h2>
             {l && <Link viewTransition to={`/files/${l.id}`} className="lnk xs">پرونده فایل</Link>}
           </div>
-          <button type="button" className="ib ghost" aria-label="بستن" onClick={close}><Icon name="x" /></button>
+          {/* «بستن» با نوشته، تا با «سر نگرفت» و «حذف» اشتباه نشود: فقط پنجره بسته می‌شود و معامله دست نمی‌خورد. */}
+          <button type="button" className="btn btn-s dl-close" onClick={close}><Icon name="x" size="s" />بستن</button>
         </header>
 
         <div className="dl-p-bd">
           <nav className="dl-stepper" aria-label="مرحله معامله">
-            {STAGES.map((s, i) => (
-              <button
-                key={s.id}
-                type="button"
-                aria-current={d.stage === s.id ? 'step' : undefined}
-                className={`dl-st${i < stageIdx ? ' past' : ''}${d.stage === s.id ? ' on' : ''}`}
-                onClick={() => onMove(s.id)}
-              >
-                <span className="dl-st-dot num">{i < stageIdx ? <Icon name="check" size="s" thick /> : toFaDigits(i + 1)}</span>
-                <span className="dl-st-l">{s.label}</span>
-              </button>
-            ))}
+            {STAGES.map((s, i) => {
+              const on = d.stage === s.id;
+              const wipe = on && bump > 0 && seen.fwd;
+              return (
+                <button
+                  key={s.id}
+                  type="button"
+                  aria-current={on ? 'step' : undefined}
+                  className={`dl-st${i < stageIdx ? ' past' : ''}${on ? ' on' : ''}${wipe ? ' wiping' : ''}`}
+                  onClick={() => move(s.id)}
+                >
+                  {wipe && <span key={bump} className="dl-st-wipe" aria-hidden="true" />}
+                  <span key={on && bump ? `on${bump}` : 'dot'} className={`dl-st-dot num${on && bump ? ' pop' : ''}${wipe ? ' late' : ''}`}>
+                    {i < stageIdx ? <Icon name="check" size="s" thick /> : toFaDigits(i + 1)}
+                  </span>
+                  <span className="dl-st-l">{s.label}</span>
+                </button>
+              );
+            })}
           </nav>
-          {d.stage === 'lost' && <p className="tag warn" style={{ alignSelf: 'flex-start' }}>این معامله منصرف شده؛ با زدن یک مرحله برمی‌گردد.</p>}
+          {cur && (
+            <p key={bump} className={`dl-st-now xs${bump ? ' fresh' : ''}${d.stage === 'done' ? ' done' : ''}`} role="status">
+              <Icon name="check" size="s" thick />
+              <span>الان در مرحلهٔ <b>«{cur.label}»</b> · {cur.hint}</span>
+              {undoBtn}
+            </p>
+          )}
+          {d.stage === 'lost' && (
+            <p key={bump} className={`dl-st-now xs lost${bump ? ' fresh' : ''}`} role="status">
+              <Icon name="out" size="s" />
+              <span>این معامله سر نگرفته؛ با زدن یکی از مرحله‌ها به جریان برمی‌گردد.</span>
+              {undoBtn}
+            </p>
+          )}
 
           <div className="dl-p-cols">
             <div className="dl-p-main">
@@ -209,25 +249,39 @@ export function DealPanel({ d, l, clients, onMove, onClose }: { d: Deal; l?: Lis
         </div>
 
         <footer className="dl-p-ft">
-          {d.stage !== 'lost' && <button type="button" className="btn btn-g" onClick={() => onMove('lost')}>منصرف شد</button>}
+          {/* «سر نگرفت» معامله را در سابقه نگه می‌دارد و فایل را دوباره موجود می‌کند؛ «حذف» پرونده را کلاً پاک می‌کند (برای ثبت اشتباه). */}
+          {d.stage !== 'lost' && (
+            <button type="button" className="btn dl-ft-lost" title="معامله انجام نشد؛ در سابقه می‌ماند و فایل دوباره موجود می‌شود" onClick={() => move('lost')}>
+              <Icon name="out" size="s" />
+              معامله سر نگرفت
+            </button>
+          )}
           <button
             type="button"
-            className="btn btn-g"
-            style={{ color: 'var(--bad)' }}
+            className="btn dl-ft-del"
+            title="پرونده این معامله کلاً پاک می‌شود؛ برای معامله‌ای که اشتباه ثبت شده"
             onClick={async () => {
-              if (!(await confirm({ title: 'این معامله حذف شود؟', text: l ? `پرونده معامله ${listingTitle(l)} پاک می‌شود.` : undefined, yes: 'بله، حذف شود', danger: true }))) return;
+              if (!(await confirm({
+                title: 'پرونده این معامله حذف شود؟',
+                text: `${l ? `پرونده معامله ${listingTitle(l)} پاک می‌شود و در سابقه و گزارش‌ها نمی‌آید.` : 'پرونده این معامله پاک می‌شود.'} اگر فقط معامله انجام نشده، «معامله سر نگرفت» را بزنید.`,
+                yes: 'بله، حذف شود',
+                danger: true,
+              }))) return;
               await store.archiveDeal(d.id);
               onClose();
               toast('معامله حذف شد', { label: 'برگرداندن', run: () => void store.restoreDeal(d.id) });
             }}
           >
-            حذف
+            <Icon name="trash" size="s" />
+            حذف پرونده
           </button>
           <span className="sp" />
           {d.stage !== 'done' && d.stage !== 'lost' && (
-            <button type="button" className="btn btn-p" onClick={() => onMove(STAGES[Math.min(stageIdx + 1, STAGES.length - 1)]!.id)}>
-              {stageIdx === STAGES.length - 2 ? 'معامله تمام شد' : `رفتن به «${STAGES[stageIdx + 1]?.label}»`}
-              <Icon name="chl" size="s" />
+            <button type="button" className="btn btn-p" onClick={() => move(STAGES[Math.min(stageIdx + 1, STAGES.length - 1)]!.id)}>
+              <span key={bump} className={`dl-ft-l${bump ? ' fresh' : ''}`}>
+                {stageIdx === STAGES.length - 2 ? 'معامله تمام شد' : `رفتن به «${STAGES[stageIdx + 1]?.label}»`}
+                <Icon name="chl" size="s" />
+              </span>
             </button>
           )}
         </footer>

@@ -311,6 +311,8 @@ button.pcard { font: inherit; text-align: right; cursor: pointer; }
 
   .toasts { left: 12px; right: 12px; bottom: calc(84px + env(safe-area-inset-bottom)); }
   .toast { min-width: 0; max-width: none; }
+  /* گوشی: پنجره‌ها تمام‌صفحه‌اند و دکمه‌هایشان پایین؛ اعلان بالا، زیر نوار وضعیت */
+  body:has([aria-modal="true"]) .toasts { top: calc(10px + env(safe-area-inset-top)); bottom: auto; left: 12px; right: 12px; transform: none; }
   /* گوشی تقویم را در نوار پایین دارد؛ سرِ «برنامهٔ امروز» جا برای هر دو نیست. */
   .ag-cal { display: none !important; }
 

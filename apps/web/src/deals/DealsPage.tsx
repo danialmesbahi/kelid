@@ -35,6 +35,10 @@ export function DealsPage() {
   const [tab, setTab] = useState<Live>('talking');
   // کارتی که تازه به «تمام شد» رسیده مهر می‌خورد
   const [stamped, setStamped] = useState<string | null>(null);
+  // کارتی که در پنجرهٔ معامله مرحله‌اش عوض شد، بعد از بستن پنجره در جای تازه‌اش یک لحظه می‌درخشد تا معلوم باشد کجا رفت.
+  const [flash, setFlash] = useState<string | null>(null);
+  // مرحلهٔ معامله وقتی پنجره‌اش باز شد؛ با بستن پنجره اگر عوض شده بود، کارت در جای تازه‌اش نشان داده می‌شود.
+  const panelFrom = useRef<{ id: string; stage: DealStage } | null>(null);
   const move = useMoveDeal();
   const thumbs = useCoverThumbs();
   const openId = params.get('d');
@@ -67,6 +71,25 @@ export function DealsPage() {
     if (stage === 'done') setStamped(d.id);
   };
 
+  // از پنجره: بی‌اعلان (پنجره خودش نشان می‌دهد)، و مهر و درخشش تا بسته شدن پنجره صبر می‌کنند وگرنه پشتش دیده نمی‌شوند.
+  const panelMove = (d: Deal, stage: DealStage) => {
+    if (panelFrom.current?.id !== d.id) panelFrom.current = { id: d.id, stage: d.stage };
+    return move(d, listings.get(d.listingId), stage, { quiet: true });
+  };
+
+  const closePanel = () => {
+    setParam('d', null);
+    const from = panelFrom.current;
+    panelFrom.current = null;
+    if (!open || !from || from.id !== open.id || open.stage === from.stage || open.stage === 'lost') return;
+    const { id, stage } = open;
+    if (stage === 'done') setStamped(id);
+    if (phone || tablet) setTab(stage);
+    setFlash(id);
+    setTimeout(() => setFlash((f) => (f === id ? null : f)), 1800);
+    requestAnimationFrame(() => document.querySelector('.dl-flash')?.scrollIntoView({ block: 'nearest' }));
+  };
+
   const allLink = (stage: DealStage, n: number) => (
     <button type="button" className="dl-more" onClick={() => setParam('all', stage)}>
       <span className="sp">همه {toFaDigits(n)} معامله</span>
@@ -82,6 +105,7 @@ export function DealsPage() {
       c={d.clientId ? clients.get(d.clientId) : undefined}
       cover={coverUrl(thumbs, d.listingId)}
       stamped={stamped === d.id}
+      flash={flash === d.id}
       onOpen={() => setParam('d', d.id)}
     />
   );
@@ -145,7 +169,7 @@ export function DealsPage() {
       {lost.length > 0 && (
         <div className="dl-lost">
           <button type="button" className="lnk sm" onClick={() => setParam('all', 'lost')}>
-            {toFaDigits(lost.length)} معامله منصرف‌شده
+            {toFaDigits(lost.length)} معامله سر نگرفته
           </button>
         </div>
       )}
@@ -166,8 +190,8 @@ export function DealsPage() {
           d={open}
           l={listings.get(open.listingId)}
           clients={data.clients}
-          onMove={(stage) => onMove(open, stage)}
-          onClose={() => setParam('d', null)}
+          onMove={(stage) => panelMove(open, stage)}
+          onClose={closePanel}
         />
       )}
       {newFor !== null && (
@@ -415,7 +439,7 @@ function Board({ deals, onMove, render, more }: { deals: Deal[]; onMove: (d: Dea
   );
 }
 
-function DealCard({ d, l, c, cover, stamped, onOpen }: { d: Deal; l?: Listing; c?: Client; cover?: string; stamped: boolean; onOpen: () => void }) {
+function DealCard({ d, l, c, cover, stamped, flash, onOpen }: { d: Deal; l?: Listing; c?: Client; cover?: string; stamped: boolean; flash: boolean; onOpen: () => void }) {
   const items = l ? checklistFor(l.deal) : [];
   const doneItems = items.filter((i) => d.checklist.includes(i.id)).length;
   const pct = items.length ? doneItems / items.length : 0;
@@ -423,7 +447,7 @@ function DealCard({ d, l, c, cover, stamped, onOpen }: { d: Deal; l?: Listing; c
   const today = tehranDayKey();
   const due = d.dueDay && d.stage !== 'done' ? d.dueDay : undefined;
   return (
-    <button type="button" className={`dl-card${d.stage === 'done' ? ' is-done' : ''}`} onClick={onOpen} aria-label={`${l ? listingTitle(l) : 'فایل'}، ${c?.name ?? 'بدون مشتری'}، ${STAGE_LABEL[d.stage]}`}>
+    <button type="button" className={`dl-card${d.stage === 'done' ? ' is-done' : ''}${flash ? ' dl-flash' : ''}`} onClick={onOpen} aria-label={`${l ? listingTitle(l) : 'فایل'}، ${c?.name ?? 'بدون مشتری'}، ${STAGE_LABEL[d.stage]}`}>
       <span className="dl-grip" aria-hidden="true" />
       <span className="dl-card-top">
         <span className="dl-thumb">{l && <Cover kind={l.kind} src={cover} />}</span>

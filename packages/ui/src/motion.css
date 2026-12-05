@@ -130,6 +130,12 @@ a.card:hover, button.card:hover { box-shadow: var(--sh-lg); border-color: var(--
 .toast .toast-x:hover { opacity: 1; }
 @keyframes kl-toast-in { from { opacity: 0; transform: translateY(16px) scale(.96); } }
 @keyframes kl-toast-out { to { opacity: 0; transform: translateY(8px) scale(.98); } }
+/* وقتی پنجره‌ای باز است، دکمه‌های اصلی‌اش پایین‌اند؛ اعلان می‌رود بالای صفحه تا هیچ‌وقت رویشان نیفتد. */
+body:has([aria-modal="true"]) .toasts { top: 20px; bottom: auto; left: 50%; transform: translateX(-50%); }
+body:has([aria-modal="true"]) .toast { animation-name: kl-toast-in-top; }
+body:has([aria-modal="true"]) .toast.out { animation-name: kl-toast-out-top; }
+@keyframes kl-toast-in-top { from { opacity: 0; transform: translateY(-16px) scale(.96); } }
+@keyframes kl-toast-out-top { to { opacity: 0; transform: translateY(-8px) scale(.98); } }
 
 /* ── تیک و پسندیدن ──────────────────────────────────── */
 .checkbox { transition: background-color 180ms ease, border-color 180ms ease, transform 180ms var(--ease-spring); }
