@@ -16,7 +16,8 @@ import { keepCatalog, useCatalog } from '../billing/catalog';
 import '../welcome/welcome.css';
 import './login.css';
 
-export type AuthMode = 'login' | 'signup' | 'join';
+/** existing: از ثبت‌نام آمد ولی شماره از قبل حساب داشت؛ ورود است ولی «خوش برگشتید» نمی‌گوید. */
+export type AuthMode = 'login' | 'signup' | 'join' | 'existing';
 /** password: شماره و رمز (راه اصلی). code: ورود با کد پیامکی یا فراموشی رمز. signup: دفتر تازه. */
 type Flow = 'password' | 'code' | 'signup';
 /** join: شماره‌ای که دفتری دعوتش کرده، بعد از کد درست. devices: دستگاه‌های دفتر به سقف نفرات اشتراک رسیده. */
@@ -42,6 +43,9 @@ function errorText(e: unknown, step: Step): string {
       return `رمز عبور دست‌کم ${toFaDigits(MIN_PASSWORD)} نویسه باشد.`;
     case 'bad_code':
       return 'کد شش رقم است.';
+    case 'unauthorized':
+      if (step === 'newpass') return 'مهلت گذاشتن رمز تمام شد؛ از تنظیمات ‹حساب› رمز تازه بگذارید.';
+      return 'نشست ورود تمام شد؛ دوباره وارد شوید.';
     case 'expired':
       if (step === 'devices') return 'مهلت انتخاب دستگاه تمام شد؛ دوباره وارد شوید.';
       return 'این کد دیگر معتبر نیست؛ یک کد تازه بگیرید.';
@@ -154,11 +158,17 @@ export function Login({ onDone }: { onDone: (mode: AuthMode) => void }) {
     return () => clearInterval(id);
   }, [step, resendAt]);
 
-  const fail = (e: unknown) => {
-    setError(errorText(e, step));
-    setErrCode(e instanceof ApiError ? e.code : '');
+  /** خطای خود فرم (فیلد خالی یا کوتاه)؛ code می‌گوید کدام فیلد قرمز شود. */
+  const reject = (code: string, text: string) => {
+    setError(text);
+    setErrCode(code);
     setShake(true);
   };
+  const fail = (e: unknown) => reject(e instanceof ApiError ? e.code : '', errorText(e, step));
+  const passwordMissing = (fresh: boolean) =>
+    password
+      ? reject('bad_password', errorText(new ApiError('bad_password'), step))
+      : reject('bad_password', fresh ? `یک رمز عبور بگذارید؛ دست‌کم ${toFaDigits(MIN_PASSWORD)} نویسه.` : 'رمز عبور را بنویسید.');
 
   /** حساب روی دستگاه دیگری باز است: به‌جای خطا، فهرست دستگاه‌ها. */
   const askDevice = (e: unknown, then: (s: Session) => Promise<void>) => {
@@ -171,7 +181,8 @@ export function Login({ onDone }: { onDone: (mode: AuthMode) => void }) {
 
   /** دستگاه انتخاب‌شده بیرون می‌رود و ورود همان‌جا که مانده بود ادامه پیدا می‌کند. */
   const replaceDevice = async () => {
-    if (!api || !limit || busy || !pick) return;
+    if (!api || !limit || busy) return;
+    if (!pick) return reject('no_device', 'یکی از دستگاه‌ها را برای خروج انتخاب کنید.');
     setBusy(true);
     setError('');
     try {
@@ -186,14 +197,15 @@ export function Login({ onDone }: { onDone: (mode: AuthMode) => void }) {
 
   const validPhone = () => {
     if (phone.length === 11 && phone.startsWith('09')) return true;
-    fail(new ApiError('bad_phone'));
+    if (!phone) reject('bad_phone', 'شماره موبایل را بنویسید.');
+    else fail(new ApiError('bad_phone'));
     return false;
   };
 
   /** راه اصلی: شماره و رمز. */
   const logIn = async () => {
     if (!api || busy || !validPhone()) return;
-    if (!password) return passRef.current?.focus();
+    if (!password) return passwordMissing(false), passRef.current?.focus();
     setBusy(true);
     setError('');
     try {
@@ -252,7 +264,7 @@ export function Login({ onDone }: { onDone: (mode: AuthMode) => void }) {
       await finish(await api.signup(t, name.trim(), office.trim(), city.trim(), password, deviceLabel(), chosen?.id), 'signup');
     } catch (e) {
       // شماره از قبل حساب داشت و آن حساب روی دستگاه دیگری باز است.
-      if (!askDevice(e, (s) => finish(s, 'login'))) throw e;
+      if (!askDevice(e, (s) => finish(s, 'existing'))) throw e;
     }
   };
 
@@ -262,11 +274,15 @@ export function Login({ onDone }: { onDone: (mode: AuthMode) => void }) {
       setPending(s);
       setPassword('');
       go('newpass');
-    } else await finish(s, 'login');
+    } else await finish(s, flow === 'signup' ? 'existing' : 'login');
   };
 
   const verify = async (value = code) => {
-    if (!api || busy || value.length !== LEN) return;
+    if (!api || busy) return;
+    if (value.length !== LEN) {
+      reject('bad_code', value ? `کد ${toFaDigits(LEN)} رقم است؛ همه رقم‌ها را بنویسید.` : 'کد پیامک‌شده را بنویسید.');
+      return codeRef.current?.focus();
+    }
     setBusy(true);
     setError('');
     try {
@@ -298,10 +314,17 @@ export function Login({ onDone }: { onDone: (mode: AuthMode) => void }) {
     }
   };
 
+  /** نام‌ها خالی‌اند: پیام همان فیلدی را می‌گوید که خالی مانده. */
+  const validNames = () => {
+    if (name.trim() && office.trim()) return true;
+    reject('bad_name', !name.trim() && !office.trim() ? 'نام خودتان و نام دفتر را بنویسید.' : !name.trim() ? 'نام خودتان را بنویسید.' : 'نام دفتر را بنویسید.');
+    return false;
+  };
+
   const validDetails = () => {
     if (!name.trim() || !office.trim() || !city.trim()) return fail(new ApiError('bad_name')), false;
     if (!ticket && !validPhone()) return false;
-    if (password.length < MIN_PASSWORD) return fail(new ApiError('bad_password')), passRef.current?.focus(), false;
+    if (password.length < MIN_PASSWORD) return passwordMissing(true), passRef.current?.focus(), false;
     return true;
   };
 
@@ -309,7 +332,7 @@ export function Login({ onDone }: { onDone: (mode: AuthMode) => void }) {
   const saveNewPassword = async (skip = false) => {
     if (!api || !pending || busy) return;
     if (skip) return void finish(pending, 'login');
-    if (password.length < MIN_PASSWORD) return fail(new ApiError('bad_password'));
+    if (password.length < MIN_PASSWORD) return passwordMissing(true), passRef.current?.focus();
     setBusy(true);
     setError('');
     try {
@@ -327,7 +350,7 @@ export function Login({ onDone }: { onDone: (mode: AuthMode) => void }) {
   const joinOffice = async () => {
     if (!api || busy || !invite) return;
     if (!name.trim()) return void fail(new ApiError('bad_name'));
-    if (password.length < MIN_PASSWORD) return fail(new ApiError('bad_password')), passRef.current?.focus();
+    if (password.length < MIN_PASSWORD) return passwordMissing(true), passRef.current?.focus();
     setBusy(true);
     setError('');
     try {
@@ -368,8 +391,7 @@ export function Login({ onDone }: { onDone: (mode: AuthMode) => void }) {
     if (step === 'phone') void logIn();
     else if (step === 'otp') void sendCode();
     else if (step === 'details') {
-      if (name.trim() && office.trim()) go('place');
-      else fail(new ApiError('bad_name'));
+      if (validNames()) go('place');
     } else if (step === 'place') {
       if (city.trim()) go('account');
       else fail(new ApiError('bad_name'));
@@ -412,8 +434,8 @@ export function Login({ onDone }: { onDone: (mode: AuthMode) => void }) {
   const backFlow = (s: Step): Flow => (s === 'phone' ? 'password' : s === 'otp' || s === 'nouser' ? 'code' : flow);
   const isMobile = (n: string) => /گوشی|آیفون|تبلت|آیپد/.test(n);
 
-  const phoneBad = !!error && (errCode === 'bad_phone' || step === 'otp');
-  const passBad = !!error && errCode !== 'bad_phone' && errCode !== 'bad_name';
+  const phoneBad = !!error && errCode === 'bad_phone';
+  const passBad = !!error && (errCode === 'wrong' || errCode === 'bad_password');
   const phoneField = (
     <label className="lbl lg-field">
       شماره موبایل
@@ -463,7 +485,8 @@ export function Login({ onDone }: { onDone: (mode: AuthMode) => void }) {
           {step === 'phone' && (
             <>
               <span className="eb">ورود</span>
-              <h1 id="lg-title" className="wl-h">به دفترتان خوش برگشتید</h1>
+              {/* «خوش برگشتید» فقط برای کسی که قبلاً روی این دستگاه وارد شده؛ کاربر تازه هنوز برنگشته. */}
+              <h1 id="lg-title" className="wl-h">{prefs.welcomed ? 'به دفترتان خوش برگشتید' : 'ورود به دفترتان'}</h1>
               <p className="wl-lead">با شماره موبایل و رمز عبورتان وارد شوید.</p>
               {phoneField}
               <PasswordField
@@ -616,7 +639,9 @@ export function Login({ onDone }: { onDone: (mode: AuthMode) => void }) {
                   if (error) setError('');
                 }}
                 autoComplete="new-password"
-                bad={errCode === 'bad_password'}
+                bad={passBad}
+                shake={shake && passBad}
+                onShakeEnd={() => setShake(false)}
                 aside={<span className="xs mute">دست‌کم {toFaDigits(MIN_PASSWORD)} نویسه</span>}
               />
               <Message id="lg-msg" error={error}>
@@ -695,7 +720,7 @@ export function Login({ onDone }: { onDone: (mode: AuthMode) => void }) {
                     {invite.invitedBy} شما را به‌عنوان <b>{invite.role === 'manager' ? 'مدیر' : 'مشاور'}</b> به دفتر دعوت کرده است. نامتان را ببینید و یک رمز عبور بگذارید.
                   </p>
                   <div className="wl-fields lg-one">
-                    <label className="lbl">نام شما<input className="fld wl-fld" value={name} onChange={(e) => setName(e.target.value)} maxLength={100} enterKeyHint="next" placeholder="مثلاً سارا نوری" autoComplete="name" /></label>
+                    <label className="lbl">نام شما<input className="fld wl-fld" value={name} onChange={(e) => { setName(e.target.value); if (error) setError(''); }} maxLength={100} enterKeyHint="next" placeholder="مثلاً سارا نوری" autoComplete="name" aria-invalid={!!error && errCode === 'bad_name'} aria-describedby="lg-msg" /></label>
                   </div>
                   {phoneField}
                   <PasswordField
@@ -707,8 +732,8 @@ export function Login({ onDone }: { onDone: (mode: AuthMode) => void }) {
                       if (error) setError('');
                     }}
                     autoComplete="new-password"
-                    bad={errCode === 'bad_password'}
-                    shake={shake && errCode === 'bad_password'}
+                    bad={passBad}
+                    shake={shake && passBad}
                     onShakeEnd={() => setShake(false)}
                     aside={<span className="xs mute">دست‌کم {toFaDigits(MIN_PASSWORD)} نویسه</span>}
                   />
@@ -769,8 +794,8 @@ export function Login({ onDone }: { onDone: (mode: AuthMode) => void }) {
                   if (error) setError('');
                 }}
                 autoComplete="new-password"
-                bad={!!error}
-                shake={shake}
+                bad={passBad}
+                shake={shake && passBad}
                 onShakeEnd={() => setShake(false)}
                 aside={<span className="xs mute">دست‌کم {toFaDigits(MIN_PASSWORD)} نویسه</span>}
               />
@@ -786,7 +811,7 @@ export function Login({ onDone }: { onDone: (mode: AuthMode) => void }) {
           {step === 'newpass' && <button type="button" className="btn btn-back btn-lg" onClick={() => void saveNewPassword(true)} disabled={busy}>بعداً</button>}
           {step === 'join' && invite && <button type="button" className="btn btn-back btn-lg" onClick={() => go(flow === 'signup' ? 'details' : 'plan', 'signup')} disabled={busy}>دفتر جدا می‌سازم</button>}
           <span className="sp" />
-          <button type="submit" className="btn btn-p btn-lg wl-primary" disabled={busy || (step === 'code' && code.length < LEN) || (step === 'devices' && !pick)} aria-busy={busy}>
+          <button type="submit" className="btn btn-p btn-lg wl-primary" disabled={busy} aria-busy={busy}>
             {busy
               ? step === 'otp' || (step === 'account' && !ticket) ? 'در حال فرستادن…' : 'لحظه‌ای صبر کنید…'
               : step === 'phone' ? 'ورود'
