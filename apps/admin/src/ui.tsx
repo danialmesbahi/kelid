@@ -75,7 +75,7 @@ export function errorText(e: unknown): string {
     case 'too_big':
       return 'جمع پیوست‌های هر پیام حداکثر ۵ مگابایت است.';
     case 'bad_extra':
-      return 'سقف نفرات باید بیشتر از نفرات پایهٔ پلن باشد.';
+      return 'سقف نفرات باید بیشتر از نفرات پایه پلن باشد.';
     case 'last':
       return 'دست‌کم یک پلن و یک مدت باید برای فروش بماند.';
     case 'no_plan':

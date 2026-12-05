@@ -208,7 +208,7 @@ export function sheetRows(table: readonly (readonly string[])[], columns: readon
     }
     let phone = v.ownerPhone ? phoneOf(v.ownerPhone) : '';
     if (phone === null) {
-      notes.push('شمارهٔ مالک درست نبود و وارد نشد');
+      notes.push('شماره مالک درست نبود و وارد نشد');
       phone = '';
     }
     const price = deal === 'sale' ? { ...(total ? { total } : {}) } : deal === 'full' ? { ...(deposit ? { deposit } : {}) } : { ...(deposit ? { deposit } : {}), ...(monthlyRent ? { monthlyRent } : {}) };

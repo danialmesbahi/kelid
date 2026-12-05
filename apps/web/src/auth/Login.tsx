@@ -558,28 +558,28 @@ export function Login({ onDone }: { onDone: (mode: AuthMode) => void }) {
                   <span className="lg-trial-n" aria-hidden="true">{toFaDigits(TRIAL_DAYS)}</span>
                   <span className="lg-trial-copy">
                     <b id="lg-trial-t">
-                      <span className="visually-hidden">{toFaDigits(TRIAL_DAYS)} </span>روز استفادهٔ رایگان
+                      <span className="visually-hidden">{toFaDigits(TRIAL_DAYS)} </span>روز استفاده رایگان
                     </b>
                     <span><span className="lg-trial-dup">{toFaDigits(TRIAL_DAYS)} روز اول رایگان؛ </span><span className="lg-trial-nb">بدون نیاز به ثبت کارت بانکی.</span></span>
                   </span>
                 </div>
-                <ol className="lg-trial-line" aria-label="دورهٔ رایگان">
+                <ol className="lg-trial-line" aria-label="دوره رایگان">
                   <li>
                     <b>امروز</b>
                     <span>شروع با پلن «{chosen?.name ?? 'دفتر'}»</span>
                   </li>
                   <li>
                     <b>{formatDate(new Date(Date.now() + TRIAL_DAYS * 86_400_000))}</b>
-                    <span>پایان دورهٔ رایگان</span>
+                    <span>پایان دوره رایگان</span>
                   </li>
                 </ol>
               </section>
               <h1 id="lg-title" className="wl-h lg-plan-h">دفترتان چند نفره است؟</h1>
               <p className="lg-plan-cap" aria-hidden="true">
                 <span>پلن</span>
-                <span>قیمت ماهانه، بعد از دورهٔ رایگان</span>
+                <span>قیمت ماهانه، بعد از دوره رایگان</span>
               </p>
-              <div className="lg-devs lg-plans" role="radiogroup" aria-label="پلن دفتر؛ قیمت‌ها ماهانه و برای بعد از دورهٔ رایگان‌اند">
+              <div className="lg-devs lg-plans" role="radiogroup" aria-label="پلن دفتر؛ قیمت‌ها ماهانه و برای بعد از دوره رایگان‌اند">
                 {plans.map((p) => (
                   <label key={p.id} className={`lg-dev lg-plan${chosen?.id === p.id ? ' on' : ''}`}>
                     <input type="radio" name="lg-plan" value={p.id} checked={chosen?.id === p.id} onChange={() => setPlan(p.id)} />
@@ -603,7 +603,7 @@ export function Login({ onDone }: { onDone: (mode: AuthMode) => void }) {
               </div>
               <Message id="lg-msg" error={error}>
                 <Icon name="check" size="s" />
-                پلن را بعداً هم می‌شود عوض کرد. بعد از دورهٔ رایگان هیچ مبلغی خودکار پرداخت نمی‌شود.
+                پلن را بعداً هم می‌شود عوض کرد. بعد از دوره رایگان هیچ مبلغی خودکار پرداخت نمی‌شود.
               </Message>
               {!ticket && (
                 <p className="lg-switch">

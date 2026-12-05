@@ -117,7 +117,7 @@ describe.skipIf(!appUrl || !ownerUrl)('database (PostgreSQL)', () => {
   });
 
   it('rejects a malformed office id before touching the database', async () => {
-    await expect(withOffice(app, "x'; drop table offices; --", async () => 1)).rejects.toThrow('شناسهٔ دفتر نامعتبر است');
+    await expect(withOffice(app, "x'; drop table offices; --", async () => 1)).rejects.toThrow('شناسه دفتر نامعتبر است');
   });
 
   it('the server role cannot switch row-level security off or change the schema', async () => {
@@ -982,7 +982,7 @@ describe.skipIf(!appUrl || !ownerUrl)('database (PostgreSQL)', () => {
       expect(paid.statusCode).toBe(200);
       expect(paid.body).toContain('پرداخت انجام شد');
       // ویندوز نشانی برگشت نمی‌فرستد: صفحه فقط می‌گوید به برنامه برگردید، بی پیوند و بی رفتن خودکار.
-      expect(paid.body).toContain('به برنامهٔ بوملک برگردید');
+      expect(paid.body).toContain('به برنامه بوملک برگردید');
       expect(paid.body).not.toContain('http-equiv="refresh"');
 
       const r = (await get(a, `/billing/payments/${id}`, s.accessToken)).json();
@@ -1351,7 +1351,7 @@ describe.skipIf(!appUrl || !ownerUrl)('database (PostgreSQL)', () => {
       const s1 = await signUp(a, freshPhone());
       const s2 = await signUp(a, freshPhone());
       const fid = randomUUID();
-      const fb = { id: fid, kind: 'problem', body: '  دکمهٔ ذخیره روی گوشی دیده نمی‌شود  ', page: '/add', appVersion: '0.3.0', platform: 'pwa' };
+      const fb = { id: fid, kind: 'problem', body: '  دکمه ذخیره روی گوشی دیده نمی‌شود  ', page: '/add', appVersion: '0.3.0', platform: 'pwa' };
       expect((await post(a, '/beta/feedback', fb, s1.accessToken)).statusCode).toBe(204);
       // دوباره فرستادن همان نظر (پاسخ گم‌شده) تکراری نمی‌سازد
       expect((await post(a, '/beta/feedback', fb, s1.accessToken)).statusCode).toBe(204);
@@ -1374,7 +1374,7 @@ describe.skipIf(!appUrl || !ownerUrl)('database (PostgreSQL)', () => {
       const token = await login(a, await newAdmin());
       const list = (await get(a, '/admin/feedback', token)).json().feedback;
       const mine = list.find((f: { id: string }) => f.id === fid);
-      expect(mine).toMatchObject({ kind: 'problem', body: 'دکمهٔ ذخیره روی گوشی دیده نمی‌شود', page: '/add', platform: 'pwa', office: { id: s1.office.id }, user: { name: 'علی رضایی' } });
+      expect(mine).toMatchObject({ kind: 'problem', body: 'دکمه ذخیره روی گوشی دیده نمی‌شود', page: '/add', platform: 'pwa', office: { id: s1.office.id }, user: { name: 'علی رضایی' } });
       expect(list.filter((f: { id: string }) => f.id === fid)).toHaveLength(1);
       expect((await post(a, `/admin/feedback/${s1.office.id}/${fid}`, { done: true }, token)).statusCode).toBe(204);
       expect((await get(a, '/admin/feedback', token)).json().feedback.some((f: { id: string }) => f.id === fid)).toBe(false);

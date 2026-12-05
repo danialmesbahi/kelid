@@ -66,7 +66,7 @@ export function Offices() {
         <div className="col" style={{ gap: 4 }}>
           <span className="eb">پنل فروشنده</span>
           <h1 className="t1">دفترها</h1>
-          <span className="mute sm ad-sub">همهٔ دفترهایی که با بوملک کار می‌کنند؛ برای تمدید، تعلیق یا یادداشت روی هر دفتر بزنید.</span>
+          <span className="mute sm ad-sub">همه دفترهایی که با بوملک کار می‌کنند؛ برای تمدید، تعلیق یا یادداشت روی هر دفتر بزنید.</span>
         </div>
       </header>
       <div className="bd">
@@ -82,7 +82,7 @@ export function Offices() {
                 type="search"
                 value={text}
                 onChange={(e) => setText(e.target.value)}
-                placeholder="نام دفتر یا شمارهٔ موبایل"
+                placeholder="نام دفتر یا شماره موبایل"
                 aria-label="جستجوی دفتر"
               />
               <kbd className="kbd">/</kbd>
@@ -207,7 +207,7 @@ function countOf(s: Stats | undefined, f: OfficeFilter | ''): number | undefined
 
 function StatsRow({ stats, status, onPick }: { stats: Stats | undefined; status: OfficeFilter | ''; onPick: (s: OfficeStatus | '') => void }) {
   const items: Array<{ key: OfficeStatus | ''; label: string; value: number | undefined; sub?: string; tone?: string }> = [
-    { key: '', label: 'همهٔ دفترها', value: stats?.offices, sub: stats ? `${toFaDigits(stats.fresh)} تازه در ۳۰ روز` : undefined },
+    { key: '', label: 'همه دفترها', value: stats?.offices, sub: stats ? `${toFaDigits(stats.fresh)} تازه در ۳۰ روز` : undefined },
     { key: 'active', label: 'اشتراک فعال', value: stats?.active, tone: 'ok' },
     { key: 'trial', label: 'آزمایشی', value: stats?.trial },
     { key: 'ending', label: 'رو به پایان', value: stats?.ending, sub: 'کمتر از ۷ روز', tone: 'warn' },

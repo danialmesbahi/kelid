@@ -118,7 +118,7 @@ export function PlansPage() {
         <div className="card pl-off">
           <Icon name="gem" size="l" />
           <span className="t2">این نسخه اشتراک لازم ندارد</span>
-          <span className="mute">بوملک فقط روی همین دستگاه کار می‌کند و همهٔ امکاناتش باز است.</span>
+          <span className="mute">بوملک فقط روی همین دستگاه کار می‌کند و همه امکاناتش باز است.</span>
         </div>
       </div>
     );
