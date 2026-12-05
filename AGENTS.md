@@ -77,6 +77,7 @@ docs/           TECH_STACK.md, ARCHITECTURE.md, ONBOARDING.md, DEPLOY.md (produc
 - No spinners. Loading = `useSlow(pending)` + `Skeleton`/`PageSkeleton` (shows only after 120 ms). Cached data shows instantly when returning to a page.
 - Destructive actions (delete/archive): ask first with `useConfirm()` (`apps/web/src/layout/ConfirmDialog.tsx`, `danger: true`), then still offer undo via `useToast()(text, { label: 'برگرداندن', run })` (owner's request).
 - Motion comes from `motion.css` classes (`enter`, `stagger`, `lift`, `pop-in`…) and must respect `prefers-reduced-motion`.
+- On phones (≤767px) long forms and flows are step-by-step, not one long scroll: `useSteps` + `StepBar` + `StepNav` (`apps/web/src/layout/Steps.tsx`); the desktop layout stays as one page (owner's request).
 - Every icon button needs `aria-label`; keyboard must work (Ctrl+K search, Ctrl+N new file, Esc closes overlays).
 
 **Platform / security**

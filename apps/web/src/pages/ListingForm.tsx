@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { useBlocker } from 'react-router';
 import { useGoBack } from '../layout/useGoBack';
+import { focusInvalid, StepBar, StepNav, useSteps } from '../layout/Steps';
 import { LeaveDialog } from '../layout/LeaveDialog';
 import { amountText, FieldError, onlyAmount, onlyDecimal, onlyDigits, phoneDigits, PhoneInput, Req } from '../layout/Field';
 import { useMember } from '../auth/AuthContext';
@@ -120,6 +121,9 @@ function withDraft(f: FormState, d: ListingDraft): FormState {
 const only = (f: FormState, spec: Parameters<typeof hasSpec>[1], v: string) => (hasSpec(f.kind, spec) ? parseNum(v) : undefined);
 
 type Required = 'neighborhood' | 'area' | 'ownerPhone';
+type Part = 'photos' | 'deal' | 'where' | 'specs' | 'price' | 'desc' | 'owner' | 'who';
+/** هر فیلد ضروری در کدام مرحلهٔ گوشی است. */
+const REQ_PART: Record<Required, Part> = { neighborhood: 'where', area: 'specs', ownerPhone: 'owner' };
 const REQ_MSG = 'فیلدهای ستاره‌دار را پر کنید.';
 const PHONE_MSG = 'شماره مالک باید ۱۱ رقم باشد و با ۰ شروع شود؛ مثلاً ۰۹۱۲۳۴۵۶۷۸۹.';
 const PHONE_FOOT = 'شماره مالک درست نیست.';
@@ -305,6 +309,39 @@ export function ListingForm({ listing, title, submitLabel, cancelTo, showStatus,
   };
   const dirty = JSON.stringify(f) !== initial || photos.length > 0;
 
+  // گوشی: هر بخش فرم یک مرحله است، نه یک صفحهٔ بلند.
+  const parts: Array<{ key: Part; title: string }> = [
+    { key: 'photos', title: 'عکس' },
+    { key: 'deal', title: 'نوع' },
+    { key: 'where', title: 'کجا' },
+    { key: 'specs', title: 'مشخصات' },
+    { key: 'price', title: 'قیمت' },
+    { key: 'desc', title: 'توضیحات' },
+    { key: 'owner', title: 'مالک' },
+    ...(canSetPrivate ? [{ key: 'who' as const, title: 'چه کسی ببیند' }] : []),
+  ];
+  const steps = useSteps(parts.length);
+  const show = (k: Part) => !steps.on || parts[steps.at]?.key === k;
+  const stepOf = (k: Required) => parts.findIndex((p) => p.key === REQ_PART[k]);
+  // بعد از برگشتن به مرحله‌ای که فیلد خطادار دارد
+  const focusAfter = useRef(false);
+  useEffect(() => {
+    if (!focusAfter.current) return;
+    focusAfter.current = false;
+    requestAnimationFrame(() => focusInvalid(formRef.current));
+  }, [steps.at]);
+  /** «بعدی» فقط وقتی جلو می‌رود که فیلدهای ضروری همین مرحله درست باشد. */
+  const nextStep = () => {
+    const miss = missing(f);
+    const here = (Object.keys(miss) as Required[]).filter((k) => stepOf(k) === steps.at);
+    if (here.length) {
+      setErrs(Object.fromEntries(here.map((k) => [k, miss[k]])));
+      requestAnimationFrame(() => focusInvalid(formRef.current));
+      return;
+    }
+    steps.next();
+  };
+
   const blocker = useBlocker(({ currentLocation, nextLocation }) => dirty && !saving.current && currentLocation.pathname !== nextLocation.pathname);
 
   // بستن یا تازه کردن تب در وب؛ در ویندوز پنجره بی‌صدا بسته نمی‌شود، پس آنجا لازم نیست.
@@ -330,16 +367,18 @@ export function ListingForm({ listing, title, submitLabel, cancelTo, showStatus,
     e.preventDefault();
     // دوبار کلیک یا نگه داشتن Ctrl+S نباید دو فایل بسازد
     if (saving.current) return;
+    // Enter در مرحله‌ای جز آخر = «بعدی»، نه ثبت
+    if (steps.on && !steps.last) return nextStep();
     const miss = missing(f);
     if (Object.keys(miss).length) {
       setErrs(miss);
       setError(miss.neighborhood || miss.area ? REQ_MSG : PHONE_FOOT);
-      // اولین فیلد خالی دیده و آمادهٔ نوشتن شود
-      requestAnimationFrame(() => {
-        const el = formRef.current?.querySelector<HTMLInputElement>('[aria-invalid="true"]');
-        el?.focus({ preventScroll: true });
-        el?.scrollIntoView({ block: 'center', behavior: 'smooth' });
-      });
+      // اولین فیلد خالی دیده و آمادهٔ نوشتن شود؛ روی گوشی اول به مرحلهٔ همان فیلد برمی‌گردیم
+      const target = Math.min(...(Object.keys(miss) as Required[]).map(stepOf));
+      if (steps.on && target !== steps.at) {
+        focusAfter.current = true;
+        steps.go(target);
+      } else requestAnimationFrame(() => focusInvalid(formRef.current));
       return;
     }
     const fields = toFields(f, keep);
@@ -378,27 +417,33 @@ export function ListingForm({ listing, title, submitLabel, cancelTo, showStatus,
         </header>
         {blocker.state === 'blocked' && <LeaveDialog onStay={() => blocker.reset()} onLeave={() => blocker.proceed()} />}
 
-        <div className="col enter" style={{ width: '100%', maxWidth: 760, margin: '0 auto', padding: '28px 20px 40px', gap: 36, flex: 1 }}>
+        <div key={steps.at} className="col enter" style={{ width: '100%', maxWidth: 760, margin: '0 auto', padding: steps.on ? '20px 20px 28px' : '28px 20px 40px', gap: steps.on ? 24 : 36, flex: 1 }}>
+          <StepBar steps={steps} titles={parts.map((p) => p.title)} />
           {/* ثبت و ویرایش یک فرم‌اند: دستیار پر کردن در ویرایش هم فقط آنچه گفته شده را عوض می‌کند. */}
-          <VoiceFill
-            form="listing"
-            onDraft={(said, prev) => {
-              // شمارهٔ مالکِ قفل‌شده با دستیار هم عوض نمی‌شود
-              const d = phoneLocked ? { ...said, ownerPhone: undefined } : said;
-              setErrs((e) => {
-                const n = { ...e };
-                if (d.neighborhood) delete n.neighborhood;
-                if (d.area) delete n.area;
-                return n;
-              });
-              // برگرداندن و اصلاح فقط آنچه پیش‌نویس پر کرده را عوض می‌کند؛ چیزی که کاربر دستی نوشته می‌ماند.
-              return prev ? prev.replace(d) : applyDraft(setF, withDraft, d, ['description']);
-            }}
-          />
-          <Section legend={`۱. عکس و ویدیوی ملک${listing ? '' : ' (اختیاری)'}`}>
-            {/* فایل ثبت‌شده عکس‌های خودش را دارد؛ افزودن، مرتب کردن و حذف مثل صفحهٔ فایل همان لحظه ذخیره می‌شود. */}
-            {listing ? <PhotoGallery listing={listing} bare /> : <PhotoPick files={photos} onChange={setPhotos} />}
-          </Section>
+          {steps.first && (
+            <VoiceFill
+              form="listing"
+              onDraft={(said, prev) => {
+                // شمارهٔ مالکِ قفل‌شده با دستیار هم عوض نمی‌شود
+                const d = phoneLocked ? { ...said, ownerPhone: undefined } : said;
+                setErrs((e) => {
+                  const n = { ...e };
+                  if (d.neighborhood) delete n.neighborhood;
+                  if (d.area) delete n.area;
+                  return n;
+                });
+                // برگرداندن و اصلاح فقط آنچه پیش‌نویس پر کرده را عوض می‌کند؛ چیزی که کاربر دستی نوشته می‌ماند.
+                return prev ? prev.replace(d) : applyDraft(setF, withDraft, d, ['description']);
+              }}
+            />
+          )}
+          {show('photos') && (
+            <Section legend={`۱. عکس و ویدیوی ملک${listing ? '' : ' (اختیاری)'}`}>
+              {/* فایل ثبت‌شده عکس‌های خودش را دارد؛ افزودن، مرتب کردن و حذف مثل صفحهٔ فایل همان لحظه ذخیره می‌شود. */}
+              {listing ? <PhotoGallery listing={listing} bare /> : <PhotoPick files={photos} onChange={setPhotos} />}
+            </Section>
+          )}
+          {show('deal') && (
           <Section legend={`${no(1)}. این ملک برای چیست؟`}>
             <div className="dealpick">
               {DEALS.map((d) => (
@@ -423,14 +468,18 @@ export function ListingForm({ listing, title, submitLabel, cancelTo, showStatus,
               </div>
             )}
           </Section>
+          )}
 
+          {show('where') && (
           <Section legend={`${no(2)}. کجاست؟`}>
             <PlaceFields city={f.city} onCity={set('city')} hood={f.neighborhood} street={f.street} onHood={set('neighborhood')} onStreet={set('street')} hoodError={errs.neighborhood} />
             <label className="lbl">نشانی کامل <span className="hint">فقط برای دفتر؛ به مشتری نشان داده نمی‌شود</span><input className="fld" value={f.address} onChange={(e) => set('address')(e.target.value)} /></label>
             <LocationPick city={f.city} value={f.location} onChange={set('location')} deal={f.deal} hood={f.neighborhood} street={f.street} address={f.address}
               onPlace={(p) => { if (p.hood) set('neighborhood')(p.hood); if (p.street) set('street')(p.street); if (p.address) set('address')(p.address); }} />
           </Section>
+          )}
 
+          {show('specs') && (
           <Section legend={`${no(3)}. مشخصات`}>
             <div style={grid(120)}>
               <label className="lbl">
@@ -467,7 +516,9 @@ export function ListingForm({ listing, title, submitLabel, cancelTo, showStatus,
               <button type="button" className="btn btn-s" onClick={addCustom} disabled={!custom.trim()}><Icon name="plus" size="s" />افزودن</button>
             </div>
           </Section>
+          )}
 
+          {show('price') && (
           <Section legend={`${no(4)}. قیمت`}>
             {f.deal === 'sale' && (
               <div style={grid(220)}>
@@ -496,14 +547,18 @@ export function ListingForm({ listing, title, submitLabel, cancelTo, showStatus,
               </>
             )}
           </Section>
+          )}
 
+          {show('desc') && (
           <Section legend={`${no(5)}. توضیحات`}>
             <label className="lbl">
               درباره این ملک <span className="hint">نورگیری، وضعیت ساختمان، دسترسی‌ها</span>
               <textarea className="fld" rows={4} value={f.description} onChange={(e) => set('description')(e.target.value)} style={{ lineHeight: 1.9 }} />
             </label>
           </Section>
+          )}
 
+          {show('owner') && (
           <Section legend={`${no(6)}. مالک`} boxed>
             <span className="xs rw" style={{ gap: 6, color: 'var(--brass-text)' }}><Icon name="lock" size="s" />در حالت نمایش و برگه چاپی دیده نمی‌شود</span>
             <div style={grid(200)}>
@@ -525,8 +580,9 @@ export function ListingForm({ listing, title, submitLabel, cancelTo, showStatus,
               <label className="lbl">بهترین زمان تماس<input className="fld" value={f.ownerBestTime} onChange={(e) => set('ownerBestTime')(e.target.value)} placeholder="مثلاً عصرها" /></label>
             </div>
           </Section>
+          )}
 
-          {canSetPrivate && (
+          {canSetPrivate && show('who') && (
             <Section legend={`${no(7)}. چه کسی ببیند؟`}>
               <VisibilityPick label="چه کسی این فایل را ببیند" value={f.private} onChange={set('private')} />
             </Section>
@@ -536,11 +592,18 @@ export function ListingForm({ listing, title, submitLabel, cancelTo, showStatus,
 
         {/* دکمهٔ ثبت همیشه پایین فرم و زیر دست است، همان‌جا که چشم بعد از پر کردن فرم می‌رسد. */}
         <footer className="lf-foot">
+          {steps.on ? (
+            <div className="lf-foot-in stp-foot">
+              {error && <span role="alert" className="tag bad">{error}</span>}
+              <StepNav steps={steps} onNext={nextStep} done={<button type="submit" className="btn btn-p btn-lg lf-save"><Icon name="check" size="s" thick />{submitLabel}</button>} />
+            </div>
+          ) : (
           <div className="lf-foot-in">
             {error ? <span role="alert" className="tag bad">{error}</span> : <span className="xs mute lf-kbd"><span className="req" style={{ marginInlineStart: 0 }}>*</span> ضروری · ذخیره سریع: Ctrl+S</span>}
             <span className="sp" />
             <button type="submit" className="btn btn-p btn-lg lf-save"><Icon name="check" size="s" thick />{submitLabel}</button>
           </div>
+          )}
         </footer>
       </form>
     </div>

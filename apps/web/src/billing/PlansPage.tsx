@@ -6,6 +6,7 @@ import { API_URL, type PaymentStatus, type Receipt } from '../auth/api';
 import { useAuth, useMember } from '../auth/AuthContext';
 import { useToast } from '../layout/Toasts';
 import { useFirstVisit } from '../layout/useFirstVisit';
+import { StepBar, useSteps } from '../layout/Steps';
 import { useCatalog } from './catalog';
 import { adoptLicense, useLicense } from './license';
 import { daysLeftText, payError, phaseTag, planName, untilText, useBilling } from './useBilling';
@@ -65,6 +66,8 @@ export function PlansPage() {
   const [wantSeats, setWantSeats] = useState<number | null>(null);
   const [trimFor, setTrimFor] = useState<Plan | null>(null);
   const [flash, setFlash] = useState(false);
+  // گوشی: اول پلن و مدت، بعد تیک‌ها و دکمهٔ پرداخت زیرشان؛ صفحهٔ بزرگ همه را با هم دارد.
+  const steps = useSteps(manager ? 2 : 1);
   const agreeRef = useRef<HTMLElement>(null);
   // تیک‌های پیش از خرید به همین انتخاب بسته‌اند؛ با عوض شدن پلن، نفرات یا مدت از نو زده می‌شوند.
   const [agreed, setAgreed] = useState<{ sel: string; ids: number[] }>({ sel: '', ids: [] });
@@ -337,6 +340,74 @@ export function PlansPage() {
       </>
     );
 
+  const sumText = (
+    <div className="col pl-sum-text">
+      <span className="sm mute">
+        {plan && term ? `پلن ${plan.name}${plan.extra ? ` برای ${toFaDigits(seats)} نفر` : ''}، ${term.name}` : 'پلنی انتخاب نشده'}
+      </span>
+      <span className="pl-total">
+        <span className="num">{formatGrouped(amount)}</span> <span className="sm mute">تومان</span>
+      </span>
+      {until && (
+        <span className="sm">
+          اعتبار تا <b>{untilText(until)}</b>
+        </span>
+      )}
+      {carryNote && <span className="xs mute pl-carry">{carryNote}</span>}
+      {extraDevices > 0 && (
+        <span className="xs pl-why">
+          این پلن {toFaDigits(seats)} دستگاه جا دارد؛ بعد از پرداخت همین دستگاه{seats > 1 ? ' و تازه‌ترین‌ها' : ''} وارد می‌ماند و {toFaDigits(extraDevices)} دستگاه دیگر خارج می‌شود. اطلاعاتی پاک نمی‌شود.
+        </span>
+      )}
+    </div>
+  );
+  const payButton = (
+    <button
+      type="button"
+      className={plan && (!planFits || !allTicked) && flow.step !== 'opening' ? 'btn btn-s btn-lg enter pl-soon' : 'btn btn-p btn-lg enter'}
+      disabled={!canPay || flow.step === 'opening'}
+      onClick={() => (!planFits ? plan && setTrimFor(plan) : allTicked ? void pay() : showAgree())}
+    >
+      {/* اول جا داشتن پلن، بعد تیک‌ها، بعد پرداخت؛ نوشته و کار دکمه همراه همین‌ها عوض می‌شود */}
+      <span key={flow.step === 'opening' ? 'go' : !planFits ? `x${extra}` : allTicked ? 'pay' : missing} className="rw pl-label">
+        {flow.step === 'opening' ? (
+          'در حال رفتن به بانک…'
+        ) : plan && !planFits ? (
+          <span>
+            برداشتن {toFaDigits(extra)} نفر<span className="pl-long"> اضافه</span>
+          </span>
+        ) : plan && !allTicked ? (
+          // روی گوشی جا کم است: «۲ تأیید مانده»
+          <>
+            <span>{toFaDigits(missing)} تأیید مانده<span className="pl-long"> تا پرداخت</span></span>
+          </>
+        ) : (
+          <>
+            <Icon name="card" size="s" />
+            <span>پرداخت<span className="pl-long"> و فعال‌سازی</span></span>
+          </>
+        )}
+      </span>
+    </button>
+  );
+  const pickStep = !steps.on || steps.at === 0;
+  const payStep = steps.on && steps.at === 1;
+  // گوشی، مرحلهٔ اول: «ادامه» به تیک‌ها و پرداخت می‌رود؛ پلنی که جا ندارد اول نفرات اضافه را برمی‌دارد.
+  const nextButton = (
+    <button type="button" className={plan && !planFits ? 'btn btn-s btn-lg enter' : 'btn btn-p btn-lg enter'} disabled={!plan || !term} onClick={() => (plan && !planFits ? setTrimFor(plan) : steps.next())}>
+      <span key={!planFits ? `x${extra}` : 'next'} className="rw pl-label">
+        {plan && !planFits ? (
+          <span>برداشتن {toFaDigits(extra)} نفر</span>
+        ) : (
+          <>
+            <span>ادامه</span>
+            <Icon name="fwd" size="s" />
+          </>
+        )}
+      </span>
+    </button>
+  );
+
   // دفتری که اشتراک خریده فهرست پلن‌ها نمی‌بیند؛ فقط اشتراک خودش. تمدید و تغییر پلن از راه پشتیبانی است.
   const mineOf = current && !current.trial ? all.find((p) => p.id === current.plan) : undefined;
   if (mineOf && current) {
@@ -355,7 +426,10 @@ export function PlansPage() {
   }
 
   return (
-    <div className={first ? 'bd enter pl-page' : 'bd pl-page'} style={{ paddingTop: 26 }}>
+    // هر مرحله دوباره از بالا و با همان حرکت ورود باز می‌شود.
+    <div key={steps.at} className={first || steps.on ? 'bd enter pl-page' : 'bd pl-page'} style={{ paddingTop: 26 }}>
+      <StepBar steps={steps} titles={['انتخاب پلن', 'تأیید و پرداخت']} />
+      {pickStep && (
       <header className="col pl-head">
         <span className="eb">اشتراک</span>
         <h1 className="t1">پلن دفترتان را انتخاب کنید</h1>
@@ -372,7 +446,9 @@ export function PlansPage() {
           </p>
         )}
       </header>
+      )}
 
+      {pickStep && (
       <div className="pl-terms" role="radiogroup" aria-label="مدت اشتراک">
         {terms.map((t) => (
           <label key={t.id} className={`pl-term${t === term ? ' on' : ''}`}>
@@ -383,7 +459,9 @@ export function PlansPage() {
           </label>
         ))}
       </div>
+      )}
 
+      {pickStep && (
       <div className="pl-grid stagger" role="radiogroup" aria-label="پلن">
         {plans.map((p) => {
           const ok = fits(p);
@@ -495,8 +573,27 @@ export function PlansPage() {
           );
         })}
       </div>
+      )}
 
-      {manager && plan && planFits && (
+      {payStep && plan && (
+        <>
+          <header className="col pl-head">
+            <span className="eb">اشتراک</span>
+            <h1 className="t1">تأیید و پرداخت</h1>
+          </header>
+          <section className="card pl-review" aria-label="پلن انتخابی">
+            <span className="rw pl-review-top">
+              <span className="sm sb">پلن انتخابی</span>
+              <button type="button" className="lnk pl-retry" onClick={steps.back}>
+                تغییر
+              </button>
+            </span>
+            {sumText}
+          </section>
+        </>
+      )}
+
+      {manager && plan && planFits && (!steps.on || payStep) && (
         <section ref={agreeRef} className={flash ? 'card pl-agree flash' : 'card pl-agree'} aria-labelledby="pl-agree">
           <h2 id="pl-agree" className="sm sb">
             پیش از پرداخت، این‌ها را بخوانید و تیک بزنید
@@ -513,6 +610,7 @@ export function PlansPage() {
         </section>
       )}
 
+      {!steps.on && (
       <section className="pl-incl" aria-labelledby="pl-incl">
         <h2 id="pl-incl" className="sm sb">
           در همه پلن‌ها
@@ -526,58 +624,20 @@ export function PlansPage() {
           ))}
         </ul>
       </section>
+      )}
 
-
+      {payStep ? (
+        <div className="col pl-pay pl-paystep">
+          {payButton}
+          <span className="xs mute rw pl-trust">{payNote}</span>
+        </div>
+      ) : (
       <section className="pl-sum" aria-label="خلاصه پرداخت">
         {manager ? (
           <>
-            <div className="col pl-sum-text">
-              <span className="sm mute">
-                {plan && term ? `پلن ${plan.name}${plan.extra ? ` برای ${toFaDigits(seats)} نفر` : ''}، ${term.name}` : 'پلنی انتخاب نشده'}
-              </span>
-              <span className="pl-total">
-                <span className="num">{formatGrouped(amount)}</span> <span className="sm mute">تومان</span>
-              </span>
-              {until && (
-                <span className="sm">
-                  اعتبار تا <b>{untilText(until)}</b>
-                </span>
-              )}
-              {carryNote && <span className="xs mute pl-carry">{carryNote}</span>}
-              {extraDevices > 0 && (
-                <span className="xs pl-why">
-                  این پلن {toFaDigits(seats)} دستگاه جا دارد؛ بعد از پرداخت همین دستگاه{seats > 1 ? ' و تازه‌ترین‌ها' : ''} وارد می‌ماند و {toFaDigits(extraDevices)} دستگاه دیگر خارج می‌شود. اطلاعاتی پاک نمی‌شود.
-                </span>
-              )}
-            </div>
+            {sumText}
             <div className="col pl-pay">
-              <button
-                type="button"
-                className={plan && (!planFits || !allTicked) && flow.step !== 'opening' ? 'btn btn-s btn-lg enter pl-soon' : 'btn btn-p btn-lg enter'}
-                disabled={!canPay || flow.step === 'opening'}
-                onClick={() => (!planFits ? plan && setTrimFor(plan) : allTicked ? void pay() : showAgree())}
-              >
-                {/* اول جا داشتن پلن، بعد تیک‌ها، بعد پرداخت؛ نوشته و کار دکمه همراه همین‌ها عوض می‌شود */}
-                <span key={flow.step === 'opening' ? 'go' : !planFits ? `x${extra}` : allTicked ? 'pay' : missing} className="rw pl-label">
-                  {flow.step === 'opening' ? (
-                    'در حال رفتن به بانک…'
-                  ) : plan && !planFits ? (
-                    <span>
-                      برداشتن {toFaDigits(extra)} نفر<span className="pl-long"> اضافه</span>
-                    </span>
-                  ) : plan && !allTicked ? (
-                    // روی گوشی جا کم است: «۲ تأیید مانده»
-                    <>
-                      <span>{toFaDigits(missing)} تأیید مانده<span className="pl-long"> تا پرداخت</span></span>
-                    </>
-                  ) : (
-                    <>
-                      <Icon name="card" size="s" />
-                      <span>پرداخت<span className="pl-long"> و فعال‌سازی</span></span>
-                    </>
-                  )}
-                </span>
-              </button>
+              {pickStep && steps.on ? nextButton : payButton}
               <span className="xs mute rw pl-trust">
                 {payNote}
               </span>
@@ -590,6 +650,7 @@ export function PlansPage() {
           </p>
         )}
       </section>
+      )}
       {trimFor && (
         <TrimDialog
           plan={trimFor}

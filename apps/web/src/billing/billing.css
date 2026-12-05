@@ -1003,3 +1003,32 @@
     transition: none;
   }
 }
+
+/* گوشی، مرحلهٔ دوم خرید: خلاصهٔ پلن، تیک‌ها و دکمهٔ پرداخت زیرشان (بی نوار چسبان) */
+.pl-review {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 18px 16px;
+  border-radius: 20px;
+}
+.pl-review-top {
+  justify-content: space-between;
+}
+.pl-review .pl-carry {
+  display: inline;
+}
+.pl-paystep {
+  align-items: stretch;
+  text-align: center;
+}
+.pl-paystep .btn {
+  width: 100%;
+}
+.pl-paystep .pl-trust {
+  display: flex;
+  justify-content: center;
+}
+.pl-paystep .pl-long {
+  display: inline;
+}
