@@ -25,8 +25,11 @@ function mediaCount(list: PhotoThumb[]): string {
   return [p && `${toFaDigits(p)} عکس`, v && `${toFaDigits(v)} ویدیو`].filter(Boolean).join(' و ');
 }
 
-/** گالری عکس پروندهٔ فایل: نمایش، افزودن (انتخاب، کشیدن، دوربین گوشی)، مرتب‌سازی و حذف. */
-export function PhotoGallery({ listing }: { listing: Listing }) {
+/**
+ * گالری عکس پروندهٔ فایل: نمایش، افزودن (انتخاب، کشیدن، دوربین گوشی)، مرتب‌سازی و حذف.
+ * bare: داخل فرم ویرایش، که بخش خودش عنوان دارد.
+ */
+export function PhotoGallery({ listing, bare }: { listing: Listing; bare?: boolean }) {
   const photos = useQuery(`photos:${listing.id}`, (s) => s.listPhotos(listing.id));
   const { add, progress } = usePhotoUpload(listing.id);
   const [managing, setManaging] = useState(false);
@@ -43,7 +46,7 @@ export function PhotoGallery({ listing }: { listing: Listing }) {
 
   return (
     <section
-      aria-labelledby="ph"
+      aria-labelledby={bare ? undefined : 'ph'}
       className="col"
       style={{ gap: 12 }}
       onDragOver={(e) => {
@@ -62,7 +65,7 @@ export function PhotoGallery({ listing }: { listing: Listing }) {
       }}
     >
       <div className="rw pg-hd" style={{ gap: 10, flexWrap: 'wrap' }}>
-        <h2 id="ph" className="t2">عکس و ویدیو</h2>
+        {!bare && <h2 id="ph" className="t2">عکس و ویدیو</h2>}
         {list.length > 0 && <span className="xs mute num">{mediaCount(list)}</span>}
         <span className="sp" />
         {progress && (
