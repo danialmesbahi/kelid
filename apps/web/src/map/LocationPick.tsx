@@ -211,7 +211,7 @@ export function LocationPick({ city: cityName, value, onChange, deal, hood, stre
         setLocating(false);
         mapRef.current?.flyTo({ center: [pos.coords.longitude, pos.coords.latitude], zoom: 17, duration: 900 }, { pick: true });
       },
-      () => { setLocating(false); setLocErr('موقعیت شما پیدا نشد؛ اجازهٔ موقعیت را بدهید یا نقشه را دستی بکشید.'); },
+      () => { setLocating(false); setLocErr('موقعیت شما پیدا نشد؛ اجازه موقعیت را بدهید یا نقشه را دستی بکشید.'); },
       { enableHighAccuracy: true, timeout: 12_000, maximumAge: 60_000 },
     );
   };
@@ -230,7 +230,7 @@ export function LocationPick({ city: cityName, value, onChange, deal, hood, stre
           <div className="lp-down">
             <Icon name="cloud" size="l" />
             <span className="sb">{online ? 'نقشه باز نشد.' : 'بدون اینترنت نقشه باز نمی‌شود.'}</span>
-            <span className="xs mute">بقیهٔ فرم بدون نقشه هم ثبت می‌شود؛ جای ملک را بعداً هم می‌شود زد.</span>
+            <span className="xs mute">بقیه فرم بدون نقشه هم ثبت می‌شود؛ جای ملک را بعداً هم می‌شود زد.</span>
             {online && <button type="button" className="btn btn-s" onClick={() => { setFailed(false); setRetry((n) => n + 1); }}>دوباره امتحان کنید</button>}
           </div>
         ) : (
@@ -266,7 +266,7 @@ export function LocationPick({ city: cityName, value, onChange, deal, hood, stre
               </div>
             )}
             <div className="lp-ctl">
-              <button type="button" onClick={() => setFull((x) => !x)} aria-label={full ? 'کوچک کردن نقشه' : 'نقشهٔ تمام‌صفحه'}><Icon name={full ? 'shrink' : 'expand'} size="s" /></button>
+              <button type="button" onClick={() => setFull((x) => !x)} aria-label={full ? 'کوچک کردن نقشه' : 'نقشه تمام‌صفحه'}><Icon name={full ? 'shrink' : 'expand'} size="s" /></button>
               <span className="lp-grp">
                 <button type="button" onClick={() => zoom(1)} aria-label="بزرگ‌نمایی"><Icon name="plus" size="s" /></button>
                 <button type="button" onClick={() => zoom(-1)} aria-label="کوچک‌نمایی"><Icon name="minus" size="s" /></button>

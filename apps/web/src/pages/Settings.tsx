@@ -154,7 +154,7 @@ export function SettingsPage() {
               <div className="rw soft" style={{ gap: 12, padding: '14px 16px', borderRadius: 14, flexWrap: 'wrap' }}>
                 <span className="col sp" style={{ lineHeight: 1.6 }}>
                   <span className="sb">ورود فایل‌ها از اکسل</span>
-                  <span className="xs mute">فایل‌هایی که در اکسل یا برنامهٔ دیگری دارید، یک‌جا به بوملک بیاورید.</span>
+                  <span className="xs mute">فایل‌هایی که در اکسل یا برنامه دیگری دارید، یک‌جا به بوملک بیاورید.</span>
                 </span>
                 <Link viewTransition className="btn btn-s" to="/import"><Icon name="up" size="s" />انتخاب جدول</Link>
               </div>

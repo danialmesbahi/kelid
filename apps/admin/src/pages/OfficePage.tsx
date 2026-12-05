@@ -150,7 +150,7 @@ export function OfficePage() {
           <div>
             <small>پلن</small>
             <b>{names.plan(o.plan)}</b>
-            <span className="xs mute">{o.trial ? 'دورهٔ آزمایشی' : 'خریداری‌شده'}</span>
+            <span className="xs mute">{o.trial ? 'دوره آزمایشی' : 'خریداری‌شده'}</span>
           </div>
           <div>
             <small>اعتبار تا</small>
@@ -289,7 +289,7 @@ function BackLink() {
   return (
     <Link to="/" viewTransition className="ad-back sm">
       <Icon name="chr" size="s" />
-      همهٔ دفترها
+      همه دفترها
     </Link>
   );
 }
@@ -369,7 +369,7 @@ function ExtendDialog({ data, onClose, onDone }: { data: OfficeDetail; onClose: 
     e.preventDefault();
     if (busy) return;
     if (!valid) return setError('تعداد روز باید بین ۱ و ۱۰۹۵ باشد.');
-    if (!note.trim()) return setError('دلیل تمدید را بنویسید؛ در سابقهٔ دفتر می‌ماند.');
+    if (!note.trim()) return setError('دلیل تمدید را بنویسید؛ در سابقه دفتر می‌ماند.');
     setBusy(true);
     setError('');
     try {
@@ -452,10 +452,10 @@ function ExtendDialog({ data, onClose, onDone }: { data: OfficeDetail; onClose: 
 
         <div className="chk ad-chk">
           <span className="col sp">
-            <span className="sm sb">هنوز دورهٔ آزمایشی است</span>
+            <span className="sm sb">هنوز دوره آزمایشی است</span>
             <span className="xs mute">خاموش یعنی دفتر این مدت را خریده است (مثلاً کارت به کارت).</span>
           </span>
-          <Switch checked={trial} onChange={setTrial} label="هنوز دورهٔ آزمایشی است" />
+          <Switch checked={trial} onChange={setTrial} label="هنوز دوره آزمایشی است" />
         </div>
 
         <label className="lbl">
@@ -507,7 +507,7 @@ function SuspendDialog({ data, onClose, onDone }: { data: OfficeDetail; onClose:
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     if (busy) return;
-    if (!reason.trim()) return setError('دلیل تعلیق را بنویسید؛ در سابقهٔ دفتر می‌ماند.');
+    if (!reason.trim()) return setError('دلیل تعلیق را بنویسید؛ در سابقه دفتر می‌ماند.');
     setBusy(true);
     try {
       onDone(await call((a, t) => a.suspend(t, o.id, reason.trim())));
@@ -523,7 +523,7 @@ function SuspendDialog({ data, onClose, onDone }: { data: OfficeDetail; onClose:
       <form className="ad-dlg-bd" onSubmit={submit}>
         <p className="sm" style={{ margin: 0, lineHeight: 1.9 }}>
           همکاران این دفتر اطلاعاتشان را می‌بینند ولی تا رفع تعلیق نمی‌توانند چیزی ثبت یا ویرایش کنند و پرداختی هم انجام نمی‌شود. روی دستگاه‌هایشان حداکثر تا ۱۵
-          دقیقهٔ دیگر اعمال می‌شود. هر وقت خواستید از همین صفحه برش می‌دارید.
+          دقیقه دیگر اعمال می‌شود. هر وقت خواستید از همین صفحه برش می‌دارید.
         </p>
         <label className="lbl">
           دلیل

@@ -61,7 +61,7 @@ export function pricingHtml(c: Catalog, trialDays: number, checked?: string): st
   ].join('');
   const days = toFaDigits(trialDays);
   return `<style>${css}</style>
-<div class="period" role="radiogroup" aria-label="دورهٔ پرداخت" style="--n:${terms.length}">
+<div class="period" role="radiogroup" aria-label="دوره پرداخت" style="--n:${terms.length}">
 ${terms.map((t) => `<input type="radio" name="period" id="p-${t.id}"${t === on ? ' checked' : ''}><label for="p-${t.id}">${esc(t.name)}${perk(t) ? ` <span class="tag ok">${perk(t)}</span>` : ''}</label>`).join('\n')}
 </div>
 <div class="plans" style="--n:${Math.min(c.plans.length, 4)}">${c.plans.map((p) => card(p, terms, days)).join('\n')}</div>`;

@@ -27,7 +27,7 @@ function printSecrets(phone: string, password: string, secret: string) {
   console.log(`
 شماره:  ${phone}
 رمز:    ${password}
-کلید کد دومرحله‌ای (در Google Authenticator یا برنامهٔ مشابه: «وارد کردن کلید راه‌اندازی»، نوع «بر پایهٔ زمان»):
+کلید کد دومرحله‌ای (در Google Authenticator یا برنامه مشابه: «وارد کردن کلید راه‌اندازی»، نوع «بر پایه زمان»):
         ${secret.replace(/(.{4})/g, '$1 ').trim()}
 یا این نشانی را به QR تبدیل کنید:
         ${totpUri(secret, phone)}
@@ -57,7 +57,7 @@ async function main() {
     }
 
     const phone = normalizePhone(arg('phone'));
-    if (!phone) fail('شمارهٔ موبایل را با --phone 09xxxxxxxxx بدهید');
+    if (!phone) fail('شماره موبایل را با --phone 09xxxxxxxxx بدهید');
 
     if (cmd === 'add') {
       const name = arg('name')?.trim();

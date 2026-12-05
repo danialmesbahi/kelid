@@ -32,7 +32,7 @@ export function Payments() {
         <div className="col" style={{ gap: 4 }}>
           <span className="eb">پنل فروشنده</span>
           <h1 className="t1">پرداخت‌ها</h1>
-          <span className="mute sm ad-sub">پرداخت‌های درگاه از همهٔ دفترها؛ تمدیدهای دستی در سابقهٔ هر دفتر است.</span>
+          <span className="mute sm ad-sub">پرداخت‌های درگاه از همه دفترها؛ تمدیدهای دستی در سابقه هر دفتر است.</span>
         </div>
       </header>
       <div className="bd">

@@ -49,9 +49,9 @@ export function Shell() {
     </button>
   );
   const status = DEMO ? (
-    <span className="xs mute">پیش‌نمایش با دادهٔ نمونه</span>
+    <span className="xs mute">پیش‌نمایش با داده نمونه</span>
   ) : (
-    <span className={`xs mute ad-live ${live}`} role="status" title="هر تغییری در برنامهٔ دفترها همین لحظه این‌جا دیده می‌شود">
+    <span className={`xs mute ad-live ${live}`} role="status" title="هر تغییری در برنامه دفترها همین لحظه این‌جا دیده می‌شود">
       <i aria-hidden="true" />
       {liveText[live]}
     </span>

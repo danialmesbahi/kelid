@@ -213,7 +213,7 @@ export async function billingRoutes(app: FastifyInstance, o: BillingOptions) {
     const back = backTo(q.b);
     const home = back ? `${back}/#/plans?pay=${q.p}` : null;
     const homeAction = home ? [{ label: 'بازگشت به بوملک', href: home, primary: true }] : [];
-    const closeNote = home ? undefined : 'این صفحه را ببندید و به برنامهٔ بوملک برگردید؛ اشتراک همان‌جا خودکار به‌روز می‌شود.';
+    const closeNote = home ? undefined : 'این صفحه را ببندید و به برنامه بوملک برگردید؛ اشتراک همان‌جا خودکار به‌روز می‌شود.';
     const refund = 'اگر مبلغی از حسابتان کم شده، بانک تا ۷۲ ساعت خودکار برمی‌گرداند.';
 
     const row = await withOffice(
@@ -247,7 +247,7 @@ export async function billingRoutes(app: FastifyInstance, o: BillingOptions) {
               theme: q.t,
               tone: 'wait',
               title: 'در حال بررسی پرداخت',
-              lines: ['پاسخ بانک هنوز نرسیده است.', 'این صفحه را نبندید؛ چند ثانیهٔ دیگر خودش دوباره بررسی می‌کند.'],
+              lines: ['پاسخ بانک هنوز نرسیده است.', 'این صفحه را نبندید؛ چند ثانیه دیگر خودش دوباره بررسی می‌کند.'],
               refresh: { seconds: 8, text: 'بررسی دوباره…' },
             }),
           );
@@ -273,7 +273,7 @@ export async function billingRoutes(app: FastifyInstance, o: BillingOptions) {
             ...(r.card ? ([['کارت', toFaDigits(r.card)]] as [string, string][]) : []),
           ],
           actions: homeAction,
-          refresh: home ? { seconds: 6, url: home, text: 'چند ثانیهٔ دیگر خودکار به بوملک برمی‌گردید.' } : undefined,
+          refresh: home ? { seconds: 6, url: home, text: 'چند ثانیه دیگر خودکار به بوملک برمی‌گردید.' } : undefined,
           note: closeNote,
         }),
       );
