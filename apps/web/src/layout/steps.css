@@ -1,0 +1,73 @@
+/* فرم‌های مرحله‌ای گوشی: نوار پیشرفت بالای هر مرحله و دکمه‌های قبلی/بعدی پایینش */
+.stp {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.stp-bar {
+  display: flex;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.stp-bar > li {
+  flex: 1;
+  display: flex;
+}
+.stp-bar > li > * {
+  flex: 1;
+  height: 6px;
+  padding: 0;
+  border: 0;
+  border-radius: 99px;
+  background: var(--line);
+  transition: background-color 200ms var(--ease-out);
+}
+.stp-bar > li.on > *,
+.stp-bar > li.done > * {
+  background: var(--pri);
+}
+.stp-bar > li.done > button {
+  cursor: pointer;
+  /* نوار باریک است؛ جای لمس بزرگ‌تر از خطش */
+  background-clip: content-box;
+  height: 26px;
+  margin-block: -10px;
+  padding-block: 10px;
+}
+.stp-count {
+  font-weight: 600;
+}
+.stp-prev {
+  flex: 0 0 auto;
+}
+.stp-next {
+  flex: 1;
+  justify-content: center;
+}
+/* مرحلهٔ تازه آرام بالا می‌آید */
+.stp-step {
+  animation: kl-rise 240ms var(--ease-out) backwards;
+}
+@media (prefers-reduced-motion: reduce) {
+  .stp-step {
+    animation: none;
+  }
+  .stp-bar > li > * {
+    transition: none;
+  }
+}
+/* پایین فرم مرحله‌ای: پیام خطا یک خط کامل، زیرش «قبلی» و «بعدی»/«ثبت» کنار هم */
+.stp-foot {
+  flex-wrap: wrap;
+}
+.stp-foot > .tag {
+  flex: 1 1 100%;
+  justify-content: center;
+}
+.stp-foot > .lf-save,
+.stp-foot > .stp-next {
+  flex: 1 1 0;
+  min-width: 0;
+}
