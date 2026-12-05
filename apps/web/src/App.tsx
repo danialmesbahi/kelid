@@ -147,7 +147,7 @@ function Gate({ welcomed }: { welcomed: boolean }) {
   // صفحهٔ ورود بعد از ورود موفق تا پایان انیمیشن کنار رفتنش می‌ماند.
   const [loginOpen, setLoginOpen] = useState(false);
   const [afterLogin, setAfterLogin] = useState(false);
-  const [greet, setGreet] = useState<'back' | 'new' | 'joined' | null>(null);
+  const [greet, setGreet] = useState<'back' | 'hello' | 'new' | 'joined' | null>(null);
   const prefs = usePrefsContext();
   useEffect(() => {
     if (status === 'signedOut') setLoginOpen(true);
@@ -169,7 +169,7 @@ function Gate({ welcomed }: { welcomed: boolean }) {
             // بعد از ورود همیشه صفحهٔ امروز، نه صفحه‌ای که از آن خارج شده بود (مثلاً تنظیمات).
             void router.navigate('/', { replace: true });
             // دفتر تازه آشنایی کامل خودش را دارد؛ کارت خوش‌آمد فقط برای ورود دوباره.
-            setGreet(mode === 'login' ? 'back' : mode === 'join' ? 'joined' : null);
+            setGreet(mode === 'login' ? 'back' : mode === 'existing' ? 'hello' : mode === 'join' ? 'joined' : null);
           }}
         />
       )}

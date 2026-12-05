@@ -16,7 +16,8 @@ import { keepCatalog, useCatalog } from '../billing/catalog';
 import '../welcome/welcome.css';
 import './login.css';
 
-export type AuthMode = 'login' | 'signup' | 'join';
+/** existing: از ثبت‌نام آمد ولی شماره از قبل حساب داشت؛ ورود است ولی «خوش برگشتید» نمی‌گوید. */
+export type AuthMode = 'login' | 'signup' | 'join' | 'existing';
 /** password: شماره و رمز (راه اصلی). code: ورود با کد پیامکی یا فراموشی رمز. signup: دفتر تازه. */
 type Flow = 'password' | 'code' | 'signup';
 /** join: شماره‌ای که دفتری دعوتش کرده، بعد از کد درست. devices: دستگاه‌های دفتر به سقف نفرات اشتراک رسیده. */
@@ -263,7 +264,7 @@ export function Login({ onDone }: { onDone: (mode: AuthMode) => void }) {
       await finish(await api.signup(t, name.trim(), office.trim(), city.trim(), password, deviceLabel(), chosen?.id), 'signup');
     } catch (e) {
       // شماره از قبل حساب داشت و آن حساب روی دستگاه دیگری باز است.
-      if (!askDevice(e, (s) => finish(s, 'login'))) throw e;
+      if (!askDevice(e, (s) => finish(s, 'existing'))) throw e;
     }
   };
 
@@ -273,7 +274,7 @@ export function Login({ onDone }: { onDone: (mode: AuthMode) => void }) {
       setPending(s);
       setPassword('');
       go('newpass');
-    } else await finish(s, 'login');
+    } else await finish(s, flow === 'signup' ? 'existing' : 'login');
   };
 
   const verify = async (value = code) => {
@@ -484,7 +485,8 @@ export function Login({ onDone }: { onDone: (mode: AuthMode) => void }) {
           {step === 'phone' && (
             <>
               <span className="eb">ورود</span>
-              <h1 id="lg-title" className="wl-h">به دفترتان خوش برگشتید</h1>
+              {/* «خوش برگشتید» فقط برای کسی که قبلاً روی این دستگاه وارد شده؛ کاربر تازه هنوز برنگشته. */}
+              <h1 id="lg-title" className="wl-h">{prefs.welcomed ? 'به دفترتان خوش برگشتید' : 'ورود به دفترتان'}</h1>
               <p className="wl-lead">با شماره موبایل و رمز عبورتان وارد شوید.</p>
               {phoneField}
               <PasswordField
