@@ -36,6 +36,12 @@ const TABS: Array<{ to: string; icon: IconName; label: string }> = [
   { to: '/calendar', icon: 'cal', label: 'تقویم' },
 ];
 
+/** روی گوشی تب‌های نوار پایین ردیف «برگشت» ندارند: خود نوار راه رفتن است و آن ردیف فقط جا می‌گرفت. */
+function usePhoneTabRoot(): boolean {
+  const { pathname } = useLocation();
+  return usePhone() && TABS.some((t) => t.to === pathname);
+}
+
 function tabFromPath(pathname: string): string | undefined {
   if (pathname === '/') return '/';
   return NAV.find((n, i) => i > 0 && pathname.startsWith(n.to))?.to;
@@ -91,6 +97,7 @@ export function Shell() {
     return () => clearTimeout(t);
   }, [store]);
   const tab = useActiveTab();
+  const tabRoot = usePhoneTabRoot();
   const idx = NAV.findIndex((n) => n.to === tab);
   // فرم‌های ثبت و ویرایش برگهٔ خودشان را دارند (برگشت، ذخیره)؛ فقط منوی کناری کنارشان می‌ماند تا هیچ‌جا گم نشود.
   const bare = useMatches().some((m) => (m.handle as { bare?: boolean } | undefined)?.bare);
@@ -194,7 +201,7 @@ export function Shell() {
         </div>
         <div className="page col" style={{ flex: 1 }}>
           <LicenseBar />
-          <TopBack />
+          {!tabRoot && <TopBack />}
           <Outlet />
         </div>
       </main>
@@ -215,16 +222,13 @@ export function Shell() {
 /**
  * دکمهٔ «برگشت» زیر نوار جستجو، بالای محتوای صفحه، در همهٔ صفحه‌ها جز «امروز» که خانه است.
  * صفحه‌هایی که برگشت خودشان را دارند (پروندهٔ فایل، گفتگوی پشتیبانی، پروفایل مشتری روی گوشی) دو دکمه نشان نمی‌دهند.
- * روی گوشی تب‌های نوار پایین هم برگشت ندارند: خود نوار راه رفتن است و ردیف برگشت فقط جا می‌گرفت.
  */
 function TopBack() {
   const { pathname, search } = useLocation();
   const narrow = useNarrow();
-  const phone = usePhone();
   const goBack = useGoBack();
   const own = /^\/(files|support)\/[^/]+$/.test(pathname) || (narrow && pathname === '/clients' && !!new URLSearchParams(search).get('c'));
-  const tabRoot = phone && TABS.some((t) => t.to === pathname);
-  if (pathname === '/' || own || tabRoot) return null;
+  if (pathname === '/' || own) return null;
   return (
     <div className="page-back">
       <button type="button" className="btn btn-back" onClick={() => goBack('/')}>
