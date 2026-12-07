@@ -16,6 +16,7 @@ import { useSupportUnread, useSupportUnreadSync } from '../support/unread';
 import { useSharperThumbs } from '../photos/sharpen';
 import { useGoBack } from './useGoBack';
 import { useNarrow } from './usePhone';
+import { leaveLayer } from './useBackClose';
 
 const NAV: Array<{ to: string; icon: IconName; label: string }> = [
   { to: '/', icon: 'today', label: 'امروز' },
@@ -272,7 +273,7 @@ function MoreSheet({ onClose, support, unread, office, user }: { onClose: () => 
       </div>
       <nav className="mm-list" aria-label="منو">
         {items.map((n) => (
-          <NavLink key={n.to} to={n.to} replace viewTransition className={({ isActive }) => (isActive ? 'mm-row on' : 'mm-row')} onClick={onClose}>
+          <NavLink key={n.to} to={n.to} replace viewTransition className={({ isActive }) => (isActive ? 'mm-row on' : 'mm-row')} onClick={() => { leaveLayer(); onClose(); }}>
             <span className="mm-ic"><Icon name={n.icon} /></span>
             <span className="col" style={{ minWidth: 0, flex: 1 }}>
               <b>{n.label}</b>

@@ -4,6 +4,7 @@ import { Icon, Kbd, Plaque, type IconName } from '@kelid/ui';
 import { listingPlace, headlinePrice, listingTitle, normalizeForSearch, normalizePhone, filterListings, toEnDigits } from '@kelid/core';
 import { useQuery } from '../data';
 import { paletteQuery } from '../queries';
+import { leaveLayer } from './useBackClose';
 
 type Item = { key: string; group: string; to: string; render: () => ReactNode };
 
@@ -54,6 +55,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
   const go = (i: number) => {
     const it = items[i];
     if (!it) return;
+    leaveLayer();
     onClose();
     // replace: روی گوشی ورودی تاریخچهٔ برگهٔ جستجو جای صفحهٔ تازه را می‌دهد تا برگشت مستقیم به صفحهٔ قبلی برود
     navigate(it.to, { replace: true, viewTransition: true });

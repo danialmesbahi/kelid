@@ -8,7 +8,7 @@ import { ApiError, type TicketThread, type TicketTopic } from '../auth/api';
 import { APP_VERSION, currentPage, platform } from '../beta/beta';
 import { TOPICS, ticketFailText } from './topics';
 import { shrinkImage } from './Attach';
-import { useBackClose } from '../layout/useBackClose';
+import { leaveLayer, useBackClose } from '../layout/useBackClose';
 
 const HINT: Record<TicketTopic, string> = {
   problem: 'بنویسید چه کار می‌کردید و چه شد؛ مثلاً «فایل را ذخیره زدم ولی در فهرست نیامد».',
@@ -100,6 +100,7 @@ export function NewTicketDialog({
           files: attached,
         }),
       );
+      leaveLayer();
       onClose();
       // replace: ورودی تاریخچهٔ همین پنجره جای صفحهٔ گفتگو را می‌دهد (useBackClose)
       void navigate(`/support/${t.ticket.id}`, { replace: true, viewTransition: true });
