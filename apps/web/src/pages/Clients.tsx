@@ -99,7 +99,8 @@ export function ClientsPage() {
               <span className="mute sm">{toFaDigits(list.length)} مشتری{waiting > 0 ? ` · ${toFaDigits(waiting)} نفر منتظر خبر` : ''}</span>
             </div>
             <span className="sp" />
-            <Link viewTransition className="btn btn-p" to="/clients/new" style={{ height: 44, padding: '0 16px' }}><Icon name="plus" size="s" thick />مشتری تازه</Link>
+            {/* هم‌وزن کلید فهرست/کارت صفحهٔ فایل‌ها: رنگ روشن انتخاب، نه سبز پررنگ که از عنوان بلندتر داد می‌زد */}
+            <Link viewTransition className="btn" to="/clients/new" style={{ height: 42, padding: '0 14px', borderRadius: 999, borderColor: 'var(--sel-line)', background: 'var(--sel)', color: 'var(--pri-text)' }}><Icon name="plus" size="s" thick />مشتری تازه</Link>
           </div>
           <div className="fl-bar">
             <Select<Kind>
