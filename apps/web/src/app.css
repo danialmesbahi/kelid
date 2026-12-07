@@ -103,7 +103,11 @@ button.pcard { font: inherit; text-align: right; cursor: pointer; }
 .app.dark .pcard:hover { box-shadow: 0 30px 50px -24px rgba(0, 0, 0, .9); }
 /* روی گوشی همان کارت تمام‌عکس قبلی می‌ماند (مهدی پسندید): عکس کل کارت است و نوشته‌ها روی سایهٔ تیرهٔ پایینش. */
 @media (max-width: 767px) {
-  .hgrid { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  /* کارت‌ها کنار هم و با کشیدن انگشت ورق می‌خورند تا صفحهٔ امروز چهار کارت بلند زیر هم نشود؛ کارت بعدی کمی پیداست که معلوم باشد ادامه دارد */
+  .hgrid { display: flex; gap: 12px; overflow-x: auto; scroll-snap-type: x mandatory; overscroll-behavior-x: contain; margin-inline: -16px; padding: 2px 16px 14px; scroll-padding-inline: 16px; scrollbar-width: none; }
+  .hgrid::-webkit-scrollbar { display: none; }
+  .app .hgrid > .pcard { flex: 0 0 84%; scroll-snap-align: start; }
+  .app .hgrid > :nth-child(n + 5) { display: flex; }
   .app .hgrid > .pcard { padding: 0; border: 0; border-radius: 22px; overflow: hidden; isolation: isolate; aspect-ratio: 4 / 3.4; color: #FFFFFF; background: var(--deep); box-shadow: 0 1px 2px rgba(12, 13, 12, .08), 0 14px 30px -22px rgba(12, 13, 12, .55); }
   .hgrid .pcard-media { position: absolute; inset: 0; aspect-ratio: auto; border-radius: inherit; }
   .hgrid .pcard-media::after { background: linear-gradient(to top, rgba(10, 12, 11, .94) 0%, rgba(10, 12, 11, .7) 38%, rgba(10, 12, 11, 0) 68%), linear-gradient(to bottom, rgba(10, 12, 11, .24), rgba(10, 12, 11, 0) 22%); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .12); }

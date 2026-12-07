@@ -37,6 +37,14 @@ const TABS: Array<{ to: string; icon: IconName; label: string }> = [
   { to: '/calendar', icon: 'cal', label: 'تقویم' },
 ];
 
+// بخش‌های اصلی که از منو باز می‌شوند؛ برگشت فقط جایی است که با زدن روی چیزی به صفحهٔ تازه رفته‌ایم (خواستهٔ مهدی).
+const SECTIONS = new Set([...NAV.map((n) => n.to), '/settings', '/plans', '/support']);
+
+/** صفحه‌های اصلی ردیف «برگشت» ندارند: منو (کناری یا نوار پایین گوشی) راه رفتن است و آن ردیف فقط جا می‌گرفت. */
+function useSectionRoot(): boolean {
+  return SECTIONS.has(useLocation().pathname);
+}
+
 function tabFromPath(pathname: string): string | undefined {
   if (pathname === '/') return '/';
   return NAV.find((n, i) => i > 0 && pathname.startsWith(n.to))?.to;
@@ -92,6 +100,7 @@ export function Shell() {
     return () => clearTimeout(t);
   }, [store]);
   const tab = useActiveTab();
+  const sectionRoot = useSectionRoot();
   const idx = NAV.findIndex((n) => n.to === tab);
   // فرم‌های ثبت و ویرایش برگهٔ خودشان را دارند (برگشت، ذخیره)؛ فقط منوی کناری کنارشان می‌ماند تا هیچ‌جا گم نشود.
   const bare = useMatches().some((m) => (m.handle as { bare?: boolean } | undefined)?.bare);
@@ -195,7 +204,7 @@ export function Shell() {
         </div>
         <div className="page col" style={{ flex: 1 }}>
           <LicenseBar />
-          <TopBack />
+          {!sectionRoot && <TopBack />}
           <Outlet />
         </div>
       </main>
