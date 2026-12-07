@@ -10,7 +10,6 @@ import { PageSkeleton } from '../layout/PageSkeleton';
 import { useToast } from '../layout/Toasts';
 import { useGoBack } from '../layout/useGoBack';
 import { LeaveDialog } from '../layout/LeaveDialog';
-import { focusInvalid, StepBar, StepNav, useSteps } from '../layout/Steps';
 import { amountText, FieldError, onlyAmount, onlyDigits, phoneDigits, PhoneInput, Req } from '../layout/Field';
 import { VoiceFill } from '../voice/VoiceFill';
 import { applyDraft } from '../voice/revert';
@@ -146,19 +145,6 @@ function ClientForm({ client, onSaved }: { client?: Client; onSaved: (c: Client,
   const goBack = useGoBack();
   const set = <K extends keyof FormState>(k: K) => (v: FormState[K]) => setF((x) => ({ ...x, [k]: v }));
   const dirty = JSON.stringify(f) !== initial;
-
-  // گوشی: هر بخش فرم یک مرحله؛ اندازه و بودجه کوتاه‌اند و با هم یک مرحله‌اند.
-  type Part = 'who' | 'what' | 'where' | 'need' | 'follow' | 'sees';
-  const parts: Array<{ key: Part; title: string }> = [
-    { key: 'who', title: 'مشتری' },
-    { key: 'what', title: 'دنبال چه' },
-    { key: 'where', title: 'کجا' },
-    { key: 'need', title: 'اندازه و بودجه' },
-    { key: 'follow', title: 'پیگیری' },
-    ...(canSetPrivate ? [{ key: 'sees' as const, title: 'چه کسی ببیند' }] : []),
-  ];
-  const steps = useSteps(parts.length);
-  const show = (k: Part) => !steps.on || parts[steps.at]?.key === k;
   const blocker = useBlocker(({ currentLocation, nextLocation }) => dirty && !saving.current && currentLocation.pathname !== nextLocation.pathname);
 
   useEffect(() => {
@@ -194,41 +180,19 @@ function ClientForm({ client, onSaved }: { client?: Client; onSaved: (c: Client,
     setHood('');
   };
 
-  const focusAfter = useRef(false);
-  useEffect(() => {
-    if (!focusAfter.current) return;
-    focusAfter.current = false;
-    requestAnimationFrame(() => focusInvalid(formRef.current));
-  }, [steps.at]);
-  /** «بعدی» از مرحلهٔ اول فقط با نام و شمارهٔ درست. */
-  const nextStep = () => {
-    const input = steps.first ? toClient(f) : null;
-    if (input === NAME_MSG || input === PHONE_MSG) {
-      if (input === NAME_MSG) setNameErr(true);
-      else setPhoneErr(true);
-      setError(input);
-      requestAnimationFrame(() => focusInvalid(formRef.current));
-      return;
-    }
-    setError('');
-    steps.next();
-  };
-
   const submit = async (e: FormEvent) => {
     e.preventDefault();
-    // Enter در مرحله‌ای جز آخر = «بعدی»، نه ثبت
-    if (steps.on && !steps.last) return nextStep();
     const input = toClient(f);
     if (typeof input === 'string') {
       setError(input);
       if (input === NAME_MSG || input === PHONE_MSG) {
         if (input === NAME_MSG) setNameErr(true);
         else setPhoneErr(true);
-        // نام و شماره در مرحلهٔ اول گوشی‌اند
-        if (steps.on && !steps.first) {
-          focusAfter.current = true;
-          steps.go(0);
-        } else requestAnimationFrame(() => focusInvalid(formRef.current));
+        requestAnimationFrame(() => {
+          const el = formRef.current?.querySelector<HTMLInputElement>('[aria-invalid="true"]');
+          el?.focus({ preventScroll: true });
+          el?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+        });
       }
       return;
     }
@@ -254,9 +218,8 @@ function ClientForm({ client, onSaved }: { client?: Client; onSaved: (c: Client,
         </header>
         {blocker.state === 'blocked' && <LeaveDialog onStay={() => blocker.reset()} onLeave={() => blocker.proceed()} />}
 
-        <div key={steps.at} className="col enter" style={{ width: '100%', maxWidth: 760, margin: '0 auto', padding: steps.on ? '20px 20px 28px' : '28px 20px 40px', gap: steps.on ? 24 : 36, flex: 1 }}>
-          <StepBar steps={steps} titles={parts.map((p) => p.title)} />
-          {!client && steps.first && (
+        <div className="col enter" style={{ width: '100%', maxWidth: 760, margin: '0 auto', padding: '28px 20px 40px', gap: 36, flex: 1 }}>
+          {!client && (
             <VoiceFill
               form="client"
               onDraft={(d, prev) => {
@@ -269,7 +232,6 @@ function ClientForm({ client, onSaved }: { client?: Client; onSaved: (c: Client,
               }}
             />
           )}
-          {show('who') && (
           <Section legend="۱. چه کسی است؟">
             <div style={grid(220)}>
               <label className="lbl">
@@ -317,9 +279,7 @@ function ClientForm({ client, onSaved }: { client?: Client; onSaved: (c: Client,
               </div>
             )}
           </Section>
-          )}
 
-          {show('what') && (
           <Section legend="۲. دنبال چه می‌گردد؟">
             <div className="dealpick">
               {DEALS.map((d) => (
@@ -345,9 +305,7 @@ function ClientForm({ client, onSaved }: { client?: Client; onSaved: (c: Client,
               ))}
             </div>
           </Section>
-          )}
 
-          {show('where') && (
           <Section legend="۳. کجا؟">
             {f.neighborhoods.length > 0 && (
               <div className="rw" style={{ gap: 8, flexWrap: 'wrap' }} aria-label="محله‌های انتخاب‌شده">
@@ -376,10 +334,7 @@ function ClientForm({ client, onSaved }: { client?: Client; onSaved: (c: Client,
               </div>
             )}
           </Section>
-          )}
 
-          {show('need') && (
-          <>
           <Section legend="۴. اندازه">
             <div style={grid(140)}>
               <label className="lbl">متراژ از<input className="fld num" inputMode="numeric" value={f.areaMin} onChange={(e) => set('areaMin')(onlyDigits(e.target.value, 6))} /></label>
@@ -398,10 +353,7 @@ function ClientForm({ client, onSaved }: { client?: Client; onSaved: (c: Client,
             )}
             {f.deal === 'full' && <AmountField label="حداکثر مبلغ رهن (تومان)" value={f.budget} onChange={set('budget')} example="2,000,000,000" />}
           </Section>
-          </>
-          )}
 
-          {show('follow') && (
           <Section legend="۶. پیگیری">
             <div className="rw" style={{ gap: 12, flexWrap: 'wrap' }}>
               <span className="sb sm" style={{ color: 'var(--ink2)' }}>چقدر جدی است؟</span>
@@ -416,9 +368,8 @@ function ClientForm({ client, onSaved }: { client?: Client; onSaved: (c: Client,
               <textarea className="fld" rows={3} value={f.notes} onChange={(e) => set('notes')(e.target.value)} style={{ lineHeight: 1.9 }} />
             </label>
           </Section>
-          )}
 
-          {canSetPrivate && show('sees') && (
+          {canSetPrivate && (
             <Section legend="۷. چه کسی ببیند؟">
               <VisibilityPick label="چه کسی این مشتری را ببیند" value={f.private} onChange={set('private')} />
             </Section>
@@ -427,18 +378,11 @@ function ClientForm({ client, onSaved }: { client?: Client; onSaved: (c: Client,
 
         {/* مثل فرم فایل: دکمهٔ ثبت همیشه پایین فرم و زیر دست است. */}
         <footer className="lf-foot">
-          {steps.on ? (
-            <div className="lf-foot-in stp-foot">
-              {error && <span role="alert" className="tag bad">{error}</span>}
-              <StepNav steps={steps} onNext={nextStep} done={<button type="submit" className="btn btn-p btn-lg lf-save"><Icon name="check" size="s" thick />{client ? 'ذخیره تغییرات' : 'ثبت مشتری'}</button>} />
-            </div>
-          ) : (
           <div className="lf-foot-in">
             {error ? <span role="alert" className="tag bad">{error}</span> : <span className="xs mute lf-kbd"><span className="req" style={{ marginInlineStart: 0 }}>*</span> ضروری · ذخیره سریع: Ctrl+S</span>}
             <span className="sp" />
             <button type="submit" className="btn btn-p btn-lg lf-save"><Icon name="check" size="s" thick />{client ? 'ذخیره تغییرات' : 'ثبت مشتری'}</button>
           </div>
-          )}
         </footer>
       </form>
     </div>
