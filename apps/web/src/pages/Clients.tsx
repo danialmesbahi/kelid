@@ -25,12 +25,12 @@ export function initial(name: string): string {
 // مشتریِ فایل فروشی خریدار است؛ «فروش» برای او برعکس خوانده می‌شود.
 const needDeal: Record<Client['need']['deal'], string> = { ...dealLabel, sale: 'خرید' };
 
-function needSummary(c: Client, short = false): string {
+function needSummary(c: Client): string {
   const n = c.need;
   const parts = [needDeal[n.deal]];
   if (n.bedroomsMin) parts.push(`${toFaDigits(n.bedroomsMin)} خواب`);
   if (n.neighborhoods[0]) parts.push(n.neighborhoods[0]);
-  if (n.budgetMax) parts.push(`تا ${formatToman(n.budgetMax, short)}`);
+  if (n.budgetMax) parts.push(`تا ${formatToman(n.budgetMax)}`);
   return parts.join(' · ');
 }
 
@@ -92,7 +92,7 @@ export function ClientsPage() {
 
   return (
     <>
-      {/* گوشی: همان چیدمان صفحهٔ فایل‌ها؛ عنوان و دکمهٔ افزودن، زیرش دو دکمهٔ کوچک کشویی */}
+      {/* گوشی: همان چیدمان صفحهٔ فایل‌ها؛ عنوان، زیرش دو دکمهٔ کوچک کشویی و دکمهٔ افزودن */}
       {phone ? (
         !chosen && <>
           <div className="hd" style={{ paddingBottom: 14 }}>
@@ -100,8 +100,6 @@ export function ClientsPage() {
               <h1 className="t1">مشتری‌ها</h1>
               <span className="mute sm">{toFaDigits(list.length)} مشتری{waiting > 0 ? ` · ${toFaDigits(waiting)} نفر منتظر خبر` : ''}</span>
             </div>
-            <span className="sp" />
-            <Link viewTransition className="ib fl-add" to="/clients/new" aria-label="مشتری جدید"><Icon name="plus" thick /></Link>
           </div>
           <div className="fl-bar">
             <Select<Kind>
@@ -128,6 +126,8 @@ export function ClientsPage() {
                 lead: <Icon name={s === 'public' ? 'users' : 'lock'} size="s" />,
               }))}
             />
+            {/* گوشی: «+» در جای خالی ته ردیف فیلترها (مثل «+» نوار بالای iOS)، نه سرتیتر جدا؛ کم‌رنگ تا با دکمهٔ گرد پایین (فایل تازه) قاطی نشود */}
+            <Link viewTransition className="ib fl-add" to="/clients/new" aria-label="مشتری تازه" title="مشتری تازه"><Icon name="plus" thick /></Link>
           </div>
         </>
       ) : (
@@ -197,6 +197,8 @@ export function ClientsPage() {
               <button
                 type="button"
                 className="ib ghost"
+                // حذف دور از تماس و ویرایش، تا روی گوشی با آن‌ها اشتباه زده نشود
+                style={{ marginInlineStart: 'auto' }}
                 aria-label={`حذف ${cur.name}`}
                 onClick={async () => {
                   if (!(await confirm({ title: `${cur.name} حذف شود؟`, text: 'این مشتری از فهرست مشتری‌ها برداشته و بایگانی می‌شود.', yes: 'بله، حذف شود', danger: true }))) return;
@@ -229,7 +231,7 @@ export function ClientsPage() {
 
             <section aria-labelledby="mf" className="col" style={{ gap: 10 }}>
               <div className="rw" style={{ gap: 10, flexWrap: 'wrap' }}>
-                <h3 id="mf" className="t3">فایل‌های مناسب</h3><span className="xs mute sp">تیک بزنید تا در نمایش بیاید</span>
+                <h3 id="mf" className="t3 sp">فایل‌های مناسب</h3>
                 <button type="button" className="btn btn-s" onClick={() => setVisitFor(cur.id)} style={{ height: 38, padding: '0 12px' }}><Icon name="cal" size="s" />ثبت بازدید</button>
               </div>
               {matches.length === 0 && <p className="mute">فعلاً فایلی با این نیاز جور نیست. با ثبت فایل تازه خبرتان می‌کنیم.</p>}
@@ -240,8 +242,8 @@ export function ClientsPage() {
                     <CheckBox checked={on} size={26} label="افزودن به نمایش" onChange={(v) => setPicked((p) => ({ ...p, [m.listing.id]: v }))} />
                     <Cover kind={m.listing.kind} src={coverUrl(thumbs, m.listing.id)} style={{ flex: '0 0 76px', height: 58, borderRadius: 10 }} />
                     <Link viewTransition to={`/files/${m.listing.id}`} className="col sp" style={{ minWidth: 0, gap: 2, lineHeight: 1.5 }}>
-                      <span className="rw" style={{ gap: 8 }}><Plaque value={m.listing.plaque} deal={m.listing.deal} size="s" /><span className="sb">{listingTitle(m.listing)} · {m.listing.neighborhood}</span></span>
-                      <span className="xs mute">{describeMatch(m)}</span>
+                      <span className="rw" style={{ gap: 8 }}><Plaque value={m.listing.plaque} deal={m.listing.deal} size="s" /><span className="sb" style={{ minWidth: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{listingTitle(m.listing)}</span></span>
+                      <span className="xs mute">{m.listing.neighborhood ? `${m.listing.neighborhood} · ` : ''}{describeMatch(m)}</span>
                     </Link>
                     <span className="num" style={{ fontSize: 20, fontWeight: 300, color: 'var(--pri-text)' }}>{toFaDigits(m.score)}٪</span>
                   </div>
@@ -270,7 +272,7 @@ const ClientRow = memo(function ClientRow({ c, on, onPick }: { c: Client; on: bo
       <span className={`av ${on ? 'on' : ''}`}>{initial(c.name)}</span>
       <span className="col sp" style={{ minWidth: 0, lineHeight: 1.5 }}>
         <span className="sb">{c.name}</span>
-        <span className="xs mute" style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{needSummary(c, true)}</span>
+        <span className="xs mute" style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{needSummary(c)}</span>
       </span>
       {c.waitingForNews && <span className="dot" style={{ background: 'var(--brass)' }} aria-label="منتظر خبر" />}
     </button>

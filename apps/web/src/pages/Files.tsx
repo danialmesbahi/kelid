@@ -57,6 +57,18 @@ export function FilesPage() {
     </>
   );
 
+  const viewSwitch = (
+    <Segmented<View>
+      label="نوع نمایش"
+      value={view}
+      onChange={setView}
+      options={[
+        { value: 'list', label: <><Icon name="list" size="s" />{phone ? <span className="visually-hidden">فهرست</span> : 'فهرست'}</> },
+        { value: 'cards', label: <><Icon name="grid" size="s" />{phone ? <span className="visually-hidden">کارت</span> : 'کارت'}</> },
+      ]}
+    />
+  );
+
   return (
     <>
       <div className="hd" style={{ paddingBottom: 14 }}>
@@ -65,15 +77,7 @@ export function FilesPage() {
           <span className="mute sm">{toFaDigits(list.length)} فایل</span>
         </div>
         <span className="sp" />
-        <Segmented<View>
-          label="نوع نمایش"
-          value={view}
-          onChange={setView}
-          options={[
-            { value: 'list', label: <><Icon name="list" size="s" />{phone ? <span className="visually-hidden">فهرست</span> : 'فهرست'}</> },
-            { value: 'cards', label: <><Icon name="grid" size="s" />{phone ? <span className="visually-hidden">کارت</span> : 'کارت'}</> },
-          ]}
-        />
+        {!phone && viewSwitch}
       </div>
 
       {/* گوشی: مثل منوهای iOS دو دکمهٔ کوچک کشویی در یک ردیف؛ گزینه‌ها با تعدادشان در برگهٔ پایین باز می‌شوند */}
@@ -103,6 +107,8 @@ export function FilesPage() {
               lead: <Icon name={s === 'public' ? 'users' : 'lock'} size="s" />,
             }))}
           />
+          {/* گوشی: کلید نما در جای خالی ته همین ردیف، تا سرتیتر یک خط جمع‌وجور بماند */}
+          {viewSwitch}
         </div>
       ) : (
       <div className="rw" style={{ flexWrap: 'wrap', gap: 8, padding: '0 28px 16px', borderBottom: '1px solid var(--line)' }}>

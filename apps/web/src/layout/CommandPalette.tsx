@@ -40,7 +40,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
     return [
       ...files.map((l) => ({
         key: l.id, group: 'فایل‌ها', to: `/files/${l.id}`,
-        render: () => (<><Plaque value={l.plaque} deal={l.deal} /><span className="col sp" style={{ lineHeight: 1.45 }}><span className="sb">{listingTitle(l)}</span><span className="xs mute">{listingPlace(l)}</span></span><span className="num sb sm">{headlinePrice(l, true)}</span></>),
+        render: () => (<><Plaque value={l.plaque} deal={l.deal} /><span className="col sp" style={{ lineHeight: 1.45, minWidth: 0 }}><span className="sb">{listingTitle(l)}</span><span className="xs mute">{listingPlace(l)}</span></span><span className="num sb sm" style={{ whiteSpace: 'nowrap' }}>{headlinePrice(l)}</span></>),
       })),
       ...clients.map((c) => ({
         key: c.id, group: 'مشتری‌ها', to: `/clients?c=${c.id}`,

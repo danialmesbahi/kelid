@@ -4,6 +4,7 @@ import { Icon } from '@kelid/ui';
 import { dealLabel, guessColumns, headlinePrice, jalaliOf, listingPlace, listingTitle, parseCsv, sheetRows, sheetTemplate, SHEET_FIELDS, tehranDayKey, toFaDigits, type Listing, type SheetField, type SheetRow } from '@kelid/core';
 import { useStore } from '../data';
 import { useGoBack } from '../layout/useGoBack';
+import { usePhone } from '../layout/usePhone';
 import { Select } from '../layout/Select';
 import { useToast } from '../layout/Toasts';
 import { useMyId } from '../layout/Visibility';
@@ -28,6 +29,8 @@ async function readTable(file: File): Promise<string[][]> {
 const asListing = (l: NonNullable<SheetRow['listing']>) => ({ ...l, id: '', plaque: null, cover: 'f', photoCount: 0, createdAt: '', updatedAt: '' }) as Listing;
 
 export function ImportPage() {
+  // روی گوشی چیزی را نمی‌شود روی صفحه کشید؛ فقط نوع فایل را می‌گوییم
+  const phone = usePhone();
   const store = useStore();
   const navigate = useNavigate();
   const toast = useToast();
@@ -123,7 +126,7 @@ export function ImportPage() {
                 <h1 className="t1" style={{ margin: 0 }}>فایل‌هایتان را از اکسل بیاورید</h1>
                 <span className="mute">هر ردیف جدول یک فایل می‌شود و پیش از ثبت همه را می‌بینید.</span>
                 <button type="button" className="btn btn-p btn-lg" onClick={() => input.current?.click()}><Icon name="up" size="s" />انتخاب فایل اکسل</button>
-                <span className="xs mute">{over ? 'رها کنید تا خوانده شود' : 'یا فایل را روی همین صفحه بکشید · xlsx یا CSV'}</span>
+                <span className="xs mute">{over ? 'رها کنید تا خوانده شود' : phone ? 'فایل xlsx یا CSV' : 'یا فایل را روی همین صفحه بکشید · xlsx یا CSV'}</span>
               </div>
               {error && <span role="alert" className="im-err sm"><Icon name="warn" size="s" />{error}</span>}
               <ol className="im-steps">
