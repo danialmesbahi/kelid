@@ -272,7 +272,7 @@ function MoreSheet({ onClose, support, unread, office, user }: { onClose: () => 
       </div>
       <nav className="mm-list" aria-label="منو">
         {items.map((n) => (
-          <NavLink key={n.to} to={n.to} viewTransition className={({ isActive }) => (isActive ? 'mm-row on' : 'mm-row')} onClick={onClose}>
+          <NavLink key={n.to} to={n.to} replace viewTransition className={({ isActive }) => (isActive ? 'mm-row on' : 'mm-row')} onClick={onClose}>
             <span className="mm-ic"><Icon name={n.icon} /></span>
             <span className="col" style={{ minWidth: 0, flex: 1 }}>
               <b>{n.label}</b>

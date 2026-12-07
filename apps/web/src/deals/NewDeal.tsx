@@ -10,6 +10,7 @@ import { useStore } from '../data';
 import { useToast } from '../layout/Toasts';
 import { Select } from '../layout/Select';
 import { listingStatusFor } from './actions';
+import { useBackClose } from '../layout/useBackClose';
 
 /**
  * شروع معامله: فایل را پیدا کنید، مشتری را انتخاب کنید (مشتری‌هایی که با فایل جورند بالا می‌آیند).
@@ -18,6 +19,7 @@ import { listingStatusFor } from './actions';
 export function NewDealDialog({ data, listingId, onClose, onCreated }: { data: { deals: Deal[]; listings: Listing[]; clients: Client[] }; listingId?: string; onClose: () => void; onCreated: (id: string) => void }) {
   const store = useStore();
   const toast = useToast();
+  useBackClose(onClose);
   const [q, setQ] = useState('');
   const [pick, setPick] = useState(listingId ?? '');
   const [clientId, setClientId] = useState('');
