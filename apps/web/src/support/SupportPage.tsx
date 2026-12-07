@@ -69,6 +69,8 @@ export function SupportPage() {
   const [failed, setFailed] = useState<ApiError | null>(null);
   const [creating, setCreating] = useState(false);
   const slow = useSlow(!list && !failed);
+  // «دوباره» همان بارگیری را از نو می‌زند؛ بعد از وصل شدن اینترنت لازم نیست صفحه را بست و باز کرد.
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     if (!api || status !== 'signedIn') return;
@@ -81,7 +83,7 @@ export function SupportPage() {
       },
       (e: unknown) => setFailed(e instanceof ApiError ? e : new ApiError('server')),
     );
-  }, [api, status, withToken]);
+  }, [api, status, withToken, attempt]);
 
   if (status !== 'signedIn') return <NeedAccount />;
 
@@ -104,7 +106,11 @@ export function SupportPage() {
       {!list && failed && (
         <div className="card tk-empty">
           <Icon name="warn" size="l" />
-          <span>{failed.code === 'offline' ? 'برای دیدن تیکت‌ها اینترنت لازم است.' : 'تیکت‌ها باز نشدند؛ کمی بعد دوباره سر بزنید.'}</span>
+          <span>{failed.code === 'offline' ? 'برای دیدن تیکت‌ها اینترنت لازم است.' : 'تیکت‌ها باز نشدند.'}</span>
+          <button type="button" className="btn btn-s" onClick={() => { setFailed(null); setAttempt((a) => a + 1); }}>
+            <Icon name="sync" size="s" />
+            دوباره
+          </button>
         </div>
       )}
       {!list && !failed && slow && (

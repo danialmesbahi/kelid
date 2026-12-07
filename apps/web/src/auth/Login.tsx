@@ -658,7 +658,7 @@ export function Login({ onDone }: { onDone: (mode: AuthMode) => void }) {
             <>
               <span className="eb">{flow === 'signup' ? 'ثبت‌نام دفتر تازه' : forgot ? 'فراموشی رمز' : 'ورود با کد'}</span>
               <h1 id="lg-title" className="wl-h">کد پیامک‌شده را بنویسید</h1>
-              <p className="wl-lead">
+              <p className="wl-lead wl-keep">
                 به <b className="lg-num" dir="ltr">{formatPhone(phone)}</b> فرستادیم.{' '}
                 <button type="button" className="lnk lg-link" onClick={() => go(flow === 'signup' ? 'account' : 'otp')}>تغییر شماره</button>
               </p>
@@ -702,7 +702,7 @@ export function Login({ onDone }: { onDone: (mode: AuthMode) => void }) {
             <>
               <span className="eb">حسابی پیدا نشد</span>
               <h1 id="lg-title" className="wl-h">این شماره هنوز در بوملک حساب ندارد</h1>
-              <p className="wl-lead">
+              <p className="wl-lead wl-keep">
                 اگر دفترتان حساب دارد، با شماره‌ای وارد شوید که در دفتر ثبت شده. اگر نه، همین حالا با{' '}
                 <b className="lg-num" dir="ltr">{formatPhone(phone)}</b> دفتر تازه بسازید؛ کد دوباره لازم نیست.
               </p>
@@ -716,7 +716,7 @@ export function Login({ onDone }: { onDone: (mode: AuthMode) => void }) {
               {invite ? (
                 <>
                   <h1 id="lg-title" className="wl-h">به «{invite.officeName}» بپیوندید</h1>
-                  <p className="wl-lead">
+                  <p className="wl-lead wl-keep">
                     {invite.invitedBy} شما را به‌عنوان <b>{invite.role === 'manager' ? 'مدیر' : 'مشاور'}</b> به دفتر دعوت کرده است. نامتان را ببینید و یک رمز عبور بگذارید.
                   </p>
                   <div className="wl-fields lg-one">
@@ -755,7 +755,7 @@ export function Login({ onDone }: { onDone: (mode: AuthMode) => void }) {
             <>
               <span className="eb">دستگاه‌های دفتر پر است</span>
               <h1 id="lg-title" className="wl-h">همه دستگاه‌های دفتر وارد شده‌اند</h1>
-              <p className="wl-lead">
+              <p className="wl-lead wl-keep">
                 اشتراک دفترتان برای {toFaDigits(limit.seats)} نفر است و همین تعداد دستگاه در بوملک وارد شده. برای ورود از این‌جا، یکی را خارج کنید؛ فایل‌ها و اطلاعات دفتر سر جایشان می‌مانند.
               </p>
               <div className="lg-devs" role="radiogroup" aria-label="دستگاهی که خارج می‌شود">

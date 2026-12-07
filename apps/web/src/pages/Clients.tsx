@@ -79,11 +79,13 @@ export function ClientsPage() {
   const shown = useProgressive(list.length);
   if (!data) return <PageSkeleton />;
 
-  const cur = list.find((c) => c.id === params.get('c')) ?? list[0];
+  // مشتری خواسته‌شده از همهٔ مشتری‌ها پیدا می‌شود، نه از فهرستِ فیلترشده؛ وگرنه دکمهٔ تماس مال کس دیگری می‌شد.
+  // روی گوشی بدون انتخاب، پروفایلی نیست؛ اولین ردیف فقط برای نمای کنار هم است.
+  const cur = asked ?? (narrow ? undefined : list[0]);
   const matches = cur ? bestMatches(data.listings, cur.need).slice(0, 5) : [];
   const pickedIds = matches.filter((m) => picked[m.listing.id]).map((m) => m.listing.id);
   // روی گوشی یا فهرست دیده می‌شود یا پروفایل یک مشتری، نه هر دو زیر هم.
-  const chosen = !!params.get('c');
+  const chosen = !!asked;
   const showList = !narrow || !chosen;
   const showProfile = !narrow || chosen;
   const waiting = data.clients.filter((c) => c.waitingForNews).length;

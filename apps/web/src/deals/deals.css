@@ -207,6 +207,8 @@
 .dl-st.past .dl-st-dot { background: var(--pri); border-color: var(--pri); color: var(--pri-ink); }
 .dl-st.on .dl-st-dot { border-color: var(--pri); color: var(--pri-text); box-shadow: 0 0 0 5px var(--pri-tint); }
 .dl-st:last-child.on .dl-st-dot { background: var(--brass); border-color: var(--brass); color: #FFFFFF; box-shadow: 0 0 0 5px color-mix(in srgb, var(--brass) 22%, transparent); }
+/* پوستهٔ تیره: برنجی روشن‌تر است و رقم سفید رویش خوانا نبود */
+.app.dark .dl-st:last-child.on .dl-st-dot { color: var(--pri-ink); }
 .dl-st-l { font-size: 13px; font-weight: 600; color: var(--mute); }
 .dl-st.on .dl-st-l { color: var(--ink); font-weight: 800; }
 /* رفتن به مرحلهٔ تازه: خط از مرحلهٔ قبل تا این‌جا پر می‌شود، دایره می‌پرد و حلقه‌ای از آن باز می‌شود */
@@ -285,7 +287,7 @@
   .dl-stats { order: 2; width: 100%; }
   .dl-stat { flex: 1; min-width: 0; padding: 10px 14px; }
   .dl-stat .num { font-size: 19px; }
-  .dl-new { order: 1; align-self: center; height: 40px; padding: 0 14px; font-size: 14.5px; }
+  .dl-new { order: 1; align-self: center; height: 44px; padding: 0 16px; font-size: 15px; }
   .dl-card { cursor: pointer; }
   .dl-lost { padding: 0 16px 24px; }
   .dl-all { height: calc(100dvh - max(24px, env(safe-area-inset-top))); }
@@ -295,6 +297,8 @@
   .dl-ov { padding: 0; align-items: stretch; }
   .dl-panel, .dl-panel.wide { width: 100%; height: 100dvh; max-height: none; border-radius: 0; animation: kl-sheet-up 340ms var(--ease-out) both; padding-bottom: env(safe-area-inset-bottom); }
   .dl-panel.wide .dl-p-cols { grid-template-columns: minmax(0, 1fr); }
+  /* پنجرهٔ تمام‌صفحه: سرتیتر زیر نوار وضعیت گوشی (PWA لبه‌به‌لبه) نرود */
+  .dl-p-hd { padding-top: max(14px, env(safe-area-inset-top)); }
   .dl-p-bd { padding: 16px 16px 24px; }
   /* گوشی: دکمهٔ اصلی تمام‌عرض بالا، «سر نگرفت» و «حذف پرونده» زیرش هم‌اندازه و نیم‌به‌نیم */
   .dl-p-ft { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; padding: 12px 16px; }

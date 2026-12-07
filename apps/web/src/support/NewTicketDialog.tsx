@@ -183,7 +183,7 @@ export function NewTicketDialog({
           </div>
           <div className="vd-ft rw">
             {error && (
-              <span role="alert" className="tag bad">
+              <span role="alert" className="tag bad tk-err">
                 {error}
               </span>
             )}

@@ -4,6 +4,8 @@ import { Icon, Kbd, Plaque, type IconName } from '@kelid/ui';
 import { listingPlace, headlinePrice, listingTitle, normalizeForSearch, normalizePhone, filterListings, toEnDigits } from '@kelid/core';
 import { useQuery } from '../data';
 import { paletteQuery } from '../queries';
+import { PhoneSheet } from './Select';
+import { usePhone } from './usePhone';
 
 type Item = { key: string; group: string; to: string; render: () => ReactNode };
 
@@ -21,6 +23,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
   const inputRef = useRef<HTMLInputElement>(null);
   const navigate = useNavigate();
   const data = useQuery(paletteQuery.key, paletteQuery.fn);
+  const phone = usePhone();
 
   useEffect(() => inputRef.current?.focus(), []);
 
@@ -44,10 +47,10 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
       })),
       ...actions.map((a) => ({
         key: a.to, group: 'کارها', to: a.to,
-        render: () => (<><span className="ib" style={{ width: 32, height: 32, border: 0, background: 'var(--sunk)' }}><Icon name={a.icon} size="s" /></span><span className="sp">{a.label}</span>{a.kbd && <Kbd>{a.kbd}</Kbd>}</>),
+        render: () => (<><span className="ib" style={{ width: 32, height: 32, border: 0, background: 'var(--sunk)' }}><Icon name={a.icon} size="s" /></span><span className="sp">{a.label}</span>{a.kbd && !phone && <Kbd>{a.kbd}</Kbd>}</>),
       })),
     ];
-  }, [data, q]);
+  }, [data, q, phone]);
 
   useEffect(() => setActive(0), [q]);
 
@@ -66,6 +69,39 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
   };
 
   let lastGroup = '';
+  const results = (
+    <>
+      {items.length === 0 && <div className="mute" style={{ padding: 24, textAlign: 'center' }}>چیزی پیدا نشد.</div>}
+      {items.map((it, i) => {
+        const header = it.group !== lastGroup ? <span className="xs sb faint" style={{ display: 'block', padding: '10px 12px 4px' }}>{it.group}</span> : null;
+        lastGroup = it.group;
+        return (
+          <div key={it.key}>
+            {header}
+            <button type="button" role="option" aria-selected={i === active} className={`row hov ${i === active && !phone ? 'sel' : ''}`}
+              onMouseEnter={() => setActive(i)} onClick={() => go(i)}
+              style={{ width: '100%', border: 0, background: 'transparent', textAlign: 'right', padding: '8px 12px', minHeight: 52 }}>
+              {it.render()}
+            </button>
+          </div>
+        );
+      })}
+    </>
+  );
+
+  // گوشی: برگهٔ بلند بالای صفحه‌کلید با دکمهٔ بستن؛ پنجرهٔ وسط صفحه پشت صفحه‌کلید می‌رفت و فقط با زدن بیرونش بسته می‌شد.
+  if (phone) {
+    return (
+      <PhoneSheet label="جستجو" tall typing onClose={onClose} onKeyDown={onKeyDown}>
+        <label className="kp-search">
+          <Icon name="search" size="s" />
+          <input ref={inputRef} enterKeyHint="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="کد فایل، محله، نام مشتری یا یک کار" aria-label="جستجو" />
+        </label>
+        <div className="kp-list" role="listbox" aria-label="نتایج">{results}</div>
+      </PhoneSheet>
+    );
+  }
+
   return (
     <div className="overlay" onMouseDown={onClose}>
       <div role="dialog" aria-modal="true" aria-label="جستجوی سراسری" className="pop" onMouseDown={(e) => e.stopPropagation()} onKeyDown={onKeyDown}
@@ -77,21 +113,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
           <Kbd>Esc</Kbd>
         </label>
         <div style={{ maxHeight: 460, overflow: 'auto', padding: '6px 10px 10px' }} role="listbox" aria-label="نتایج">
-          {items.length === 0 && <div className="mute" style={{ padding: 24, textAlign: 'center' }}>چیزی پیدا نشد.</div>}
-          {items.map((it, i) => {
-            const header = it.group !== lastGroup ? <span className="xs sb faint" style={{ display: 'block', padding: '10px 12px 4px' }}>{it.group}</span> : null;
-            lastGroup = it.group;
-            return (
-              <div key={it.key}>
-                {header}
-                <button type="button" role="option" aria-selected={i === active} className={`row hov ${i === active ? 'sel' : ''}`}
-                  onMouseEnter={() => setActive(i)} onClick={() => go(i)}
-                  style={{ width: '100%', border: 0, background: 'transparent', textAlign: 'right', padding: '8px 12px' }}>
-                  {it.render()}
-                </button>
-              </div>
-            );
-          })}
+          {results}
         </div>
         <div className="rw xs mute" style={{ gap: 16, padding: '12px 20px', borderTop: '1px solid var(--line)', background: 'var(--paper2)' }}>
           <span className="rw" style={{ gap: 6 }}><Kbd>↑</Kbd><Kbd>↓</Kbd>حرکت</span>

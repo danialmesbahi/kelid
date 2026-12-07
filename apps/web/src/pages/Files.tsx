@@ -43,7 +43,7 @@ export function FilesPage() {
   const list = scoped.filter((l) => deal === 'all' || l.deal === deal);
   const shown = useProgressive(list.length);
   const first = useFirstVisit('files');
-  if (!data) return <PageSkeleton rows={8} aside />;
+  if (!data) return <PageSkeleton rows={8} aside={!narrow} />;
 
   const sel = list.find((l) => l.id === selId) ?? list[0];
   const count = (d: DealFilter) => toFaDigits(scoped.filter((l) => d === 'all' || l.deal === d).length);

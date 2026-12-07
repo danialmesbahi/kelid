@@ -59,6 +59,12 @@ export function ShowPage() {
     if (photos && pn > 1) prefetchFullPhoto(store, photos[(pi + 1) % pn]?.id);
   }, [store, photos, pi, pn]);
 
+  // گوشی: ملک بعدی از بالای صفحه (عکس) شروع شود، نه از همان جایی که مشخصات قبلی اسکرول شده بود.
+  const phoneRef = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    phoneRef.current?.scrollTo({ top: 0 });
+  }, [p?.id]);
+
   // بندانگشتیِ عکس جاری همیشه در دید نوار پایین بماند.
   useEffect(() => {
     stripRef.current?.querySelector('[aria-current="true"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' });
@@ -106,7 +112,17 @@ export function ShowPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [n, i, pi, pn, focus, viewer]);
 
-  if (!p) return null;
+  // دفتر خالی یا پیوندی که همهٔ فایل‌هایش بایگانی شده: صفحهٔ سیاه بی‌راه برگشت نماند.
+  if (!p) {
+    if (!all) return null;
+    return (
+      <div className="sh-none" role="alert">
+        <b>فایلی برای نمایش نیست</b>
+        <span className="mute sm">فایل‌های این نمایش حذف یا بایگانی شده‌اند.</span>
+        <button type="button" className="btn btn-p" onClick={close}><Icon name="back" size="s" />برگشت</button>
+      </div>
+    );
+  }
   const isLiked = !!liked[p.id];
   const nextListing = n > 1 ? list[(i + 1) % n] : undefined;
 
@@ -114,7 +130,7 @@ export function ShowPage() {
     const slides = photos ?? [];
     const pick = (k: number) => setPhotoAt((m) => ({ ...m, [p.id]: k }));
     return (
-      <div className="shm">
+      <div className="shm" ref={phoneRef}>
         <section className="shm-hero" aria-label="عکس‌ها">
           {slides.length > 0 ? (
             <SwipeTrack photos={slides} pi={pi} listingId={p.id} alt={listingTitle(p)} onPick={pick} onTap={() => setViewer(true)} />

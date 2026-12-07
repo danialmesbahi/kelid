@@ -52,9 +52,19 @@
 .kp-chip[aria-pressed="true"] { background: var(--pri); border-color: var(--pri); color: var(--pri-ink); box-shadow: 0 8px 16px -10px var(--pri); }
 .kp-more { align-self: flex-start; border: 0; background: none; padding: 2px 0; min-height: 32px; }
 
+/* ── تقویم شمسی ── */
+.jp { padding: 12px; }
+.jp-nav { width: 36px; height: 36px; }
+.jp-day { height: 36px; }
+
 @media (max-width: 767px) {
-  .kp-tp-l { width: 52px; }
+  /* گوشی: نام بخش بالای ساعت‌ها، تا شش دکمهٔ هر ردیف تمام‌عرض و انگشت‌خور باشند (نه زیر ۴۴ پیکسل) */
+  .kp-tp-row { flex-direction: column; align-items: stretch; gap: 4px; }
+  .kp-tp-l { width: auto; }
   .kp-chip { height: 44px; }
+  .jp { padding: 8px; }
+  .jp-nav { width: 44px; height: 44px; }
+  .jp-day { height: 44px; }
 }
 
 /* ── گوشی: فهرست کشویی به شکل برگه‌ای از پایین ── */
