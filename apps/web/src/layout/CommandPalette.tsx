@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNod
 import { useNavigate } from 'react-router';
 import { Icon, Kbd, Plaque, type IconName } from '@kelid/ui';
 import { listingPlace, headlinePrice, listingTitle, normalizeForSearch, normalizePhone, filterListings, toEnDigits } from '@kelid/core';
+import { leaveLayer } from './useBackClose';
 import { useQuery } from '../data';
 import { paletteQuery } from '../queries';
 import { PhoneSheet } from './Select';
@@ -57,8 +58,10 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
   const go = (i: number) => {
     const it = items[i];
     if (!it) return;
+    leaveLayer();
     onClose();
-    navigate(it.to, { viewTransition: true });
+    // replace: روی گوشی ورودی تاریخچهٔ برگهٔ جستجو جای صفحهٔ تازه را می‌دهد تا برگشت مستقیم به صفحهٔ قبلی برود
+    navigate(it.to, { replace: true, viewTransition: true });
   };
 
   const onKeyDown = (e: KeyboardEvent) => {

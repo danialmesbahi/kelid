@@ -8,6 +8,7 @@ import { ApiError, type TicketThread, type TicketTopic } from '../auth/api';
 import { APP_VERSION, currentPage, platform } from '../beta/beta';
 import { TOPICS, ticketFailText } from './topics';
 import { shrinkImage } from './Attach';
+import { leaveLayer, useBackClose } from '../layout/useBackClose';
 
 const HINT: Record<TicketTopic, string> = {
   problem: 'بنویسید چه کار می‌کردید و چه شد؛ مثلاً «فایل را ذخیره زدم ولی در فهرست نیامد».',
@@ -31,6 +32,7 @@ export function NewTicketDialog({
 }) {
   const { api, withToken } = useAuth();
   const navigate = useNavigate();
+  useBackClose(onClose);
   const [topic, setTopic] = useState<TicketTopic>(initial);
   const [subject, setSubject] = useState(s0);
   const [body, setBody] = useState(text);
@@ -98,8 +100,10 @@ export function NewTicketDialog({
           files: attached,
         }),
       );
+      leaveLayer();
       onClose();
-      void navigate(`/support/${t.ticket.id}`, { viewTransition: true });
+      // replace: ورودی تاریخچهٔ همین پنجره جای صفحهٔ گفتگو را می‌دهد (useBackClose)
+      void navigate(`/support/${t.ticket.id}`, { replace: true, viewTransition: true });
     } catch (err) {
       setError(ticketFailText(err instanceof ApiError ? err : null));
       setBusy(false);

@@ -195,7 +195,7 @@
 }
 .shm-ib { width: 44px; }
 .shm-nav { gap: 2px; padding: 0 4px; font-size: 13px; font-weight: 600; }
-.shm-nav button { width: 36px; height: 36px; border: 0; background: none; display: flex; align-items: center; justify-content: center; }
+.shm-nav button { width: 44px; height: 44px; border: 0; background: none; display: flex; align-items: center; justify-content: center; }
 
 .shm-dots {
   position: absolute; bottom: 34px; right: 50%; transform: translateX(50%);

@@ -4,6 +4,7 @@ import { Icon } from '@kelid/ui';
 import { normalizeForSearch, toFaDigits } from '@kelid/core';
 import { usePhone } from './usePhone';
 import './picker.css';
+import { useBackClose } from './useBackClose';
 
 export type SelectOption<T extends string> = { value: T; label: string; hint?: string; lead?: ReactNode };
 
@@ -98,6 +99,7 @@ function useVisibleBox() {
  */
 export function PhoneSheet({ label, tall, typing, onClose, onKeyDown, action, children }: { label: string; tall?: boolean; /** جعبهٔ نوشتن همان اول فوکوس می‌گیرد */ typing?: boolean; onClose: () => void; onKeyDown?: (e: KeyboardEvent) => void; action?: ReactNode; children: ReactNode }) {
   const box = useVisibleBox();
+  useBackClose(onClose);
   const sheet = useRef<HTMLDivElement>(null);
   const drag = useRef<{ y: number; t: number; dy: number } | null>(null);
   // کشیدن برگه به پایین با انگشت (از دستگیره یا عنوان)، مثل برگه‌های iOS؛ کمی که پایین برود یا تند کشیده شود بسته می‌شود

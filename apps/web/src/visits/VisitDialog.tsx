@@ -11,6 +11,7 @@ import { usePhone } from '../layout/usePhone';
 import { JalaliPicker } from './JalaliPicker';
 import { TimePicker } from './TimePicker';
 import { Select } from '../layout/Select';
+import { useBackClose } from '../layout/useBackClose';
 
 const KINDS: Array<{ value: VisitKind; label: string }> = [
   { value: 'visit', label: 'بازدید' },
@@ -46,6 +47,7 @@ export type VisitPreset = { listingId?: string; clientId?: string; day?: string;
  * پنجرهٔ ثبت یا ویرایش قرار. کاملاً با صفحه‌کلید کار می‌کند: Tab بین فیلدها، Enter ثبت، Esc بستن.
  */
 export function VisitDialog({ visit, preset, onClose }: { visit?: Visit; preset?: VisitPreset; onClose: () => void }) {
+  useBackClose(onClose);
   const store = useStore();
   const toast = useToast();
   const data = useQuery('visit-dialog', async (s) => ({ listings: await s.listListings(), clients: await s.listClients() }));

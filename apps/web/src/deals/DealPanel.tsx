@@ -115,7 +115,7 @@ export function DealPanel({ d, l, clients, onMove, onClose }: {
               <span className="xs mute">{l ? dealLabel[l.deal] : ''}</span>
             </span>
             <h2 className="t2 dl-ell">{l ? listingTitle(l) : 'فایل حذف شده'}</h2>
-            {l && <Link viewTransition to={`/files/${l.id}`} className="lnk xs">پرونده فایل</Link>}
+            {l && <Link viewTransition replace to={`/files/${l.id}`} className="lnk xs">پرونده فایل</Link>}
           </div>
           {/* «بستن» با نوشته، تا با «سر نگرفت» و «حذف» اشتباه نشود: فقط پنجره بسته می‌شود و معامله دست نمی‌خورد. */}
           <button type="button" className="btn btn-s dl-close" onClick={close}><Icon name="x" size="s" />بستن</button>

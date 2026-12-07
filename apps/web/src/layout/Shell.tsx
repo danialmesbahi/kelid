@@ -11,6 +11,7 @@ import { useUpdatedToast } from '../updates';
 import { useAuth } from '../auth/AuthContext';
 import { useToast } from './Toasts';
 import { PhoneSheet } from './Select';
+import { leaveLayer } from './useBackClose';
 import { LicenseBar, PlanLine } from '../billing/LicenseUi';
 import { useSupportUnread, useSupportUnreadSync } from '../support/unread';
 import { useSharperThumbs } from '../photos/sharpen';
@@ -272,7 +273,7 @@ function MoreSheet({ onClose, support, unread, office, user }: { onClose: () => 
       </div>
       <nav className="mm-list" aria-label="منو">
         {items.map((n) => (
-          <NavLink key={n.to} to={n.to} viewTransition className={({ isActive }) => (isActive ? 'mm-row on' : 'mm-row')} onClick={onClose}>
+          <NavLink key={n.to} to={n.to} replace viewTransition className={({ isActive }) => (isActive ? 'mm-row on' : 'mm-row')} onClick={() => { leaveLayer(); onClose(); }}>
             <span className="mm-ic"><Icon name={n.icon} /></span>
             <span className="col" style={{ minWidth: 0, flex: 1 }}>
               <b>{n.label}</b>

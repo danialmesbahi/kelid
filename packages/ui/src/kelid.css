@@ -137,6 +137,8 @@ body{margin:0}
 /* پوستهٔ تیره: گزینهٔ انتخاب‌شده روشن‌تر از زمینه است، نه تیره‌تر؛ وگرنه انتخاب‌نشده به نظر می‌آمد */
 .app.dark .seg button[aria-pressed="true"],.app.dark .seg button[aria-selected="true"]{background:var(--line2);box-shadow:none}
 .tag{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 11px;border-radius:99px;font-size:13.5px;font-weight:600;background:var(--sunk);color:var(--ink2);white-space:nowrap}
+/* گزینه‌های برچسبی (مثل محله‌های پیشنهادی) روی صفحهٔ لمسی بلندتر تا با انگشت درست زده شوند */
+@media (pointer:coarse){button.tag{height:36px}}
 .tag.ok{background:var(--pri-tint);color:var(--pri-text)}
 .tag.warn{background:var(--warn-tint);color:var(--warn)}
 .tag.bad{background:var(--bad-tint);color:var(--bad)}
