@@ -149,8 +149,11 @@ export function SignOutSection() {
           text={
             <>
               برای ورود دوباره شماره موبایل و رمز عبور لازم است.
-              <label className="acc-wipe xs">
-                <input type="checkbox" checked={wipe} onChange={(e) => setWipe(e.target.checked)} />
+              <label className={wipe ? 'acc-wipe xs on' : 'acc-wipe xs'}>
+                <input type="checkbox" className="visually-hidden" checked={wipe} onChange={(e) => setWipe(e.target.checked)} />
+                <span className="acc-box" aria-hidden="true">
+                  <Icon name="check" size="s" thick />
+                </span>
                 اطلاعات دفتر را هم از این دستگاه پاک کن (کامپیوتر مشترک)
               </label>
               {wipe && !!sync?.pending && (
