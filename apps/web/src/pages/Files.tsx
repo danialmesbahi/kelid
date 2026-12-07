@@ -108,7 +108,6 @@ export function FilesPage() {
             }))}
           />
           {/* گوشی: کلید نما در جای خالی ته همین ردیف، تا سرتیتر یک خط جمع‌وجور بماند */}
-          <span className="sp" />
           {viewSwitch}
         </div>
       ) : (

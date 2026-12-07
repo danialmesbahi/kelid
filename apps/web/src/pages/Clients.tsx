@@ -125,7 +125,6 @@ export function ClientsPage() {
               }))}
             />
             {/* گوشی: «+» در جای خالی ته ردیف فیلترها (مثل «+» نوار بالای iOS)، نه سرتیتر جدا؛ کم‌رنگ تا با دکمهٔ گرد پایین (فایل تازه) قاطی نشود */}
-            <span className="sp" />
             <Link viewTransition className="ib fl-add" to="/clients/new" aria-label="مشتری تازه" title="مشتری تازه"><Icon name="plus" thick /></Link>
           </div>
         </>

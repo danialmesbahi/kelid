@@ -569,7 +569,8 @@ button.nav { border: 0; background: none; width: 100%; text-align: right; font-f
 @media (max-width: 767px) {
   .fl-bar { align-items: center; }
   .fl-bar > .fl-pill { min-width: 0; flex: 0 1 auto; }
+  .fl-bar > .seg, .fl-bar > .ib.fl-add { margin-inline-start: auto; }
   .fl-bar > .seg { flex: none; padding: 2px; border-radius: 999px; }
-  .fl-bar > .seg button { height: 32px; padding: 0 9px; border-radius: 999px; }
+  .fl-bar > .seg button { height: 32px; padding: 0 8px; border-radius: 999px; }
   .fl-bar > .ib.fl-add { width: 36px; height: 36px; }
 }
