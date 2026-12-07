@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { Icon, Segmented, Skeleton, Switch } from '@kelid/ui';
-import { Link, useLocation, useNavigate } from 'react-router';
+import { Link, useNavigate } from 'react-router';
 import { forSale, toFaDigits } from '@kelid/core';
 import { useCatalog } from '../billing/catalog';
 import { useLicense } from '../billing/license';
@@ -112,6 +112,114 @@ function SeatsFullDialog({ seats, plan, bigger, onClose }: { seats: number; plan
   );
 }
 
+const TEAM_CHANGED = 'kelid-team-changed';
+
+/**
+ * «+» کنار تعداد همکاران (اشتراک): فرم دعوت همکار در یک پنجره، همان‌جا که کاربر هست.
+ * اگر همهٔ جاها پر است، همان پنجرهٔ «همه جاهای دفتر پر است» با راه ارتقا.
+ */
+export function InviteDialog({ onClose }: { onClose: () => void }) {
+  const { session, api, withToken } = useAuth();
+  const toast = useToast();
+  const lic = useLicense();
+  const catalog = useCatalog();
+  const [team, setTeam] = useState<Team | null>(null);
+  const [sent, setSent] = useState<NewInvite | null>(null);
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
+
+  useEffect(() => {
+    if (!api) return;
+    withToken((t) => api.team(t)).then(setTeam, () => {
+      toast('برای دعوت همکار اینترنت لازم است');
+      closeRef.current();
+    });
+  }, [api, withToken, toast]);
+
+  useEffect(() => {
+    const prev = document.activeElement as HTMLElement | null;
+    const onKey = (e: globalThis.KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      e.preventDefault();
+      e.stopPropagation();
+      closeRef.current();
+    };
+    addEventListener('keydown', onKey, true);
+    return () => {
+      removeEventListener('keydown', onKey, true);
+      prev?.focus();
+    };
+  }, []);
+
+  if (!session || !team) return null;
+  const office = session.office.name;
+  if (team.members.length + team.invites.length >= team.seats) {
+    return (
+      <SeatsFullDialog
+        seats={team.seats}
+        plan={catalog.plans.find((p) => p.id === lic?.plan)?.name}
+        bigger={forSale(catalog).plans.some((p) => (p.extra?.max ?? p.seats) > team.seats)}
+        onClose={onClose}
+      />
+    );
+  }
+
+  const share = async (i: NewInvite) => {
+    const text = inviteText(i, office);
+    try {
+      if (navigator.share && matchMedia('(pointer: coarse)').matches) return void (await navigator.share({ text }));
+      await navigator.clipboard.writeText(text);
+      toast('متن دعوت کپی شد؛ در پیام‌رسان برای همکارتان بفرستید');
+    } catch (e) {
+      if (e instanceof DOMException && e.name === 'AbortError') return;
+      toast('کپی نشد؛ دوباره امتحان کنید');
+    }
+  };
+
+  return createPortal(
+    <div className="overlay ld-ov" onMouseDown={onClose}>
+      <div role="dialog" aria-modal="true" aria-labelledby="iv-title" className="ld pop tm-dlg" onMouseDown={(e) => e.stopPropagation()}>
+        <span className="ld-ic tm-up-ic" aria-hidden="true">
+          <Icon name={sent ? 'check' : 'users'} size="l" />
+        </span>
+        <h2 id="iv-title" className="t2">
+          {sent ? `${sent.name} دعوت شد` : 'دعوت همکار'}
+        </h2>
+        {sent ? (
+          <>
+            <p className="ld-p">
+              به {sent.name} بگویید بوملک را باز کند، «ورود با کد پیامکی» را بزند و با شماره <span className="tm-num" dir="ltr">{formatPhone(sent.phone)}</span> وارد شود؛ همان‌جا به «{office}» می‌پیوندد.
+            </p>
+            <div className="ld-act">
+              <button type="button" className="btn btn-s btn-lg" onClick={() => void share(sent)}>
+                <Icon name="msg" size="s" />
+                متن دعوت
+              </button>
+              <button type="button" className="btn btn-p btn-lg" onClick={onClose} autoFocus>
+                بستن
+              </button>
+            </div>
+          </>
+        ) : (
+          <>
+            <p className="ld-p">
+              {toFaDigits(team.seats - team.members.length - team.invites.length)} جای خالی از {toFaDigits(team.seats)} جای دفتر
+            </p>
+            <InviteForm
+              onCancel={onClose}
+              onDone={(i) => {
+                setSent(i);
+                dispatchEvent(new Event(TEAM_CHANGED));
+              }}
+            />
+          </>
+        )}
+      </div>
+    </div>,
+    document.body,
+  );
+}
+
 /** همکاران دفتر در تنظیمات: مدیر دعوت می‌کند، نقش و اجازه‌ها را عوض می‌کند و کسی را برمی‌دارد؛ مشاور فقط فهرست را می‌بیند. */
 export function TeamSection() {
   const { session, api, withToken } = useAuth();
@@ -134,22 +242,11 @@ export function TeamSection() {
   }, [api, withToken]);
   useEffect(load, [load]);
 
-  // «+» کنار تعداد همکاران (صفحهٔ اشتراک) به ‎/settings#invite‎ می‌آید: همین‌جا فرم دعوت باز می‌شود، یا اگر جا پر است، راه ارتقا.
-  const { hash, key } = useLocation();
-  const boxRef = useRef<HTMLElement>(null);
-  const handled = useRef('');
+  // دعوتی که از «+» صفحهٔ اشتراک ثبت شد، فهرست همین‌جا را هم تازه می‌کند.
   useEffect(() => {
-    // هر بار رسیدن یک بار؛ پاک کردن #invite با navigate صفحه را به بالا می‌برد (ScrollMemory).
-    if (hash !== '#invite' || !team || !manager || handled.current === key) return;
-    handled.current = key;
-    if (team.members.length + team.invites.length >= team.seats) setUpsell(true);
-    else {
-      setInviting(true);
-      setSent(null);
-    }
-    const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-    boxRef.current?.scrollIntoView({ block: 'start', behavior: still ? 'auto' : 'smooth' });
-  }, [hash, key, team, manager]);
+    addEventListener(TEAM_CHANGED, load);
+    return () => removeEventListener(TEAM_CHANGED, load);
+  }, [load]);
 
   if (!session || !api) return null;
   const office = session.office.name;
@@ -210,7 +307,7 @@ export function TeamSection() {
   };
 
   return (
-    <section ref={boxRef} aria-labelledby="team" className="card col tm" style={{ padding: 24, gap: 18 }}>
+    <section aria-labelledby="team" className="card col tm" style={{ padding: 24, gap: 18 }}>
       <InviteBanner />
       <div className="tm-head">
         <span className="ib tm-ic" aria-hidden="true"><Icon name="users" size="l" /></span>
