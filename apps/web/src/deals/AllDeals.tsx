@@ -8,7 +8,6 @@ import {
 import { Select } from '../layout/Select';
 import { useProgressive } from '../layout/useProgressive';
 import { STAGES, STAGE_LABEL } from './actions';
-import { useBackClose } from '../layout/useBackClose';
 
 const KINDS: DealType[] = ['sale', 'rent', 'full'];
 
@@ -44,7 +43,6 @@ export function AllDeals({ data, stage, covered, onStage, onOpen, onClose }: {
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [covered, onClose]);
-  useBackClose(onClose);
 
   const nq = normalizeForSearch(q);
   const matches = (d: Deal) => {

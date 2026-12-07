@@ -4,7 +4,6 @@ import { Icon, Kbd, Plaque, type IconName } from '@kelid/ui';
 import { listingPlace, headlinePrice, listingTitle, normalizeForSearch, normalizePhone, filterListings, toEnDigits } from '@kelid/core';
 import { useQuery } from '../data';
 import { paletteQuery } from '../queries';
-import { useBackClose } from './useBackClose';
 
 type Item = { key: string; group: string; to: string; render: () => ReactNode };
 
@@ -21,7 +20,6 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
   const [active, setActive] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
   const navigate = useNavigate();
-  useBackClose(onClose);
   const data = useQuery(paletteQuery.key, paletteQuery.fn);
 
   useEffect(() => inputRef.current?.focus(), []);
@@ -57,7 +55,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
     const it = items[i];
     if (!it) return;
     onClose();
-    // replace: ورودی تاریخچهٔ جستجو جای صفحهٔ تازه را می‌دهد تا برگشت مستقیم به صفحهٔ قبلی برود
+    // replace: روی گوشی ورودی تاریخچهٔ برگهٔ جستجو جای صفحهٔ تازه را می‌دهد تا برگشت مستقیم به صفحهٔ قبلی برود
     navigate(it.to, { replace: true, viewTransition: true });
   };
 

@@ -14,7 +14,6 @@ import { coverUrl, useCoverThumbs } from '../photos/photos';
 import { JalaliPicker } from '../visits/JalaliPicker';
 import { VisitDialog } from '../visits/VisitDialog';
 import { STAGES, STAGE_LABEL, amountText, parseAmount } from './actions';
-import { useBackClose } from '../layout/useBackClose';
 
 /** فیلد مبلغ: هنگام نوشتن ارقام فارسی و جداکننده می‌گیرد، با بیرون رفتن ذخیره می‌شود. */
 function Money({ label, value, onSave, hint }: { label: string; value?: number; onSave: (v: number | undefined) => void; hint?: string }) {
@@ -95,7 +94,6 @@ export function DealPanel({ d, l, clients, onMove, onClose }: {
     if (ref.current?.contains(document.activeElement)) (document.activeElement as HTMLElement).blur();
     onClose();
   }, [onClose]);
-  useBackClose(close);
   // روی window تا هر جای پنل فوکوس باشد کار کند؛ پنجرهٔ قرار، Esc خودش را نگه می‌دارد.
   useEffect(() => {
     if (visit) return;
