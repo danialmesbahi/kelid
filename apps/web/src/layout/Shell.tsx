@@ -15,7 +15,7 @@ import { LicenseBar, PlanLine } from '../billing/LicenseUi';
 import { useSupportUnread, useSupportUnreadSync } from '../support/unread';
 import { useSharperThumbs } from '../photos/sharpen';
 import { useGoBack } from './useGoBack';
-import { useNarrow, usePhone } from './usePhone';
+import { useNarrow } from './usePhone';
 
 const NAV: Array<{ to: string; icon: IconName; label: string }> = [
   { to: '/', icon: 'today', label: 'امروز' },
@@ -36,10 +36,12 @@ const TABS: Array<{ to: string; icon: IconName; label: string }> = [
   { to: '/calendar', icon: 'cal', label: 'تقویم' },
 ];
 
-/** روی گوشی تب‌های نوار پایین ردیف «برگشت» ندارند: خود نوار راه رفتن است و آن ردیف فقط جا می‌گرفت. */
-function usePhoneTabRoot(): boolean {
-  const { pathname } = useLocation();
-  return usePhone() && TABS.some((t) => t.to === pathname);
+// بخش‌های اصلی که از منو باز می‌شوند؛ برگشت فقط جایی است که با زدن روی چیزی به صفحهٔ تازه رفته‌ایم (خواستهٔ مهدی).
+const SECTIONS = new Set([...NAV.map((n) => n.to), '/settings', '/plans', '/support']);
+
+/** صفحه‌های اصلی ردیف «برگشت» ندارند: منو (کناری یا نوار پایین گوشی) راه رفتن است و آن ردیف فقط جا می‌گرفت. */
+function useSectionRoot(): boolean {
+  return SECTIONS.has(useLocation().pathname);
 }
 
 function tabFromPath(pathname: string): string | undefined {
@@ -97,7 +99,7 @@ export function Shell() {
     return () => clearTimeout(t);
   }, [store]);
   const tab = useActiveTab();
-  const tabRoot = usePhoneTabRoot();
+  const sectionRoot = useSectionRoot();
   const idx = NAV.findIndex((n) => n.to === tab);
   // فرم‌های ثبت و ویرایش برگهٔ خودشان را دارند (برگشت، ذخیره)؛ فقط منوی کناری کنارشان می‌ماند تا هیچ‌جا گم نشود.
   const bare = useMatches().some((m) => (m.handle as { bare?: boolean } | undefined)?.bare);
@@ -201,7 +203,7 @@ export function Shell() {
         </div>
         <div className="page col" style={{ flex: 1 }}>
           <LicenseBar />
-          {!tabRoot && <TopBack />}
+          {!sectionRoot && <TopBack />}
           <Outlet />
         </div>
       </main>
