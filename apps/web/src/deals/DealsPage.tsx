@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react';
-import { useSearchParams } from 'react-router';
+import { useLocation, useNavigate, useSearchParams } from 'react-router';
 import { Cover, Icon, Plaque } from '@kelid/ui';
 import {
   checklistFor, dealCommission, formatJalaliDay, formatToman, jalaliOf, listingTitle, tehranDayKey, toFaDigits,
@@ -9,6 +9,7 @@ import {
 import { useQuery, useSlow } from '../data';
 import { dealsQuery } from '../queries';
 import { PageSkeleton } from '../layout/PageSkeleton';
+import { canGoBack } from '../layout/useGoBack';
 import { usePhone, useTablet } from '../layout/usePhone';
 import { coverUrl, useCoverThumbs } from '../photos/photos';
 import { dayName } from '../calendar/time';
@@ -45,14 +46,24 @@ export function DealsPage() {
   const allFor = params.get('all');
   const newFor = params.get('new');
 
-  const setParam = (k: string, v: string | null) =>
+  const location = useLocation();
+  const navigate = useNavigate();
+  // باز شدن پنجره (معامله، همه، معاملهٔ تازه) یک قدم در تاریخچه است تا دکمه/حرکت «برگشت» گوشی فقط پنجره را ببندد،
+  // نه اینکه از قراردادها بیرون برود. بستنِ پنجره‌ای که خودمان باز کردیم همان یک قدم را برمی‌گردد.
+  const pushed = !!(location.state as { dl?: boolean } | null)?.dl;
+  const setParam = (k: string, v: string | null) => {
+    const opening = v !== null && params.get(k) === null;
+    if (v === null && pushed && canGoBack()) {
+      void navigate(-1);
+      return;
+    }
     setParams((p) => {
       const n = new URLSearchParams(p);
       if (v === null) n.delete(k);
       else n.set(k, v);
-      if (k === 'new' && v === null) n.delete('new');
       return n;
-    }, { replace: true });
+    }, { replace: !opening, state: opening ? { dl: true } : location.state });
+  };
 
   if (!data) return slow ? <PageSkeleton /> : null;
 
@@ -199,7 +210,7 @@ export function DealsPage() {
           data={data}
           listingId={newFor || undefined}
           onClose={() => setParam('new', null)}
-          onCreated={(id) => setParams((p) => { const n = new URLSearchParams(p); n.delete('new'); n.set('d', id); return n; }, { replace: true })}
+          onCreated={(id) => setParams((p) => { const n = new URLSearchParams(p); n.delete('new'); n.set('d', id); return n; }, { replace: true, state: location.state })}
         />
       )}
     </div>

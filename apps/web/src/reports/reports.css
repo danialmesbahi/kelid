@@ -150,6 +150,8 @@
   .rp-pills { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
   .rp-pill { padding: 8px 10px; }
   .rp-pill b { font-size: 14.5px; }
+  /* برچسب کامل خوانده شود («میانگین تا امضا» در سه ستون می‌برید)؛ دو خط بهتر از سه نقطه */
+  .rp-pill > span { white-space: normal; line-height: 1.5; }
   .rp-temp { padding: 8px 10px; font-size: 12.5px; }
   .rp-temp b { font-size: 18px; }
   .rp-places li { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
@@ -168,7 +170,9 @@
 
 /* نمودار ماه‌ها: کلید سنجه زیر عنوان، و قاب ماه‌ها حتی وقتی عددی نیست */
 .rp-chart-t { gap: 8px; flex: 1; min-width: 0; }
-.rp-metric .seg button { height: 32px; padding: 0 12px; font-size: 13.5px; }
+.rp-metric .seg button { position: relative; height: 32px; padding: 0 12px; font-size: 13.5px; }
+/* دکمه‌های کوچک سنجه: جای لمس بالا و پایینشان بزرگ‌تر از ظاهرشان */
+.rp-metric .seg button::after { content: ''; position: absolute; inset: -6px 0; }
 .rp-plot { position: relative; }
 .rp-bars.ghost .rp-bar-v, .rp-bars.ghost .rp-bar-n { visibility: hidden; }
 .rp-bars.ghost .rp-bar-col { background: repeating-linear-gradient(-45deg, var(--sunk) 0 6px, transparent 6px 12px); opacity: .9; }

@@ -493,8 +493,10 @@ button.nav { border: 0; background: none; width: 100%; text-align: right; font-f
 .tp-todo { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 4px 2px; border-top: 1px solid var(--line); }
 .tp-todo-t { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; font-weight: 600; }
 .tp-todo-t > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* گوشی: متن کار کامل خوانده شود؛ «تماس با…» بی‌نام به کاری نمی‌آید */
+@media (max-width: 767px) { .tp-todo-t > span { white-space: normal; overflow-wrap: anywhere; } }
 .tp-todo.done .tp-todo-t { color: var(--mute); text-decoration: line-through; font-weight: 500; }
-.tp-del { width: 36px; height: 36px; color: var(--faint) !important; }
+.tp-del { width: 44px; height: 44px; color: var(--faint) !important; }
 .tp-addrow { display: flex; align-items: center; justify-content: center; gap: 8px; height: 46px; margin-top: 6px; border: 1.5px dashed var(--line2); border-radius: 14px; background: none; color: var(--pri-text); font: inherit; font-weight: 700; }
 .tp-new { display: flex; gap: 8px; margin-top: 6px; }
 .tp-new .fld { flex: 1; height: 46px; }
@@ -528,6 +530,10 @@ button.nav { border: 0; background: none; width: 100%; text-align: right; font-f
   background: var(--sunk); font-size: 14px; font-weight: 600; color: var(--ink);
 }
 .fl-pill .kp-chev { width: 22px; height: 22px; margin: 0; background: none; }
+/* ظاهر جمع‌وجور می‌ماند ولی جای لمس ۴۴ پیکسل است */
+.fl-pill, .ib.fl-add { position: relative; }
+.fl-pill::after { content: ''; position: absolute; inset: -4px 0; }
+.ib.fl-add::after { content: ''; position: absolute; inset: -2px; }
 .fl-pill.on { background: var(--sel); border-color: var(--sel-line); color: var(--pri-text); }
 .fl-pill.on .kp-chev { color: var(--pri-text); }
 /* دکمهٔ افزودن مثل دکمهٔ «+» نوار بالای iOS: کم‌رنگ و رنگِ اصلی، نه هم‌وزن دکمهٔ گرد پایین */
