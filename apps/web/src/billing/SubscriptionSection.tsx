@@ -3,7 +3,6 @@ import { Icon } from '@kelid/ui';
 import { formatGrouped, toFaDigits } from '@kelid/core';
 import { useAuth, useMember } from '../auth/AuthContext';
 import { useCatalog } from './catalog';
-import { SeatAdd } from './SeatAdd';
 import { useLicense } from './license';
 import { daysLeftText, phaseTag, planName, untilText, useBilling } from './useBilling';
 import './billing.css';
@@ -53,12 +52,7 @@ export function SubscriptionSection() {
           </span>
           <span className="mute sm sub-facts">
             {plan ? <span>{trial ? `دوره آزمایشی (پلن ${plan.name})` : `پلن ${plan.name}`}</span> : <span>در حال خواندن وضعیت…</span>}
-            {seats !== undefined && (
-              <span className="sub-seats">
-                تا {toFaDigits(seats)} نفر
-                {manager && <SeatAdd />}
-              </span>
-            )}
+            {seats !== undefined && <span>تا {toFaDigits(seats)} نفر</span>}
             {expires && (
               <span>
                 {lic && lic.daysLeft <= 0 ? 'تمام شد در' : 'تا'} {untilText(expires)}

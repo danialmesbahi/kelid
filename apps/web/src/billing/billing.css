@@ -1052,7 +1052,6 @@
   background: var(--pri-tint);
   border-color: var(--pri);
 }
-.sub-seats,
 .ms-seats {
   display: inline-flex;
   align-items: center;
