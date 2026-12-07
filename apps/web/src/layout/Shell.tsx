@@ -15,7 +15,7 @@ import { LicenseBar, PlanLine } from '../billing/LicenseUi';
 import { useSupportUnread, useSupportUnreadSync } from '../support/unread';
 import { useSharperThumbs } from '../photos/sharpen';
 import { useGoBack } from './useGoBack';
-import { useNarrow } from './usePhone';
+import { useNarrow, usePhone } from './usePhone';
 
 const NAV: Array<{ to: string; icon: IconName; label: string }> = [
   { to: '/', icon: 'today', label: 'امروز' },
@@ -215,13 +215,16 @@ export function Shell() {
 /**
  * دکمهٔ «برگشت» زیر نوار جستجو، بالای محتوای صفحه، در همهٔ صفحه‌ها جز «امروز» که خانه است.
  * صفحه‌هایی که برگشت خودشان را دارند (پروندهٔ فایل، گفتگوی پشتیبانی، پروفایل مشتری روی گوشی) دو دکمه نشان نمی‌دهند.
+ * روی گوشی تب‌های نوار پایین هم برگشت ندارند: خود نوار راه رفتن است و ردیف برگشت فقط جا می‌گرفت.
  */
 function TopBack() {
   const { pathname, search } = useLocation();
   const narrow = useNarrow();
+  const phone = usePhone();
   const goBack = useGoBack();
   const own = /^\/(files|support)\/[^/]+$/.test(pathname) || (narrow && pathname === '/clients' && !!new URLSearchParams(search).get('c'));
-  if (pathname === '/' || own) return null;
+  const tabRoot = phone && TABS.some((t) => t.to === pathname);
+  if (pathname === '/' || own || tabRoot) return null;
   return (
     <div className="page-back">
       <button type="button" className="btn btn-back" onClick={() => goBack('/')}>
