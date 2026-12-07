@@ -196,9 +196,10 @@ type SaveResult = { photos: number; videos: number; failed: number; long: number
 
 /**
  * ذخیرهٔ عکس و ویدیوهای یک فایل: عکس‌ها در Worker کوچک و چندتایی ذخیره می‌شوند، هر ویدیو جدا
- * (سنگین است و سبک کردنش به اندازهٔ طول خودش وقت می‌برد). onStep بعد از هر فایل صدا زده می‌شود.
+ * (سنگین است و سبک کردنش به اندازهٔ طول خودش وقت می‌برد). onStep بعد از هر فایل و در میانهٔ آماده شدن هر ویدیو
+ * صدا زده می‌شود؛ done کسری است (۱٫۴ یعنی فایل دوم ۴۰٪ آماده است) و video یعنی فایل در حال آماده شدن ویدیوست.
  */
-async function saveMedia(store: KelidStore, listingId: string, files: File[], onStep?: (done: number) => void): Promise<SaveResult> {
+async function saveMedia(store: KelidStore, listingId: string, files: File[], onStep?: (done: number, video: boolean) => void): Promise<SaveResult> {
   const r: SaveResult = { photos: 0, videos: 0, failed: 0, long: 0, heavy: 0 };
   let batch: NewPhoto[] = [];
   const flush = async () => {
@@ -209,7 +210,8 @@ async function saveMedia(store: KelidStore, listingId: string, files: File[], on
     try {
       if (isVideoFile(file)) {
         await flush();
-        await store.addPhotos(listingId, [await prepareVideo(file)]);
+        onStep?.(i, true);
+        await store.addPhotos(listingId, [await prepareVideo(file, (f) => onStep?.(i + f, true))]);
         r.videos++;
       } else {
         batch.push(await resizePhoto(file));
@@ -221,7 +223,7 @@ async function saveMedia(store: KelidStore, listingId: string, files: File[], on
       else r.failed++;
     }
     if (batch.length === 4) await flush();
-    onStep?.(i + 1);
+    onStep?.(i + 1, !!files[i + 1] && isVideoFile(files[i + 1]!));
   }
   await flush();
   return r;
@@ -250,7 +252,7 @@ export async function savePhotoFiles(store: KelidStore, listingId: string, files
 export function usePhotoUpload(listingId: string) {
   const store = useStore();
   const toast = useToast();
-  const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
+  const [progress, setProgress] = useState<{ done: number; total: number; video: boolean } | null>(null);
 
   const add = useCallback(
     async (input: FileList | File[]) => {
@@ -259,10 +261,10 @@ export function usePhotoUpload(listingId: string) {
         toast('فقط عکس یا ویدیو اضافه می‌شود');
         return;
       }
-      setProgress({ done: 0, total: files.length });
+      setProgress({ done: 0, total: files.length, video: isVideoFile(files[0]!) });
       // هر خطایی (حتی در ذخیره) نباید نوار پیشرفت را برای همیشه روی صفحه نگه دارد.
       try {
-        const r = await saveMedia(store, listingId, files, (done) => setProgress({ done, total: files.length }));
+        const r = await saveMedia(store, listingId, files, (done, video) => setProgress({ done, total: files.length, video }));
         for (const t of saveToasts(r, 'قالب JPG یا MP4 را امتحان کنید')) toast(t);
       } catch {
         toast('ذخیره انجام نشد؛ دوباره امتحان کنید');
