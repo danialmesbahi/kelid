@@ -19,25 +19,13 @@ export function seen(iso: string): string {
 
 /** حساب و دستگاه‌های واردشده؛ فقط وقتی برنامه به سرور وصل است (تنظیمات). */
 export function AccountSection() {
-  const { session, api, withToken, signOut } = useAuth();
+  const { session, api, withToken } = useAuth();
   const toast = useToast();
   const [devices, setDevices] = useState<Device[] | null>(null);
   const [failed, setFailed] = useState(false);
-  const [asking, setAsking] = useState<string | null>(null); // شناسهٔ دستگاه یا «out» برای خروج
+  const [asking, setAsking] = useState<string | null>(null); // شناسهٔ دستگاهی که بیرون کردنش پرسیده شده
   const slow = useSlow(!devices && !failed);
   const sync = useSyncStatus();
-  const [wipe, setWipe] = useState(false);
-
-  const out = async () => {
-    await signOut();
-    if (!wipe) return;
-    // کامپیوتر مشترک: بعد از خروج هیچ اطلاعاتی از دفتر روی این دستگاه نمی‌ماند.
-    const target = getSyncTarget();
-    if (!target) return;
-    await target.store.resetLocalData();
-    target.refresh();
-  };
-
   const load = useCallback(() => {
     if (!api) return;
     setFailed(false);
@@ -69,22 +57,6 @@ export function AccountSection() {
             <span>· {session.office.name}</span>
           </span>
         </div>
-        {asking === 'out' ? (
-          <span className="acc-ask">
-            <span className="xs mute">برای ورود دوباره شماره و رمز عبور لازم است.</span>
-            <label className="acc-wipe xs">
-              <input type="checkbox" checked={wipe} onChange={(e) => setWipe(e.target.checked)} />
-              اطلاعات دفتر را هم از این دستگاه پاک کن (کامپیوتر مشترک)
-            </label>
-            {wipe && !!sync?.pending && (
-              <span className="xs acc-wipe-warn">{toFaDigits(sync.pending)} تغییر هنوز به سرور نرسیده و با پاک کردن از بین می‌رود؛ اول «همگام‌سازی» را بزنید.</span>
-            )}
-            <button type="button" className="btn btn-g" onClick={() => setAsking(null)}>انصراف</button>
-            <button type="button" className="btn btn-d" onClick={() => void out()}>بله، خارج شو</button>
-          </span>
-        ) : (
-          <button type="button" className="btn btn-s" onClick={() => setAsking('out')}><Icon name="out" size="s" />خروج از حساب</button>
-        )}
       </div>
 
       <PasswordRow />
@@ -145,6 +117,46 @@ export function AccountSection() {
           </ul>
         )}
       </div>
+    </section>
+  );
+}
+
+/** خروج از حساب، پایین صفحهٔ تنظیمات: کار کم‌تکرار و برگشت‌سخت، پس دور از دست و بعد از همهٔ تنظیمات دیگر. */
+export function SignOutSection() {
+  const { session, signOut } = useAuth();
+  const sync = useSyncStatus();
+  const [asking, setAsking] = useState(false);
+  const [wipe, setWipe] = useState(false);
+  if (!session) return null;
+
+  const out = async () => {
+    await signOut();
+    if (!wipe) return;
+    // کامپیوتر مشترک: بعد از خروج هیچ اطلاعاتی از دفتر روی این دستگاه نمی‌ماند.
+    const target = getSyncTarget();
+    if (!target) return;
+    await target.store.resetLocalData();
+    target.refresh();
+  };
+
+  return (
+    <section aria-label="خروج از حساب" className="card acc-out">
+      {asking ? (
+        <span className="acc-ask">
+          <span className="xs mute">برای ورود دوباره شماره و رمز عبور لازم است.</span>
+          <label className="acc-wipe xs">
+            <input type="checkbox" checked={wipe} onChange={(e) => setWipe(e.target.checked)} />
+            اطلاعات دفتر را هم از این دستگاه پاک کن (کامپیوتر مشترک)
+          </label>
+          {wipe && !!sync?.pending && (
+            <span className="xs acc-wipe-warn">{toFaDigits(sync.pending)} تغییر هنوز به سرور نرسیده و با پاک کردن از بین می‌رود؛ اول «همگام‌سازی» را بزنید.</span>
+          )}
+          <button type="button" className="btn btn-g" onClick={() => setAsking(false)}>انصراف</button>
+          <button type="button" className="btn btn-d" onClick={() => void out()}>بله، خارج شو</button>
+        </span>
+      ) : (
+        <button type="button" className="btn btn-s" onClick={() => setAsking(true)}><Icon name="out" size="s" />خروج از حساب</button>
+      )}
     </section>
   );
 }

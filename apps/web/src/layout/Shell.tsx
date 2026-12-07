@@ -215,13 +215,14 @@ export function Shell() {
 /**
  * دکمهٔ «برگشت» زیر نوار جستجو، بالای محتوای صفحه، در همهٔ صفحه‌ها جز «امروز» که خانه است.
  * صفحه‌هایی که برگشت خودشان را دارند (پروندهٔ فایل، گفتگوی پشتیبانی، پروفایل مشتری روی گوشی) دو دکمه نشان نمی‌دهند.
+ * خرید اشتراک هم نه: مرحله‌ها و صفحهٔ نتیجهٔ پرداخت راه خودشان را دارند و «برگشت» آنجا گیج می‌کند.
  */
 function TopBack() {
   const { pathname, search } = useLocation();
   const narrow = useNarrow();
   const goBack = useGoBack();
   const own = /^\/(files|support)\/[^/]+$/.test(pathname) || (narrow && pathname === '/clients' && !!new URLSearchParams(search).get('c'));
-  if (pathname === '/' || own) return null;
+  if (pathname === '/' || pathname === '/plans' || own) return null;
   return (
     <div className="page-back">
       <button type="button" className="btn btn-back" onClick={() => goBack('/')}>

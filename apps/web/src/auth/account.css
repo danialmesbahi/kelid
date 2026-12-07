@@ -33,3 +33,8 @@
   .acc-pass .acc-dev > .btn { grid-column: 1 / -1; justify-self: start; }
   .acc-pwform { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* خروج از حساب: آخر صفحهٔ تنظیمات، تمام‌عرض روی صفحهٔ بزرگ */
+.acc-out { grid-column: 1 / -1; display: flex; justify-content: flex-start; padding: 16px 24px; }
+.acc-out > .acc-ask { flex: 1; justify-content: flex-start; }
+.acc-out .acc-ask > .xs, .acc-out .acc-wipe, .acc-out .acc-wipe-warn { text-align: start; justify-content: flex-start; }

@@ -1032,3 +1032,29 @@
 .pl-paystep .pl-long {
   display: inline;
 }
+
+/* «+» کنار تعداد همکاران اشتراک */
+.seat-add {
+  width: 30px;
+  height: 30px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--paper);
+  color: var(--pri-text);
+  cursor: pointer;
+}
+.seat-add:hover {
+  background: var(--pri-tint);
+  border-color: var(--pri);
+}
+.sub-seats,
+.ms-seats {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
