@@ -90,7 +90,7 @@ export function ClientsPage() {
 
   return (
     <>
-      {/* گوشی: همان چیدمان صفحهٔ فایل‌ها؛ عنوان و دکمهٔ افزودن، زیرش دو دکمهٔ کوچک کشویی */}
+      {/* گوشی: همان چیدمان صفحهٔ فایل‌ها؛ عنوان، زیرش دو دکمهٔ کوچک کشویی و دکمهٔ افزودن */}
       {phone ? (
         !chosen && <>
           <div className="hd" style={{ paddingBottom: 14 }}>
@@ -98,9 +98,6 @@ export function ClientsPage() {
               <h1 className="t1">مشتری‌ها</h1>
               <span className="mute sm">{toFaDigits(list.length)} مشتری{waiting > 0 ? ` · ${toFaDigits(waiting)} نفر منتظر خبر` : ''}</span>
             </div>
-            <span className="sp" />
-            {/* هم‌وزن کلید فهرست/کارت صفحهٔ فایل‌ها: رنگ روشن انتخاب، نه سبز پررنگ که از عنوان بلندتر داد می‌زد */}
-            <Link viewTransition className="btn" to="/clients/new" style={{ height: 42, padding: '0 14px', borderRadius: 999, borderColor: 'var(--sel-line)', background: 'var(--sel)', color: 'var(--pri-text)' }}><Icon name="plus" size="s" thick />مشتری تازه</Link>
           </div>
           <div className="fl-bar">
             <Select<Kind>
@@ -127,6 +124,9 @@ export function ClientsPage() {
                 lead: <Icon name={s === 'public' ? 'users' : 'lock'} size="s" />,
               }))}
             />
+            {/* گوشی: «+» در جای خالی ته ردیف فیلترها (مثل «+» نوار بالای iOS)، نه سرتیتر جدا؛ کم‌رنگ تا با دکمهٔ گرد پایین (فایل تازه) قاطی نشود */}
+            <span className="sp" />
+            <Link viewTransition className="ib fl-add" to="/clients/new" aria-label="مشتری تازه" title="مشتری تازه"><Icon name="plus" thick /></Link>
           </div>
         </>
       ) : (
