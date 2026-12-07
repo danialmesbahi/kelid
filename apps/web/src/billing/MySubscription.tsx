@@ -117,7 +117,7 @@ export function MySubscription(p: Props) {
           <span className="xs mute">همکاران دفتر</span>
           <b className="ms-seats">
             {toFaDigits(p.used)} از {toFaDigits(p.mineSeats)} نفر
-            {p.manager && <SeatAdd trial={false} planName={p.mine.name} seats={p.mineSeats} />}
+            {p.manager && <SeatAdd />}
           </b>
           <span className="ms-meter" aria-hidden="true">
             <span className={full ? 'warn' : ''} style={{ width: `${Math.min(100, (p.used / p.mineSeats) * 100)}%` }} />

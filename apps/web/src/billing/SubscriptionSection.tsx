@@ -56,7 +56,7 @@ export function SubscriptionSection() {
             {seats !== undefined && (
               <span className="sub-seats">
                 تا {toFaDigits(seats)} نفر
-                {manager && plan && <SeatAdd trial={!!trial} planName={plan.name} seats={seats} />}
+                {manager && <SeatAdd />}
               </span>
             )}
             {expires && (

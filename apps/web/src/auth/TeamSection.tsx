@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { Icon, Segmented, Skeleton, Switch } from '@kelid/ui';
-import { Link, useNavigate } from 'react-router';
+import { Link, useLocation, useNavigate } from 'react-router';
 import { forSale, toFaDigits } from '@kelid/core';
 import { useCatalog } from '../billing/catalog';
 import { useLicense } from '../billing/license';
@@ -134,6 +134,23 @@ export function TeamSection() {
   }, [api, withToken]);
   useEffect(load, [load]);
 
+  // «+» کنار تعداد همکاران (صفحهٔ اشتراک) به ‎/settings#invite‎ می‌آید: همین‌جا فرم دعوت باز می‌شود، یا اگر جا پر است، راه ارتقا.
+  const { hash, key } = useLocation();
+  const boxRef = useRef<HTMLElement>(null);
+  const handled = useRef('');
+  useEffect(() => {
+    // هر بار رسیدن یک بار؛ پاک کردن #invite با navigate صفحه را به بالا می‌برد (ScrollMemory).
+    if (hash !== '#invite' || !team || !manager || handled.current === key) return;
+    handled.current = key;
+    if (team.members.length + team.invites.length >= team.seats) setUpsell(true);
+    else {
+      setInviting(true);
+      setSent(null);
+    }
+    const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    boxRef.current?.scrollIntoView({ block: 'start', behavior: still ? 'auto' : 'smooth' });
+  }, [hash, key, team, manager]);
+
   if (!session || !api) return null;
   const office = session.office.name;
   const used = team ? team.members.length + team.invites.length : 0;
@@ -193,7 +210,7 @@ export function TeamSection() {
   };
 
   return (
-    <section aria-labelledby="team" className="card col tm" style={{ padding: 24, gap: 18 }}>
+    <section ref={boxRef} aria-labelledby="team" className="card col tm" style={{ padding: 24, gap: 18 }}>
       <InviteBanner />
       <div className="tm-head">
         <span className="ib tm-ic" aria-hidden="true"><Icon name="users" size="l" /></span>
