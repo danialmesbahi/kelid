@@ -36,5 +36,6 @@
 
 /* خروج از حساب: آخر صفحهٔ تنظیمات، تمام‌عرض روی صفحهٔ بزرگ */
 .acc-out { grid-column: 1 / -1; display: flex; justify-content: flex-start; padding: 16px 24px; }
-.acc-out > .acc-ask { flex: 1; justify-content: flex-start; }
-.acc-out .acc-ask > .xs, .acc-out .acc-wipe, .acc-out .acc-wipe-warn { text-align: start; justify-content: flex-start; }
+/* پنجرهٔ تأیید خروج: تیک پاک کردن زیر متن، وسط‌چین مثل خود متن */
+.ld-p .acc-wipe { display: flex; justify-content: center; margin-top: 12px; }
+.ld-p .acc-wipe-warn { display: block; margin-top: 8px; text-align: center; }

@@ -3,6 +3,7 @@ import { Icon, Skeleton } from '@kelid/ui';
 import { formatLongDate, toFaDigits } from '@kelid/core';
 import { getSyncTarget, useSlow } from '../data';
 import { useToast } from '../layout/Toasts';
+import { ConfirmDialog } from '../layout/ConfirmDialog';
 import { ApiError, type Device } from './api';
 import { syncNow, syncText, toneColor, useSyncStatus } from '../sync/state';
 import { useAuth } from './AuthContext';
@@ -141,21 +142,30 @@ export function SignOutSection() {
 
   return (
     <section aria-label="خروج از حساب" className="card acc-out">
-      {asking ? (
-        <span className="acc-ask">
-          <span className="xs mute">برای ورود دوباره شماره و رمز عبور لازم است.</span>
-          <label className="acc-wipe xs">
-            <input type="checkbox" checked={wipe} onChange={(e) => setWipe(e.target.checked)} />
-            اطلاعات دفتر را هم از این دستگاه پاک کن (کامپیوتر مشترک)
-          </label>
-          {wipe && !!sync?.pending && (
-            <span className="xs acc-wipe-warn">{toFaDigits(sync.pending)} تغییر هنوز به سرور نرسیده و با پاک کردن از بین می‌رود؛ اول «همگام‌سازی» را بزنید.</span>
-          )}
-          <button type="button" className="btn btn-g" onClick={() => setAsking(false)}>انصراف</button>
-          <button type="button" className="btn btn-d" onClick={() => void out()}>بله، خارج شو</button>
-        </span>
-      ) : (
-        <button type="button" className="btn btn-s" onClick={() => setAsking(true)}><Icon name="out" size="s" />خروج از حساب</button>
+      <button type="button" className="btn btn-s" onClick={() => setAsking(true)}><Icon name="out" size="s" />خروج از حساب</button>
+      {asking && (
+        <ConfirmDialog
+          title="از حساب خارج می‌شوید؟"
+          text={
+            <>
+              برای ورود دوباره شماره موبایل و رمز عبور لازم است.
+              <label className="acc-wipe xs">
+                <input type="checkbox" checked={wipe} onChange={(e) => setWipe(e.target.checked)} />
+                اطلاعات دفتر را هم از این دستگاه پاک کن (کامپیوتر مشترک)
+              </label>
+              {wipe && !!sync?.pending && (
+                <span className="xs acc-wipe-warn">{toFaDigits(sync.pending)} تغییر هنوز به سرور نرسیده و با پاک کردن از بین می‌رود؛ اول «همگام‌سازی» را بزنید.</span>
+              )}
+            </>
+          }
+          yes="بله، خارج شو"
+          danger
+          onNo={() => {
+            setAsking(false);
+            setWipe(false);
+          }}
+          onYes={() => void out()}
+        />
       )}
     </section>
   );
