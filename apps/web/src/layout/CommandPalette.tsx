@@ -2,9 +2,9 @@ import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNod
 import { useNavigate } from 'react-router';
 import { Icon, Kbd, Plaque, type IconName } from '@kelid/ui';
 import { listingPlace, headlinePrice, listingTitle, normalizeForSearch, normalizePhone, filterListings, toEnDigits } from '@kelid/core';
+import { leaveLayer } from './useBackClose';
 import { useQuery } from '../data';
 import { paletteQuery } from '../queries';
-import { leaveLayer } from './useBackClose';
 
 type Item = { key: string; group: string; to: string; render: () => ReactNode };
 
