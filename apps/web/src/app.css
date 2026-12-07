@@ -584,3 +584,7 @@ button.nav { border: 0; background: none; width: 100%; text-align: right; font-f
   .fl-bar > .seg button { height: 32px; padding: 0 8px; border-radius: 999px; }
   .fl-bar > .ib.fl-add { width: 36px; height: 36px; }
 }
+
+/* تا پنجره یا برگه‌ای باز است صفحهٔ پشت اسکرول نمی‌خورد (useModalScrollLock) */
+html.kl-locked { overflow: hidden; overscroll-behavior: none; }
+html.kl-gutter { scrollbar-gutter: stable; }
