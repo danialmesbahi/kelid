@@ -150,8 +150,6 @@
   .rp-pills { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
   .rp-pill { padding: 8px 10px; }
   .rp-pill b { font-size: 14.5px; }
-  /* برچسب‌ها روی گوشی نیمه‌کاره نمانند («میانگین تا امضا») */
-  .rp-pill > span { white-space: normal; overflow: visible; line-height: 1.5; }
   .rp-temp { padding: 8px 10px; font-size: 12.5px; }
   .rp-temp b { font-size: 18px; }
   .rp-places li { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
