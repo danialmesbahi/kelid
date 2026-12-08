@@ -69,24 +69,17 @@ export function Skeleton({ w = '100%', h = 16, r = 10, style }: { w?: number | s
   return <span className="skel" aria-hidden="true" style={{ width: w, height: h, borderRadius: r, ...style }} />;
 }
 
-/** تیک گرد و انیمیشن‌دار؛ همه‌جای برنامه یکسان. */
-export function CheckBox({ checked, onChange, label, size = 24 }: { checked: boolean; onChange: (v: boolean) => void; label: string; size?: number }) {
+/**
+ * تیک اختصاصی بوملک؛ همهٔ چک‌باکس‌های برنامه همین‌اند (خواست مهدی).
+ * خود input واقعی و نامرئی روی جعبه است تا کیبورد، صفحه‌خوان و کلیک روی متنِ <label> دور آن مثل قبل کار کند.
+ */
+export function CheckBox({ checked, onChange, disabled, label, size }: { checked: boolean; onChange: (v: boolean) => void; disabled?: boolean; label?: string; size?: number }) {
   return (
-    <button
-      type="button"
-      role="checkbox"
-      aria-checked={checked}
-      aria-label={label}
-      className="checkbox"
-      onClick={() => onChange(!checked)}
-      style={{
-        width: size, height: size, borderRadius: size / 3.4, flex: 'none', padding: 0,
-        border: `1.5px solid ${checked ? 'var(--pri)' : 'var(--line2)'}`,
-        background: checked ? 'var(--pri)' : 'transparent', color: 'var(--pri-ink)',
-        display: 'flex', alignItems: 'center', justifyContent: 'center',
-      }}
-    >
-      {checked && <Icon name="check" size="s" thick />}
-    </button>
+    <span className="cbx" style={size ? { width: size, height: size } : undefined}>
+      <input type="checkbox" checked={checked} disabled={disabled} aria-label={label} onChange={(e) => onChange(e.target.checked)} />
+      <span className="cbx-box" aria-hidden="true">
+        <Icon name="check" size="s" thick />
+      </span>
+    </span>
   );
 }
