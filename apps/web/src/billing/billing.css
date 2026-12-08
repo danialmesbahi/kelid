@@ -151,14 +151,16 @@
   align-items: center;
   gap: 12px;
 }
+/* تصویر سه‌بعدی پلن (PlanArt) خودش سایه دارد؛ قاب فقط زمینهٔ ملایم می‌دهد */
 .pl-ic {
-  width: 44px;
-  height: 44px;
+  width: 52px;
+  height: 52px;
   flex: none;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  border-radius: 14px;
+  padding: 3px;
+  border-radius: 16px;
   background: var(--pri-tint);
   color: var(--pri-text);
 }
