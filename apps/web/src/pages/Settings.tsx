@@ -1,19 +1,17 @@
-import { Link, useLocation, useSearchParams } from 'react-router';
-import { useState, type KeyboardEvent } from 'react';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router';
+import { useEffect, useState, type KeyboardEvent } from 'react';
 import { Icon, Segmented } from '@kelid/ui';
 import { formatToman, MAX_RENT_RATE, toFaDigits } from '@kelid/core';
 import { usePrefsContext } from '../App';
 import { useQuery, useStorageInfo, useStore } from '../data';
 import { useToast } from '../layout/Toasts';
 import { useFirstVisit } from '../layout/useFirstVisit';
-import { usePhone } from '../layout/usePhone';
 import type { TextSize, ThemePref } from '../prefs';
 import { AccountSection, SignOutSection } from '../auth/AccountSection';
 import { useAuth, useMember } from '../auth/AuthContext';
 import { TeamSection } from '../auth/TeamSection';
 import { flushProfile, queueProfile } from '../auth/profile';
 import { UpdateSection } from '../updates';
-import { SubscriptionSection } from '../billing/SubscriptionSection';
 import { CityField } from '../places/CityField';
 import { useOfficeCity } from '../places/hooks';
 import { amountText, onlyAmount } from '../layout/Field';
@@ -37,7 +35,7 @@ export function SettingsPage() {
   const { status, api, withToken, setNames } = useAuth();
   // نام دفتر مال همهٔ همکاران است؛ فقط مدیر عوضش می‌کند.
   const { manager } = useMember();
-  const [tab, setTab, tabs] = useSettingsTab();
+  const [tab, setTab] = useSettingsTab();
 
   // با حساب بوملک، نام‌ها روی سرور هم عوض می‌شوند تا دستگاه‌های دیگر دفتر ببینند؛ بی‌اینترنت در صف می‌مانند.
   const saveName = (key: 'name' | 'officeName', value: string) => {
@@ -55,7 +53,7 @@ export function SettingsPage() {
       {/* بخش‌ها: حساب من | دفتر و همکاران | اشتراک | قواعد کار | برنامه. هر بخش حداکثر یک دکمهٔ اصلی دارد؛
           روی کامپیوتر فهرست بخش‌ها سمت راست و محتوا سمت چپ است. */}
       <div className="set-wrap">
-      <SettingsTabs tabs={tabs} tab={tab} onChange={setTab} />
+      <SettingsTabs tab={tab} onChange={setTab} />
 
       {tab === 'me' && (
         <div className="set-panel" role="tabpanel" id="set-me" aria-labelledby="set-tab-me">
@@ -95,14 +93,6 @@ export function SettingsPage() {
               </div>
             </section>
             {status === 'signedIn' && <TeamSection />}
-          </div>
-        </div>
-      )}
-
-      {tab === 'plan' && (
-        <div className="set-panel" role="tabpanel" id="set-plan" aria-labelledby="set-tab-plan">
-          <div className="set-col">
-            <SubscriptionSection />
           </div>
         </div>
       )}
@@ -212,44 +202,46 @@ export function SettingsPage() {
   );
 }
 
-type SettingsTab = 'me' | 'office' | 'plan' | 'rules' | 'app';
+type SettingsTab = 'me' | 'office' | 'rules' | 'app';
 // short: نام کوتاه وقتی بخش‌ها در یک ردیف‌اند (گوشی و پنجرهٔ باریک) تا هیچ نوشته‌ای دو خط نشود
-const TABS: Array<{ id: SettingsTab; label: string; short?: string; icon: 'user' | 'users' | 'gem' | 'deal' | 'set' }> = [
+const TABS: Array<{ id: SettingsTab; label: string; short?: string; icon: 'user' | 'users' | 'deal' | 'set' }> = [
   { id: 'me', label: 'حساب من', icon: 'user' },
   { id: 'office', label: 'دفتر و همکاران', short: 'دفتر', icon: 'users' },
-  { id: 'plan', label: 'اشتراک', icon: 'gem' },
   { id: 'rules', label: 'قواعد کار', icon: 'deal' },
   { id: 'app', label: 'برنامه', icon: 'set' },
 ];
 
 /** بخش باز تنظیمات در نشانی می‌ماند (?tab=) تا برگشت به صفحه و پیوندها همان بخش را باز کنند. */
-function useSettingsTab(): [SettingsTab, (t: SettingsTab) => void, typeof TABS] {
+function useSettingsTab(): [SettingsTab, (t: SettingsTab) => void] {
   const [params, setParams] = useSearchParams();
-  // گوشی: «اشتراک» فقط در صفحهٔ «بخش‌ها» است، نه دوباره این‌جا (خواست مهدی)؛ پیوند قدیمی ?tab=plan بخش پیش‌فرض را باز می‌کند
-  const tabs = usePhone() ? TABS.filter((t) => t.id !== 'plan') : TABS;
   const { hash } = useLocation();
   const asked = params.get('tab');
+  const navigate = useNavigate();
+  // اشتراک فقط یک جا دارد: صفحهٔ اشتراک (خواست مهدی)؛ پیوند قدیمی ?tab=plan همان‌جا می‌رود
+  useEffect(() => {
+    if (asked === 'plan') void navigate('/plans', { replace: true });
+  }, [asked, navigate]);
   // پیوند «تازه‌ها» از اعلان به‌روزرسانی، کارت نسخه را در بخش برنامه می‌خواهد
-  const tab: SettingsTab = tabs.some((t) => t.id === asked) ? (asked as SettingsTab) : hash === '#app-version' ? 'app' : 'me';
+  const tab: SettingsTab = TABS.some((t) => t.id === asked) ? (asked as SettingsTab) : hash === '#app-version' ? 'app' : 'me';
   // جابه‌جایی بین بخش‌ها تاریخچه نمی‌سازد تا «برگشت» از تنظیمات بیرون برود
   const set = (t: SettingsTab) => setParams(t === 'me' ? {} : { tab: t }, { replace: true });
-  return [tab, set, tabs];
+  return [tab, set];
 }
 
-function SettingsTabs({ tabs, tab, onChange }: { tabs: typeof TABS; tab: SettingsTab; onChange: (t: SettingsTab) => void }) {
+function SettingsTabs({ tab, onChange }: { tab: SettingsTab; onChange: (t: SettingsTab) => void }) {
   // جهت‌نماها مثل هر فهرست زبانه‌ای بین بخش‌ها می‌روند (راست‌به‌چپ: چپ = بعدی)
   const onKey = (e: KeyboardEvent) => {
     const step = e.key === 'ArrowLeft' || e.key === 'ArrowDown' ? 1 : e.key === 'ArrowRight' || e.key === 'ArrowUp' ? -1 : 0;
     if (!step) return;
     e.preventDefault();
-    const i = (tabs.findIndex((t) => t.id === tab) + step + tabs.length) % tabs.length;
-    const next = tabs[i]!.id;
+    const i = (TABS.findIndex((t) => t.id === tab) + step + TABS.length) % TABS.length;
+    const next = TABS[i]!.id;
     onChange(next);
     document.getElementById(`set-tab-${next}`)?.focus();
   };
   return (
     <div className="seg set-tabs" role="tablist" aria-label="بخش‌های تنظیمات" onKeyDown={onKey}>
-      {tabs.map((t) => (
+      {TABS.map((t) => (
         <button key={t.id} id={`set-tab-${t.id}`} type="button" role="tab" aria-selected={tab === t.id} aria-controls={`set-${t.id}`} tabIndex={tab === t.id ? 0 : -1} onClick={() => onChange(t.id)} aria-label={t.short ? t.label : undefined}>
           <Icon name={t.icon} size="s" />
           {t.short ? (
