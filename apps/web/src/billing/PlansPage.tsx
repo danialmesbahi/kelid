@@ -371,7 +371,7 @@ export function PlansPage() {
       </span>
       <span className="pl-total">
         {q && q.credit > 0 && (
-          <s className="sm mute num" style={{ marginInlineEnd: 6 }}>
+          <s className="sm mute num">
             {formatGrouped(price)}
           </s>
         )}
@@ -653,6 +653,8 @@ export function PlansPage() {
           <h2 id="pl-agree" className="sm sb">
             پیش از پرداخت، این‌ها را بخوانید و تیک بزنید
           </h2>
+          {/* حساب اعتبار این‌جاست، نه در نوار چسبان پایین که باید کوچک بماند؛ گوشی آن را در مرحلهٔ دوم بالای همین تیک‌ها دارد */}
+          {carryNote && !steps.on && <p className="sm mute pl-carry-note">{carryNote}</p>}
           {rules.map((t, i) => (
             <label key={i} className={ticked(i) ? 'pl-tick on' : 'pl-tick'}>
               <input type="checkbox" className="visually-hidden" checked={ticked(i)} onChange={(e) => tick(i, e.target.checked)} />
