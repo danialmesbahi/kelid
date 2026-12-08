@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router';
-import { Icon } from '@kelid/ui';
+import { Icon, type IconName } from '@kelid/ui';
 import { formatDate, formatGrouped, termDays, toFaDigits, type LicenseInfo, type Plan } from '@kelid/core';
 import type { Billing } from '../auth/api';
 import { NewTicketDialog } from '../support/NewTicketDialog';
@@ -12,13 +12,14 @@ const DAY = 86_400_000;
 // حلقهٔ روزهای مانده: محیط دایره با شعاع ۵۲ در viewBox ۱۲۰.
 const RING = 2 * Math.PI * 52;
 
-export const FEATURES = [
-  'فایل، مشتری، بازدید و قرارداد بی‌شمار',
-  'همگام روی کامپیوتر، گوشی و مرورگر',
-  'کار کامل بدون اینترنت',
-  'پشتیبان امن روی سرور دفتر',
-  'عکس فایل‌ها با کیفیت کامل',
-  'به‌روزرسانی رایگان',
+/** امکانات مشترک همهٔ پلن‌ها؛ هر کدام با آیکون خودش تا فهرست خشک نباشد (خواست مهدی). */
+export const FEATURES: Array<{ icon: IconName; text: string }> = [
+  { icon: 'files', text: 'فایل، مشتری، بازدید و قرارداد بی‌شمار' },
+  { icon: 'sync', text: 'همگام روی کامپیوتر، گوشی و مرورگر' },
+  { icon: 'pc', text: 'کار کامل بدون اینترنت' },
+  { icon: 'shield', text: 'پشتیبان امن روی سرور دفتر' },
+  { icon: 'cam', text: 'عکس فایل‌ها با کیفیت کامل' },
+  { icon: 'download', text: 'به‌روزرسانی رایگان' },
 ];
 
 interface Props {
@@ -149,9 +150,9 @@ export function MySubscription(p: Props) {
         </h2>
         <ul className="pl-feat">
           {FEATURES.map((f) => (
-            <li key={f}>
-              <Icon name="check" size="s" />
-              {f}
+            <li key={f.text}>
+              <Icon name={f.icon} size="s" />
+              {f.text}
             </li>
           ))}
         </ul>

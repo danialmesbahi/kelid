@@ -577,15 +577,15 @@ export function PlansPage() {
 
       {/* درست زیر کارت‌های پلن، پیش از پرداخت: کنار مقایسهٔ پلن‌ها دیده می‌شود (خواست مهدی) */}
       {!steps.on && (
-      <section className="pl-incl" aria-labelledby="pl-incl">
+      <section className="soft pl-incl" aria-labelledby="pl-incl">
         <h2 id="pl-incl" className="sm sb">
           در همه پلن‌ها
         </h2>
         <ul className="pl-feat">
           {FEATURES.map((f) => (
-            <li key={f}>
-              <Icon name="check" size="s" />
-              {f}
+            <li key={f.text}>
+              <Icon name={f.icon} size="s" />
+              {f.text}
             </li>
           ))}
         </ul>
