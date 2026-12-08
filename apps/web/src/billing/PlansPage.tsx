@@ -375,7 +375,16 @@ export function PlansPage() {
             {formatGrouped(price)}
           </s>
         )}
-        <span className="num">{formatGrouped(amount)}</span> <span className="sm mute">تومان</span>
+        {amount === 0 && q && q.credit > 0 ? (
+          // اعتبار روزهای مانده کل قیمت را می‌پوشاند؛ «۰ تومان» تنها گیج‌کننده بود.
+          <>
+            <span>بدون پرداخت</span> <span className="sm mute pl-free-note">با اعتبار پلن فعلی</span>
+          </>
+        ) : (
+          <>
+            <span className="num">{formatGrouped(amount)}</span> <span className="sm mute">تومان</span>
+          </>
+        )}
       </span>
       {until && (
         <span className="sm">

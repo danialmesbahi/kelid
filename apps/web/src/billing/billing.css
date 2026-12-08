@@ -344,28 +344,10 @@
   gap: 2px;
   min-width: 0;
 }
-/* نوار پرداخت رنگ اصلی بوملک را دارد تا با کارت پلن‌ها اشتباه نشود؛ دکمه‌اش برعکس (روشن روی سبز) */
+/* همان کارت شناور، با ته‌رنگ سبز ملایم و خط سبز تا با کارت پلن‌ها اشتباه نشود */
 .pl-sum {
-  background: var(--pri);
-  border-color: transparent;
-  color: var(--pri-ink);
-  backdrop-filter: none;
-}
-.pl-sum .mute,
-.pl-sum .pl-trust,
-.pl-sum .pl-why,
-.pl-sum .pl-agent {
-  color: color-mix(in srgb, var(--pri-ink) 75%, var(--pri));
-}
-.pl-sum .pl-trust .ic {
-  color: inherit;
-}
-.pl-sum .btn-p {
-  background: var(--pri-ink);
-  color: var(--pri) !important;
-}
-.pl-sum .btn:disabled {
-  opacity: 0.6;
+  background: color-mix(in srgb, var(--sel) 92%, transparent);
+  border-color: var(--sel-line);
 }
 /* نوار چسبان فقط پلن، مبلغ و تاریخ را دارد؛ توضیح اعتبار بالای تیک‌هاست */
 .pl-sum .pl-carry {
@@ -655,7 +637,8 @@
     font-size: 17px;
   }
   /* قیمت خط‌خورده و توضیح اعتبار در مرحلهٔ «تأیید و پرداخت» دیده می‌شود */
-  .pl-sum.compact .pl-total > s {
+  .pl-sum.compact .pl-total > s,
+  .pl-sum.compact .pl-free-note {
     display: none;
   }
   .pl-carry,
