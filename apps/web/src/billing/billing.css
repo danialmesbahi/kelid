@@ -618,10 +618,17 @@
   .pl-total {
     font-size: 19px;
   }
+  /* گوشی: یک ردیف باریک که بالای نوار پایین می‌چسبد تا دکمهٔ پرداخت همیشه پیدا باشد */
   .pl-sum.compact {
+    position: sticky;
+    bottom: calc(80px + env(safe-area-inset-bottom));
+    z-index: 4;
     padding-block: 8px;
     padding-inline: 16px 8px;
     border-radius: 16px;
+    border-color: var(--line2);
+    background: color-mix(in srgb, var(--pri-tint) 55%, var(--paper));
+    box-shadow: var(--sh-toast);
   }
   .pl-sum.compact .pl-sum-text > :not(.pl-total) {
     display: none;
