@@ -226,7 +226,7 @@ export function Shell() {
 /**
  * دکمهٔ «برگشت» زیر نوار جستجو، بالای محتوای صفحه، در همهٔ صفحه‌ها جز «امروز» که خانه است.
  * صفحه‌هایی که برگشت خودشان را دارند (پروندهٔ فایل، گفتگوی پشتیبانی، پروفایل مشتری روی گوشی) دو دکمه نشان نمی‌دهند.
- * اشتراک فقط در نگاه اول برگشت دارد؛ مرحلهٔ پرداخت، «ارتقا» و صفحهٔ نتیجهٔ پرداخت راه برگشت خودشان را دارند.
+ * اشتراک (خرید و ارتقا) هم برگشت دارد، جز مرحلهٔ پرداخت گوشی و صفحهٔ نتیجهٔ پرداخت که راه برگشت خودشان را دارند.
  */
 function TopBack() {
   const { pathname, search, state } = useLocation();
@@ -234,7 +234,7 @@ function TopBack() {
   const goBack = useGoBack();
   const q = new URLSearchParams(search);
   const step = (state as { step?: unknown } | null)?.step;
-  const plansOwn = pathname === '/plans' && (q.has('change') || q.has('pay') || (typeof step === 'number' && step > 0));
+  const plansOwn = pathname === '/plans' && (q.has('pay') || (typeof step === 'number' && step > 0));
   const own = /^\/(files|support)\/[^/]+$/.test(pathname) || (narrow && pathname === '/clients' && !!q.get('c')) || plansOwn;
   if (pathname === '/' || own) return null;
   return (

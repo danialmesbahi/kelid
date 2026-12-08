@@ -531,14 +531,8 @@ export function PlansPage() {
       <StepBar steps={steps} titles={['انتخاب پلن', 'تأیید و پرداخت']} />
       {pickStep && (
       <header className="col pl-head">
-        {mineOf && change ? (
-          <Link viewTransition className="btn btn-g" to="/plans" style={{ padding: '0 12px', alignSelf: 'flex-start' }}>
-            <Icon name="back" size="s" />
-            اشتراک دفتر شما
-          </Link>
-        ) : (
-          <span className="eb">اشتراک</span>
-        )}
+        {/* خرید و ارتقا یک چیدمان دارند؛ برگشتِ هر دو همان دکمهٔ «برگشت» بالای صفحه است */}
+        <span className="eb">اشتراک</span>
         <h1 className="t1">{mineOf && change ? 'ارتقا یا تغییر پلن' : 'پلن دفترتان را انتخاب کنید'}</h1>
         <p className="mute" style={{ margin: 0 }}>
           {mineOf && change && paidActive
@@ -557,25 +551,27 @@ export function PlansPage() {
       </header>
       )}
 
-      {pickStep && lockedTerm && (
-        <p className="rw sm pl-locked">
-          <Icon name="lock" size="s" />
-          <span>
-            مدت ارتقا: <b>{lockedTerm.name}</b>، همان مدت اشتراک فعلی شما. مدت دیگر را بعد از پایان اشتراک می‌شود انتخاب کرد.
-          </span>
-        </p>
-      )}
-      {pickStep && !lockedTerm && (
+      {pickStep && (
       <div className="pl-terms" role="radiogroup" aria-label="مدت اشتراک">
-        {terms.map((t) => (
-          <label key={t.id} className={`pl-term${t === term ? ' on' : ''}`}>
-            <input type="radio" name="term" className="visually-hidden" checked={t === term} onChange={() => setPeriod(t.id)} />
-            <span className="pl-term-name">{t.name}</span>
-            {/* مثل صفحه‌های قیمت خوب: سود هر مدت کنار نامش روی خود دکمه، و بهترین مدت پررنگ‌تر */}
-            {t.gift > 0 && <span className={t === best && terms.length > 1 ? 'pl-gift best' : 'pl-gift'}>{toFaDigits(t.gift)} ماه هدیه</span>}
-          </label>
-        ))}
+        {terms.map((t) => {
+          // ارتقا وسط دوره فقط با همان مدت فعلی است؛ مدت‌های دیگر دیده می‌شوند ولی خاموش‌اند.
+          const off = !!lockedTerm && t !== lockedTerm;
+          return (
+            <label key={t.id} className={`pl-term${t === term ? ' on' : ''}${off ? ' off' : ''}`}>
+              <input type="radio" name="term" className="visually-hidden" checked={t === term} disabled={off} onChange={() => setPeriod(t.id)} />
+              <span className="pl-term-name">{t.name}</span>
+              {/* مثل صفحه‌های قیمت خوب: سود هر مدت کنار نامش روی خود دکمه، و بهترین مدت پررنگ‌تر */}
+              {t.gift > 0 && <span className={t === best && terms.length > 1 ? 'pl-gift best' : 'pl-gift'}>{toFaDigits(t.gift)} ماه هدیه</span>}
+            </label>
+          );
+        })}
       </div>
+      )}
+      {pickStep && lockedTerm && (
+        <p className="rw xs mute pl-locked">
+          <Icon name="lock" size="s" />
+          <span>ارتقا فقط با مدت فعلی شما ({lockedTerm.name}) است.</span>
+        </p>
       )}
 
       {pickStep && (
