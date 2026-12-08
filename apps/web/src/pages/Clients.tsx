@@ -100,6 +100,9 @@ export function ClientsPage() {
               <h1 className="t1">مشتری‌ها</h1>
               <span className="mute sm">{toFaDigits(list.length)} مشتری{waiting > 0 ? ` · ${toFaDigits(waiting)} نفر منتظر خبر` : ''}</span>
             </div>
+            <span className="sp" />
+            {/* «+» تنها معلوم نبود چه می‌کند؛ دکمهٔ نوشته‌دار کنار عنوان (خواستهٔ مهدی) */}
+            <Link viewTransition className="btn btn-p cl-new" to="/clients/new"><Icon name="plus" size="s" thick />مشتری جدید</Link>
           </div>
           <div className="fl-bar">
             <Select<Kind>
@@ -126,8 +129,6 @@ export function ClientsPage() {
                 lead: <Icon name={s === 'public' ? 'users' : 'lock'} size="s" />,
               }))}
             />
-            {/* گوشی: «+» در جای خالی ته ردیف فیلترها (مثل «+» نوار بالای iOS)، نه سرتیتر جدا؛ کم‌رنگ تا با دکمهٔ گرد پایین (فایل تازه) قاطی نشود */}
-            <Link viewTransition className="ib fl-add" to="/clients/new" aria-label="مشتری تازه" title="مشتری تازه"><Icon name="plus" thick /></Link>
           </div>
         </>
       ) : (
