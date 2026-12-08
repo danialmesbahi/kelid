@@ -1059,3 +1059,14 @@
   align-items: center;
   gap: 8px;
 }
+
+/* در کارت فشردهٔ پلن (صفحهٔ باریک) هم تصویر پلن کوچک‌تر دیده می‌شود (خواست مهدی) */
+@container plans (max-width: 820px) {
+  .pl-card .pl-ic {
+    display: inline-flex;
+    width: 40px;
+    height: 40px;
+    padding: 2px;
+    border-radius: 12px;
+  }
+}
