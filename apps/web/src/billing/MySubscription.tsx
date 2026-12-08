@@ -1,10 +1,10 @@
 import { useState } from 'react';
-import { Link } from 'react-router';
 import { Icon } from '@kelid/ui';
 import { formatDate, formatGrouped, termDays, toFaDigits, type LicenseInfo, type Plan } from '@kelid/core';
 import type { Billing } from '../auth/api';
 import { NewTicketDialog } from '../support/NewTicketDialog';
 import { getCatalog } from './catalog';
+import { ReceiptsDialog } from './Receipts';
 import { SeatAdd } from './SeatAdd';
 import { phaseTag } from './useBilling';
 
@@ -39,6 +39,7 @@ interface Props {
  */
 export function MySubscription(p: Props) {
   const [ask, setAsk] = useState(false);
+  const [receipts, setReceipts] = useState(false);
   const now = Date.now();
   const end = Date.parse(p.expiresAt);
   const last = p.billing?.payments[0];
@@ -131,16 +132,16 @@ export function MySubscription(p: Props) {
           <b>{last ? `${formatGrouped(last.amount)} تومان` : 'ثبت شده توسط پشتیبانی'}</b>
           {last?.paidAt && <span className="xs mute">{formatDate(new Date(last.paidAt))}</span>}
         </div>
-        <Link className="card ms-stat ms-link" to="/settings" viewTransition>
+        <button type="button" className="card ms-stat ms-link" onClick={() => setReceipts(true)}>
           <span className="ms-stat-ic" aria-hidden="true">
             <Icon name="doc" size="s" />
           </span>
           <span className="xs mute">رسیدها و تاریخچه</span>
           <b className="rw" style={{ gap: 4 }}>
-            دیدن در تنظیمات
+            دیدن رسیدها
             <Icon name="chl" size="s" />
           </b>
-        </Link>
+        </button>
       </div>
 
       <section className="card ms-incl" aria-labelledby="ms-incl">
@@ -187,6 +188,7 @@ export function MySubscription(p: Props) {
           onClose={() => setAsk(false)}
         />
       )}
+      {receipts && <ReceiptsDialog payments={p.billing?.payments ?? []} onClose={() => setReceipts(false)} />}
     </div>
   );
 }

@@ -767,6 +767,14 @@
 .ms-link {
   transition: border-color 0.15s;
 }
+/* «رسیدها» حالا دکمه است (پنجره باز می‌کند)؛ ظاهرش همان کارت‌های کناری */
+button.ms-link {
+  align-items: flex-start;
+  font: inherit;
+  color: inherit;
+  text-align: start;
+  cursor: pointer;
+}
 .ms-link:hover {
   border-color: var(--line2);
 }
