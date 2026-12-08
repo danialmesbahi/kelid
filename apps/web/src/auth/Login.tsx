@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode, type RefObject } from 'react';
-import { Icon, Logo } from '@kelid/ui';
+import { Icon, Logo, planIcon } from '@kelid/ui';
 import { forSale, formatDate, formatToman, toEnDigits, toFaDigits, TRIAL_DAYS, TRIAL_PLAN, type Plan, type PlanId } from '@kelid/core';
 import { usePrefsContext } from '../App';
 import { useStore } from '../data';
@@ -583,7 +583,7 @@ export function Login({ onDone }: { onDone: (mode: AuthMode) => void }) {
                 {plans.map((p) => (
                   <label key={p.id} className={`lg-dev lg-plan${chosen?.id === p.id ? ' on' : ''}`}>
                     <input type="radio" name="lg-plan" value={p.id} checked={chosen?.id === p.id} onChange={() => setPlan(p.id)} />
-                    <Icon name={p.seats <= 1 ? 'user' : p.seats <= 5 ? 'users' : 'kindOffice'} />
+                    <Icon name={planIcon(p.seats)} />
                     <span className="lg-dev-t">
                       <b>
                         {p.name}

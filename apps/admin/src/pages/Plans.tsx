@@ -1,5 +1,5 @@
 import { useState, type FormEvent, type ReactNode } from 'react';
-import { Icon, Skeleton, Switch } from '@kelid/ui';
+import { Icon, planIcon, Skeleton, Switch } from '@kelid/ui';
 import { bestTerm, formatGrouped, perMonthOf, priceOf, toFaDigits, type Plan, type Term } from '@kelid/core';
 import type { AdminApi, AdminCatalog, CatalogKind, PlanInput, TermInput } from '../api';
 import { useAuth } from '../auth';
@@ -102,7 +102,7 @@ export function Plans() {
                       <b className="num">{formatGrouped(p.monthly)}</b> <span className="sm mute">تومان در ماه</span>
                     </p>
                     <p className="sm ad-pc-seats">
-                      <Icon name={p.seats > 1 ? 'users' : 'user'} size="s" />
+                      <Icon name={planIcon(p.seats)} size="s" />
                       {p.seats > 1 ? `تا ${toFaDigits(p.seats)} نفر` : 'یک نفر'}
                       {p.extra && `؛ هر نفر بیشتر ماهی ${formatGrouped(p.extra.monthly)}، تا ${toFaDigits(p.extra.max)} نفر`}
                     </p>
