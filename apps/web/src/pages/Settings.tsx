@@ -6,6 +6,7 @@ import { usePrefsContext } from '../App';
 import { useQuery, useStorageInfo, useStore } from '../data';
 import { useToast } from '../layout/Toasts';
 import { useFirstVisit } from '../layout/useFirstVisit';
+import { usePhone } from '../layout/usePhone';
 import type { TextSize, ThemePref } from '../prefs';
 import { AccountSection, SignOutSection } from '../auth/AccountSection';
 import { useAuth, useMember } from '../auth/AuthContext';
@@ -36,7 +37,7 @@ export function SettingsPage() {
   const { status, api, withToken, setNames } = useAuth();
   // نام دفتر مال همهٔ همکاران است؛ فقط مدیر عوضش می‌کند.
   const { manager } = useMember();
-  const [tab, setTab] = useSettingsTab();
+  const [tab, setTab, tabs] = useSettingsTab();
 
   // با حساب بوملک، نام‌ها روی سرور هم عوض می‌شوند تا دستگاه‌های دیگر دفتر ببینند؛ بی‌اینترنت در صف می‌مانند.
   const saveName = (key: 'name' | 'officeName', value: string) => {
@@ -54,7 +55,7 @@ export function SettingsPage() {
       {/* بخش‌ها: حساب من | دفتر و همکاران | اشتراک | قواعد کار | برنامه. هر بخش حداکثر یک دکمهٔ اصلی دارد؛
           روی کامپیوتر فهرست بخش‌ها سمت راست و محتوا سمت چپ است. */}
       <div className="set-wrap">
-      <SettingsTabs tab={tab} onChange={setTab} />
+      <SettingsTabs tabs={tabs} tab={tab} onChange={setTab} />
 
       {tab === 'me' && (
         <div className="set-panel" role="tabpanel" id="set-me" aria-labelledby="set-tab-me">
@@ -222,31 +223,33 @@ const TABS: Array<{ id: SettingsTab; label: string; short?: string; icon: 'user'
 ];
 
 /** بخش باز تنظیمات در نشانی می‌ماند (?tab=) تا برگشت به صفحه و پیوندها همان بخش را باز کنند. */
-function useSettingsTab(): [SettingsTab, (t: SettingsTab) => void] {
+function useSettingsTab(): [SettingsTab, (t: SettingsTab) => void, typeof TABS] {
   const [params, setParams] = useSearchParams();
+  // گوشی: «اشتراک» فقط در صفحهٔ «بخش‌ها» است، نه دوباره این‌جا (خواست مهدی)؛ پیوند قدیمی ?tab=plan بخش پیش‌فرض را باز می‌کند
+  const tabs = usePhone() ? TABS.filter((t) => t.id !== 'plan') : TABS;
   const { hash } = useLocation();
   const asked = params.get('tab');
   // پیوند «تازه‌ها» از اعلان به‌روزرسانی، کارت نسخه را در بخش برنامه می‌خواهد
-  const tab: SettingsTab = TABS.some((t) => t.id === asked) ? (asked as SettingsTab) : hash === '#app-version' ? 'app' : 'me';
+  const tab: SettingsTab = tabs.some((t) => t.id === asked) ? (asked as SettingsTab) : hash === '#app-version' ? 'app' : 'me';
   // جابه‌جایی بین بخش‌ها تاریخچه نمی‌سازد تا «برگشت» از تنظیمات بیرون برود
   const set = (t: SettingsTab) => setParams(t === 'me' ? {} : { tab: t }, { replace: true });
-  return [tab, set];
+  return [tab, set, tabs];
 }
 
-function SettingsTabs({ tab, onChange }: { tab: SettingsTab; onChange: (t: SettingsTab) => void }) {
+function SettingsTabs({ tabs, tab, onChange }: { tabs: typeof TABS; tab: SettingsTab; onChange: (t: SettingsTab) => void }) {
   // جهت‌نماها مثل هر فهرست زبانه‌ای بین بخش‌ها می‌روند (راست‌به‌چپ: چپ = بعدی)
   const onKey = (e: KeyboardEvent) => {
     const step = e.key === 'ArrowLeft' || e.key === 'ArrowDown' ? 1 : e.key === 'ArrowRight' || e.key === 'ArrowUp' ? -1 : 0;
     if (!step) return;
     e.preventDefault();
-    const i = (TABS.findIndex((t) => t.id === tab) + step + TABS.length) % TABS.length;
-    const next = TABS[i]!.id;
+    const i = (tabs.findIndex((t) => t.id === tab) + step + tabs.length) % tabs.length;
+    const next = tabs[i]!.id;
     onChange(next);
     document.getElementById(`set-tab-${next}`)?.focus();
   };
   return (
     <div className="seg set-tabs" role="tablist" aria-label="بخش‌های تنظیمات" onKeyDown={onKey}>
-      {TABS.map((t) => (
+      {tabs.map((t) => (
         <button key={t.id} id={`set-tab-${t.id}`} type="button" role="tab" aria-selected={tab === t.id} aria-controls={`set-${t.id}`} tabIndex={tab === t.id ? 0 : -1} onClick={() => onChange(t.id)} aria-label={t.short ? t.label : undefined}>
           <Icon name={t.icon} size="s" />
           {t.short ? (
