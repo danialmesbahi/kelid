@@ -16,6 +16,7 @@ import { useSharperThumbs } from '../photos/sharpen';
 import { useGoBack } from './useGoBack';
 import { useNarrow } from './usePhone';
 import { DefaultAvatar } from './DefaultAvatar';
+import { NewClientIcon } from './NewClientIcon';
 import { NewFileIcon } from './NewFileIcon';
 
 const NAV: Array<{ to: string; icon: IconName; label: string }> = [
@@ -197,7 +198,12 @@ export function Shell() {
           <Link className="mtop-av" to="/settings" viewTransition aria-label="حساب و تنظیمات"><DefaultAvatar /></Link>
           <span className="sp" />
           <div className="mtop-ic">
-            <Link className="ib ghost mtop-add" to="/add" viewTransition aria-label="ثبت فایل جدید" title="ثبت فایل جدید"><NewFileIcon /></Link>
+            {/* دکمهٔ افزودن نوار بالا به صفحه بستگی دارد: در مشتری‌ها «مشتری جدید»، جاهای دیگر «فایل جدید» */}
+            {phoneTab === '/clients' ? (
+              <Link className="ib ghost mtop-add" to="/clients/new" viewTransition aria-label="مشتری جدید" title="مشتری جدید"><NewClientIcon /></Link>
+            ) : (
+              <Link className="ib ghost mtop-add" to="/add" viewTransition aria-label="ثبت فایل جدید" title="ثبت فایل جدید"><NewFileIcon /></Link>
+            )}
             <button type="button" className="ib ghost" onClick={() => setPaletteOpen(true)} aria-label="جستجو"><Icon name="search" /></button>
             {signedIn && (
               <Link className="ib ghost" to="/support" viewTransition aria-label={unread > 0 ? 'پشتیبانی، پاسخ تازه' : 'پشتیبانی'}>
