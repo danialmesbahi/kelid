@@ -570,9 +570,17 @@ export function PlansPage() {
         {terms.map((t) => (
           <label key={t.id} className={`pl-term${t === term ? ' on' : ''}`}>
             <input type="radio" name="term" className="visually-hidden" checked={t === term} onChange={() => setPeriod(t.id)} />
-            {t === best && terms.length > 1 && (t.gift > 0 || t.off > 0) && <span className="pl-flag">بیشترین تخفیف</span>}
             <span className="pl-term-name">{t.name}</span>
-            <span className={t.gift ? 'pl-gift' : 'xs mute'}>{t.gift ? `${toFaDigits(t.gift)} ماه هدیه` : 'ماه به ماه'}</span>
+            <span className={t.gift ? 'pl-gift' : 'pl-gift none'}>{t.gift ? `${toFaDigits(t.gift)} ماه هدیه` : 'ماه به ماه'}</span>
+            {/* ردیف سوم در همهٔ کارت‌ها جا دارد تا سه کارت هم‌قد و هم‌تراز بمانند؛ فقط در بهترین مدت پر است */}
+            <span className="pl-flag" aria-hidden={!(t === best && terms.length > 1 && (t.gift > 0 || t.off > 0))}>
+              {t === best && terms.length > 1 && (t.gift > 0 || t.off > 0) && (
+                <>
+                  <Icon name="spark" size="s" />
+                  بیشترین تخفیف
+                </>
+              )}
+            </span>
           </label>
         ))}
       </div>
