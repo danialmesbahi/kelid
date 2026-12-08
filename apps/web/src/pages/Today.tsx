@@ -15,7 +15,6 @@ import { coverUrl, useCoverThumbs } from '../photos/photos';
 import { usePrefsContext } from '../App';
 import { callName } from '../prefs';
 import { usePhone } from '../layout/usePhone';
-import { KIND } from '../calendar/time';
 
 
 function greeting(d: Date): string {
@@ -58,20 +57,6 @@ export function TodayPage() {
 
   return (
     <>
-      {phone ? (
-        // گوشی: سربرگ رنگی با سلام، خلاصهٔ امروز و سه کار پرتکرار؛ بقیه روی برگهٔ زیرش
-        <div className="hero td-hero">
-          <span className="hero-eb">{formatLongDate(now)}</span>
-          <h1 className="hero-t">{greeting(now)}{who ? `، ${who}` : ''}</h1>
-          <span className="hero-sub">امروز <b>{toFaDigits(visitCount)} بازدید</b> و <b>{toFaDigits(left)} کار مانده</b> دارید.</span>
-          <span className="hero-sub sm">{toFaDigits(listings.length)} فایل فعال · {toFaDigits(clients.length)} مشتری در جستجو</span>
-          <div className="qa">
-            <button type="button" className="qa-b qa-main" onClick={() => setDialog({})}><span className="qa-c"><Icon name="plus" /></span>قرار تازه</button>
-            <Link viewTransition className="qa-b" to="/clients/new"><span className="qa-c"><Icon name="users" /></span>مشتری تازه</Link>
-            <Link viewTransition className="qa-b" to="/show"><span className="qa-c"><Icon name="show" /></span>نمایش به مشتری</Link>
-          </div>
-        </div>
-      ) : (
       <div className={first ? 'hd enter' : 'hd'}>
         <div className="col" style={{ gap: 4 }}>
           <span className="eb">{formatLongDate(now)}</span>
@@ -86,12 +71,11 @@ export function TodayPage() {
           <Stat label="مشتری در جستجو" value={toFaDigits(clients.length)} />
         </div>
       </div>
-      )}
 
-      <div className={`${first ? 'bd enter' : 'bd'}${phone ? ' hero-sheet' : ''}`}>
+      <div className={first ? 'bd enter' : 'bd'}>
         {phone ? (
           <div className="col" style={{ gap: 16 }}>
-            <PhoneAgenda visits={visits} next={nextVisit} byId={byId} clients={clients} now={now} onEdit={(v) => setDialog({ visit: v })} />
+            <PhoneAgenda visits={visits} next={nextVisit} byId={byId} clients={clients} now={now} onNew={() => setDialog({})} onEdit={(v) => setDialog({ visit: v })} />
             <PhoneTodos todos={todos} />
           </div>
         ) : (
@@ -182,8 +166,8 @@ export function TodayPage() {
 /**
  * برنامهٔ امروز روی گوشی: قرار بعدی بزرگ و با دکمه‌هایش، بقیه یک خط ساده؛ قرارهای گذشته جمع می‌شوند تا صفحه شلوغ نشود.
  */
-function PhoneAgenda({ visits, next, byId, clients, now, onEdit }: {
-  visits: Visit[]; next?: Visit; byId: Map<string, Listing>; clients: Client[]; now: Date; onEdit: (v: Visit) => void;
+function PhoneAgenda({ visits, next, byId, clients, now, onNew, onEdit }: {
+  visits: Visit[]; next?: Visit; byId: Map<string, Listing>; clients: Client[]; now: Date; onNew: () => void; onEdit: (v: Visit) => void;
 }) {
   const [showPast, setShowPast] = useState(false);
   const iso = now.toISOString();
@@ -197,7 +181,8 @@ function PhoneAgenda({ visits, next, byId, clients, now, onEdit }: {
       <div className="tp-hd">
         <h2 id="ag" className="t2">برنامه امروز</h2>
         {visits.length > 0 && <span className="tp-count num">{toFaDigits(visits.length)} قرار</span>}
-        {/* «قرار تازه» در سربرگ رنگی بالای صفحه است */}
+        <span className="sp" />
+        <button type="button" className="btn btn-s tp-add" onClick={onNew}><Icon name="plus" size="s" />قرار تازه</button>
       </div>
       {visits.length === 0 && <p className="mute tp-empty">برای امروز قراری ثبت نشده.</p>}
       {next && (() => {
@@ -243,11 +228,10 @@ function PhoneAgenda({ visits, next, byId, clients, now, onEdit }: {
 function PhoneVisit({ v, listing, client, onEdit, faded }: { v: Visit; listing?: Listing; client?: Client; onEdit: () => void; faded?: boolean }) {
   return (
     <div className={`tp-row${faded ? ' faded' : ''}`}>
-      {/* مثل فهرست تراکنش‌ها: آیکون گرد نوع قرار، عنوان و در خط دوم ساعت و جا */}
-      <span className={`tp-kind k-${v.kind}`} aria-hidden="true"><Icon name={KIND[v.kind].icon} size="s" /></span>
+      <span className="tp-time num">{formatTime(v.startsAt)}</span>
       <button type="button" className="tp-row-main" onClick={onEdit} aria-label={`ویرایش قرار: ${v.title}`}>
         <span className="tp-row-t">{v.title}</span>
-        <span className="tp-place xs mute"><b className="num tp-at">{formatTime(v.startsAt)}</b>{listing && <> · {listingPlace(listing)}</>}</span>
+        {listing && <span className="tp-place xs mute">{listingPlace(listing)}</span>}
       </button>
       {client?.phone && !faded && <CallLink className="ib ghost tp-call" phone={client.phone} label={`تماس با ${client.name}`}><Icon name="phone" size="s" /></CallLink>}
     </div>

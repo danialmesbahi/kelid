@@ -35,14 +35,14 @@ test('back and close return to the exact previous page', async ({ page }) => {
   await expect(page).toHaveURL(/:4173\/(#\/)?$/);
 });
 
-/** روی گوشی «منو» یک تب است: از آن به یک بخش رفتن و برگشتن، دوباره به همان منو برمی‌گردد. */
-test('phone menu tab opens sections and back returns to it', async ({ page }) => {
+/** روی گوشی «بخش‌ها» تب وسط است: از آن به یک بخش رفتن و برگشتن، دوباره به همان صفحه برمی‌گردد. */
+test('phone sections tab opens sections and back returns to it', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 });
   await page.goto('/#/files');
   await page.getByRole('link', { name: 'امروز' }).click();
   await expect(page).toHaveURL(/:4173\/(#\/)?$/);
 
-  await page.getByRole('link', { name: 'منو' }).click();
+  await page.getByRole('link', { name: 'بخش‌ها' }).click();
   await expect(page).toHaveURL(/#\/menu$/);
   await page.getByRole('navigation', { name: 'بخش‌ها' }).getByRole('link', { name: 'قراردادها' }).click();
   await expect(page).toHaveURL(/#\/deals$/);

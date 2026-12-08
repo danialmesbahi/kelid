@@ -27,11 +27,13 @@ const NAV: Array<{ to: string; icon: IconName; label: string }> = [
 
 const ROW = 46; // ارتفاع هر گزینه + فاصله، برای نشانگر لغزان
 
-/** نوار پایین گوشی: سه بخش پرکار، دکمهٔ فایل تازه وسط و «منو» برای بقیه؛ همهٔ راه‌ها یک جا زیر شست (خواستهٔ مهدی). */
+/** نوار پایین گوشی مثل اپ بانک بلو (خواستهٔ مهدی): سه بخش پرکار، «بخش‌ها» وسط برای بقیه، تنظیمات آخر (چپ). */
 const TABS: Array<{ to: string; icon: IconName; label: string }> = [
   { to: '/', icon: 'today', label: 'امروز' },
   { to: '/files', icon: 'files', label: 'فایل‌ها' },
+  { to: '/menu', icon: 'grid', label: 'بخش‌ها' },
   { to: '/clients', icon: 'users', label: 'مشتری‌ها' },
+  { to: '/settings', icon: 'set', label: 'تنظیمات' },
 ];
 
 // بخش‌های اصلی که از منو باز می‌شوند؛ برگشت فقط جایی است که با زدن روی چیزی به صفحهٔ تازه رفته‌ایم (خواستهٔ مهدی).
@@ -97,6 +99,8 @@ export function Shell() {
   }, [store]);
   const tab = useActiveTab();
   const { pathname } = useLocation();
+  // تب روشن نوار پایین گوشی: تنظیمات خودش تب است؛ بقیهٔ بخش‌های بیرون از نوار زیر «بخش‌ها»
+  const phoneTab = pathname.startsWith('/settings') ? '/settings' : TABS.some((t) => t.to === tab) ? tab : '/menu';
   const sectionRoot = useSectionRoot();
   const idx = NAV.findIndex((n) => n.to === tab);
   // فرم‌های ثبت و ویرایش برگهٔ خودشان را دارند (برگشت، ذخیره)؛ فقط منوی کناری کنارشان می‌ماند تا هیچ‌جا گم نشود.
@@ -187,7 +191,18 @@ export function Shell() {
             <span className="sp gs-short" style={{ textAlign: 'right' }}>جستجوی فایل، مشتری و کار</span>
             <Kbd>Ctrl K</Kbd>
           </button>
+          {/* گوشی، مثل بلو: تصویر حساب راست، چند دکمهٔ کوچک چپ */}
+          <Link className="mtop-av" to="/settings" viewTransition aria-label="حساب و تنظیمات">{((userName || officeName).trim() || 'ب').charAt(0)}</Link>
           <span className="sp" />
+          <div className="mtop-ic">
+            <Link className="ib ghost mtop-add" to="/add" viewTransition aria-label="ثبت فایل جدید"><Icon name="plus" /></Link>
+            <button type="button" className="ib ghost" onClick={() => setPaletteOpen(true)} aria-label="جستجو"><Icon name="search" /></button>
+            {signedIn && (
+              <Link className="ib ghost" to="/support" viewTransition aria-label={unread > 0 ? 'پشتیبانی، پاسخ تازه' : 'پشتیبانی'}>
+                <span className="mtab-ic"><Icon name="msg" />{unread > 0 && <span className="mset-dot" aria-hidden="true" />}</span>
+              </Link>
+            )}
+          </div>
           <Link className="btn btn-p top-new" to="/add" viewTransition>
             <Icon name="plus" size="s" thick />
             فایل جدید
@@ -201,21 +216,7 @@ export function Shell() {
       </main>
 
       <nav aria-label="منوی اصلی" className="mtab">
-        {TABS.slice(0, 2).map((t) => <TabLink key={t.to} {...t} on={t.to === tab} />)}
-        {/* نوشتهٔ زیر + که معلوم باشد چه می‌سازد، مثل بقیهٔ دکمه‌های نوار */}
-        <Link className="tab fab-tab" to="/add" viewTransition>
-          <span className="fab"><Icon name="plus" size="l" thick /></span>
-          فایل جدید
-        </Link>
-        <TabLink {...TABS[2]!} on={TABS[2]!.to === tab} />
-        {/* بقیهٔ بخش‌ها و تنظیمات در تب «منو»؛ وقتی در یکی از آن‌هاییم همین تب روشن است تا معلوم باشد کجاییم */}
-        <Link to="/menu" className={TABS.some((t) => t.to === tab) ? 'tab' : 'tab on'} aria-current={pathname === '/menu' ? 'page' : undefined} aria-label={unread > 0 ? 'منو، پاسخ تازه از پشتیبانی' : undefined}>
-          <span className="mtab-ic">
-            <Icon name="grid" />
-            {unread > 0 && <span className="mset-dot" aria-hidden="true" />}
-          </span>
-          منو
-        </Link>
+        {TABS.map((t) => <TabLink key={t.to} {...t} on={phoneTab === t.to} />)}
       </nav>
       </>}
 

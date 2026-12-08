@@ -239,56 +239,28 @@ button.pcard { font: inherit; text-align: right; cursor: pointer; }
 button.tab { background: none; border: 0; font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; }
 .mtab-ic { position: relative; display: inline-flex; }
 .mset-dot { position: absolute; top: -3px; left: -5px; width: 10px; height: 10px; border-radius: 50%; background: var(--pri); box-shadow: 0 0 0 2px var(--paper); }
-/* الگوی گوشی «سربرگ رنگی + برگهٔ گوشه‌گرد» (الهام از اپ‌های بانکی تازه، خواستهٔ مهدی): امروز و منو.
-   رنگ سربرگ از همان رنگ اصلی است؛ در حالت تیره نسخهٔ کم‌نورش تا چشم را نزند */
-.app { --hero: var(--pri); --hero-ink: var(--pri-ink); }
-.app.dark { --hero: var(--pri-tint); --hero-ink: var(--ink); }
-.hero { display: flex; flex-direction: column; background: var(--hero); color: var(--hero-ink); padding: 18px 16px 44px; }
-.hero-eb { font-size: 13px; opacity: .8; }
-.hero-t { margin: 2px 0 0; font-size: 24px; font-weight: 800; line-height: 1.4; }
-.hero-sub { font-size: 15px; opacity: .85; }
-.hero-sub b { opacity: 1; }
-.hero-sheet { position: relative; margin-top: -26px; padding: 26px 16px 32px; border-radius: 26px 26px 0 0; background: var(--paper); display: flex; flex-direction: column; gap: 18px; }
-.bd.hero-sheet { padding-top: 26px; }
-.hero-sheet::before { content: ''; position: absolute; top: 9px; left: 50%; width: 40px; height: 5px; margin-left: -20px; border-radius: 99px; background: var(--line2); }
-/* دکمه‌های گرد میان‌بر زیر سربرگ؛ اولی پررنگ‌تر چون کار اصلی است */
-.qa { display: flex; justify-content: space-around; gap: 8px; margin-top: 20px; }
-.qa-b { flex: 1 1 0; display: flex; flex-direction: column; align-items: center; gap: 8px; min-width: 0; padding: 0; border: 0; background: none; color: var(--hero-ink) !important; font: inherit; font-size: 14px; font-weight: 600; text-align: center; text-decoration: none; cursor: pointer; }
-.qa-c { display: grid; place-items: center; width: 62px; height: 62px; border-radius: 50%; background: color-mix(in srgb, var(--hero-ink) 16%, transparent); transition: transform 120ms var(--ease-out); }
-.qa-b:active .qa-c { transform: scale(.94); }
-.qa-main .qa-c { background: var(--paper); color: var(--pri-text); }
-.app.dark .qa-main .qa-c { background: var(--pri); color: var(--pri-ink); }
-/* نوار جستجو روی صفحه‌های سربرگ‌دار هم‌رنگ سربرگ است تا یک تکه دیده شوند */
-body:has(.hero) .top { background: var(--hero); border-bottom-color: transparent; }
-body:has(.hero) .top .gs { background: color-mix(in srgb, var(--hero-ink) 14%, transparent); color: color-mix(in srgb, var(--hero-ink) 80%, transparent) !important; }
-
-/* منوی گوشی (تب «منو») */
-.mn-who { align-items: center; text-align: center; gap: 2px; padding-top: 22px; }
-.mn-av { display: grid; place-items: center; width: 76px; height: 76px; margin-bottom: 8px; border-radius: 50%; background: var(--paper); color: var(--pri-text); font-size: 32px; font-weight: 800; }
-.mn-name { margin: 0; font-size: 20px; font-weight: 800; }
-/* مثل صفحهٔ خدمات: چهار ستون، آیکون در کاشی گرد و نام زیرش */
-.mn-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px 8px; }
+/* «بخش‌ها»ی گوشی، مثل صفحهٔ خدمات: چهار ستون، آیکون در کاشی گرد و نام زیرش */
+.mn-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 18px 8px; }
 .mn-tile { position: relative; display: flex; flex-direction: column; align-items: center; gap: 8px; min-width: 0; color: var(--ink) !important; text-decoration: none; text-align: center; }
-.mn-tile .mn-ic { width: 66px; height: 66px; border-radius: 22px; }
-.mn-tile:active .mn-ic { transform: scale(.94); }
-.mn-row:active { background: var(--sunk); }
 .mn-tile b { font-size: 14px; font-weight: 600; }
 .mn-tile > .badge { position: absolute; top: -4px; left: calc(50% - 44px); }
-.mn-ic { display: grid; place-items: center; flex: none; width: 46px; height: 46px; border-radius: 14px; background: var(--pri-tint); color: var(--pri-text); transition: transform 120ms var(--ease-out); }
-.mn-ic.round { border-radius: 50%; }
-.mn-set { display: flex; flex-direction: column; }
-.mn-set .t3 { margin: 0 2px 4px; }
-.mn-row { display: flex; align-items: center; gap: 14px; min-height: 72px; padding: 8px 2px; color: var(--ink) !important; text-decoration: none; }
-.mn-row b { font-size: 16px; }
-.mn-row > .ic { color: var(--faint); }
+.mn-ic { display: grid; place-items: center; width: 66px; height: 66px; border-radius: 22px; background: var(--pri-tint); color: var(--pri-text); transition: transform 120ms var(--ease-out); }
+.mn-tile:active .mn-ic { transform: scale(.94); }
+/* نوار بالای گوشی (مثل بلو): تصویر حساب راست، دکمه‌های کوچک چپ؛ روی دسکتاپ پنهان */
+.mtop-av, .mtop-ic { display: none !important; }
+.mtop-av { place-items: center; flex: none; width: 44px; height: 44px; border-radius: 50%; background: var(--pri-tint); color: var(--pri-text) !important; font-size: 18px; font-weight: 800; text-decoration: none; }
+.mtop-ic { align-items: center; gap: 4px; }
+.mtop-ic .ib { width: 44px; height: 44px; color: var(--ink2); }
+.mtop-ic .mtop-add { color: var(--pri-text); }
 @media (max-width: 767px) {
   .side { display: none; }
   .shell { display: block; }
   .main { margin: 0; border: 0; border-radius: 0; box-shadow: none; min-height: 100vh; padding-bottom: calc(76px + env(safe-area-inset-bottom)); }
   .top { position: sticky; top: 0; z-index: 5; background: var(--paper); padding: 10px 12px; padding-top: max(10px, env(safe-area-inset-top)); gap: 8px; flex-wrap: nowrap; }
   .top .gs { flex: 1 1 auto; min-width: 0; }
-  /* فاصله‌انداز میان جستجو و دکمه‌ها روی گوشی جای خالی می‌گذاشت؛ جستجو کل عرض را بگیرد */
-  .top > .sp { display: none; }
+  .top .gs { display: none; }
+  .mtop-av { display: grid !important; }
+  .mtop-ic { display: flex !important; }
   .top .gs .kbd, .top-new { display: none !important; }
   .page-back { padding: 12px 16px 0; margin-bottom: -6px; }
   /* کش آمدن صفحه در آیفون (بالا و پایین) نوار جستجو را پایین می‌کشید و پشتش سیاه دیده می‌شد؛ صفحه سر جایش بماند */
@@ -325,9 +297,6 @@ body:has(.hero) .top .gs { background: color-mix(in srgb, var(--hero-ink) 14%, t
     background: var(--paper); border-top: 1px solid var(--line);
   }
   .mtab .tab { min-height: 60px; justify-content: center; padding-top: 4px; }
-  .mtab .fab { margin: -16px 0 0; }
-  .mtab .fab-tab { flex: none; gap: 0; padding-inline: 4px; }
-  .mtab .fab-tab .fab { width: 48px; height: 48px; border-radius: 16px; margin-top: -23px; }
   /* نوشتهٔ زبانه‌ها برای چشم‌های مسن‌تر کمی درشت‌تر */
   .mtab .tab { font-size: 13px; }
 
@@ -520,12 +489,10 @@ button.nav { border: 0; background: none; width: 100%; text-align: right; font-f
 /* بقیهٔ قرارها: یک خط، ساعت کنارش */
 .tp-row { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 6px 2px; border-top: 1px solid var(--line); }
 .tp-row.faded { opacity: .55; }
+.tp-time { flex: none; min-width: 52px; padding: 4px 0; border-radius: 10px; background: var(--sunk); text-align: center; font-size: 14px; font-weight: 700; }
 .tp-row-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; align-items: flex-start; border: 0; background: none; padding: 0; text-align: right; color: var(--ink); }
 .tp-row-t { max-width: 100%; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tp-call { color: var(--pri-text) !important; }
-.tp-kind { display: grid; place-items: center; flex: none; width: 42px; height: 42px; border-radius: 50%; background: var(--sunk); color: var(--ink2); }
-.tp-kind.k-visit { background: var(--pri-tint); color: var(--pri-text); }
-.tp-at { color: var(--ink2); font-weight: 700; }
 
 /* جمع‌شده‌ها: قرارهای گذشته و کارهای انجام‌شده */
 .tp-fold { display: flex; align-items: center; gap: 8px; min-height: 44px; margin-top: 2px; padding: 0 2px; border: 0; border-top: 1px solid var(--line); background: none; color: var(--mute); font: inherit; font-size: 14px; font-weight: 600; }
