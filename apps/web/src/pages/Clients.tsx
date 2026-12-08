@@ -131,12 +131,13 @@ export function ClientsPage() {
           </div>
         </>
       ) : (
-        <div className="hd" style={{ paddingBottom: 16, borderBottom: '1px solid var(--line)' }}>
+        <div className="hd cl-hd" style={{ paddingBottom: 16, borderBottom: '1px solid var(--line)' }}>
           <div className="col" style={{ gap: 2 }}>
             <h1 className="t1">مشتری‌ها</h1>
             <span className="mute sm">{toFaDigits(data.clients.length)} مشتری در جستجو · {toFaDigits(data.clients.filter((c) => c.waitingForNews).length)} نفر منتظر خبر شما</span>
           </div>
           <span className="sp" />
+          <div className="rw cl-filters" style={{ gap: 12 }}>
           <Segmented<Scope>
             label="مشتری‌های عمومی یا خصوصی"
             value={scope}
@@ -147,6 +148,7 @@ export function ClientsPage() {
             ]}
           />
           <Segmented<Kind> label="نوع درخواست" value={kind} onChange={setKind} options={[{ value: 'all', label: 'همه' }, { value: 'buy', label: 'خرید' }, { value: 'rent', label: 'اجاره' }]} />
+          </div>
           <Link viewTransition className="btn btn-p" to="/clients/new"><Icon name="plus" size="s" thick />مشتری جدید</Link>
         </div>
       )}

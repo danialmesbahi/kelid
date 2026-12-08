@@ -14,6 +14,7 @@ import { amountText, FieldError, onlyAmount, onlyDigits, phoneDigits, PhoneInput
 import { VoiceFill } from '../voice/VoiceFill';
 import { applyDraft } from '../voice/revert';
 import { useCanSetPrivate, useMyId, VisibilityPick } from '../layout/Visibility';
+import { FormNotFound } from '../layout/FormNotFound';
 
 // همان کارت‌های فرم فایل، با زبان مشتری: او می‌خرد یا اجاره می‌کند.
 const DEALS: Array<{ value: DealType; cls: string; icon: IconName; label: string; hint: string }> = [
@@ -410,10 +411,7 @@ export function EditClientPage() {
   if (!data) return <PageSkeleton />;
   if (!data.c) {
     return (
-      <div className="bd" style={{ paddingTop: 40 }}>
-        <h1 className="t1">این مشتری پیدا نشد</h1>
-        <Link viewTransition className="lnk" to="/clients">بازگشت به مشتری‌ها</Link>
-      </div>
+      <FormNotFound title="این مشتری پیدا نشد" text="شاید حذف شده باشد؛ فهرست مشتری‌ها را ببینید." back="/clients" />
     );
   }
   return (

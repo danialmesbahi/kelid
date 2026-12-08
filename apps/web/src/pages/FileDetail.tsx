@@ -49,7 +49,7 @@ export function FileDetailPage() {
 
   return (
     <div className="bd" style={{ paddingTop: 22 }}>
-      <div className="rw np" style={{ flexWrap: 'wrap', gap: 10 }}>
+      <div className="rw np fd-bar" style={{ gap: 10 }}>
         {/* برگشت به همان صفحه‌ای که فایل از آن باز شد (امروز، مشتری، تقویم…)، نه همیشه فهرست فایل‌ها */}
         <button type="button" className="btn btn-back" onClick={() => goBack('/files')}><Icon name="back" size="s" />برگشت</button>
         <span className="sp" />
@@ -72,8 +72,9 @@ export function FileDetailPage() {
         <Link viewTransition className="btn btn-s" to={`/files/${l.id}/edit`}><Icon name="edit" size="s" />ویرایش</Link>
         {!phone && (
           <>
-            <button type="button" className="btn btn-s" onClick={() => void shareListing(l, officeName, toast)}><Icon name="send" size="s" />ارسال برای مشتری</button>
-            <button type="button" className="btn btn-s" onClick={() => setVisitOpen(true)}><Icon name="cal" size="s" />ثبت بازدید</button>
+            {/* پنجرهٔ باریک (کمترین اندازهٔ برنامه): این دو فقط آیکون می‌شوند تا ردیف نشکند و «نمایش به مشتری» تنها به خط بعد نیفتد */}
+            <button type="button" className="btn btn-s" aria-label="ارسال برای مشتری" title="ارسال برای مشتری" onClick={() => void shareListing(l, officeName, toast)}><Icon name="send" size="s" /><span className="fd-opt">ارسال برای مشتری</span></button>
+            <button type="button" className="btn btn-s" aria-label="ثبت بازدید" title="ثبت بازدید" onClick={() => setVisitOpen(true)}><Icon name="cal" size="s" /><span className="fd-opt">ثبت بازدید</span></button>
             <Link viewTransition className="btn btn-p" to={`/show?f=${l.id}`}><Icon name="show" size="s" />نمایش به مشتری</Link>
           </>
         )}
@@ -81,7 +82,7 @@ export function FileDetailPage() {
 
       <div className="rw" style={{ flexWrap: 'wrap', gap: 18 }}>
         <span style={{ viewTransitionName: `plaque-${l.id}` }}><Plaque value={l.plaque} deal={l.deal} size="l" /></span>
-        <div className="col" style={{ flex: '1 1 360px', gap: 2 }}>
+        <div className="col" style={{ flex: '1 1 220px', minWidth: 0, gap: 2 }}>
           <h1 className="t1">{listingTitle(l)}</h1>
           <span className="mute rw" style={{ flexWrap: 'wrap', gap: '6px 14px' }}>
             <span className="rw" style={{ gap: 6 }}><Icon name="pin" size="s" />{listingPlace(l)}{l.city && l.city !== officeCity ? `، ${l.city}` : ''}</span>
@@ -136,7 +137,7 @@ export function FileDetailPage() {
           {l.features.length > 0 && (
             <section aria-labelledby="am" className="col" style={{ gap: 12 }}>
               <h2 id="am" className="t2">امکانات</h2>
-              <ul style={{ margin: 0, padding: 0, listStyle: 'none', display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '10px 20px' }}>
+              <ul style={{ margin: 0, padding: 0, listStyle: 'none', display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))', gap: '10px 20px', maxWidth: 640 }}>
                 {l.features.map((f) => (
                   <li key={f} className="rw" style={{ gap: 10 }}><Icon name="check" size="s" className="lnk" />{f}</li>
                 ))}
