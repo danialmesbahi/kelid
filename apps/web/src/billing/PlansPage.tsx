@@ -749,14 +749,19 @@ export function PlansPage() {
       ) : manager ? (
         // صفحهٔ بزرگ: یک کارت «خلاصه خرید» زیر پلن‌ها؛ رسید، تیک‌ها و دکمهٔ پرداخت با هم، بی نوار شناور.
         <section ref={agreeRef} className={flash ? 'card pl-checkout flash' : 'card pl-checkout'} aria-labelledby="pl-checkout">
-          <h2 id="pl-checkout" className="t2">
-            خلاصه خرید
-          </h2>
-          {lines}
-          {plan && planFits && <div className="col pl-checkout-ticks">{ticks}</div>}
-          <div className="col pl-pay pl-paystep">
-            {payButton}
-            <span className="xs mute rw pl-trust">{payNote}</span>
+          {/* تمام عرض: رسید یک طرف، تیک‌ها و دکمهٔ پرداخت طرف دیگر */}
+          <div className="col pl-checkout-sum">
+            <h2 id="pl-checkout" className="t2">
+              خلاصه خرید
+            </h2>
+            {lines}
+          </div>
+          <div className="col pl-checkout-act">
+            {plan && planFits && <div className="col pl-checkout-ticks">{ticks}</div>}
+            <div className="col pl-pay pl-paystep">
+              {payButton}
+              <span className="xs mute rw pl-trust">{payNote}</span>
+            </div>
           </div>
         </section>
       ) : null}
