@@ -5,6 +5,7 @@ import { usePrefs } from './prefs';
 import { Shell } from './layout/Shell';
 import { ScrollMemory } from './layout/ScrollMemory';
 import { useDesktopHistoryKeys } from './layout/useGoBack';
+import { useModalScrollLock } from './layout/useModalScrollLock';
 import { RouteError } from './layout/RouteError';
 import { TodayPage } from './pages/Today';
 import { FilesPage } from './pages/Files';
@@ -94,6 +95,7 @@ const router = createHashRouter([
 export function App() {
   const prefs = usePrefs();
   useDesktopHistoryKeys();
+  useModalScrollLock();
   return (
     <PrefsContext.Provider value={prefs}>
       <AuthProvider>
