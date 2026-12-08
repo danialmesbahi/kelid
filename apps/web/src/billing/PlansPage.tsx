@@ -162,7 +162,9 @@ export function PlansPage() {
   const planFits = !!plan && fits(plan);
   const extra = plan && !planFits ? used - (plan.extra?.max ?? plan.seats) : 0;
   const seats = plan ? seatsOf(plan) : 0;
-  const term = terms.find((t) => t.id === period) ?? best;
+  // ارتقای وسط دوره فقط با همان مدت خرید فعلی (سرور هم term_locked می‌دهد).
+  const lockedTerm = paidActive && billing?.period ? terms.find((t) => t.id === billing.period) : undefined;
+  const term = lockedTerm ?? terms.find((t) => t.id === period) ?? best;
   const dayValue = billing?.dayValue ?? 0;
   // همان حساب سرور: ارتقا = قیمت پلن تازه منهای ارزش روزهای کامل مانده؛ تمدید = قیمت کامل و روزها به آخر اضافه.
   const quote = (p: Plan, t: Term, n: number) => (curState ? quoteOf(curState, p, t, Date.now(), dayValue, n) : null);
@@ -324,7 +326,7 @@ export function PlansPage() {
   const rules =
     plan && term
       ? [
-          `پلن ${plan.name}${plan.extra ? ` برای ${toFaDigits(seats)} نفر` : ''}، مدت ${term.name} و مبلغ ${formatGrouped(amount)} تومان را خودم انتخاب کرده‌ام${until ? `؛ اعتبار تا ${untilText(until)} است` : ''}.`,
+          `پلن ${plan.name}${plan.extra ? ` برای ${toFaDigits(seats)} نفر` : ''}، مدت ${term.name} و ${amount === 0 ? 'بدون پرداخت (با اعتبار پلن فعلی)' : `مبلغ ${formatGrouped(amount)} تومان`} را خودم انتخاب کرده‌ام${until ? `؛ اعتبار تا ${untilText(until)} است` : ''}.`,
           'بعد از پایان اعتبار، تا تمدید نشود برنامه فقط‌خواندنی می‌شود و اطلاعات پاک نمی‌شود. ارتقا هر وقت خواستید از صفحه اشتراک انجام می‌شود؛ تمدید و پلن ارزان‌تر بعد از پایان دوره.',
         ]
       : [];
@@ -399,6 +401,58 @@ export function PlansPage() {
       )}
     </div>
   );
+  // خلاصهٔ خرید مثل رسید صفحه‌های پرداخت خوب: قیمت، اعتبار کم‌شده، مبلغ نهایی و تاریخ، هر کدام یک ردیف.
+  const lines =
+    plan && term ? (
+      <dl className="pl-lines">
+        <dt>
+          پلن {plan.name}
+          {plan.extra ? ` برای ${toFaDigits(seats)} نفر` : ''}، {term.name}
+        </dt>
+        <dd className="num">{formatGrouped(price)}</dd>
+        {q && q.credit > 0 && (
+          <>
+            <dt>اعتبار {toFaDigits(q.daysLeft)} روز مانده از پلن فعلی</dt>
+            <dd className="num pl-minus-line">
+              <span dir="ltr">−{formatGrouped(Math.min(q.credit, price))}</span>
+            </dd>
+          </>
+        )}
+        <hr />
+        <dt className="pl-lines-total">مبلغ پرداخت</dt>
+        <dd className="pl-lines-total">
+          {amount === 0 ? (
+            'بدون پرداخت'
+          ) : (
+            <>
+              <span className="num">{formatGrouped(amount)}</span> <span className="sm mute">تومان</span>
+            </>
+          )}
+        </dd>
+        {until && (
+          <>
+            <dt>اعتبار تا</dt>
+            <dd>{untilText(until)}</dd>
+          </>
+        )}
+        {q && q.credit > price && <p className="xs mute pl-lines-note">اعتبار باقی‌مانده بیشتر از قیمت است؛ مازادش به روزهای پلن تازه اضافه شده.</p>}
+        {current?.trial && left > 0 && <p className="xs mute pl-lines-note">روزهای باقی‌مانده دوره آزمایشی هم سر جایش می‌ماند.</p>}
+        {extraDevices > 0 && (
+          <p className="xs pl-why pl-lines-note">
+            این پلن {toFaDigits(seats)} دستگاه جا دارد؛ بعد از پرداخت همین دستگاه{seats > 1 ? ' و تازه‌ترین‌ها' : ''} وارد می‌ماند و {toFaDigits(extraDevices)} دستگاه دیگر خارج می‌شود. اطلاعاتی پاک نمی‌شود.
+          </p>
+        )}
+      </dl>
+    ) : null;
+  const ticks = rules.map((t, i) => (
+    <label key={i} className={ticked(i) ? 'pl-tick on' : 'pl-tick'}>
+      <input type="checkbox" className="visually-hidden" checked={ticked(i)} onChange={(e) => tick(i, e.target.checked)} />
+      <span className="pl-box" aria-hidden="true">
+        <Icon name="check" size="s" thick />
+      </span>
+      <span className="sm">{t}</span>
+    </label>
+  ));
   const payButton = (
     <button
       type="button"
@@ -503,7 +557,15 @@ export function PlansPage() {
       </header>
       )}
 
-      {pickStep && (
+      {pickStep && lockedTerm && (
+        <p className="rw sm pl-locked">
+          <Icon name="lock" size="s" />
+          <span>
+            مدت ارتقا: <b>{lockedTerm.name}</b>، همان مدت اشتراک فعلی شما. مدت دیگر را بعد از پایان اشتراک می‌شود انتخاب کرد.
+          </span>
+        </p>
+      )}
+      {pickStep && !lockedTerm && (
       <div className="pl-terms" role="radiogroup" aria-label="مدت اشتراک">
         {terms.map((t) => (
           <label key={t.id} className={`pl-term${t === term ? ' on' : ''}`}>
@@ -652,28 +714,57 @@ export function PlansPage() {
                 تغییر
               </button>
             </span>
-            {sumText}
+            {lines}
           </section>
         </>
       )}
 
-      {manager && plan && planFits && (!steps.on || payStep) && (
+      {manager && plan && planFits && payStep && (
         <section ref={agreeRef} className={flash ? 'card pl-agree flash' : 'card pl-agree'} aria-labelledby="pl-agree">
           <h2 id="pl-agree" className="sm sb">
             پیش از پرداخت، این‌ها را بخوانید و تیک بزنید
           </h2>
-          {/* حساب اعتبار این‌جاست، نه در نوار چسبان پایین که باید کوچک بماند؛ گوشی آن را در مرحلهٔ دوم بالای همین تیک‌ها دارد */}
-          {carryNote && !steps.on && <p className="sm mute pl-carry-note">{carryNote}</p>}
-          {rules.map((t, i) => (
-            <label key={i} className={ticked(i) ? 'pl-tick on' : 'pl-tick'}>
-              <input type="checkbox" className="visually-hidden" checked={ticked(i)} onChange={(e) => tick(i, e.target.checked)} />
-              <span className="pl-box" aria-hidden="true">
-                <Icon name="check" size="s" thick />
-              </span>
-              <span className="sm">{t}</span>
-            </label>
-          ))}
+          {ticks}
         </section>
+      )}
+
+
+      {payStep ? (
+        <div className="col pl-pay pl-paystep">
+          {payButton}
+          <span className="xs mute rw pl-trust">{payNote}</span>
+          <button type="button" className="btn btn-g" onClick={steps.back}>
+            <Icon name="back" size="s" />
+            برگشت به انتخاب پلن
+          </button>
+        </div>
+      ) : steps.on ? (
+        // گوشی، مرحلهٔ اول: فقط مبلغ و دکمهٔ رفتن به «تأیید و پرداخت».
+        manager ? (
+          <section className="pl-sum compact" aria-label="خلاصه پرداخت">
+            {sumText}
+            <div className="col pl-pay">{nextButton}</div>
+          </section>
+        ) : null
+      ) : manager ? (
+        // صفحهٔ بزرگ: یک کارت «خلاصه خرید» زیر پلن‌ها؛ رسید، تیک‌ها و دکمهٔ پرداخت با هم، بی نوار شناور.
+        <section ref={agreeRef} className={flash ? 'card pl-checkout flash' : 'card pl-checkout'} aria-labelledby="pl-checkout">
+          <h2 id="pl-checkout" className="t2">
+            خلاصه خرید
+          </h2>
+          {lines}
+          {plan && planFits && <div className="col pl-checkout-ticks">{ticks}</div>}
+          <div className="col pl-pay pl-paystep">
+            {payButton}
+            <span className="xs mute rw pl-trust">{payNote}</span>
+          </div>
+        </section>
+      ) : null}
+      {!manager && (
+        <p className="rw sm pl-agent">
+          <Icon name="lock" size="s" />
+          پرداخت و تمدید را مدیر دفتر انجام می‌دهد. اگر اشتراک تمام شده، به مدیرتان خبر دهید.
+        </p>
       )}
 
       {!steps.on && (
@@ -689,33 +780,6 @@ export function PlansPage() {
             </li>
           ))}
         </ul>
-      </section>
-      )}
-
-      {payStep ? (
-        <div className="col pl-pay pl-paystep">
-          {payButton}
-          <span className="xs mute rw pl-trust">{payNote}</span>
-        </div>
-      ) : (
-      // گوشی، مرحلهٔ اول: نوار باریک فقط با مبلغ و دکمه؛ جزئیات در مرحلهٔ «تأیید و پرداخت» است و صفحه را نمی‌پوشاند.
-      <section className={pickStep && steps.on ? 'pl-sum compact' : 'pl-sum'} aria-label="خلاصه پرداخت">
-        {manager ? (
-          <>
-            {sumText}
-            <div className="col pl-pay">
-              {pickStep && steps.on ? nextButton : payButton}
-              <span className="xs mute rw pl-trust">
-                {payNote}
-              </span>
-            </div>
-          </>
-        ) : (
-          <p className="rw sm pl-agent">
-            <Icon name="lock" size="s" />
-            پرداخت و تمدید را مدیر دفتر انجام می‌دهد. اگر اشتراک تمام شده، به مدیرتان خبر دهید.
-          </p>
-        )}
       </section>
       )}
       {trimFor && (

@@ -75,6 +75,8 @@ export interface Billing {
   canPay: boolean;
   /** ارزش هر روز مانده از اشتراک فعلی (تومان) برای حساب ارتقا با quoteOf؛ سرور قدیمی ندارد. */
   dayValue?: number;
+  /** مدت خرید فعلی؛ تا پایان اشتراک ارتقا فقط با همین مدت است. null یعنی هر مدتی؛ سرور قدیمی ندارد. */
+  period?: Period | null;
   payments: Receipt[];
   license: string;
 }
@@ -123,7 +125,7 @@ export type ApiErrorCode =
   | 'forbidden' | 'no_seat' | 'member' | 'last_manager' | 'self' | 'not_alone'
   | 'subscription' | 'too_small' | 'no_gateway' | 'gateway'
   // پلن ارزان‌تر وسط دوره؛ مبلغ از وقتی کاربر دید عوض شده (برنامه دوباره می‌خواند).
-  | 'downgrade' | 'price_changed' | 'renew_early'
+  | 'downgrade' | 'price_changed' | 'renew_early' | 'term_locked'
   // پر کردن فرم با صدا: سرور سرویس هوش مصنوعی ندارد، سرویس جواب نداد، یا صدا خراب بود.
   | 'no_ai' | 'ai_failed' | 'bad_audio' | 'bad_text'
   // لینک آگهی دیوار یا شیپور: لینک درست نیست، یا سایت آگهی جواب نداد.
@@ -292,7 +294,7 @@ export interface VoiceFill<F extends VoiceForm = VoiceForm> {
 const CODES: readonly string[] = [
   'bad_phone', 'bad_code', 'bad_name', 'bad_password', 'wrong', 'expired', 'too_many', 'sms_failed', 'unauthorized', 'not_found', 'bad_photo',
   'forbidden', 'no_seat', 'member', 'last_manager', 'self', 'not_alone',
-  'subscription', 'too_small', 'no_gateway', 'gateway', 'downgrade', 'price_changed', 'renew_early', 'device_limit', 'no_ai', 'ai_failed', 'bad_audio', 'bad_text', 'bad_link', 'link_failed', 'not_property', 'closed', 'bad_file', 'too_big', 'quota',
+  'subscription', 'too_small', 'no_gateway', 'gateway', 'downgrade', 'price_changed', 'renew_early', 'term_locked', 'device_limit', 'no_ai', 'ai_failed', 'bad_audio', 'bad_text', 'bad_link', 'link_failed', 'not_property', 'closed', 'bad_file', 'too_big', 'quota',
 ];
 
 /** یک درخواست به سرور بوملک؛ قطع اینترنت ApiError('offline') و 401 ApiError('unauthorized') می‌شود. */
@@ -539,6 +541,7 @@ export function demoApi(): AuthApi {
     const t = DEFAULT_CATALOG.terms.find((x) => x.id === last?.period) ?? bestTerm(DEFAULT_CATALOG.terms)!;
     return last ? (last.amount + (last.credit ?? 0)) / termDays(t) : priceOf(demoPlan(s.plan), t, s.seats) / termDays(t);
   };
+  const demoPeriod = (s: DemoSub) => (s.trial ? null : (s.payments.find((x) => x.plan === s.plan && x.status === 'paid')?.period ?? null));
   const userOf = (token: string) => {
     const phone = phoneOf(token);
     const a = accounts()[phone];
@@ -699,7 +702,7 @@ export function demoApi(): AuthApi {
       const { phone, office } = userOf(token);
       const s = subOf(office);
       const t = teamOf(phone);
-      return { ...s, used: t.members.length + t.invites.length, devices: devices.length, ...structuredClone(DEFAULT_CATALOG), canPay: true, dayValue: demoDayValue(s), payments: s.payments, license: demoLicense(office) };
+      return { ...s, used: t.members.length + t.invites.length, devices: devices.length, ...structuredClone(DEFAULT_CATALOG), canPay: true, dayValue: demoDayValue(s), period: demoPeriod(s), payments: s.payments, license: demoLicense(office) };
     },
     async checkout(token, plan, period, seats, _back, _theme, amount) {
       await wait(500);
@@ -712,6 +715,8 @@ export function demoApi(): AuthApi {
       const s = subOf(office);
       if (isDowngrade(s, demoPlan(s.plan), p, Date.now(), n)) throw new ApiError('downgrade');
       if (isEarlyRenewal(s, p, Date.now(), n)) throw new ApiError('renew_early');
+      const locked = Date.parse(s.expiresAt) > Date.now() ? demoPeriod(s) : null;
+      if (locked && locked !== period) throw new ApiError('term_locked');
       const q = quoteOf(s, p, DEFAULT_CATALOG.terms.find((x) => x.id === period)!, Date.now(), demoDayValue(s), n);
       if (amount !== undefined && amount !== q.amount) throw new ApiError('price_changed');
       const id = `pay-${Date.now()}`;

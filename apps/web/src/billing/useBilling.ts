@@ -139,6 +139,8 @@ export function payError(e: unknown): string {
       return 'چند بار پشت هم امتحان شد؛ کمی بعد دوباره بزنید';
     case 'downgrade':
       return 'پلن ارزان‌تر را بعد از پایان اشتراک فعلی می‌شود خرید';
+    case 'term_locked':
+      return 'ارتقا تا پایان اشتراک فقط با همان مدت فعلی است';
     case 'renew_early':
       return 'تمدید بعد از پایان اشتراک فعلی باز می‌شود';
     case 'price_changed':

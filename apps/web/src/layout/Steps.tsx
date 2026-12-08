@@ -54,8 +54,17 @@ export function StepBar({ steps, titles }: { steps: Steps; titles: readonly stri
           </li>
         ))}
       </ol>
-      <span className="xs mute stp-count">
-        مرحله {toFaDigits(steps.at + 1)} از {toFaDigits(steps.count)}
+      <span className="rw stp-meta">
+        <span className="xs mute stp-count">
+          مرحله {toFaDigits(steps.at + 1)} از {toFaDigits(steps.count)}
+        </span>
+        {/* راه برگشت همیشه دیده می‌شود؛ کاربر پشیمان نباید دنبال دکمهٔ برگشت گوشی بگردد */}
+        {!steps.first && (
+          <button type="button" className="btn btn-g stp-back" onClick={steps.back}>
+            <Icon name="back" size="s" />
+            {titles[steps.at - 1] ?? 'قبلی'}
+          </button>
+        )}
       </span>
     </nav>
   );

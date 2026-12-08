@@ -95,7 +95,7 @@ export async function billingRoutes(app: FastifyInstance, o: BillingOptions) {
       const sub = await readSubscription(db, off);
       const pays = await db.query<PaymentRow>(`select ${PAYMENT_COLS} from payments where status = 'paid' order by paid_at desc limit 24`);
       const cat = await readCatalog(db);
-      return { sub, cat, dayValue: sub ? await dayValue(db, sub, cat) : 0, used: await seatsUsed(db, off), devices: await liveDevices(db, off), payments: pays.rows.map((p) => receipt(p, cat)) };
+      return { sub, cat, dayValue: sub ? await dayValue(db, sub, cat) : 0, period: sub ? await periodOf(db, sub) : null, used: await seatsUsed(db, off), devices: await liveDevices(db, off), payments: pays.rows.map((p) => receipt(p, cat)) };
     });
     if (!r.sub) throw new Error('office row missing');
     // فهرست فروشی، و پلن خود دفتر حتی اگر دیگر فروخته نشود (صفحهٔ «اشتراک دفتر شما» نامش را می‌خواهد).
@@ -114,6 +114,8 @@ export async function billingRoutes(app: FastifyInstance, o: BillingOptions) {
       canPay: !!gateway,
       // ارزش هر روز مانده از اشتراک فعلی (تومان)؛ برنامه با quoteOf همان مبلغی را نشان می‌دهد که checkout می‌گیرد.
       dayValue: r.dayValue,
+      // مدت خرید فعلی؛ تا پایان اشتراک ارتقا فقط با همین مدت است.
+      period: r.period,
       payments: r.payments,
       license: licenseOf(licenseKey, off, r.sub),
     };
@@ -166,6 +168,9 @@ export async function billingRoutes(app: FastifyInstance, o: BillingOptions) {
         if (isDowngrade(state, cat.plans.find((p) => p.id === cur.plan), plan, Date.now(), seats)) return 'downgrade' as const;
         // تمدید همان پلن فقط بعد از پایان اشتراک.
         if (isEarlyRenewal(state, plan, Date.now(), seats)) return 'renew_early' as const;
+        // ارتقای وسط دوره فقط با همان مدت خرید فعلی (یک‌ساله ← یک‌ساله؛ خواست مهدی).
+        const locked = !cur.trial && cur.active ? await periodOf(db, cur) : null;
+        if (locked && locked !== term.id) return 'term_locked' as const;
         const q = quoteOf(state, plan, term, Date.now(), await dayValue(db, cur, cat), seats);
         if (body.amount !== undefined && body.amount !== q.amount) return { changed: q.amount };
         // اعتبار کافی: بی درگاه؛ ولی درگاه خاموش جلوی پرداخت واقعی را می‌گیرد.
@@ -182,6 +187,7 @@ export async function billingRoutes(app: FastifyInstance, o: BillingOptions) {
       if (made === 'suspended') return reply.status(403).send({ error: 'suspended' });
       if (made === 'downgrade') return reply.status(409).send({ error: 'downgrade' });
       if (made === 'renew_early') return reply.status(409).send({ error: 'renew_early' });
+      if (made === 'term_locked') return reply.status(409).send({ error: 'term_locked' });
       if (made === 'no_gateway') return reply.status(503).send({ error: 'no_gateway' });
       if (!made) return reply.status(409).send({ error: 'too_small' });
       // قیمت یا اعتبار بین دیدن و زدن عوض شده (پنل فروشنده یا گذشتن یک روز): برنامه دوباره می‌خواند.
@@ -406,6 +412,13 @@ async function dayValue(db: Db, s: Subscription, cat: FullCatalog): Promise<numb
   const plan = cat.plans.find((p) => p.id === s.plan);
   const t = bestTerm(forSale(live(cat)).terms);
   return plan && t ? dayValueOf(priceOf(plan, t, s.seats), 0, termDays(t)) : 0;
+}
+
+/** مدت آخرین خرید همین پلن (مثلاً year)؛ اشتراکی که پنل بوملک داده و خریدی ندارد: null، یعنی هر مدتی. */
+async function periodOf(db: Db, s: Subscription): Promise<Period | null> {
+  if (s.trial) return null;
+  const { rows } = await db.query<{ period: Period }>("select period from payments where status = 'paid' and plan = $1 order by paid_at desc limit 1", [s.plan]);
+  return rows[0]?.period ?? null;
 }
 
 interface PaymentRow {

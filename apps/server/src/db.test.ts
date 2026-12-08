@@ -1103,6 +1103,9 @@ describe.skipIf(!appUrl || !ownerUrl)('database (PostgreSQL)', () => {
       // ۱۴ روز آزمایشی + ۳۰ روز؛ نرخ روزانه از همان خرید.
       expect(b.dayValue).toBeCloseTo(office.monthly / 30);
       expect((await post(a, '/billing/checkout', { plan: 'solo', period: 'month' }, s.accessToken)).json().error).toBe('downgrade');
+      // وسط دوره ارتقا فقط با همان مدت خرید فعلی.
+      expect(b.period).toBe('month');
+      expect((await post(a, '/billing/checkout', { plan: 'pro', period: 'year' }, s.accessToken)).json().error).toBe('term_locked');
 
       const credit = Math.floor((43 * office.monthly) / 30 / 1000) * 1000;
       const stale = (await post(a, '/billing/checkout', { plan: 'pro', period: 'month', amount: pro.monthly }, s.accessToken)).json();
@@ -1127,9 +1130,8 @@ describe.skipIf(!appUrl || !ownerUrl)('database (PostgreSQL)', () => {
     it('switches without the gateway when the unused days cover the new plan', async () => {
       const a = billApp();
       const s = await signUp(a, freshPhone());
-      const c = (await post(a, '/billing/checkout', { plan: 'office', period: 'year' }, s.accessToken)).json();
-      const gate = await get(a, local(c.payUrl));
-      await get(a, local(gate.body.match(/href="([^"]+Status=OK)"/)![1]!.replace(/&#38;/g, '&')));
+      // اشتراکی که پنل بوملک داده (بی خرید): هر مدتی آزاد است و نرخ روزانه ارزان‌ترین مدت فهرست.
+      await withOffice(owner, s.office.id, (db) => db.query("update offices set trial = false, expires_at = now() + interval '900 days' where id = $1", [s.office.id]));
       const free = (await post(a, '/billing/checkout', { plan: 'pro', period: 'month' }, s.accessToken)).json();
       expect(free.payUrl).toBe('');
       const r = (await get(a, `/billing/payments/${free.id}`, s.accessToken)).json();

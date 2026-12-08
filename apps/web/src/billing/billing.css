@@ -323,31 +323,21 @@
   color: var(--ok);
 }
 
-/* خلاصه و دکمهٔ پرداخت همیشه زیر دست می‌ماند */
+/* خلاصه و دکمهٔ پرداخت: کارت آرام زیر تیک‌ها، در جریان صفحه (شناور نیست) */
 .pl-sum {
-  position: sticky;
-  bottom: 14px;
-  z-index: 4;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 14px 24px;
-  padding: 16px 20px;
-  border-radius: 18px;
+  padding: 18px 22px;
+  border-radius: 20px;
   border: 1px solid var(--line);
-  background: color-mix(in srgb, var(--paper) 94%, transparent);
-  backdrop-filter: blur(10px);
-  box-shadow: var(--sh-lg);
+  background: var(--paper);
 }
 .pl-sum-text {
   gap: 2px;
   min-width: 0;
-}
-/* همان کارت شناور، با ته‌رنگ سبز ملایم و خط سبز تا با کارت پلن‌ها اشتباه نشود */
-.pl-sum {
-  background: color-mix(in srgb, var(--sel) 92%, transparent);
-  border-color: var(--sel-line);
 }
 /* نوار چسبان فقط پلن، مبلغ و تاریخ را دارد؛ توضیح اعتبار بالای تیک‌هاست */
 .pl-sum .pl-carry {
@@ -617,7 +607,6 @@
     gap: 20px;
   }
   .pl-sum {
-    bottom: calc(92px + env(safe-area-inset-bottom));
     flex-wrap: nowrap;
     gap: 12px;
     padding: 12px 14px;
@@ -1108,4 +1097,79 @@
   display: inline-flex;
   align-items: center;
   gap: 8px;
+}
+
+/* صفحهٔ بزرگ: «خلاصه خرید» مثل رسید صفحه‌های پرداخت خوب؛ یک کارت آرام زیر پلن‌ها، رسید و تیک‌ها و دکمه با هم */
+.pl-checkout {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  width: min(100%, 620px);
+  margin-inline: auto;
+  padding: 26px 28px;
+  border-radius: 24px;
+}
+.pl-checkout.flash .pl-tick:not(.on) {
+  border-color: var(--warn);
+  background: var(--warn-tint);
+}
+.pl-checkout-ticks {
+  gap: 10px;
+}
+.pl-lines {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 10px 16px;
+  margin: 0;
+  align-items: baseline;
+}
+.pl-lines dt {
+  color: var(--ink2);
+}
+.pl-lines dd {
+  margin: 0;
+  text-align: end;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.pl-lines .pl-minus-line {
+  color: var(--ok);
+}
+.pl-lines hr {
+  grid-column: 1 / -1;
+  width: 100%;
+  margin: 4px 0;
+  border: 0;
+  border-top: 1px dashed var(--line2);
+}
+.pl-lines .pl-lines-total {
+  color: var(--ink);
+  font-weight: 800;
+}
+dd.pl-lines-total {
+  font-size: 22px;
+}
+.pl-lines-note {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+.pl-locked {
+  gap: 8px;
+  margin: 0;
+  padding: 12px 16px;
+  border-radius: 14px;
+  background: var(--sunk);
+  color: var(--ink2);
+}
+.pl-locked .ic {
+  flex: none;
+  color: var(--mute);
+}
+@media (max-width: 767px) {
+  .pl-checkout {
+    padding: 20px 16px;
+  }
+  dd.pl-lines-total {
+    font-size: 19px;
+  }
 }
