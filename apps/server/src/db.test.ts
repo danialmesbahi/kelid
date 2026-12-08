@@ -1087,6 +1087,57 @@ describe.skipIf(!appUrl || !ownerUrl)('database (PostgreSQL)', () => {
       await a.close();
     });
 
+    it('upgrades with the unused days taken off the price, renews in one go, and blocks a cheaper plan mid-term', async () => {
+      const a = billApp();
+      const s = await signUp(a, freshPhone());
+      const pay = async (payUrl: string) => {
+        const gate = await get(a, local(payUrl));
+        const ok = gate.body.match(/href="([^"]+Status=OK)"/)![1]!.replace(/&#38;/g, '&');
+        expect((await get(a, local(ok))).body).toContain('پرداخت انجام شد');
+      };
+      const office = planById('office')!;
+      const pro = planById('pro')!;
+      await pay((await post(a, '/billing/checkout', { plan: 'office', period: 'month' }, s.accessToken)).json().payUrl);
+      const b = (await get(a, '/billing', s.accessToken)).json();
+      // ۱۴ روز آزمایشی + ۳۰ روز؛ نرخ روزانه از همان خرید.
+      expect(b.dayValue).toBeCloseTo(office.monthly / 30);
+      expect((await post(a, '/billing/checkout', { plan: 'solo', period: 'month' }, s.accessToken)).json().error).toBe('downgrade');
+
+      const credit = Math.floor((43 * office.monthly) / 30 / 1000) * 1000;
+      const stale = (await post(a, '/billing/checkout', { plan: 'pro', period: 'month', amount: pro.monthly }, s.accessToken)).json();
+      expect(stale).toEqual({ error: 'price_changed', amount: pro.monthly - credit });
+      const up = (await post(a, '/billing/checkout', { plan: 'pro', period: 'month', amount: pro.monthly - credit }, s.accessToken)).json();
+      expect((await get(a, `/billing/payments/${up.id}`, s.accessToken)).json()).toMatchObject({ status: 'pending', amount: pro.monthly - credit, credit });
+      await pay(up.payUrl);
+      const after = (await get(a, '/billing', s.accessToken)).json();
+      // دورهٔ ارتقا از امروز است؛ روزهای مانده قبلاً پول شده‌اند.
+      expect(Math.abs(Date.parse(after.expiresAt) - (Date.now() + 30 * DAY))).toBeLessThan(60_000);
+      expect(after).toMatchObject({ plan: 'pro', seats: 10 });
+
+      // تمدید همان پلن: قیمت کامل و روزهای مانده سر جایش.
+      const again = (await post(a, '/billing/checkout', { plan: 'pro', period: 'month', amount: pro.monthly }, s.accessToken)).json();
+      await pay(again.payUrl);
+      expect(Math.abs(Date.parse((await get(a, '/billing', s.accessToken)).json().expiresAt) - (Date.parse(after.expiresAt) + 30 * DAY))).toBeLessThan(60_000);
+      await a.close();
+    });
+
+    it('switches without the gateway when the unused days cover the new plan', async () => {
+      const a = billApp();
+      const s = await signUp(a, freshPhone());
+      const c = (await post(a, '/billing/checkout', { plan: 'office', period: 'year' }, s.accessToken)).json();
+      const gate = await get(a, local(c.payUrl));
+      await get(a, local(gate.body.match(/href="([^"]+Status=OK)"/)![1]!.replace(/&#38;/g, '&')));
+      const free = (await post(a, '/billing/checkout', { plan: 'pro', period: 'month' }, s.accessToken)).json();
+      expect(free.payUrl).toBe('');
+      const r = (await get(a, `/billing/payments/${free.id}`, s.accessToken)).json();
+      expect(r).toMatchObject({ status: 'paid', amount: 0, plan: 'pro' });
+      expect(r.credit).toBeGreaterThan(planById('pro')!.monthly);
+      // مازاد اعتبار روز اضافه شد، پولی برنگشت.
+      expect(Date.parse(r.expiresAt) - Date.now()).toBeGreaterThan(100 * DAY);
+      expect(decodeLicense(r.license)!.payload).toMatchObject({ plan: 'pro', trial: false });
+      await a.close();
+    });
+
     it('lets only managers pay, and only for a plan that fits the team', async () => {
       const a = billApp();
       const m = await signUp(a, freshPhone());
@@ -1100,9 +1151,8 @@ describe.skipIf(!appUrl || !ownerUrl)('database (PostgreSQL)', () => {
       expect((await get(a, '/billing', agent.accessToken)).statusCode).toBe(200);
       expect((await post(a, '/billing/checkout', { plan: 'gold', period: 'month' }, m.accessToken)).json().error).toBe('not_for_sale');
       expect((await post(a, '/billing/checkout', { plan: 'Gold!', period: 'month' }, m.accessToken)).statusCode).toBe(400);
-      // مبلغ فقط از فهرست سرور است؛ عددی که برنامه بفرستد دور ریخته می‌شود.
-      const cheap = (await post(a, '/billing/checkout', { plan: 'office', period: 'month', amount: 1 }, m.accessToken)).json();
-      expect((await get(a, `/billing/payments/${cheap.id}`, m.accessToken)).json().amount).toBe(planById('office')!.monthly);
+      // مبلغ فقط از فهرست سرور است؛ عددی که برنامه بفرستد فقط مقایسه می‌شود و جای حساب سرور را نمی‌گیرد.
+      expect((await post(a, '/billing/checkout', { plan: 'office', period: 'month', amount: 1 }, m.accessToken)).json()).toEqual({ error: 'price_changed', amount: planById('office')!.monthly });
       // پلن بی‌نفر اضافه همان جای خودش را می‌فروشد، هرچه برنامه بخواهد.
       const half = (await post(a, '/billing/checkout', { plan: 'office', period: 'half', seats: 40 }, m.accessToken)).json();
       expect((await get(a, `/billing/payments/${half.id}`, m.accessToken)).json()).toMatchObject({ amount: priceOf(planById('office')!, termOf('half')), seats: 5, period: 'half' });

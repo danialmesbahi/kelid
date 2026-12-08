@@ -146,17 +146,62 @@ export interface SubscriptionState {
   seats?: number;
 }
 
+/** اعتبار مانده گرد به پایین تا این مقدار (تومان)؛ مبلغ پرداختی هم رند می‌ماند. */
+const CREDIT_ROUND = 1_000;
+
+/** حساب یک خرید: قیمت پلن، اعتبار کم‌شده از اشتراک فعلی، مبلغ پرداختی، روزهای این خرید و پایان اعتبار تازه. */
+export interface Quote {
+  /** قیمت کامل پلن و مدت (تومان). */
+  price: number;
+  /** ارزش روزهای استفاده‌نشدهٔ پلن فعلی که از قیمت کم می‌شود (تومان). */
+  credit: number;
+  /** آنچه به درگاه می‌رود (تومان)؛ صفر یعنی اعتبار کافی است و پرداختی لازم نیست. */
+  amount: number;
+  /** روزهای این خرید (مدت پلن، به‌اضافهٔ مازاد اعتبار وقتی از قیمت بیشتر است). */
+  days: number;
+  /** کل روزهای کامل مانده از اشتراک فعلی. */
+  daysLeft: number;
+  until: number;
+}
+
+/** عوض کردن پلن یا تعداد نفرات اشتراک پولی؛ تمدید همان پلن و خرید بعد از آزمایشی عوض کردن نیست. */
+export function isChange(cur: SubscriptionState, plan: Plan, seats?: number): boolean {
+  return !cur.trial && (cur.plan !== plan.id || (cur.seats ?? plan.seats) !== seatsFor(plan, seats));
+}
+
 /**
- * پایان اعتبار بعد از خرید. روزهای باقی‌مانده هدر نمی‌روند: روزهای آزمایشی و روزهای همان پلن کامل به آخر اضافه می‌شوند،
- * و با عوض کردن پلن یا تعداد نفرات، ارزش ریالی روزهای مانده به روزهای پلن تازه تبدیل می‌شود (ارتقا = روز کمتر، کاهش = روز بیشتر).
- * old پلن فعلی دفتر است (اگر هنوز در فهرست باشد)؛ days طول همین خرید.
+ * پلن ارزان‌تر (یا نفر کمتر) وسط اشتراک پولیِ هنوز فعال خریدنی نیست (خواست مهدی): کاهش فقط بعد از پایان دوره.
+ * old پلن فعلی دفتر؛ اگر در فهرست نباشد مقایسه‌ای نیست.
  */
-export function nextExpiry(cur: SubscriptionState, old: Plan | undefined, plan: Plan, days: number, now: number, seats?: number): number {
-  const left = Math.max(0, Date.parse(cur.expiresAt) - now);
-  const was = old && monthlyOf(old, cur.seats);
-  const will = monthlyOf(plan, seats);
-  const carry = cur.trial || !was || !will || was === will ? left : Math.floor((left * was) / will);
-  return now + carry + days * DAY;
+export function isDowngrade(cur: SubscriptionState, old: Plan | undefined, plan: Plan, now: number, seats?: number): boolean {
+  if (!old || !isChange(cur, plan, seats) || Date.parse(cur.expiresAt) <= now) return false;
+  return monthlyOf(plan, seats) < monthlyOf(old, cur.seats);
+}
+
+/** پایان اعتبار بعد از خرید: بی اعتبار کم‌شده، روزهای مانده (آزمایشی یا همان پلن) به آخر اضافه می‌شوند؛ با اعتبار، از امروز. */
+export function expiryAfter(expiresAt: string, credit: number, days: number, now: number): number {
+  const left = Math.max(0, Date.parse(expiresAt) - now);
+  return now + (credit > 0 ? 0 : left) + days * DAY;
+}
+
+/**
+ * قیمت خرید. تمدید همان پلن: قیمت کامل و روزهای مانده به آخر اضافه می‌شود.
+ * ارتقا یا تغییر پلن (مثل کلاد): ارزش روزهای کامل مانده با نرخ روزانهٔ اشتراک فعلی (dayValue، تومان) از قیمت کم می‌شود و دورهٔ تازه از امروز است؛
+ * اگر اعتبار از قیمت بیشتر باشد پرداختی نیست و مازادش به نرخ همین پلن تازه روز اضافه می‌شود (پولی برنمی‌گردد).
+ * dayValue صفر (نرخ نامعلوم): مثل قبل روزهای مانده سر جایش می‌ماند.
+ */
+export function quoteOf(cur: SubscriptionState, plan: Plan, t: Term, now: number, dayValue: number, seats?: number): Quote {
+  const price = priceOf(plan, t, seats);
+  const base = termDays(t);
+  const daysLeft = Math.max(0, Math.floor((Date.parse(cur.expiresAt) - now) / DAY));
+  const credit = isChange(cur, plan, seats) && dayValue > 0 ? Math.floor((daysLeft * dayValue) / CREDIT_ROUND) * CREDIT_ROUND : 0;
+  const days = credit > price && price > 0 ? base + Math.floor(((credit - price) * base) / price) : base;
+  return { price, credit, amount: Math.max(0, price - credit), days, daysLeft, until: expiryAfter(cur.expiresAt, credit, days, now) };
+}
+
+/** نرخ روزانهٔ یک خرید (تومان)؛ اعتبار کم‌شده هم جزو ارزش همان خرید است. */
+export function dayValueOf(paid: number, credit: number, days: number): number {
+  return days > 0 ? (paid + credit) / days : 0;
 }
 
 /** آنچه سرور امضا می‌کند و دستگاه بی‌اینترنت هم با کلید عمومی می‌سنجد. زمان‌ها ثانیهٔ یونیکس. */

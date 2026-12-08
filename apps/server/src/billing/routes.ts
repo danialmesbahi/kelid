@@ -2,7 +2,7 @@ import { randomUUID, type KeyObject } from 'node:crypto';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { formatDate, formatGrouped } from '@kelid/core/format';
 import { toFaDigits } from '@kelid/core/persian';
-import { CATALOG_ID, forSale, nextExpiry, priceOf, seatsFor, termDays, type Period, type PlanId } from '@kelid/core/plans';
+import { bestTerm, CATALOG_ID, dayValueOf, expiryAfter, forSale, isDowngrade, priceOf, quoteOf, seatsFor, termDays, type Period, type PlanId } from '@kelid/core/plans';
 import { authGuard } from '../auth/routes';
 import { liveDevices, trimDevices } from '../auth/team';
 import { RateLimiter } from '../auth/rateLimit';
@@ -10,7 +10,7 @@ import { withOffice, type Db, type Pool } from '../db';
 import type { PaymentGateway } from './gateway';
 import { FONT_PATH, fontFile, page, type PageTheme } from './pages';
 import { live, readCatalog, type FullCatalog } from './catalog';
-import { licenseOf, readSubscription } from './subscription';
+import { licenseOf, readSubscription, type Subscription } from './subscription';
 
 export interface BillingOptions {
   pool: Pool;
@@ -35,8 +35,10 @@ export interface Receipt {
   termName: string;
   /** نفرات خریده‌شده. */
   seats: number;
-  /** تومان */
+  /** تومان؛ صفر یعنی همه‌اش از اعتبار پلن قبلی بود. */
   amount: number;
+  /** ارزش روزهای استفاده‌نشدهٔ پلن قبلی که از قیمت کم شد (تومان). */
+  credit: number;
   status: Status;
   refId: string | null;
   card: string | null;
@@ -93,7 +95,7 @@ export async function billingRoutes(app: FastifyInstance, o: BillingOptions) {
       const sub = await readSubscription(db, off);
       const pays = await db.query<PaymentRow>(`select ${PAYMENT_COLS} from payments where status = 'paid' order by paid_at desc limit 24`);
       const cat = await readCatalog(db);
-      return { sub, cat, used: await seatsUsed(db, off), devices: await liveDevices(db, off), payments: pays.rows.map((p) => receipt(p, cat)) };
+      return { sub, cat, dayValue: sub ? await dayValue(db, sub, cat) : 0, used: await seatsUsed(db, off), devices: await liveDevices(db, off), payments: pays.rows.map((p) => receipt(p, cat)) };
     });
     if (!r.sub) throw new Error('office row missing');
     // فهرست فروشی، و پلن خود دفتر حتی اگر دیگر فروخته نشود (صفحهٔ «اشتراک دفتر شما» نامش را می‌خواهد).
@@ -110,6 +112,8 @@ export async function billingRoutes(app: FastifyInstance, o: BillingOptions) {
       plans: mine ? [...sale.plans, { ...mine, deleted: undefined, hidden: true }] : sale.plans,
       terms: sale.terms,
       canPay: !!gateway,
+      // ارزش هر روز مانده از اشتراک فعلی (تومان)؛ برنامه با quoteOf همان مبلغی را نشان می‌دهد که checkout می‌گیرد.
+      dayValue: r.dayValue,
       payments: r.payments,
       license: licenseOf(licenseKey, off, r.sub),
     };
@@ -128,6 +132,8 @@ export async function billingRoutes(app: FastifyInstance, o: BillingOptions) {
             plan: { type: 'string', pattern: CATALOG_ID.source },
             period: { type: 'string', pattern: CATALOG_ID.source },
             seats: { type: 'integer', minimum: 1, maximum: 500 },
+            /** مبلغی که کاربر دیده (تومان)؛ اگر با حساب سرور نخواند پرداختی ساخته نمی‌شود. */
+            amount: { type: 'integer', minimum: 0 },
             back: { type: 'string', maxLength: 200 },
             theme: { type: 'string', enum: ['light', 'dark'] },
           },
@@ -135,8 +141,7 @@ export async function billingRoutes(app: FastifyInstance, o: BillingOptions) {
       },
     },
     async (req, reply) => {
-      if (!gateway) return reply.status(503).send({ error: 'no_gateway' });
-      const body = req.body as { plan: PlanId; period: Period; seats?: number; back?: string; theme?: PageTheme };
+      const body = req.body as { plan: PlanId; period: Period; seats?: number; amount?: number; back?: string; theme?: PageTheme };
       const { off, sub, dev } = req.auth!;
       const wait = checkoutsByOffice.take(off);
       if (wait) return reply.status(429).header('retry-after', String(wait)).send({ error: 'too_many', retryAfter: wait });
@@ -146,31 +151,44 @@ export async function billingRoutes(app: FastifyInstance, o: BillingOptions) {
       const term = sale.terms.find((t) => t.id === body.period);
       if (!plan || !term) return reply.status(409).send({ error: 'not_for_sale' });
       const seats = seatsFor(plan, body.seats);
-      // مبلغ فقط از فهرست سرور؛ برنامه هیچ عددی نمی‌فرستد. درگاه ریال می‌گیرد.
-      const amount = priceOf(plan, term, seats) * 10;
-      if (amount <= 0) return reply.status(409).send({ error: 'not_for_sale' });
+      if (priceOf(plan, term, seats) <= 0) return reply.status(409).send({ error: 'not_for_sale' });
       const id = randomUUID();
       const made = await withOffice(pool, off, async (db) => {
+        const cur = await readSubscription(db, off);
         // دفتر معلق تا تصمیم پشتیبانی پرداختی نمی‌کند.
-        if ((await readSubscription(db, off))?.suspended) return 'suspended' as const;
+        if (!cur || cur.suspended) return 'suspended' as const;
         // پلنی که جای همکاران فعلی را ندارد خریدنی نیست؛ اول باید کسی برداشته شود.
         if (seats < (await seatsUsed(db, off))) return null;
-        await db.query('insert into payments (id, plan, period, seats, amount, days, gateway, created_by, device_id) values ($1, $2, $3, $4, $5, $6, $7, $8, $9)', [
-          id,
-          plan.id,
-          term.id,
-          seats,
-          amount,
-          termDays(term),
-          gateway.name,
-          sub,
-          dev,
-        ]);
+        // مبلغ فقط از فهرست سرور و اعتبار روزهای مانده؛ برنامه فقط عددی را که دیده برای مقایسه می‌فرستد.
+        const state = { plan: cur.plan, trial: cur.trial, expiresAt: cur.expiresAt.toISOString(), seats: cur.seats };
+        const cat = await readCatalog(db);
+        // پلن ارزان‌تر فقط بعد از پایان دورهٔ فعلی.
+        if (isDowngrade(state, cat.plans.find((p) => p.id === cur.plan), plan, Date.now(), seats)) return 'downgrade' as const;
+        const q = quoteOf(state, plan, term, Date.now(), await dayValue(db, cur, cat), seats);
+        if (body.amount !== undefined && body.amount !== q.amount) return { changed: q.amount };
+        // اعتبار کافی: بی درگاه؛ ولی درگاه خاموش جلوی پرداخت واقعی را می‌گیرد.
+        const via = q.amount === 0 ? 'credit' : gateway?.name;
+        if (!via) return 'no_gateway' as const;
+        // درگاه ریال می‌گیرد.
+        await db.query(
+          'insert into payments (id, plan, period, seats, amount, credit, days, gateway, created_by, device_id) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)',
+          [id, plan.id, term.id, seats, q.amount * 10, q.credit * 10, q.days, via, sub, dev],
+        );
         const u = await db.query<{ phone: string }>('select phone from users where id = $1', [sub]);
-        return { phone: u.rows[0]?.phone };
+        return { phone: u.rows[0]?.phone, amount: q.amount };
       });
       if (made === 'suspended') return reply.status(403).send({ error: 'suspended' });
+      if (made === 'downgrade') return reply.status(409).send({ error: 'downgrade' });
+      if (made === 'no_gateway') return reply.status(503).send({ error: 'no_gateway' });
       if (!made) return reply.status(409).send({ error: 'too_small' });
+      // قیمت یا اعتبار بین دیدن و زدن عوض شده (پنل فروشنده یا گذشتن یک روز): برنامه دوباره می‌خواند.
+      if ('changed' in made) return reply.status(409).send({ error: 'price_changed', amount: made.changed });
+      if (made.amount === 0) {
+        await applyPayment(off, id, null, null);
+        return { id, payUrl: '' };
+      }
+      if (!gateway) return reply.status(503).send({ error: 'no_gateway' });
+      const amount = made.amount * 10;
 
       // درخواست به درگاه بیرون از تراکنش؛ درگاه کند نباید اتصال دیتابیس را نگه دارد.
       let started: { authority: string; payUrl: string };
@@ -323,19 +341,16 @@ export async function billingRoutes(app: FastifyInstance, o: BillingOptions) {
     });
   }
 
-  async function applyPayment(office: string, id: string, refId: string, card: string | null): Promise<Status> {
+  async function applyPayment(office: string, id: string, refId: string | null, card: string | null): Promise<Status> {
     return withOffice(pool, office, async (db) => {
-      const p = await db.query<{ status: Status; plan: string; period: Period; seats: number | null; days: number | null; device_id: string | null }>(
-        'select status, plan, period, seats, days, device_id from payments where id = $1 for update',
+      const p = await db.query<{ status: Status; plan: string; period: Period; seats: number | null; days: number | null; credit: string; device_id: string | null }>(
+        'select status, plan, period, seats, days, credit, device_id from payments where id = $1 for update',
         [id],
       );
       const row = p.rows[0]!;
       // برگشت هم‌زمان یا تکراری: فقط بار اول تمدید می‌کند.
       if (row.status !== 'pending') return row.status;
-      const cur = await db.query<{ plan: string; trial: boolean; expires_at: Date; seats: number }>(
-        'select plan, trial, expires_at, seats from offices where id = $1 for update',
-        [office],
-      );
+      const cur = await db.query<{ expires_at: Date }>('select expires_at from offices where id = $1 for update', [office]);
       const c = cur.rows[0]!;
       // پلن و مدت همان لحظهٔ خرید؛ پنل حذفشان کند هم ردیفشان هست. پرداخت‌های پیش از days مدت را از فهرست می‌گیرند.
       const cat = await readCatalog(db);
@@ -343,8 +358,8 @@ export async function billingRoutes(app: FastifyInstance, o: BillingOptions) {
       const term = cat.terms.find((x) => x.id === row.period);
       const days = row.days ?? (term ? termDays(term) : 30);
       const seats = seatsFor(plan, row.seats ?? undefined);
-      const was = { plan: c.plan, trial: c.trial, expiresAt: c.expires_at.toISOString(), seats: c.seats };
-      const until = new Date(nextExpiry(was, cat.plans.find((x) => x.id === c.plan), plan, days, Date.now(), seats));
+      // اعتبار کم‌شده یعنی روزهای مانده خریده شد و دورهٔ تازه از امروز است؛ بی اعتبار، روزهای مانده سر جایش.
+      const until = new Date(expiryAfter(c.expires_at.toISOString(), Number(row.credit), days, Date.now()));
       await db.query('update offices set plan = $2, trial = false, seats = $3, expires_at = $4 where id = $1', [office, plan.id, seats, until]);
       await db.query("update payments set status = 'paid', ref_id = $2, card = $3, paid_at = now(), expires_at = $4 where id = $1", [id, refId, card, until]);
       // پلن کوچک‌تر: دستگاه‌های اضافه همین‌جا بیرون می‌روند (صفحهٔ خرید پیش از پرداخت گفته بود).
@@ -371,12 +386,32 @@ export async function seatsUsed(db: Db, officeId: string): Promise<number> {
   return rows[0]?.n ?? 0;
 }
 
+/**
+ * ارزش یک روز از اشتراک فعلی (تومان): نرخ آخرین خرید همین پلن و نفرات (با اعتبار کم‌شده‌اش، همان ارزش کامل خرید).
+ * اشتراکی که پنل بوملک داده و خریدی ندارد: ارزان‌ترین نرخ روزانهٔ همان پلن در فهرست، تا اعتبار هیچ‌وقت بیشتر از ارزش واقعی نشود.
+ */
+async function dayValue(db: Db, s: Subscription, cat: FullCatalog): Promise<number> {
+  if (s.trial) return 0;
+  const { rows } = await db.query<{ amount: string; credit: string; days: number }>(
+    `select amount, credit, days from payments
+      where status = 'paid' and plan = $1 and coalesce(seats, $2) = $2 and days is not null
+      order by paid_at desc limit 1`,
+    [s.plan, s.seats],
+  );
+  const r = rows[0];
+  if (r) return dayValueOf(Number(r.amount) / 10, Number(r.credit) / 10, r.days);
+  const plan = cat.plans.find((p) => p.id === s.plan);
+  const t = bestTerm(forSale(live(cat)).terms);
+  return plan && t ? dayValueOf(priceOf(plan, t, s.seats), 0, termDays(t)) : 0;
+}
+
 interface PaymentRow {
   id: string;
   plan: string;
   period: Period;
   seats: number | null;
   amount: string;
+  credit: string;
   status: Status;
   ref_id: string | null;
   card: string | null;
@@ -386,7 +421,7 @@ interface PaymentRow {
   gateway: string;
   authority?: string | null;
 }
-const PAYMENT_COLS = 'id, plan, period, seats, amount, status, ref_id, card, created_at, paid_at, expires_at, gateway';
+const PAYMENT_COLS = 'id, plan, period, seats, amount, credit, status, ref_id, card, created_at, paid_at, expires_at, gateway';
 
 function receipt(r: PaymentRow, cat: FullCatalog): Receipt {
   // پرداختی که نیم ساعت در انتظار مانده یعنی کاربر درگاه را رها کرده است.
@@ -400,6 +435,7 @@ function receipt(r: PaymentRow, cat: FullCatalog): Receipt {
     termName: cat.terms.find((t) => t.id === r.period)?.name ?? r.period,
     seats: r.seats ?? plan?.seats ?? 1,
     amount: Number(r.amount) / 10,
+    credit: Number(r.credit) / 10,
     status: stale ? 'canceled' : r.status,
     refId: r.ref_id,
     card: r.card,

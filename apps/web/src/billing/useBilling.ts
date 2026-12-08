@@ -137,6 +137,10 @@ export function payError(e: unknown): string {
       return 'درگاه بانک جواب نداد؛ چند لحظه دیگر دوباره امتحان کنید';
     case 'too_many':
       return 'چند بار پشت هم امتحان شد؛ کمی بعد دوباره بزنید';
+    case 'downgrade':
+      return 'پلن ارزان‌تر را بعد از پایان اشتراک فعلی می‌شود خرید';
+    case 'price_changed':
+      return 'مبلغ به‌روز شد؛ مبلغ تازه را ببینید و دوباره بزنید';
     default:
       return 'پرداخت شروع نشد؛ دوباره امتحان کنید';
   }

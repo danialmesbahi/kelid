@@ -809,8 +809,9 @@
   margin-bottom: 0;
   flex: none;
 }
-.ms-help > .btn {
+.ms-help > .ms-acts {
   flex: none;
+  gap: 8px;
   margin-inline-start: auto;
 }
 .ms-help.on {
@@ -910,8 +911,11 @@
     flex-wrap: wrap;
     padding: 18px 16px;
   }
-  .ms-help > .btn {
+  .ms-help > .ms-acts {
     width: 100%;
+  }
+  .ms-help > .ms-acts > .btn {
+    flex: 1;
     justify-content: center;
   }
   .pl-agree,
