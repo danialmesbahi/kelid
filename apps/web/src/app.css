@@ -244,7 +244,8 @@ button.tab { background: none; border: 0; font: inherit; font-size: 12px; font-w
 .mn-tile { position: relative; display: flex; flex-direction: column; align-items: center; gap: 8px; min-width: 0; color: var(--ink) !important; text-decoration: none; text-align: center; }
 .mn-tile b { font-size: 14px; font-weight: 600; }
 .mn-tile > .badge { position: absolute; top: -4px; left: calc(50% - 44px); }
-.mn-ic { display: grid; place-items: center; width: 72px; height: 72px; padding: 7px; border-radius: 22px; background: var(--paper2); box-shadow: inset 0 0 0 1px var(--line); transition: transform 120ms var(--ease-out); }
+/* با صفحهٔ باریک کوچک می‌شود و هیچ‌وقت از ستون خودش بیرون نمی‌زند */
+.mn-ic { display: grid; place-items: center; width: min(72px, 100%); height: auto; aspect-ratio: 1; padding: 10%; border-radius: 22px; background: var(--paper2); box-shadow: inset 0 0 0 1px var(--line); transition: transform 120ms var(--ease-out); }
 .mn-tile:active .mn-ic { transform: scale(.94); }
 /* نوار بالای گوشی (مثل بلو): تصویر حساب راست، دکمه‌های کوچک چپ؛ روی دسکتاپ پنهان */
 .mtop-av, .mtop-ic { display: none !important; }
