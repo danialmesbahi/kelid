@@ -5,6 +5,7 @@ import { formatDate, formatGrouped, termDays, toFaDigits, type LicenseInfo, type
 import type { Billing } from '../auth/api';
 import { NewTicketDialog } from '../support/NewTicketDialog';
 import { getCatalog } from './catalog';
+import { SeatAdd } from './SeatAdd';
 import { phaseTag } from './useBilling';
 
 const DAY = 86_400_000;
@@ -114,8 +115,9 @@ export function MySubscription(p: Props) {
             <Icon name="users" size="s" />
           </span>
           <span className="xs mute">همکاران دفتر</span>
-          <b>
+          <b className="ms-seats">
             {toFaDigits(p.used)} از {toFaDigits(p.mineSeats)} نفر
+            {p.manager && <SeatAdd />}
           </b>
           <span className="ms-meter" aria-hidden="true">
             <span className={full ? 'warn' : ''} style={{ width: `${Math.min(100, (p.used / p.mineSeats) * 100)}%` }} />

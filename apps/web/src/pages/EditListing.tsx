@@ -1,8 +1,9 @@
-import { Link, useParams } from 'react-router';
+import { useParams } from 'react-router';
 import { formatPlaque } from '@kelid/core';
 import { useQuery, useStore } from '../data';
 import { useGoBack } from '../layout/useGoBack';
 import { PageSkeleton } from '../layout/PageSkeleton';
+import { FormNotFound } from '../layout/FormNotFound';
 import { useToast } from '../layout/Toasts';
 import { ListingForm } from './ListingForm';
 
@@ -18,10 +19,7 @@ export function EditListingPage() {
   const l = data.l;
   if (!l) {
     return (
-      <div className="bd" style={{ paddingTop: 40 }}>
-        <h1 className="t1">این فایل پیدا نشد</h1>
-        <Link viewTransition className="lnk" to="/files">بازگشت به فایل‌ها</Link>
-      </div>
+      <FormNotFound title="این فایل پیدا نشد" text="شاید حذف یا بایگانی شده باشد." to="/files" label="فایل‌ها" />
     );
   }
 

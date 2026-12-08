@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { Link } from 'react-router';
+import { Link, useLocation } from 'react-router';
 import { Icon } from '@kelid/ui';
 import { toFaDigits, type LicenseInfo } from '@kelid/core';
 import { useAuth, useMember } from '../auth/AuthContext';
@@ -24,12 +24,14 @@ const DISMISS = 'kelid.licenseBar';
 const today = () => new Date().toDateString();
 
 /**
- * بالای همهٔ صفحه‌ها: یادآوری چند روز مانده به پایان (قابل بستن برای امروز)، و بعد از پایان، توضیح فقط‌خواندنی (بسته نمی‌شود).
+ * یادآوری چند روز مانده به پایان فقط در «امروز» (قابل بستن برای امروز)؛ بعد از پایان، توضیح فقط‌خواندنی بالای همهٔ صفحه‌ها (بسته نمی‌شود).
+ * در صفحهٔ اشتراک هیچ‌کدام نیست: کاربر همان‌جا دارد می‌خرد و دکمهٔ «تمدید» آنجا بی‌معناست.
  * همین‌جا هم وقتی ثبت بسته است، هر دقیقه وضعیت از سرور پرسیده می‌شود تا با تمدید بی‌درنگ باز شود.
  */
 export function LicenseBar() {
   const lic = useLicense();
   const { manager } = useMember();
+  const { pathname } = useLocation();
   const [hidden, setHidden] = useState(() => {
     try {
       return localStorage.getItem(DISMISS) === today();
@@ -39,7 +41,7 @@ export function LicenseBar() {
   });
   useLicenseWatch(!!lic?.readOnly);
   useLiveLicense();
-  if (!lic) return null;
+  if (!lic || pathname === '/plans') return null;
 
   if (lic.readOnly) {
     return (
@@ -56,7 +58,7 @@ export function LicenseBar() {
       </div>
     );
   }
-  if (lic.phase !== 'ending' || hidden) return null;
+  if (lic.phase !== 'ending' || hidden || pathname !== '/') return null;
   return (
     <div className="lic-bar enter" role="status">
       <Icon name="bell" />

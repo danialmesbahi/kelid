@@ -382,6 +382,7 @@ export function ListingForm({ listing, title, submitLabel, cancelTo, showStatus,
           {/* ثبت و ویرایش یک فرم‌اند: دستیار پر کردن در ویرایش هم فقط آنچه گفته شده را عوض می‌کند. */}
           <VoiceFill
             form="listing"
+            withLink={!listing}
             onDraft={(said, prev) => {
               // شمارهٔ مالکِ قفل‌شده با دستیار هم عوض نمی‌شود
               const d = phoneLocked ? { ...said, ownerPhone: undefined } : said;

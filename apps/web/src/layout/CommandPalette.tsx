@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
-import { useNavigate } from 'react-router';
+import { useLocation, useNavigate } from 'react-router';
 import { Icon, Kbd, Plaque, type IconName } from '@kelid/ui';
 import { listingPlace, headlinePrice, listingTitle, normalizeForSearch, normalizePhone, filterListings, toEnDigits } from '@kelid/core';
 import { leaveLayer } from './useBackClose';
@@ -27,6 +27,12 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
   const phone = usePhone();
 
   useEffect(() => inputRef.current?.focus(), []);
+  // رفتن به صفحهٔ دیگر بدون انتخاب از همین فهرست (دکمهٔ برگشت موس، Alt+←): جستجو روی صفحهٔ تازه باز نماند.
+  const { key } = useLocation();
+  const [openedAt] = useState(key);
+  useEffect(() => {
+    if (key !== openedAt) onClose();
+  }, [key, openedAt, onClose]);
 
   const items = useMemo<Item[]>(() => {
     if (!data) return [];
@@ -60,8 +66,9 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
     if (!it) return;
     leaveLayer();
     onClose();
-    // replace: روی گوشی ورودی تاریخچهٔ برگهٔ جستجو جای صفحهٔ تازه را می‌دهد تا برگشت مستقیم به صفحهٔ قبلی برود
-    navigate(it.to, { replace: true, viewTransition: true });
+    // replace فقط روی گوشی: آنجا ورودی تاریخچهٔ برگهٔ جستجو جای صفحهٔ تازه را می‌دهد تا برگشت مستقیم به صفحهٔ قبلی برود.
+    // روی کامپیوتر جستجو ورودی تاریخچه ندارد؛ replace صفحهٔ قبلی را از «برگشت» پاک می‌کرد.
+    navigate(it.to, { replace: phone, viewTransition: true });
   };
 
   const onKeyDown = (e: KeyboardEvent) => {

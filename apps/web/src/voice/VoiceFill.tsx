@@ -153,8 +153,10 @@ const mmss = (sec: number) => `${toFaDigits(Math.floor(sec / 60))}:${toFaDigits(
  * اگر چیزی اشتباه فهمیده شد، همین متن را درست می‌کند و «اصلاح فرم» فیلدها را دوباره پر می‌کند.
  * onDraft پیش‌نویس را روی فرم می‌نشاند (یا با prev، پیش‌نویس قبلی را با آن عوض می‌کند) و دستهٔ برگرداندن می‌دهد.
  * صدا فقط با سرور بوملک هست؛ متن همیشه.
+ * withLink: خانهٔ «لینک آگهی دیوار یا شیپور»؛ فقط در ثبت فایل تازه. در ویرایش، فایل از قبل پر است و فقط متن و صدا لازم است (خواستهٔ مدیر).
  */
-export function VoiceFill<F extends VoiceForm>({ form, onDraft }: { form: F; onDraft: (d: VoiceDraft<F>, prev?: DraftHandle<VoiceDraft<F>>) => DraftHandle<VoiceDraft<F>> }) {
+export function VoiceFill<F extends VoiceForm>({ form, onDraft, withLink = true }: { form: F; onDraft: (d: VoiceDraft<F>, prev?: DraftHandle<VoiceDraft<F>>) => DraftHandle<VoiceDraft<F>>; withLink?: boolean }) {
+  const linkOn = form === 'listing' && withLink;
   const { status, api, withToken } = useAuth();
   const hoods = useQuery('voice-hoods', async (s) => [...new Set((await s.listListings()).map((l) => l.neighborhood).filter(Boolean))].slice(0, 40));
   // محله‌های شهر دفتر، تا محله‌ای که هنوز در فایل‌ها نیامده هم شناخته شود.
@@ -251,7 +253,7 @@ export function VoiceFill<F extends VoiceForm>({ form, onDraft }: { form: F; onD
   const fillFrom = async (raw: string) => {
     const t = raw.trim().slice(0, TEXT_MAX);
     if (!t) return;
-    const link = form === 'listing' ? AD_LINK.exec(t)?.[0] : undefined;
+    const link = linkOn ? AD_LINK.exec(t)?.[0] : undefined;
     if (link) return fillFromLink(link, t.replace(link, '').trim());
     setPhase({ s: 'work', via: 'text' });
     // بی سرور، بی اینترنت یا وقتی هوش مصنوعی روی سرور روشن نیست، قاعده‌های خود برنامه همین‌جا پر می‌کنند.
@@ -403,7 +405,7 @@ export function VoiceFill<F extends VoiceForm>({ form, onDraft }: { form: F; onD
           <label className="b" htmlFor={`vf-${form}`}>نیاز مشتری را بنویسید یا با صدا بگویید</label>
         )}
       </div>
-      {form === 'listing' && (
+      {linkOn && (
         <>
           <div className="vf-link">
             <label className="sm b" htmlFor="vf-link">لینک آگهی دیوار یا شیپور</label>
@@ -494,7 +496,7 @@ export function VoiceFill<F extends VoiceForm>({ form, onDraft }: { form: F; onD
         <span className="xs mute">
           {rec
             ? 'هر وقت گفتن تمام شد، «تمام شد» را بزنید. حداکثر یک دقیقه.'
-            : micNote ?? (form === 'listing' ? 'متن آگهی دیوار یا پیام واتساپ را هم می‌توانید اینجا بچسبانید.' : 'پیام واتساپ مشتری را هم می‌توانید اینجا بچسبانید.')}
+            : micNote ?? (linkOn ? 'متن آگهی دیوار یا پیام واتساپ را هم می‌توانید اینجا بچسبانید.' : form === 'listing' ? 'هر چه باید عوض شود را بنویسید یا بگویید؛ بقیهٔ فایل دست نمی‌خورد.' : 'پیام واتساپ مشتری را هم می‌توانید اینجا بچسبانید.')}
         </span>
       </div>
       <div className="vf-res" aria-live="polite">
