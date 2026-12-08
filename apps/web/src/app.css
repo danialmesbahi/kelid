@@ -49,7 +49,7 @@ button.pcard { font: inherit; text-align: right; cursor: pointer; }
 .page-back .btn-back { position: relative; z-index: 1; }
 /* کارت‌های هر بخش تنظیمات زیر هم، در یک ستون خوانا */
 .set-col { display: contents; }
-.set-panel { display: flex; flex-direction: column; gap: 26px; min-width: 0; max-width: 780px; }
+.set-panel { display: flex; flex-direction: column; gap: 26px; min-width: 0; }
 .set-wrap { display: flex; flex-direction: column; gap: 26px; }
 /* زبانه‌های تنظیمات: زیر ۱۰۲۴ پیکسل هر پنج بخش همیشه در یک ردیف؛ ردیف نمی‌شکند و هیچ نوشته‌ای دو خط نمی‌شود (خواست مهدی). عرض هر دکمه به اندازهٔ نوشته‌اش، و «دفتر و همکاران» آن‌جا کوتاه «دفتر» است */
 .set-tabs { display: flex; flex-wrap: nowrap; align-self: stretch; margin: -4px 0 -2px; }

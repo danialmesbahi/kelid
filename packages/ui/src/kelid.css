@@ -136,6 +136,8 @@ body{margin:0}
 .seg button[aria-pressed="true"],.seg button[aria-selected="true"]{background:var(--paper);color:var(--ink);font-weight:700;box-shadow:0 0 0 1px var(--line),var(--sh)}
 /* پوستهٔ تیره: گزینهٔ انتخاب‌شده روشن‌تر از زمینه است، نه تیره‌تر؛ وگرنه انتخاب‌نشده به نظر می‌آمد */
 .app.dark .seg button[aria-pressed="true"],.app.dark .seg button[aria-selected="true"]{background:var(--line2);box-shadow:none}
+/* گزینهٔ انتخاب‌نشده زیر موس مثل منوی کناری پررنگ می‌شود تا معلوم باشد زدنی است */
+@media (hover:hover){.seg button:not([aria-pressed="true"]):not([aria-selected="true"]):hover{background:var(--line);color:var(--ink)}}
 .tag{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 11px;border-radius:99px;font-size:13.5px;font-weight:600;background:var(--sunk);color:var(--ink2);white-space:nowrap}
 /* گزینه‌های برچسبی (مثل محله‌های پیشنهادی) روی صفحهٔ لمسی بلندتر تا با انگشت درست زده شوند */
 @media (pointer:coarse){button.tag{height:36px}}
