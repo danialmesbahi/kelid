@@ -593,6 +593,21 @@
   .pl-total {
     font-size: 19px;
   }
+  .pl-sum.compact {
+    padding-block: 8px;
+    padding-inline: 16px 8px;
+    border-radius: 16px;
+  }
+  .pl-sum.compact .pl-sum-text > :not(.pl-total) {
+    display: none;
+  }
+  .pl-sum.compact .pl-total {
+    font-size: 17px;
+  }
+  /* قیمت خط‌خورده و توضیح اعتبار در مرحلهٔ «تأیید و پرداخت» دیده می‌شود */
+  .pl-sum.compact .pl-total > s {
+    display: none;
+  }
   .pl-carry,
   .pl-trust,
   .pl-long {

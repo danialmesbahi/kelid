@@ -30,7 +30,8 @@ interface Props {
   manager: boolean;
   first: boolean;
   /** تمدید یک‌ضربه‌ای همان پلن؛ null وقتی پلن دفتر دیگر فروخته نمی‌شود (فقط تغییر پلن). */
-  renew: { term: Term; amount: number; until: number; busy: boolean; canPay: boolean; run: () => void } | null;
+  /** early: اشتراک هنوز تمام نشده؛ تمدید فقط بعد از پایان است و دکمه‌اش نیست. */
+  renew: { term: Term; amount: number; until: number; early: boolean; busy: boolean; canPay: boolean; run: () => void } | null;
 }
 
 /**
@@ -162,25 +163,27 @@ export function MySubscription(p: Props) {
         </span>
         <div className="col" style={{ gap: 4, minWidth: 0 }}>
           <h2 id="ms-help" className="sm sb">
-            {phase === 'expired' ? 'اشتراک تمام شده؛ تمدید کنید' : 'تمدید یا ارتقا'}
+            {phase === 'expired' ? 'اشتراک تمام شده؛ تمدید کنید' : 'ارتقا یا تمدید'}
           </h2>
           <p className="xs mute" style={{ margin: 0 }}>
             {!p.manager
               ? 'تمدید و ارتقای پلن را مدیر دفتر انجام می‌دهد.'
-              : p.renew
+              : p.renew?.early
+                ? `برای ارتقا، ارزش روزهای مانده از مبلغ پلن تازه کم می‌شود. تمدید همین پلن بعد از پایان اشتراک (${formatDate(new Date(end))}) از همین‌جا باز می‌شود.`
+                : p.renew
                 ? `تمدید ${p.renew.term.name} پلن ${p.mine.name}: ${formatGrouped(p.renew.amount)} تومان، اعتبار تا ${formatDate(new Date(p.renew.until))}. برای ارتقا، ارزش روزهای مانده از مبلغ پلن تازه کم می‌شود.`
                 : 'پلن فعلی دیگر فروخته نمی‌شود؛ یک پلن تازه انتخاب کنید. ارزش روزهای مانده از مبلغش کم می‌شود.'}
           </p>
         </div>
         {p.manager && (
           <span className="rw ms-acts">
-            {p.renew && (
+            {p.renew && !p.renew.early && (
               <button type="button" className={soon ? 'btn btn-p' : 'btn btn-s'} disabled={p.renew.busy || !p.renew.canPay} onClick={p.renew.run}>
                 <Icon name="card" size="s" />
                 {p.renew.busy ? 'در حال رفتن به بانک…' : `تمدید ${p.renew.term.name}`}
               </button>
             )}
-            <Link className={p.renew ? 'btn btn-g' : 'btn btn-p'} to="/plans?change=1" viewTransition>
+            <Link className={p.renew && !p.renew.early ? 'btn btn-g' : soon ? 'btn btn-p' : 'btn btn-s'} to="/plans?change=1" viewTransition>
               <Icon name="up" size="s" />
               ارتقا
             </Link>

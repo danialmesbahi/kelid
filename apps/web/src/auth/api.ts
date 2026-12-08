@@ -1,4 +1,4 @@
-import { bestTerm, cleanVoiceDraft, DEFAULT_CATALOG, encodeLicense, expiryAfter, isDowngrade, priceOf, quoteOf, seatsFor, termDays, TRIAL_DAYS, type Catalog, type Period, type Plan, type PlanId, type Term, type VoiceDraft, type VoiceForm } from '@kelid/core';
+import { bestTerm, cleanVoiceDraft, DEFAULT_CATALOG, encodeLicense, expiryAfter, isDowngrade, isEarlyRenewal, priceOf, quoteOf, seatsFor, termDays, TRIAL_DAYS, type Catalog, type Period, type Plan, type PlanId, type Term, type VoiceDraft, type VoiceForm } from '@kelid/core';
 import { ruleDraft } from '@kelid/core/voiceRules';
 import { jalaliOf, tehranDayKey } from '@kelid/core/jalali';
 import { phoneDigits } from './phone';
@@ -123,7 +123,7 @@ export type ApiErrorCode =
   | 'forbidden' | 'no_seat' | 'member' | 'last_manager' | 'self' | 'not_alone'
   | 'subscription' | 'too_small' | 'no_gateway' | 'gateway'
   // پلن ارزان‌تر وسط دوره؛ مبلغ از وقتی کاربر دید عوض شده (برنامه دوباره می‌خواند).
-  | 'downgrade' | 'price_changed'
+  | 'downgrade' | 'price_changed' | 'renew_early'
   // پر کردن فرم با صدا: سرور سرویس هوش مصنوعی ندارد، سرویس جواب نداد، یا صدا خراب بود.
   | 'no_ai' | 'ai_failed' | 'bad_audio' | 'bad_text'
   // لینک آگهی دیوار یا شیپور: لینک درست نیست، یا سایت آگهی جواب نداد.
@@ -292,7 +292,7 @@ export interface VoiceFill<F extends VoiceForm = VoiceForm> {
 const CODES: readonly string[] = [
   'bad_phone', 'bad_code', 'bad_name', 'bad_password', 'wrong', 'expired', 'too_many', 'sms_failed', 'unauthorized', 'not_found', 'bad_photo',
   'forbidden', 'no_seat', 'member', 'last_manager', 'self', 'not_alone',
-  'subscription', 'too_small', 'no_gateway', 'gateway', 'downgrade', 'price_changed', 'device_limit', 'no_ai', 'ai_failed', 'bad_audio', 'bad_text', 'bad_link', 'link_failed', 'not_property', 'closed', 'bad_file', 'too_big', 'quota',
+  'subscription', 'too_small', 'no_gateway', 'gateway', 'downgrade', 'price_changed', 'renew_early', 'device_limit', 'no_ai', 'ai_failed', 'bad_audio', 'bad_text', 'bad_link', 'link_failed', 'not_property', 'closed', 'bad_file', 'too_big', 'quota',
 ];
 
 /** یک درخواست به سرور بوملک؛ قطع اینترنت ApiError('offline') و 401 ApiError('unauthorized') می‌شود. */
@@ -711,6 +711,7 @@ export function demoApi(): AuthApi {
       if (n < t.members.length + t.invites.length) throw new ApiError('too_small');
       const s = subOf(office);
       if (isDowngrade(s, demoPlan(s.plan), p, Date.now(), n)) throw new ApiError('downgrade');
+      if (isEarlyRenewal(s, p, Date.now(), n)) throw new ApiError('renew_early');
       const q = quoteOf(s, p, DEFAULT_CATALOG.terms.find((x) => x.id === period)!, Date.now(), demoDayValue(s), n);
       if (amount !== undefined && amount !== q.amount) throw new ApiError('price_changed');
       const id = `pay-${Date.now()}`;

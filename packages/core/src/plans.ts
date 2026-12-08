@@ -178,6 +178,11 @@ export function isDowngrade(cur: SubscriptionState, old: Plan | undefined, plan:
   return monthlyOf(plan, seats) < monthlyOf(old, cur.seats);
 }
 
+/** تمدید همان پلن و نفرات فقط بعد از پایان اشتراک پولی است (خواست مهدی)؛ ارتقا و خرید بعد از آزمایشی هر وقت باز است. */
+export function isEarlyRenewal(cur: SubscriptionState, plan: Plan, now: number, seats?: number): boolean {
+  return !cur.trial && !isChange(cur, plan, seats) && Date.parse(cur.expiresAt) > now;
+}
+
 /** پایان اعتبار بعد از خرید: بی اعتبار کم‌شده، روزهای مانده (آزمایشی یا همان پلن) به آخر اضافه می‌شوند؛ با اعتبار، از امروز. */
 export function expiryAfter(expiresAt: string, credit: number, days: number, now: number): number {
   const left = Math.max(0, Date.parse(expiresAt) - now);

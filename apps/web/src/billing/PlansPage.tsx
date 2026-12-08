@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { Icon } from '@kelid/ui';
-import { bestTerm, formatGrouped, forSale, isDowngrade, monthlyOf, perMonthOf, priceOf, quoteOf, seatsFor, toFaDigits, type Period, type Plan, type PlanId, type Term } from '@kelid/core';
+import { bestTerm, formatGrouped, forSale, isDowngrade, isEarlyRenewal, monthlyOf, perMonthOf, priceOf, quoteOf, seatsFor, toFaDigits, type Period, type Plan, type PlanId, type Term } from '@kelid/core';
 import { API_URL, ApiError, type PaymentStatus, type Receipt } from '../auth/api';
 import { useAuth, useMember } from '../auth/AuthContext';
 import { useToast } from '../layout/Toasts';
@@ -147,13 +147,16 @@ export function PlansPage() {
   const paidActive = !!current && !current.trial && left > 0;
   const minSeats = (p: Plan) => Math.max(p.seats, used, paidActive && current?.plan === p.id ? (curSeats ?? 0) : 0);
   // پلن با نفر اضافه: کمتر از نفرات فعلی دفتر نمی‌شود؛ پیش‌فرض همان تعدادی که الان خریده.
-  const seatsOf = (p: Plan) => seatsFor(p, Math.max(minSeats(p), wantSeats ?? (current?.plan === p.id ? (curSeats ?? 0) : 0)));
+  // وسط اشتراک پولی همان تعداد یعنی تمدید زودهنگام که بسته است؛ پیش‌فرض یک نفر بیشتر (ارتقا).
+  const mineDefault = (p: Plan) => (curSeats ?? 0) + (paidActive && p.extra ? 1 : 0);
+  const seatsOf = (p: Plan) => seatsFor(p, Math.max(minSeats(p), wantSeats ?? (current?.plan === p.id ? mineDefault(p) : 0)));
   const curState = current ? { ...current, seats: curSeats } : null;
   const oldPlan = current ? all.find((p) => p.id === current.plan) : undefined;
   // پلن ارزان‌تر وسط دوره خریدنی نیست؛ کارتش هست ولی خاموش.
-  const down = (p: Plan) => !!curState && isDowngrade(curState, oldPlan, p, Date.now(), seatsOf(p));
+  // تمدید همان پلن هم فقط بعد از پایان اشتراک؛ تا آن وقت فقط ارتقا.
+  const down = (p: Plan) => !!curState && (isDowngrade(curState, oldPlan, p, Date.now(), seatsOf(p)) || isEarlyRenewal(curState, p, Date.now(), seatsOf(p)));
   const open = (p: Plan) => fits(p) && !down(p);
-  const fallback = plans.find((p) => p.id === current?.plan && open(p)) ?? plans.find((p) => !!p.badge && open(p)) ?? plans.find(open);
+  const fallback = plans.find((p) => p.id === current?.plan && open(p)) ?? plans.find((p) => !!p.badge && open(p)) ?? plans.find(open) ?? plans.find((p) => p.id === current?.plan);
   // پلنی که جا ندارد هم انتخاب می‌شود تا کاربر ببیند چه زده؛ ولی تا نفرات کم نشده پرداخت نمی‌شود.
   const plan = plans.find((p) => p.id === picked) ?? fallback;
   const planFits = !!plan && fits(plan);
@@ -322,7 +325,7 @@ export function PlansPage() {
     plan && term
       ? [
           `پلن ${plan.name}${plan.extra ? ` برای ${toFaDigits(seats)} نفر` : ''}، مدت ${term.name} و مبلغ ${formatGrouped(amount)} تومان را خودم انتخاب کرده‌ام${until ? `؛ اعتبار تا ${untilText(until)} است` : ''}.`,
-          'بعد از پایان اعتبار، تا تمدید نشود برنامه فقط‌خواندنی می‌شود و اطلاعات پاک نمی‌شود. تمدید و ارتقا هر وقت خواستید از صفحه اشتراک انجام می‌شود؛ پلن ارزان‌تر بعد از پایان دوره.',
+          'بعد از پایان اعتبار، تا تمدید نشود برنامه فقط‌خواندنی می‌شود و اطلاعات پاک نمی‌شود. ارتقا هر وقت خواستید از صفحه اشتراک انجام می‌شود؛ تمدید و پلن ارزان‌تر بعد از پایان دوره.',
         ]
       : [];
   const ticked = (i: number) => agreed.sel === sel && agreed.ids.includes(i);
@@ -426,10 +429,7 @@ export function PlansPage() {
         {plan && !planFits ? (
           <span>برداشتن {toFaDigits(extra)} نفر</span>
         ) : (
-          <>
-            <span>ادامه</span>
-            <Icon name="fwd" size="s" />
-          </>
+          <span>تأیید و پرداخت</span>
         )}
       </span>
     </button>
@@ -447,7 +447,7 @@ export function PlansPage() {
       <MySubscription
         renew={
           again && lastTerm && rq
-            ? { term: lastTerm, amount: rq.amount, until: rq.until, busy: flow.step === 'opening', canPay: billing ? billing.canPay : !failed, run: () => void payFor(again, lastTerm, n, rq.amount) }
+            ? { term: lastTerm, amount: rq.amount, until: rq.until, early: left > 0, busy: flow.step === 'opening', canPay: billing ? billing.canPay : !failed, run: () => void payFor(again, lastTerm, n, rq.amount) }
             : null
         }
         mine={mineOf}
@@ -479,7 +479,7 @@ export function PlansPage() {
         <h1 className="t1">{mineOf && change ? 'ارتقا یا تغییر پلن' : 'پلن دفترتان را انتخاب کنید'}</h1>
         <p className="mute" style={{ margin: 0 }}>
           {mineOf && change && paidActive
-            ? 'ارزش روزهای استفاده‌نشده پلن فعلی از مبلغ پلن تازه کم می‌شود. پلن ارزان‌تر را بعد از پایان اشتراک فعلی می‌شود خرید.'
+            ? 'ارزش روزهای استفاده‌نشده پلن فعلی از مبلغ پلن تازه کم می‌شود. تمدید همین پلن یا پلن ارزان‌تر بعد از پایان اشتراک فعلی است.'
             : 'همه امکانات بوملک در همه پلن‌ها هست؛ فرقشان فقط در تعداد همکاران است.'}
         </p>
         {lic && tag && (
@@ -603,7 +603,9 @@ export function PlansPage() {
               {later && (
                 <span className="pl-why xs">
                   <Icon name="lock" size="s" />
-                  <span>پلن ارزان‌تر بعد از پایان اشتراک فعلی ({untilText(Date.parse(current!.expiresAt))}) خریدنی است.</span>
+                  <span>
+                    {isCurrent ? 'تمدید همین پلن' : 'پلن ارزان‌تر'} بعد از پایان اشتراک فعلی ({untilText(Date.parse(current!.expiresAt))}) خریدنی است.
+                  </span>
                 </span>
               )}
               {!ok && !later && (
@@ -685,7 +687,8 @@ export function PlansPage() {
           <span className="xs mute rw pl-trust">{payNote}</span>
         </div>
       ) : (
-      <section className="pl-sum" aria-label="خلاصه پرداخت">
+      // گوشی، مرحلهٔ اول: نوار باریک فقط با مبلغ و دکمه؛ جزئیات در مرحلهٔ «تأیید و پرداخت» است و صفحه را نمی‌پوشاند.
+      <section className={pickStep && steps.on ? 'pl-sum compact' : 'pl-sum'} aria-label="خلاصه پرداخت">
         {manager ? (
           <>
             {sumText}

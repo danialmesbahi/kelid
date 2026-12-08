@@ -1023,8 +1023,9 @@ describe.skipIf(!appUrl || !ownerUrl)('database (PostgreSQL)', () => {
       expect(paid.body).toContain('prefers-color-scheme:dark');
 
       // پوستهٔ برنامه تا صفحهٔ نتیجه می‌رسد، هر چه پوستهٔ سیستم باشد.
-      for (const theme of ['light', 'dark'] as const) {
-        const t = (await post(a, '/billing/checkout', { plan: 'office', period: 'month', back: 'https://app.kelid.test', theme }, s.accessToken)).json();
+      // تمدید همان پلن تا پایان اشتراک بسته است؛ هر دور یک ارتقا (نفر بیشتر).
+      for (const [i, theme] of (['light', 'dark'] as const).entries()) {
+        const t = (await post(a, '/billing/checkout', { plan: 'pro', period: 'month', seats: 11 + i, back: 'https://app.kelid.test', theme }, s.accessToken)).json();
         const g = await get(a, local(t.payUrl));
         expect(g.body).not.toContain('prefers-color-scheme');
         const done = await get(a, local(g.body.match(/href="([^"]+Status=OK)"/)![1]!.replace(/&#38;/g, '&')));
@@ -1033,7 +1034,7 @@ describe.skipIf(!appUrl || !ownerUrl)('database (PostgreSQL)', () => {
       }
 
       // مبدأ ناشناس، چه در خرید چه دستکاری‌شده در نشانی برگشت، نادیده گرفته می‌شود.
-      const evil = (await post(a, '/billing/checkout', { plan: 'office', period: 'month', back: 'https://evil.test' }, s.accessToken)).json();
+      const evil = (await post(a, '/billing/checkout', { plan: 'pro', period: 'month', seats: 13, back: 'https://evil.test' }, s.accessToken)).json();
       expect(evil.payUrl).not.toContain('evil');
       const u = new URL(evil.payUrl);
       const forged = `/billing/callback?o=${u.searchParams.get('o')}&p=${evil.id}&Authority=${u.searchParams.get('Authority')}&Status=NOK&b=${encodeURIComponent('https://evil.test')}`;
@@ -1087,7 +1088,7 @@ describe.skipIf(!appUrl || !ownerUrl)('database (PostgreSQL)', () => {
       await a.close();
     });
 
-    it('upgrades with the unused days taken off the price, renews in one go, and blocks a cheaper plan mid-term', async () => {
+    it('upgrades with the unused days taken off the price, and allows renewal or a cheaper plan only after the term ends', async () => {
       const a = billApp();
       const s = await signUp(a, freshPhone());
       const pay = async (payUrl: string) => {
@@ -1114,10 +1115,12 @@ describe.skipIf(!appUrl || !ownerUrl)('database (PostgreSQL)', () => {
       expect(Math.abs(Date.parse(after.expiresAt) - (Date.now() + 30 * DAY))).toBeLessThan(60_000);
       expect(after).toMatchObject({ plan: 'pro', seats: 10 });
 
-      // تمدید همان پلن: قیمت کامل و روزهای مانده سر جایش.
+      // تمدید همان پلن فقط بعد از پایان اشتراک؛ بعد قیمت کامل و دوره از امروز.
+      expect((await post(a, '/billing/checkout', { plan: 'pro', period: 'month' }, s.accessToken)).json().error).toBe('renew_early');
+      await withOffice(owner, s.office.id, (db) => db.query("update offices set expires_at = now() - interval '1 day' where id = $1", [s.office.id]));
       const again = (await post(a, '/billing/checkout', { plan: 'pro', period: 'month', amount: pro.monthly }, s.accessToken)).json();
       await pay(again.payUrl);
-      expect(Math.abs(Date.parse((await get(a, '/billing', s.accessToken)).json().expiresAt) - (Date.parse(after.expiresAt) + 30 * DAY))).toBeLessThan(60_000);
+      expect(Math.abs(Date.parse((await get(a, '/billing', s.accessToken)).json().expiresAt) - (Date.now() + 30 * DAY))).toBeLessThan(60_000);
       await a.close();
     });
 

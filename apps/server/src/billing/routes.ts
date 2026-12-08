@@ -2,7 +2,7 @@ import { randomUUID, type KeyObject } from 'node:crypto';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { formatDate, formatGrouped } from '@kelid/core/format';
 import { toFaDigits } from '@kelid/core/persian';
-import { bestTerm, CATALOG_ID, dayValueOf, expiryAfter, forSale, isDowngrade, priceOf, quoteOf, seatsFor, termDays, type Period, type PlanId } from '@kelid/core/plans';
+import { bestTerm, CATALOG_ID, dayValueOf, expiryAfter, forSale, isDowngrade, isEarlyRenewal, priceOf, quoteOf, seatsFor, termDays, type Period, type PlanId } from '@kelid/core/plans';
 import { authGuard } from '../auth/routes';
 import { liveDevices, trimDevices } from '../auth/team';
 import { RateLimiter } from '../auth/rateLimit';
@@ -164,6 +164,8 @@ export async function billingRoutes(app: FastifyInstance, o: BillingOptions) {
         const cat = await readCatalog(db);
         // پلن ارزان‌تر فقط بعد از پایان دورهٔ فعلی.
         if (isDowngrade(state, cat.plans.find((p) => p.id === cur.plan), plan, Date.now(), seats)) return 'downgrade' as const;
+        // تمدید همان پلن فقط بعد از پایان اشتراک.
+        if (isEarlyRenewal(state, plan, Date.now(), seats)) return 'renew_early' as const;
         const q = quoteOf(state, plan, term, Date.now(), await dayValue(db, cur, cat), seats);
         if (body.amount !== undefined && body.amount !== q.amount) return { changed: q.amount };
         // اعتبار کافی: بی درگاه؛ ولی درگاه خاموش جلوی پرداخت واقعی را می‌گیرد.
@@ -179,6 +181,7 @@ export async function billingRoutes(app: FastifyInstance, o: BillingOptions) {
       });
       if (made === 'suspended') return reply.status(403).send({ error: 'suspended' });
       if (made === 'downgrade') return reply.status(409).send({ error: 'downgrade' });
+      if (made === 'renew_early') return reply.status(409).send({ error: 'renew_early' });
       if (made === 'no_gateway') return reply.status(503).send({ error: 'no_gateway' });
       if (!made) return reply.status(409).send({ error: 'too_small' });
       // قیمت یا اعتبار بین دیدن و زدن عوض شده (پنل فروشنده یا گذشتن یک روز): برنامه دوباره می‌خواند.

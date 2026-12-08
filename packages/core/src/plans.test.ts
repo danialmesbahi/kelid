@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bestTerm, DEFAULT_CATALOG, decodeLicense, encodeLicense, forSale, licenseInfo, isDowngrade, monthlyOf, priceOf, quoteOf, dayValueOf, seatsFor, termDays, type LicensePayload } from './plans';
+import { bestTerm, DEFAULT_CATALOG, decodeLicense, encodeLicense, forSale, licenseInfo, isDowngrade, isEarlyRenewal, monthlyOf, priceOf, quoteOf, dayValueOf, seatsFor, termDays, type LicensePayload } from './plans';
 
 const DAY = 86_400_000;
 const now = Date.parse('2026-10-08T12:00:00Z');
@@ -72,6 +72,14 @@ describe('plans', () => {
     expect(isDowngrade({ ...cur, plan: 'pro', seats: 14 }, pro, pro, now, 12)).toBe(true);
     expect(isDowngrade({ ...cur, trial: true }, office, solo, now)).toBe(false);
     expect(isDowngrade({ ...cur, expiresAt: new Date(now - DAY).toISOString() }, office, solo, now)).toBe(false);
+  });
+
+  it('renews the same plan only after it ended', () => {
+    const cur = { plan: 'office', trial: false, expiresAt: new Date(now + 10 * DAY).toISOString(), seats: 5 };
+    expect(isEarlyRenewal(cur, office, now)).toBe(true);
+    expect(isEarlyRenewal(cur, pro, now)).toBe(false);
+    expect(isEarlyRenewal({ ...cur, expiresAt: new Date(now - DAY).toISOString() }, office, now)).toBe(false);
+    expect(isEarlyRenewal({ ...cur, trial: true }, office, now)).toBe(false);
   });
 
   it('values a day of a purchase by its full price, credit included', () => {
