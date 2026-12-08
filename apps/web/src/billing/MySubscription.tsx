@@ -58,7 +58,6 @@ export function MySubscription(p: Props) {
   return (
     <div className={p.first ? 'bd enter pl-page' : 'bd pl-page'} style={{ paddingTop: 26 }}>
       <header className="col pl-head">
-        <span className="eb">اشتراک</span>
         <h1 className="t1">اشتراک دفتر شما</h1>
       </header>
 

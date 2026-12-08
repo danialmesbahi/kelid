@@ -108,8 +108,7 @@ export function ReportsPage() {
     <div className="rp-page">
       <div className="hd rp-hd">
         <div className="col" style={{ gap: 4 }}>
-          <span className="eb">گزارش دفتر</span>
-          <h1 className="t1">کارنامه دفتر</h1>
+          <h1 className="t1">گزارش‌ها</h1>
           <span className="mute sm">از {dayLabel(r.from)} تا امروز</span>
         </div>
         <span className="sp" />
