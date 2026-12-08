@@ -125,8 +125,8 @@ export function DealsPage() {
     <div className="dlpage">
       <div className="hd dl-hd">
         <div className="col" style={{ gap: 4 }}>
-          {/* عنوان هم‌نام منو؛ برچسب بالای عنوان تکرار همین بود */}
-          <h1 className="t1">قراردادها</h1>
+          <span className="eb">قراردادها</span>
+          <h1 className="t1">خط معامله‌ها</h1>
           <div className="dl-sum">
             <span className="mute sm">
               {inProgress.length ? <><b style={{ color: 'var(--ink)' }}>{toFaDigits(inProgress.length)} معامله</b> در جریان است.</> : 'معامله در جریانی ندارید.'}
