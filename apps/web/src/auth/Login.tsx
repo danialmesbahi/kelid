@@ -391,7 +391,7 @@ export function Login({ onDone }: { onDone: (mode: AuthMode) => void }) {
     e.preventDefault();
     if (step === 'phone') {
       // «بعدی» صفحه‌کلید گوشی در خانهٔ شماره به خانهٔ رمز می‌رود، نه اینکه خطای «رمز را بنویسید» بدهد
-      if (!password && phone && document.activeElement === phoneRef.current) return passRef.current?.focus();
+      if (phone && document.activeElement === phoneRef.current) return passRef.current?.focus();
       void logIn();
     }
     else if (step === 'otp') void sendCode();

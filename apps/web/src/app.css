@@ -26,7 +26,8 @@
 }
 
 /* نمای «کارت» در فایل‌ها همان کارت صفحهٔ امروز است (ListingCard)؛ انتخاب‌شده با قاب سبز. */
-.fgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 20px; padding: 22px 24px 30px; }
+/* min(…, 100%): گوشی ۳۲۰ با «نوشته خیلی درشت» از ستون ۲۴۰ پیکسلی باریک‌تر است و کارت بیرون می‌زد */
+.fgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(240px, 100%), 1fr)); gap: 20px; padding: 22px 24px 30px; }
 .app .pcard.on { border-color: var(--pri-text); box-shadow: 0 0 0 1px var(--pri-text), 0 10px 24px -18px rgba(18, 20, 18, .28); }
 .pcard-st { position: absolute; bottom: 10px; right: 10px; z-index: 2; height: 24px; display: inline-flex; align-items: center; padding: 0 10px; border-radius: 99px; background: var(--warn-tint); color: var(--warn); font-size: 12px; font-weight: 700; }
 button.pcard { font: inherit; text-align: right; cursor: pointer; }
@@ -73,21 +74,23 @@ button.pcard { font: inherit; text-align: right; cursor: pointer; }
   /* گزینه‌های کنار هم (پوسته، اندازهٔ نوشته، نوع ملک): کل عرض با سهم برابر؛ اگر جا نشد ردیف دوم هم پر می‌شود، نه یک گزینهٔ تنها */
   /* آیکون گزینه‌ها جا را می‌گرفت و «هماهنگ با دستگاه» تنها به ردیف دوم می‌رفت */
   .seg-fill { display: flex; flex-wrap: wrap; width: 100%; }
-  .seg-fill button { flex: 1 1 auto; justify-content: center; padding: 0 10px; }
+  .seg-fill button { flex: 1 1 auto; justify-content: center; height: 44px; padding: 0 10px; }
   .seg-fill button svg { display: none; }
   /* «شروع نمایش» در پروفایل مشتری، وقتی فایلی تیک خورده، بالای نوار پایین می‌چسبد تا دنبالش نگردند */
   .cl-showbar > svg { display: none; }
   .cl-showbar.on { position: sticky; bottom: calc(80px + env(safe-area-inset-bottom)); z-index: 3; box-shadow: 0 12px 30px -14px rgba(12, 13, 12, .55); }
+  /* اعلان‌ها بالای همین نوار می‌آیند، نه رویش */
+  body:has(.cl-showbar.on) .toasts { bottom: calc(164px + env(safe-area-inset-bottom)); }
   /* کلید فهرست/کارت کوچک دیده می‌شود ولی جای لمسش بزرگ‌تر است */
-  .fl-bar > .seg button { position: relative; }
-  .fl-bar > .seg button::after { content: ''; position: absolute; inset: -6px -2px; }
+  .fl-bar > .seg button { position: relative; min-width: 40px; }
+  .fl-bar > .seg button::after { content: ''; position: absolute; inset: -6px 0; }
 }
 /* گوشی ۳۲۰ پیکسلی: ستون پلاک و فاصله‌ها کمی جمع‌تر تا عنوان فایل جا بگیرد؛ گزینه‌ها سه‌تا سه‌تا، نه چهار و یکی تنها */
 @media (max-width: 360px) {
   .filelist .listgrid { grid-template-columns: 50px minmax(0, 1fr) auto; gap: 8px; }
   .filelist .listgrid .num.b { font-size: 14px; }
   .seg-fill { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .seg-fill button { height: auto; min-height: 38px; padding: 4px; white-space: normal; line-height: 1.35; text-align: center; }
+  .seg-fill button { height: auto; min-height: 44px; padding: 4px; white-space: normal; line-height: 1.35; text-align: center; }
 }
 .app .pcard {
   --pr: 26px; --pad: 7px;
@@ -316,7 +319,7 @@ button.pcard { font: inherit; text-align: right; cursor: pointer; }
 
   .mtab {
     display: flex; align-items: flex-start; position: fixed; inset-inline: 0; bottom: 0; z-index: 30;
-    height: calc(68px + env(safe-area-inset-bottom)); padding: 0 6px env(safe-area-inset-bottom);
+    height: calc(68px + env(safe-area-inset-bottom)); padding: 0 max(6px, env(safe-area-inset-right)) env(safe-area-inset-bottom) max(6px, env(safe-area-inset-left));
     background: var(--paper); border-top: 1px solid var(--line);
   }
   .mtab .tab { min-height: 60px; justify-content: center; padding-top: 4px; }
@@ -324,7 +327,8 @@ button.pcard { font: inherit; text-align: right; cursor: pointer; }
 
   /* پنجرهٔ قرار روی گوشی: برگه‌ای که از پایین بالا می‌آید و دکمه‌هایش زیر انگشت شست است */
   .vd-ov { padding: 0; align-items: flex-end; }
-  .vd { width: 100%; max-height: calc(100dvh - max(24px, env(safe-area-inset-top))); border-radius: 22px 22px 0 0; animation: kl-sheet-up 340ms var(--ease-out) both; }
+  /* پنجره داخل #root است که با اندازهٔ نوشته zoom می‌خورد؛ بی‌تقسیم، با نوشتهٔ درشت دکمه‌های پایین از صفحه بیرون می‌افتاد */
+  .vd { width: 100%; max-height: calc(100dvh / var(--zoom, 1) - max(24px, env(safe-area-inset-top))); border-radius: 22px 22px 0 0; animation: kl-sheet-up 340ms var(--ease-out) both; }
   .vd-hd { padding: 12px 16px 10px; }
   .vd-hd .t2 { font-size: 19px; }
   .vd-bd { padding: 16px 16px 20px; gap: 18px; }
