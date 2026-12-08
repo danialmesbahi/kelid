@@ -212,9 +212,10 @@ export function SettingsPage() {
 }
 
 type SettingsTab = 'me' | 'office' | 'plan' | 'rules' | 'app';
-const TABS: Array<{ id: SettingsTab; label: string; icon: 'user' | 'users' | 'gem' | 'deal' | 'set' }> = [
+// short: نام کوتاه وقتی بخش‌ها در یک ردیف‌اند (گوشی و پنجرهٔ باریک) تا هیچ نوشته‌ای دو خط نشود
+const TABS: Array<{ id: SettingsTab; label: string; short?: string; icon: 'user' | 'users' | 'gem' | 'deal' | 'set' }> = [
   { id: 'me', label: 'حساب من', icon: 'user' },
-  { id: 'office', label: 'دفتر و همکاران', icon: 'users' },
+  { id: 'office', label: 'دفتر و همکاران', short: 'دفتر', icon: 'users' },
   { id: 'plan', label: 'اشتراک', icon: 'gem' },
   { id: 'rules', label: 'قواعد کار', icon: 'deal' },
   { id: 'app', label: 'برنامه', icon: 'set' },
@@ -246,9 +247,16 @@ function SettingsTabs({ tab, onChange }: { tab: SettingsTab; onChange: (t: Setti
   return (
     <div className="seg set-tabs" role="tablist" aria-label="بخش‌های تنظیمات" onKeyDown={onKey}>
       {TABS.map((t) => (
-        <button key={t.id} id={`set-tab-${t.id}`} type="button" role="tab" aria-selected={tab === t.id} aria-controls={`set-${t.id}`} tabIndex={tab === t.id ? 0 : -1} onClick={() => onChange(t.id)}>
+        <button key={t.id} id={`set-tab-${t.id}`} type="button" role="tab" aria-selected={tab === t.id} aria-controls={`set-${t.id}`} tabIndex={tab === t.id ? 0 : -1} onClick={() => onChange(t.id)} aria-label={t.short ? t.label : undefined}>
           <Icon name={t.icon} size="s" />
-          {t.label}
+          {t.short ? (
+            <>
+              <span className="set-tab-long">{t.label}</span>
+              <span className="set-tab-short">{t.short}</span>
+            </>
+          ) : (
+            t.label
+          )}
         </button>
       ))}
     </div>

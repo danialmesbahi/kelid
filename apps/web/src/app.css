@@ -51,16 +51,17 @@ button.pcard { font: inherit; text-align: right; cursor: pointer; }
 .set-col { display: contents; }
 .set-panel { display: flex; flex-direction: column; gap: 26px; min-width: 0; max-width: 780px; }
 .set-wrap { display: flex; flex-direction: column; gap: 26px; }
-/* زبانه‌های تنظیمات: زیر ۱۰۲۴ پیکسل هر پنج بخش همیشه در یک ردیف و هم‌پهنا؛ ردیف هیچ‌وقت نمی‌شکند (خواست مهدی)، اگر جا کم بود نوشته داخل همان دکمه دو خط می‌شود */
-.set-tabs { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); align-self: stretch; margin: -4px 0 -2px; }
-.set-tabs button { justify-content: center; height: auto; min-height: 42px; padding: 4px 10px; font-size: 15px; white-space: normal; line-height: 1.35; text-align: center; }
-/* در حالت یک‌ردیفه آیکون‌ها می‌روند تا نوشته‌ها جا شوند؛ آیکون فقط در فهرست کناری کامپیوتر */
+/* زبانه‌های تنظیمات: زیر ۱۰۲۴ پیکسل هر پنج بخش همیشه در یک ردیف؛ ردیف نمی‌شکند و هیچ نوشته‌ای دو خط نمی‌شود (خواست مهدی). عرض هر دکمه به اندازهٔ نوشته‌اش، و «دفتر و همکاران» آن‌جا کوتاه «دفتر» است */
+.set-tabs { display: flex; flex-wrap: nowrap; align-self: stretch; margin: -4px 0 -2px; }
+.set-tabs button { flex: 1 1 auto; justify-content: center; height: 42px; padding: 0 12px; font-size: 15px; }
+.set-tab-short { display: none; }
 @media (max-width: 1023px) {
-  .set-tabs button svg { display: none; }
+  .set-tabs button svg, .set-tab-long { display: none; }
+  .set-tab-short { display: inline; }
 }
 @media (max-width: 767px) {
   .set-tabs { gap: 1px; }
-  .set-tabs button { min-height: 44px; padding: 4px 2px; font-size: 13.5px; }
+  .set-tabs button { height: 44px; padding: 0 6px; font-size: 14px; }
 }
 /* کامپیوتر: فهرست بخش‌ها سمت راست (مثل تنظیمات هر برنامهٔ دسکتاپ)، محتوای بخش سمت چپ */
 @media (min-width: 1024px) {
