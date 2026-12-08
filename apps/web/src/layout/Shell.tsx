@@ -204,7 +204,11 @@ export function Shell() {
 
       <nav aria-label="منوی اصلی" className="mtab">
         {TABS.slice(0, 2).map((t) => <TabLink key={t.to} {...t} on={t.to === tab} />)}
-        <Link className="fab" to="/add" viewTransition aria-label="ثبت فایل جدید"><Icon name="plus" size="l" thick /></Link>
+        {/* نوشتهٔ زیر + که معلوم باشد چه می‌سازد، مثل بقیهٔ دکمه‌های نوار */}
+        <Link className="tab fab-tab" to="/add" viewTransition>
+          <span className="fab"><Icon name="plus" size="l" thick /></span>
+          فایل جدید
+        </Link>
         <TabLink {...TABS[2]!} on={TABS[2]!.to === tab} />
         {/* بقیهٔ بخش‌ها؛ وقتی در یکی از آن‌هاییم همین دکمه روشن است تا معلوم باشد کجاییم */}
         <button type="button" className={TABS.some((t) => t.to === tab) ? 'tab' : 'tab on'} aria-label={unread > 0 ? 'منو، پاسخ تازه از پشتیبانی' : 'منو'} aria-haspopup="dialog" aria-expanded={more} onClick={() => setMore(true)}>
@@ -290,7 +294,7 @@ function MoreSheet({ onClose, support, unread, office, user }: { onClose: () => 
       {/* فقط برای اینکه معلوم باشد با کدام دفتر و حساب کار می‌کنید؛ دکمه نیست، پس شبیه دکمه هم نیست */}
       <div className="mm-who xs mute">
         <Logo size={22} />
-        <span className="mm-ell">{[office || 'دفتر املاک', user].filter(Boolean).join(' · ')}</span>
+        <span>{[office || 'دفتر املاک', user].filter(Boolean).join(' · ')}</span>
       </div>
     </PhoneSheet>
   );

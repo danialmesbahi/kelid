@@ -101,3 +101,5 @@
 .kp-sheet .kp-opt + .kp-opt, .kp-sheet .loc-optwrap + .loc-optwrap { border-top: 1px solid var(--line); }
 .kp-sheet .kp-opt { border-radius: 0; padding: 8px 8px; }
 .kp-sheet .kp-opt:active { background: var(--sunk); }
+/* خود برگه فقط برای نگه داشتن فوکوس فوکوس می‌گیرد؛ قاب دور کل برگه لازم نیست */
+.kp-sheet:focus { outline: none; }

@@ -249,8 +249,7 @@ button.tab { background: none; border: 0; font: inherit; font-size: 12px; font-w
 .mm-tile > .badge { position: absolute; top: 8px; left: 8px; }
 .mm-ic { display: grid; place-items: center; flex: none; width: 44px; height: 44px; border-radius: 14px; background: var(--pri-tint); color: var(--pri-text); }
 .mm-tile.on .mm-ic { background: var(--paper); }
-.mm-who { display: flex; align-items: center; justify-content: center; gap: 8px; min-width: 0; padding: 12px 16px max(14px, env(safe-area-inset-bottom)); }
-.mm-ell { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mm-who { display: flex; align-items: center; justify-content: center; gap: 8px; min-width: 0; text-align: center; padding: 12px 16px max(14px, env(safe-area-inset-bottom)); }
 @media (max-width: 767px) {
   .side { display: none; }
   .shell { display: block; }
@@ -295,7 +294,11 @@ button.tab { background: none; border: 0; font: inherit; font-size: 12px; font-w
     background: var(--paper); border-top: 1px solid var(--line);
   }
   .mtab .tab { min-height: 60px; justify-content: center; padding-top: 4px; }
-  .mtab .fab { margin-top: -16px; }
+  .mtab .fab { margin: -16px 0 0; }
+  .mtab .fab-tab { flex: none; gap: 0; padding-inline: 4px; }
+  .mtab .fab-tab .fab { width: 48px; height: 48px; border-radius: 16px; margin-top: -23px; }
+  /* نوشتهٔ زبانه‌ها برای چشم‌های مسن‌تر کمی درشت‌تر */
+  .mtab .tab { font-size: 13px; }
 
   /* پنجرهٔ قرار روی گوشی: برگه‌ای که از پایین بالا می‌آید و دکمه‌هایش زیر انگشت شست است */
   .vd-ov { padding: 0; align-items: flex-end; }
