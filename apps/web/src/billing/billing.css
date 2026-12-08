@@ -901,7 +901,8 @@ button.ms-link {
   .ms-stat {
     padding: 14px;
   }
-  .ms-link {
+  /* button.ms-link بالاتر align-items: flex-start دارد؛ این‌جا باید ردیف وسط‌چین شود */
+  .ms-stats > .ms-link {
     grid-column: 1 / -1;
     flex-direction: row;
     flex-wrap: wrap;
