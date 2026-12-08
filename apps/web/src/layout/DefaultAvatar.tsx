@@ -1,10 +1,10 @@
 import { useId } from 'react';
 
-/** تصویر پیش‌فرض حساب در نوار بالای گوشی، به جای حرف اول اسم (طراحی با Codex، خواستهٔ مهدی). رنگ‌ها از توکن‌ها. */
+/** تصویر پیش‌فرض حساب در نوار بالای گوشی، به جای حرف اول اسم (خواستهٔ مهدی). ساده و آرام، هم‌خانوادهٔ کاشی‌های آیکون برنامه؛ رنگ‌ها از توکن‌ها. */
 export function DefaultAvatar() {
   const id = useId();
-  const clipId = `${id}-circle`;
-  const lightId = `${id}-light`;
+  const clipId = `${id}-c`;
+  const bodyId = `${id}-b`;
 
   return (
     <svg width="100%" height="100%" viewBox="0 0 64 64" aria-hidden="true">
@@ -12,19 +12,15 @@ export function DefaultAvatar() {
         <clipPath id={clipId}>
           <circle cx="32" cy="32" r="32" />
         </clipPath>
-        <radialGradient id={lightId} cx="50%" cy="50%" r="51%" fx="29%" fy="22%">
-          <stop offset="0%" style={{ stopColor: 'var(--paper)' }} stopOpacity={0.46} />
-          <stop offset="76%" style={{ stopColor: 'var(--full)' }} stopOpacity={0} />
-          <stop offset="100%" style={{ stopColor: 'var(--full)' }} stopOpacity={0.28} />
-        </radialGradient>
+        <linearGradient id={bodyId} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" style={{ stopColor: 'var(--pri-text)' }} />
+          <stop offset="100%" style={{ stopColor: 'var(--pri-text)' }} stopOpacity={0.7} />
+        </linearGradient>
       </defs>
       <g clipPath={`url(#${clipId})`}>
         <rect width="64" height="64" fill="var(--pri-tint)" />
-        <path d="M7 65c1-10 6-18 16-21l9-3 9 3c10 3 15 11 16 21Z" fill="var(--pri)" />
-        <path d="M9 65c10-2 18-7 23-15 3 6 10 12 21 15Z" fill="var(--full)" opacity={0.36} />
-        <path d="M26 34h12v9c0 4-3 7-6 7s-6-3-6-7Z" fill="var(--brass)" opacity={0.82} />
-        <path d="M32 12c8 0 13 5 13 13 0 9-6 16-13 16s-13-7-13-16c0-8 5-13 13-13Z" fill="var(--brass)" />
-        <rect width="64" height="64" fill={`url(#${lightId})`} />
+        <circle cx="32" cy="25" r="11" fill={`url(#${bodyId})`} />
+        <path d="M11 64c0-13 9.4-22 21-22s21 9 21 22Z" fill={`url(#${bodyId})`} />
       </g>
     </svg>
   );
