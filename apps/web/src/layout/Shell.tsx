@@ -15,6 +15,7 @@ import { useSupportUnread, useSupportUnreadSync } from '../support/unread';
 import { useSharperThumbs } from '../photos/sharpen';
 import { useGoBack } from './useGoBack';
 import { useNarrow } from './usePhone';
+import { DefaultAvatar } from './DefaultAvatar';
 
 const NAV: Array<{ to: string; icon: IconName; label: string }> = [
   { to: '/', icon: 'today', label: 'امروز' },
@@ -192,7 +193,7 @@ export function Shell() {
             <Kbd>Ctrl K</Kbd>
           </button>
           {/* گوشی، مثل بلو: تصویر حساب راست، چند دکمهٔ کوچک چپ */}
-          <Link className="mtop-av" to="/settings" viewTransition aria-label="حساب و تنظیمات">{((userName || officeName).trim() || 'ب').charAt(0)}</Link>
+          <Link className="mtop-av" to="/settings" viewTransition aria-label="حساب و تنظیمات"><DefaultAvatar /></Link>
           <span className="sp" />
           <div className="mtop-ic">
             <Link className="ib ghost mtop-add" to="/add" viewTransition aria-label="ثبت فایل جدید"><Icon name="plus" /></Link>

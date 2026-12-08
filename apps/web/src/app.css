@@ -249,7 +249,7 @@ button.tab { background: none; border: 0; font: inherit; font-size: 12px; font-w
 .mn-tile:active .mn-ic { transform: scale(.94); }
 /* نوار بالای گوشی (مثل بلو): تصویر حساب راست، دکمه‌های کوچک چپ؛ روی دسکتاپ پنهان */
 .mtop-av, .mtop-ic { display: none !important; }
-.mtop-av { place-items: center; flex: none; width: 44px; height: 44px; border-radius: 50%; background: var(--pri-tint); color: var(--pri-text) !important; font-size: 18px; font-weight: 800; text-decoration: none; }
+.mtop-av { place-items: center; flex: none; width: 42px; height: 42px; border-radius: 50%; overflow: hidden; box-shadow: 0 0 0 1px var(--line); }
 .mtop-ic { align-items: center; gap: 4px; }
 .mtop-ic .ib { width: 44px; height: 44px; color: var(--ink2); }
 .mtop-ic .mtop-add { color: var(--pri-text); }
