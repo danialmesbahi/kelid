@@ -35,23 +35,19 @@ test('back and close return to the exact previous page', async ({ page }) => {
   await expect(page).toHaveURL(/:4173\/(#\/)?$/);
 });
 
-/** روی گوشی دکمهٔ برگشت اول منوی باز را می‌بندد و صفحه همان می‌ماند؛ رفتن از منو جای ورودی منو را می‌گیرد. */
-test('phone back closes the open menu before leaving the page', async ({ page }) => {
+/** روی گوشی «منو» یک تب است: از آن به یک بخش رفتن و برگشتن، دوباره به همان منو برمی‌گردد. */
+test('phone menu tab opens sections and back returns to it', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 });
   await page.goto('/#/files');
   await page.getByRole('link', { name: 'امروز' }).click();
   await expect(page).toHaveURL(/:4173\/(#\/)?$/);
 
-  await page.getByRole('button', { name: 'منو' }).click();
-  const menu = page.getByRole('dialog', { name: 'منو' });
-  await expect(menu).toBeVisible();
-  await page.goBack();
-  await expect(menu).toBeHidden();
-  await expect(page).toHaveURL(/:4173\/(#\/)?$/);
-
-  await page.getByRole('button', { name: 'منو' }).click();
-  await menu.getByRole('link', { name: /قراردادها/ }).click();
+  await page.getByRole('link', { name: 'منو' }).click();
+  await expect(page).toHaveURL(/#\/menu$/);
+  await page.getByRole('navigation', { name: 'بخش‌ها' }).getByRole('link', { name: 'قراردادها' }).click();
   await expect(page).toHaveURL(/#\/deals$/);
+  await page.goBack();
+  await expect(page).toHaveURL(/#\/menu$/);
   await page.goBack();
   await expect(page).toHaveURL(/:4173\/(#\/)?$/);
   await page.goBack();
