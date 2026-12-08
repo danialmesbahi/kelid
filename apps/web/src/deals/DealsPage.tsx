@@ -127,9 +127,18 @@ export function DealsPage() {
         <div className="col" style={{ gap: 4 }}>
           {/* عنوان هم‌نام منو؛ برچسب بالای عنوان تکرار همین بود */}
           <h1 className="t1">قراردادها</h1>
-          <span className="mute sm">
-            {inProgress.length ? <><b style={{ color: 'var(--ink)' }}>{toFaDigits(inProgress.length)} معامله</b> در جریان است.</> : 'معامله در جریانی ندارید.'}
-          </span>
+          <div className="dl-sum">
+            <span className="mute sm">
+              {inProgress.length ? <><b style={{ color: 'var(--ink)' }}>{toFaDigits(inProgress.length)} معامله</b> در جریان است.</> : 'معامله در جریانی ندارید.'}
+            </span>
+            {/* سابقهٔ معامله‌های سر نگرفته کنار همین شمارش؛ پایین تخته گم می‌شد و مثل یک پیوند تنها شناور بود */}
+            {lost.length > 0 && (
+              <button type="button" className="tag dl-lost" onClick={() => setParam('all', 'lost')}>
+                {toFaDigits(lost.length)} سر نگرفته
+                <Icon name="chl" size="s" />
+              </button>
+            )}
+          </div>
         </div>
         <span className="sp" />
         {/* سمت چپ: دکمهٔ اصلی بالا، آمار زیرش */}
@@ -175,14 +184,6 @@ export function DealsPage() {
         </div>
       ) : (
         <Board deals={live} onMove={onMove} render={card} more={allLink} />
-      )}
-
-      {lost.length > 0 && (
-        <div className="dl-lost">
-          <button type="button" className="lnk sm" onClick={() => setParam('all', 'lost')}>
-            {toFaDigits(lost.length)} معامله سر نگرفته
-          </button>
-        </div>
       )}
 
       {allFor !== null && (
