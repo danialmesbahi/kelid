@@ -121,21 +121,36 @@ export function SettingsPage() {
               <h2 id="look" className="t2">ظاهر</h2>
               <div className="rw" style={{ gap: 16, flexWrap: 'wrap' }}>
                 <span className="sb" style={{ width: 120 }}>پوسته</span>
-                <Segmented<ThemePref>
-                  label="پوسته"
-                  value={theme}
-                  onChange={setTheme}
-                  options={[
-                    { value: 'light', label: <><Icon name="today" size="s" />روشن</> },
-                    { value: 'dark', label: <><Icon name="moon" size="s" />تیره</> },
-                    // در وب و گوشی «ویندوز» درست نیست؛ پوسته از خود دستگاه پیروی می‌کند.
-                    { value: 'auto', label: <><Icon name="pc" size="s" />{window.kelid ? 'هماهنگ با ویندوز' : 'هماهنگ با دستگاه'}</> },
-                  ]}
-                />
+                <div className="set-seg">
+                  <Segmented<ThemePref>
+                    label="پوسته"
+                    value={theme}
+                    onChange={setTheme}
+                    options={[
+                      { value: 'light', label: <><Icon name="today" size="s" />روشن</> },
+                      { value: 'dark', label: <><Icon name="moon" size="s" />تیره</> },
+                      // در وب و گوشی «ویندوز» درست نیست؛ پوسته از خود دستگاه پیروی می‌کند.
+                      // روی گوشی «خودکار» تا گزینه دو خط نشود
+                      { value: 'auto', label: <><Icon name="pc" size="s" /><span className="set-long">{window.kelid ? 'هماهنگ با ویندوز' : 'هماهنگ با دستگاه'}</span><span className="set-short">خودکار</span></> },
+                    ]}
+                  />
+                </div>
               </div>
               <div className="rw" style={{ gap: 16, flexWrap: 'wrap' }}>
                 <span className="sb" style={{ width: 120 }}>اندازه نوشته</span>
-                <Segmented<TextSize> label="اندازه نوشته" value={textSize} onChange={setTextSize} options={[{ value: 0, label: 'معمولی' }, { value: 1, label: 'درشت' }, { value: 2, label: 'خیلی درشت' }]} />
+                <div className="set-seg">
+                  {/* همان حرف در سه اندازه؛ پیش از خواندن هم پیداست کدام درشت‌تر است */}
+                  <Segmented<TextSize>
+                    label="اندازه نوشته"
+                    value={textSize}
+                    onChange={setTextSize}
+                    options={[
+                      { value: 0, label: <><Icon name="type" size="s" />معمولی</> },
+                      { value: 1, label: <><Icon name="type" />درشت</> },
+                      { value: 2, label: <><Icon name="type" size="l" />خیلی درشت</> },
+                    ]}
+                  />
+                </div>
               </div>
               <button type="button" className="lnk sm" style={{ alignSelf: 'flex-start', border: 0, background: 'none', padding: '4px 0', display: 'inline-flex', alignItems: 'center', gap: 6 }} onClick={() => setWelcomed(false)}>
                 <Icon name="spark" size="s" />
