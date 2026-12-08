@@ -252,7 +252,8 @@ button.tab { background: none; border: 0; font: inherit; font-size: 12px; font-w
 .mtop-av { place-items: center; flex: none; width: 42px; height: 42px; border-radius: 50%; overflow: hidden; box-shadow: 0 0 0 1px var(--line); }
 .mtop-ic { align-items: center; gap: 4px; }
 .mtop-ic .ib { width: 44px; height: 44px; color: var(--ink2); }
-.mtop-ic .mtop-add { color: var(--pri-text); }
+/* «+» تنها معلوم نبود چه می‌کند؛ دکمهٔ نوشته‌دار و پررنگ */
+.mtop-ic .mtop-add { height: 38px; padding: 0 14px 0 12px; gap: 6px; border-radius: 99px; font-size: 14px; margin-inline-end: 4px; }
 @media (max-width: 767px) {
   .side { display: none; }
   .shell { display: block; }

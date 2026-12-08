@@ -196,7 +196,7 @@ export function Shell() {
           <Link className="mtop-av" to="/settings" viewTransition aria-label="حساب و تنظیمات"><DefaultAvatar /></Link>
           <span className="sp" />
           <div className="mtop-ic">
-            <Link className="ib ghost mtop-add" to="/add" viewTransition aria-label="ثبت فایل جدید"><Icon name="plus" /></Link>
+            <Link className="btn btn-p mtop-add" to="/add" viewTransition><Icon name="plus" size="s" />فایل جدید</Link>
             <button type="button" className="ib ghost" onClick={() => setPaletteOpen(true)} aria-label="جستجو"><Icon name="search" /></button>
             {signedIn && (
               <Link className="ib ghost" to="/support" viewTransition aria-label={unread > 0 ? 'پشتیبانی، پاسخ تازه' : 'پشتیبانی'}>
