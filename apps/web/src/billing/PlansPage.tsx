@@ -448,6 +448,23 @@ export function PlansPage() {
       </header>
       )}
 
+      {/* امکانات مشترک اول خوانده می‌شود، قبل از انتخاب مدت و پلن (خواست مهدی) */}
+      {!steps.on && (
+      <section className="pl-incl" aria-labelledby="pl-incl">
+        <h2 id="pl-incl" className="sm sb">
+          در همه پلن‌ها
+        </h2>
+        <ul className="pl-feat">
+          {FEATURES.map((f) => (
+            <li key={f}>
+              <Icon name="check" size="s" />
+              {f}
+            </li>
+          ))}
+        </ul>
+      </section>
+      )}
+
       {pickStep && (
       <div className="pl-terms" role="radiogroup" aria-label="مدت اشتراک">
         {terms.map((t) => (
@@ -608,22 +625,6 @@ export function PlansPage() {
             </label>
           ))}
         </section>
-      )}
-
-      {!steps.on && (
-      <section className="pl-incl" aria-labelledby="pl-incl">
-        <h2 id="pl-incl" className="sm sb">
-          در همه پلن‌ها
-        </h2>
-        <ul className="pl-feat">
-          {FEATURES.map((f) => (
-            <li key={f}>
-              <Icon name="check" size="s" />
-              {f}
-            </li>
-          ))}
-        </ul>
-      </section>
       )}
 
       {payStep ? (
