@@ -448,23 +448,6 @@ export function PlansPage() {
       </header>
       )}
 
-      {/* اول آنچه در همهٔ پلن‌ها هست، بعد انتخاب؛ کاربر پیش از مقایسهٔ قیمت‌ها بداند چیزی کم ندارد. */}
-      {!steps.on && (
-      <section className="pl-incl" aria-labelledby="pl-incl">
-        <h2 id="pl-incl" className="sm sb">
-          در همه پلن‌ها
-        </h2>
-        <ul className="pl-feat">
-          {FEATURES.map((f) => (
-            <li key={f}>
-              <Icon name="check" size="s" />
-              {f}
-            </li>
-          ))}
-        </ul>
-      </section>
-      )}
-
       {pickStep && (
       <div className="pl-terms" role="radiogroup" aria-label="مدت اشتراک">
         {terms.map((t) => (
@@ -590,6 +573,23 @@ export function PlansPage() {
           );
         })}
       </div>
+      )}
+
+      {/* درست زیر کارت‌های پلن، پیش از پرداخت: کنار مقایسهٔ پلن‌ها دیده می‌شود (خواست مهدی) */}
+      {!steps.on && (
+      <section className="pl-incl" aria-labelledby="pl-incl">
+        <h2 id="pl-incl" className="sm sb">
+          در همه پلن‌ها
+        </h2>
+        <ul className="pl-feat">
+          {FEATURES.map((f) => (
+            <li key={f}>
+              <Icon name="check" size="s" />
+              {f}
+            </li>
+          ))}
+        </ul>
+      </section>
       )}
 
       {payStep && plan && (
