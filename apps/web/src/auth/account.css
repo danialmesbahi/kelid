@@ -33,3 +33,14 @@
   .acc-pass .acc-dev > .btn { grid-column: 1 / -1; justify-self: start; }
   .acc-pwform { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* خروج از حساب: آخر صفحهٔ تنظیمات، تمام‌عرض روی صفحهٔ بزرگ */
+.acc-out { grid-column: 1 / -1; display: flex; justify-content: flex-start; padding: 16px 24px; }
+/* پنجرهٔ تأیید خروج: تیک پاک کردن زیر متن، وسط‌چین مثل خود متن */
+.ld-p .acc-wipe { display: flex; justify-content: center; margin-top: 12px; }
+/* تیک خود بوملک (مثل تیک‌های صفحهٔ خرید)، نه تیک مرورگر */
+.acc-box { display: grid; place-items: center; width: 22px; height: 22px; flex: none; border-radius: 7px; border: 2px solid var(--line2); color: transparent; transition: background .15s, border-color .15s; }
+.acc-wipe.on .acc-box { border-color: var(--pri); background: var(--pri); color: var(--pri-ink); }
+.acc-wipe:has(input:focus-visible) .acc-box { outline: 2px solid var(--pri-text); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { .acc-box { transition: none; } }
+.ld-p .acc-wipe-warn { display: block; margin-top: 8px; text-align: center; }
