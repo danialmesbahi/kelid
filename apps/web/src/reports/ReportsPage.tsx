@@ -364,7 +364,7 @@ function MonthChart({ r, period }: { r: OfficeReport; period: ReportPeriod }) {
         <ol className={`rp-bars${total ? '' : ' ghost'}`} style={{ '--n': r.months.length } as CSSProperties} aria-hidden={!total}>
           {r.months.map((m, i) => (
             <li key={`${m.label}${i}`} className={`rp-bar${i === r.months.length - 1 ? ' now' : ''}`} style={{ '--v': m[metric] / top } as CSSProperties}>
-              <span className="rp-bar-v num">{m[metric] ? <><span className="rp-s">{fmt(m[metric], true)}</span><span className="rp-f">{fmt(m[metric])}</span></> : '—'}</span>
+              <span className="rp-bar-v num">{m[metric] ? <><span className="rp-s">{fmt(m[metric], true)}</span><span className="rp-f">{fmt(m[metric])}</span></> : toFaDigits(0)}</span>
               <span className="rp-bar-col" aria-hidden><span /></span>
               <span className="rp-bar-l">{m.label}</span>
               <span className="rp-bar-n xs mute num">{metric === 'income' && m.closed ? `${toFaDigits(m.closed)} معامله` : ''}</span>

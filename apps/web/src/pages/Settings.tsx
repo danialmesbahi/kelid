@@ -7,7 +7,7 @@ import { useQuery, useStorageInfo, useStore } from '../data';
 import { useToast } from '../layout/Toasts';
 import { useFirstVisit } from '../layout/useFirstVisit';
 import type { TextSize, ThemePref } from '../prefs';
-import { AccountSection } from '../auth/AccountSection';
+import { AccountSection, SignOutSection } from '../auth/AccountSection';
 import { useAuth, useMember } from '../auth/AuthContext';
 import { TeamSection } from '../auth/TeamSection';
 import { flushProfile, queueProfile } from '../auth/profile';
@@ -85,6 +85,8 @@ export function SettingsPage() {
             {status === 'signedIn' && <TeamSection />}
             <SubscriptionSection />
           </div>
+
+          <SignOutSection />
         </div>
       )}
 

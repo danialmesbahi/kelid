@@ -472,6 +472,8 @@ button.nav { border: 0; background: none; width: 100%; text-align: right; font-f
 .lf-pics { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; }
 .lf-pic { position: relative; aspect-ratio: 4 / 3; overflow: hidden; border-radius: 12px; border: 1px solid var(--line); background: var(--sunk); }
 .lf-pic img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.lf-pic-open { padding: 0; cursor: zoom-in; }
+.lf-pic-open:focus-visible { outline: 3px solid var(--pri-text); outline-offset: 2px; }
 .lf-pic-cover { position: absolute; top: 8px; inset-inline-start: 6px; padding: 1px 8px; border-radius: 99px; background: rgba(0, 0, 0, .6); color: #FFFFFF; font-size: 12px; font-weight: 700; }
 .lf-pic-x { position: absolute; top: 4px; inset-inline-end: 4px; display: grid; place-items: center; width: 32px; height: 32px; border: 0; border-radius: 99px; background: rgba(0, 0, 0, .6); color: #FFFFFF; }
 .lf-foot { position: sticky; bottom: 0; z-index: 2; padding: 12px 20px calc(12px + env(safe-area-inset-bottom)); border-top: 1px solid var(--line); border-radius: 0 0 20px 20px; background: color-mix(in srgb, var(--paper) 94%, transparent); backdrop-filter: blur(10px); }
@@ -549,6 +551,27 @@ button.nav { border: 0; background: none; width: 100%; text-align: right; font-f
   font: inherit; font-size: 14px; font-weight: 600 !important; text-align: center; line-height: 1.4;
 }
 .fd-act .ic { color: var(--pri-text); }
+/* ردیف ابزار بالای فایل: در پنجرهٔ باریک «ارسال» و «ثبت بازدید» آیکونی می‌شوند تا ردیف یک‌خطی بماند.
+   container query چون بزرگ‌نمایی متن هم جا را تنگ می‌کند، نه فقط پهنای پنجره. */
+.fd-bar { container-type: inline-size; flex-wrap: wrap; }
+@container (max-width: 830px) {
+  .fd-bar .fd-opt { display: none; }
+  .fd-bar .btn:has(> .fd-opt) { width: 44px; padding: 0; }
+}
+/* عنوان فایل کنار پلاک؛ روی کامپیوتر پایهٔ کوچک‌تر تا وضعیت و «شروع معامله» در پنجرهٔ باریک هم کنارش جا شوند */
+.fd-title { flex: 1 1 360px; min-width: 0; }
+.fd-am { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px 20px; }
+@media (min-width: 768px) {
+  .fd-title { flex-basis: 220px; }
+  /* سه ستون پهن امکانات را از هم دور می‌کرد */
+  .fd-am { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); max-width: 640px; }
+}
+/* سرصفحهٔ مشتری‌ها در پنجرهٔ باریک: «مشتری جدید» کنار عنوان می‌ماند و فیلترها یک ردیف پایین‌تر،
+   به جای دکمه‌ای که تنها زیر متن شمارش می‌افتاد. */
+.cl-hd { container-type: inline-size; }
+@container (max-width: 900px) {
+  .cl-hd .cl-filters { order: 3; flex: 1 1 100%; }
+}
 /* جعبه‌های ستون کناری هم‌گوشه و هم‌حاشیهٔ جدول «مشخصات»؛ کارت مالک هم لبهٔ هم‌اندازه دارد. */
 .fd-box { padding: 12px 16px; border-radius: 14px; }
 .fd-box.deep { border: 1px solid var(--deep-line); }

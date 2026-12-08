@@ -300,9 +300,8 @@ export function PlansPage() {
   const rules =
     plan && term
       ? [
-        `پلن ${plan.name}${plan.extra ? ` برای ${toFaDigits(seats)} نفر` : ''} و مدت ${term.name} را خودم انتخاب کرده‌ام و مبلغ ${formatGrouped(amount)} تومان را تأیید می‌کنم.`,
-        `اعتبار اشتراک${until ? ` تا ${untilText(until)}` : ''} است؛ بعد از آن تا تمدید نشود برنامه فقط‌خواندنی می‌شود و اطلاعات پاک نمی‌شود.`,
-          'بعد از خرید، تمدید، ارتقا یا تغییر پلن در برنامه نیست و فقط با پیام به پشتیبانی بوملک انجام می‌شود.',
+          `پلن ${plan.name}${plan.extra ? ` برای ${toFaDigits(seats)} نفر` : ''}، مدت ${term.name} و مبلغ ${formatGrouped(amount)} تومان را خودم انتخاب کرده‌ام${until ? `؛ اعتبار تا ${untilText(until)} است` : ''}.`,
+          'بعد از پایان اعتبار، تا تمدید نشود برنامه فقط‌خواندنی می‌شود و اطلاعات پاک نمی‌شود. تمدید یا تغییر پلن بعد از خرید فقط با پیام به پشتیبانی بوملک است.',
         ]
       : [];
   const ticked = (i: number) => agreed.sel === sel && agreed.ids.includes(i);
@@ -393,8 +392,9 @@ export function PlansPage() {
   const pickStep = !steps.on || steps.at === 0;
   const payStep = steps.on && steps.at === 1;
   // گوشی، مرحلهٔ اول: «ادامه» به تیک‌ها و پرداخت می‌رود؛ پلنی که جا ندارد اول نفرات اضافه را برمی‌دارد.
+  // اندازهٔ معمولی، نه بزرگ: کنار مبلغ می‌نشیند و نباید از خود مبلغ پررنگ‌تر باشد.
   const nextButton = (
-    <button type="button" className={plan && !planFits ? 'btn btn-s btn-lg enter' : 'btn btn-p btn-lg enter'} disabled={!plan || !term} onClick={() => (plan && !planFits ? setTrimFor(plan) : steps.next())}>
+    <button type="button" className={plan && !planFits ? 'btn btn-s enter' : 'btn btn-p enter'} disabled={!plan || !term} onClick={() => (plan && !planFits ? setTrimFor(plan) : steps.next())}>
       <span key={!planFits ? `x${extra}` : 'next'} className="rw pl-label">
         {plan && !planFits ? (
           <span>برداشتن {toFaDigits(extra)} نفر</span>

@@ -25,6 +25,13 @@ function mediaCount(list: PhotoThumb[]): string {
   return [p && `${toFaDigits(p)} عکس`, v && `${toFaDigits(v)} ویدیو`].filter(Boolean).join(' و ');
 }
 
+/** «آماده‌سازی ویدیو» یا «آماده‌سازی ۲ از ۵»؛ شمارهٔ فایلی که الان در کار است، نه تعداد تمام‌شده‌ها. */
+function progressLabel({ done, total, video }: { done: number; total: number; video: boolean }): string {
+  const at = toFaDigits(Math.min(total, Math.floor(done) + 1));
+  if (video) return total > 1 ? `آماده‌سازی ویدیو (${at} از ${toFaDigits(total)})` : 'آماده‌سازی ویدیو';
+  return `آماده‌سازی ${at} از ${toFaDigits(total)}`;
+}
+
 /**
  * گالری عکس پروندهٔ فایل: نمایش، افزودن (انتخاب، کشیدن، دوربین گوشی)، مرتب‌سازی و حذف.
  * bare: داخل فرم ویرایش، که بخش خودش عنوان دارد.
@@ -69,9 +76,10 @@ export function PhotoGallery({ listing, bare }: { listing: Listing; bare?: boole
         {list.length > 0 && <span className="xs mute num">{mediaCount(list)}</span>}
         <span className="sp" />
         {progress && (
-          <span className="rw xs mute" role="status" style={{ gap: 10, minWidth: 180 }}>
-            آماده‌سازی {toFaDigits(progress.done)} از {toFaDigits(progress.total)}
+          <span className="rw xs mute num" role="status" style={{ gap: 10, minWidth: 200 }}>
+            {progressLabel(progress)}
             <span className="bar sp"><span style={{ width: `${(progress.done / progress.total) * 100}%`, transition: 'width .2s ease' }} /></span>
+            {toFaDigits(Math.floor((progress.done / progress.total) * 100))}٪
           </span>
         )}
         {list.length > 1 && (
@@ -98,7 +106,7 @@ export function PhotoGallery({ listing, bare }: { listing: Listing; bare?: boole
         {managing && list.length > 0 ? (
           <PhotoManager listing={listing} photos={list} />
         ) : (
-          <PhotoGrid listing={listing} photos={list} loaded={photos !== undefined} onOpen={setViewing} onPick={() => pickRef.current?.click()} />
+          <PhotoGrid listing={listing} photos={list} loaded={photos !== undefined} small={bare} onOpen={setViewing} onPick={() => pickRef.current?.click()} />
         )}
         {dropping && (
           <span className="col" style={{ position: 'absolute', inset: 0, borderRadius: 18, background: 'color-mix(in srgb, var(--paper) 82%, transparent)', alignItems: 'center', justifyContent: 'center', gap: 8, pointerEvents: 'none' }}>
@@ -113,7 +121,7 @@ export function PhotoGallery({ listing, bare }: { listing: Listing; bare?: boole
   );
 }
 
-function PhotoGrid({ listing, photos, loaded, onOpen, onPick }: { listing: Listing; photos: PhotoThumb[]; loaded: boolean; onOpen: (i: number) => void; onPick: () => void }) {
+function PhotoGrid({ listing, photos, loaded, small, onOpen, onPick }: { listing: Listing; photos: PhotoThumb[]; loaded: boolean; small?: boolean; onOpen: (i: number) => void; onPick: () => void }) {
   const thumbs = useCoverThumbs();
   const first = photos[0];
 
@@ -130,6 +138,21 @@ function PhotoGrid({ listing, photos, loaded, onOpen, onPick }: { listing: Listi
           </span>
         )}
       </button>
+    );
+  }
+
+  // در فرم ویرایش، عکس‌ها بندانگشتی هم‌اندازهٔ فرم ثبت‌اند؛ قاب بزرگ فقط در صفحهٔ خود فایل است.
+  if (small) {
+    return (
+      <div className="lf-pics">
+        {photos.map((p, i) => (
+          <button key={p.id} type="button" className="lf-pic lf-pic-open" onClick={() => onOpen(i)} aria-label={`${isVideo(p) ? 'پخش ویدیو' : 'نمایش بزرگ عکس'} ${toFaDigits(i + 1)} از ${toFaDigits(photos.length)}`}>
+            <img src={thumbSrc(p)} alt="" draggable={false} loading="lazy" />
+            {isVideo(p) && <VideoBadge />}
+            {i === 0 && <span className="lf-pic-cover">کاور</span>}
+          </button>
+        ))}
+      </div>
     );
   }
 
