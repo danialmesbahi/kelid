@@ -16,6 +16,7 @@ import { useSharperThumbs } from '../photos/sharpen';
 import { useGoBack } from './useGoBack';
 import { useNarrow } from './usePhone';
 import { DefaultAvatar } from './DefaultAvatar';
+import { NewFileIcon } from './NewFileIcon';
 
 const NAV: Array<{ to: string; icon: IconName; label: string }> = [
   { to: '/', icon: 'today', label: 'امروز' },
@@ -196,7 +197,7 @@ export function Shell() {
           <Link className="mtop-av" to="/settings" viewTransition aria-label="حساب و تنظیمات"><DefaultAvatar /></Link>
           <span className="sp" />
           <div className="mtop-ic">
-            <Link className="btn btn-p mtop-add" to="/add" viewTransition><Icon name="plus" size="s" />فایل جدید</Link>
+            <Link className="ib ghost mtop-add" to="/add" viewTransition aria-label="ثبت فایل جدید" title="ثبت فایل جدید"><NewFileIcon /></Link>
             <button type="button" className="ib ghost" onClick={() => setPaletteOpen(true)} aria-label="جستجو"><Icon name="search" /></button>
             {signedIn && (
               <Link className="ib ghost" to="/support" viewTransition aria-label={unread > 0 ? 'پشتیبانی، پاسخ تازه' : 'پشتیبانی'}>
