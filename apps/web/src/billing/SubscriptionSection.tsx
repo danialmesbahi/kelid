@@ -1,11 +1,10 @@
 import { Link } from 'react-router';
 import { Icon } from '@kelid/ui';
-import { toFaDigits } from '@kelid/core';
+import { formatGrouped, toFaDigits } from '@kelid/core';
 import { useAuth, useMember } from '../auth/AuthContext';
 import { useCatalog } from './catalog';
 import { useLicense } from './license';
-import { daysLeftText, phaseTag, untilText, useBilling } from './useBilling';
-import { ReceiptList } from './Receipts';
+import { daysLeftText, phaseTag, planName, untilText, useBilling } from './useBilling';
 import './billing.css';
 
 /** کارت «اشتراک» در تنظیمات: پلن و تاریخ پایان، راه تمدید برای مدیر، و رسید پرداخت‌ها. */
@@ -78,7 +77,28 @@ export function SubscriptionSection() {
       {billing && billing.payments.length > 0 && (
         <div className="col" style={{ gap: 8 }}>
           <span className="sb sm">رسید پرداخت‌ها</span>
-          <ReceiptList payments={billing.payments} />
+          <ul className="sub-list">
+            {billing.payments.map((p) => (
+              <li key={p.id}>
+                <span className="col" style={{ minWidth: 0 }}>
+                  <span className="sb">
+                    پلن {p.planName ?? planName(p.plan)}، {p.termName ?? catalog.terms.find((t) => t.id === p.period)?.name ?? ''}
+                  </span>
+                  <span className="xs mute">
+                    {p.paidAt ? untilText(p.paidAt) : ''}
+                    {p.refId ? (
+                      <>
+                        ، کد پیگیری <span className="pl-ref">{toFaDigits(p.refId)}</span>
+                      </>
+                    ) : null}
+                  </span>
+                </span>
+                <span className="num">
+                  {formatGrouped(p.amount)} <span className="xs mute">تومان</span>
+                </span>
+              </li>
+            ))}
+          </ul>
         </div>
       )}
     </section>
