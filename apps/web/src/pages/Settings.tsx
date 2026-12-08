@@ -113,6 +113,7 @@ export function SettingsPage() {
               <div className="rw" style={{ gap: 16, flexWrap: 'wrap' }}>
                 <span className="sb" style={{ width: 120 }}>پوسته</span>
                 <Segmented<ThemePref>
+                  className="seg-fill"
                   label="پوسته"
                   value={theme}
                   onChange={setTheme}
@@ -126,7 +127,7 @@ export function SettingsPage() {
               </div>
               <div className="rw" style={{ gap: 16, flexWrap: 'wrap' }}>
                 <span className="sb" style={{ width: 120 }}>اندازه نوشته</span>
-                <Segmented<TextSize> label="اندازه نوشته" value={textSize} onChange={setTextSize} options={[{ value: 0, label: 'معمولی' }, { value: 1, label: 'درشت' }, { value: 2, label: 'خیلی درشت' }]} />
+                <Segmented<TextSize> className="seg-fill" label="اندازه نوشته" value={textSize} onChange={setTextSize} options={[{ value: 0, label: 'معمولی' }, { value: 1, label: 'درشت' }, { value: 2, label: 'خیلی درشت' }]} />
               </div>
               <button type="button" className="lnk sm" style={{ alignSelf: 'flex-start', border: 0, background: 'none', padding: '4px 0', display: 'inline-flex', alignItems: 'center', gap: 6 }} onClick={() => setWelcomed(false)}>
                 <Icon name="spark" size="s" />
@@ -140,7 +141,7 @@ export function SettingsPage() {
           <div className="set-col">
             <section aria-labelledby="data" className="card col" style={{ padding: 24, gap: 16 }}>
               <div className="rw" style={{ gap: 16, alignItems: 'flex-start' }}>
-                <span className="ib" style={{ width: 52, height: 52, border: 0, background: storage.persistent ? 'var(--pri-tint)' : 'var(--warn-tint)', color: storage.persistent ? 'var(--pri-text)' : 'var(--warn)', borderRadius: 16 }}>
+                <span className="ib set-ico" style={{ background: storage.persistent ? 'var(--pri-tint)' : 'var(--warn-tint)', color: storage.persistent ? 'var(--pri-text)' : 'var(--warn)' }}>
                   <Icon name={storage.persistent ? 'shield' : 'warn'} size="l" />
                 </span>
                 <div className="col sp" style={{ gap: 2 }}>

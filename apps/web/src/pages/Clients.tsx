@@ -250,7 +250,7 @@ export function ClientsPage() {
                 );
               })}
               {matches.length > 0 && (
-                <div className="deep rw" style={{ gap: 12, padding: '12px 14px', borderRadius: 16, marginTop: 4 }}>
+                <div className={`deep rw cl-showbar${pickedIds.length ? ' on' : ''}`} style={{ gap: 12, padding: '12px 14px', borderRadius: 16, marginTop: 4 }}>
                   <Icon name="show" className="" />
                   <span className="sp">{pickedIds.length ? `${toFaDigits(pickedIds.length)} فایل برای نمایش به ${cur.name} آماده است` : 'فایل‌هایی را که می‌خواهید نشان دهید تیک بزنید'}</span>
                   <Link viewTransition className="btn" to={`/show?f=${(pickedIds.length ? pickedIds : matches.map((m) => m.listing.id)).join(',')}`} style={{ background: 'var(--deep-ink)', color: 'var(--deep)', height: 42 }}>شروع نمایش</Link>

@@ -40,9 +40,9 @@ export function Cover({ kind, src, alt = '', sizes = '120px', eager = false, cla
   );
 }
 
-export function Segmented<T extends string | number>({ label, value, options, onChange }: { label: string; value: T; options: Array<{ value: T; label: ReactNode }>; onChange: (v: T) => void }) {
+export function Segmented<T extends string | number>({ label, value, options, onChange, className }: { label: string; value: T; options: Array<{ value: T; label: ReactNode }>; onChange: (v: T) => void; className?: string }) {
   return (
-    <div className="seg" role="group" aria-label={label}>
+    <div className={className ? `seg ${className}` : 'seg'} role="group" aria-label={label}>
       {options.map((o) => (
         <button key={String(o.value)} type="button" aria-pressed={o.value === value} onClick={() => onChange(o.value)}>
           {o.label}

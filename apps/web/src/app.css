@@ -63,6 +63,32 @@ button.pcard { font: inherit; text-align: right; cursor: pointer; }
   .set-panel { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; column-gap: 26px; }
   .set-col { display: flex; flex-direction: column; gap: 26px; min-width: 0; }
 }
+/* عنوان ردیف فایل: روی صفحهٔ پهن یک خط با «…»؛ روی گوشی می‌شکند تا متراژ، مهم‌ترین بخش عنوان، بریده نشود */
+.fl-t { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.set-ico { width: 52px; height: 52px; border: 0; border-radius: 16px; }
+@media (max-width: 767px) {
+  .fl-t { white-space: normal; }
+  /* آیکون کوچک‌تر تا متن کارت «محل ذخیره» در ستون باریک له نشود */
+  .set-ico { width: 42px; height: 42px; border-radius: 13px; }
+  /* گزینه‌های کنار هم (پوسته، اندازهٔ نوشته، نوع ملک): کل عرض با سهم برابر؛ اگر جا نشد ردیف دوم هم پر می‌شود، نه یک گزینهٔ تنها */
+  /* آیکون گزینه‌ها جا را می‌گرفت و «هماهنگ با دستگاه» تنها به ردیف دوم می‌رفت */
+  .seg-fill { display: flex; flex-wrap: wrap; width: 100%; }
+  .seg-fill button { flex: 1 1 auto; justify-content: center; padding: 0 10px; }
+  .seg-fill button svg { display: none; }
+  /* «شروع نمایش» در پروفایل مشتری، وقتی فایلی تیک خورده، بالای نوار پایین می‌چسبد تا دنبالش نگردند */
+  .cl-showbar > svg { display: none; }
+  .cl-showbar.on { position: sticky; bottom: calc(80px + env(safe-area-inset-bottom)); z-index: 3; box-shadow: 0 12px 30px -14px rgba(12, 13, 12, .55); }
+  /* کلید فهرست/کارت کوچک دیده می‌شود ولی جای لمسش بزرگ‌تر است */
+  .fl-bar > .seg button { position: relative; }
+  .fl-bar > .seg button::after { content: ''; position: absolute; inset: -6px -2px; }
+}
+/* گوشی ۳۲۰ پیکسلی: ستون پلاک و فاصله‌ها کمی جمع‌تر تا عنوان فایل جا بگیرد؛ گزینه‌ها سه‌تا سه‌تا، نه چهار و یکی تنها */
+@media (max-width: 360px) {
+  .filelist .listgrid { grid-template-columns: 50px minmax(0, 1fr) auto; gap: 8px; }
+  .filelist .listgrid .num.b { font-size: 14px; }
+  .seg-fill { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .seg-fill button { height: auto; min-height: 38px; padding: 4px; white-space: normal; line-height: 1.35; text-align: center; }
+}
 .app .pcard {
   --pr: 26px; --pad: 7px;
   position: relative; display: flex; flex-direction: column; padding: var(--pad); border-radius: var(--pr);
