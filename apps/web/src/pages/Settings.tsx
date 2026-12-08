@@ -51,16 +51,32 @@ export function SettingsPage() {
     <div className={first ? 'bd set-page enter' : 'bd set-page'} style={{ paddingTop: 26 }}>
       <h1 className="t1">تنظیمات</h1>
 
-      {/* تنظیمات در سه بخش: حساب و دفتر | قواعد کار دفتر (حساب‌وکتاب و تطبیق) | خود برنامه (ظاهر، داده، نسخه) */}
+      {/* بخش‌ها: حساب من | دفتر و همکاران | اشتراک | قواعد کار | برنامه. هر بخش حداکثر یک دکمهٔ اصلی دارد؛
+          روی کامپیوتر فهرست بخش‌ها سمت راست و محتوا سمت چپ است. */}
+      <div className="set-wrap">
       <SettingsTabs tab={tab} onChange={setTab} />
+
+      {tab === 'me' && (
+        <div className="set-panel" role="tabpanel" id="set-me" aria-labelledby="set-tab-me">
+          <div className="set-col">
+            <section aria-labelledby="me" className="card col" style={{ padding: 24, gap: 14 }}>
+              <h2 id="me" className="t2">نام شما</h2>
+              <div style={{ maxWidth: 360 }}>
+                <label className="lbl">نامی که همکاران و مشتری‌ها می‌بینند<input className="fld" defaultValue={userName} onBlur={(e) => e.target.value.trim() !== userName && saveName('name', e.target.value.trim())} placeholder="مثلاً علی رضایی" /></label>
+              </div>
+            </section>
+            <AccountSection />
+            <SignOutSection />
+          </div>
+        </div>
+      )}
 
       {tab === 'office' && (
         <div className="set-panel" role="tabpanel" id="set-office" aria-labelledby="set-tab-office">
           <div className="set-col">
-            <section aria-labelledby="me" className="card col" style={{ padding: 24, gap: 14 }}>
-              <h2 id="me" className="t2">شما و دفتر</h2>
+            <section aria-labelledby="of" className="card col" style={{ padding: 24, gap: 14 }}>
+              <h2 id="of" className="t2">دفتر</h2>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 14, maxWidth: 620 }}>
-                <label className="lbl">نام شما<input className="fld" defaultValue={userName} onBlur={(e) => e.target.value.trim() !== userName && saveName('name', e.target.value.trim())} placeholder="مثلاً علی رضایی" /></label>
                 <label className="lbl">
                   نام دفتر
                   <input
@@ -77,16 +93,16 @@ export function SettingsPage() {
                 <OfficeCity />
               </div>
             </section>
-
-            <AccountSection />
-          </div>
-
-          <div className="set-col">
             {status === 'signedIn' && <TeamSection />}
+          </div>
+        </div>
+      )}
+
+      {tab === 'plan' && (
+        <div className="set-panel" role="tabpanel" id="set-plan" aria-labelledby="set-tab-plan">
+          <div className="set-col">
             <SubscriptionSection />
           </div>
-
-          <SignOutSection />
         </div>
       )}
 
@@ -190,13 +206,16 @@ export function SettingsPage() {
           </div>
         </div>
       )}
+      </div>
     </div>
   );
 }
 
-type SettingsTab = 'office' | 'rules' | 'app';
-const TABS: Array<{ id: SettingsTab; label: string; icon: 'user' | 'deal' | 'set' }> = [
-  { id: 'office', label: 'حساب و دفتر', icon: 'user' },
+type SettingsTab = 'me' | 'office' | 'plan' | 'rules' | 'app';
+const TABS: Array<{ id: SettingsTab; label: string; icon: 'user' | 'users' | 'gem' | 'deal' | 'set' }> = [
+  { id: 'me', label: 'حساب من', icon: 'user' },
+  { id: 'office', label: 'دفتر و همکاران', icon: 'users' },
+  { id: 'plan', label: 'اشتراک', icon: 'gem' },
   { id: 'rules', label: 'قواعد کار', icon: 'deal' },
   { id: 'app', label: 'برنامه', icon: 'set' },
 ];
@@ -207,17 +226,18 @@ function useSettingsTab(): [SettingsTab, (t: SettingsTab) => void] {
   const { hash } = useLocation();
   const asked = params.get('tab');
   // پیوند «تازه‌ها» از اعلان به‌روزرسانی، کارت نسخه را در بخش برنامه می‌خواهد
-  const tab: SettingsTab = TABS.some((t) => t.id === asked) ? (asked as SettingsTab) : hash === '#app-version' ? 'app' : 'office';
+  const tab: SettingsTab = TABS.some((t) => t.id === asked) ? (asked as SettingsTab) : hash === '#app-version' ? 'app' : 'me';
   // جابه‌جایی بین بخش‌ها تاریخچه نمی‌سازد تا «برگشت» از تنظیمات بیرون برود
-  const set = (t: SettingsTab) => setParams(t === 'office' ? {} : { tab: t }, { replace: true });
+  const set = (t: SettingsTab) => setParams(t === 'me' ? {} : { tab: t }, { replace: true });
   return [tab, set];
 }
 
 function SettingsTabs({ tab, onChange }: { tab: SettingsTab; onChange: (t: SettingsTab) => void }) {
   // جهت‌نماها مثل هر فهرست زبانه‌ای بین بخش‌ها می‌روند (راست‌به‌چپ: چپ = بعدی)
   const onKey = (e: KeyboardEvent) => {
-    const step = e.key === 'ArrowLeft' ? 1 : e.key === 'ArrowRight' ? -1 : 0;
+    const step = e.key === 'ArrowLeft' || e.key === 'ArrowDown' ? 1 : e.key === 'ArrowRight' || e.key === 'ArrowUp' ? -1 : 0;
     if (!step) return;
+    e.preventDefault();
     const i = (TABS.findIndex((t) => t.id === tab) + step + TABS.length) % TABS.length;
     const next = TABS[i]!.id;
     onChange(next);

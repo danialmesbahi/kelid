@@ -137,6 +137,8 @@ export function ClientsPage() {
             <span className="mute sm">{toFaDigits(data.clients.length)} مشتری در جستجو · {toFaDigits(data.clients.filter((c) => c.waitingForNews).length)} نفر منتظر خبر شما</span>
           </div>
           <span className="sp" />
+          <Link viewTransition className="btn btn-p" to="/clients/new"><Icon name="plus" size="s" thick />مشتری جدید</Link>
+          {/* الگوی سرصفحه: عنوان و دکمهٔ اصلی در یک ردیف، فیلترها زیرش */}
           <div className="rw cl-filters" style={{ gap: 12 }}>
           <Segmented<Scope>
             label="مشتری‌های عمومی یا خصوصی"
@@ -149,7 +151,6 @@ export function ClientsPage() {
           />
           <Segmented<Kind> label="نوع درخواست" value={kind} onChange={setKind} options={[{ value: 'all', label: 'همه' }, { value: 'buy', label: 'خرید' }, { value: 'rent', label: 'اجاره' }]} />
           </div>
-          <Link viewTransition className="btn btn-p" to="/clients/new"><Icon name="plus" size="s" thick />مشتری جدید</Link>
         </div>
       )}
 

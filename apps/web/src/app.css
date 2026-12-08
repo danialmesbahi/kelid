@@ -47,21 +47,24 @@ button.pcard { font: inherit; text-align: right; cursor: pointer; }
 .page-back { display: flex; padding: 18px 28px 0; margin-bottom: -12px; }
 /* سرتیتر صفحه با همان حاشیهٔ منفی روی پایین دکمه می‌افتاد و کلیک آن قسمت به دکمه نمی‌رسید؛ دکمه روی آن می‌ماند */
 .page-back .btn-back { position: relative; z-index: 1; }
-/* روی گوشی گروه‌ها کنار نمی‌روند؛ کارت‌ها با همان فاصلهٔ صفحه زیر هم می‌آیند */
+/* کارت‌های هر بخش تنظیمات زیر هم، در یک ستون خوانا */
 .set-col { display: contents; }
-.set-panel { display: flex; flex-direction: column; gap: 26px; }
-/* زبانه‌های تنظیمات؛ روی گوشی کل عرض را می‌گیرند و هر زبانه سهم برابر دارد */
-.set-tabs { align-self: flex-start; margin: -4px 0 -2px; }
+.set-panel { display: flex; flex-direction: column; gap: 26px; min-width: 0; max-width: 780px; }
+.set-wrap { display: flex; flex-direction: column; gap: 26px; }
+/* زبانه‌های تنظیمات */
+.set-tabs { align-self: flex-start; margin: -4px 0 -2px; max-width: 100%; }
 .set-tabs button { height: 42px; padding: 0 18px; font-size: 15px; }
+/* گوشی: پنج بخش در دو ردیف (۳+۲) همه پیدا؛ ردیفِ کشویی بخش‌های پنهان را از چشم کاربر مسن دور می‌کرد */
 @media (max-width: 560px) {
-  .set-tabs { display: flex; align-self: stretch; flex-wrap: nowrap; }
-  .set-tabs button { flex: 1; justify-content: center; padding: 0 6px; font-size: 14px; gap: 5px; }
+  .set-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-self: stretch; }
+  .set-tabs button { justify-content: center; height: auto; min-height: 44px; padding: 4px; font-size: 14px; white-space: normal; line-height: 1.35; text-align: center; }
+  .set-tabs button svg { display: none; }
 }
-/* هر بخش تنظیمات روی صفحهٔ پهن دو ستون جدا دارد تا کارت‌ها درهم نریزند؛
-   سقف عرض ندارد تا گوشهٔ چپ صفحه خالی نماند */
-@media (min-width: 1100px) {
-  .set-panel { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; column-gap: 26px; }
-  .set-col { display: flex; flex-direction: column; gap: 26px; min-width: 0; }
+/* کامپیوتر: فهرست بخش‌ها سمت راست (مثل تنظیمات هر برنامهٔ دسکتاپ)، محتوای بخش سمت چپ */
+@media (min-width: 1024px) {
+  .set-wrap { display: grid; grid-template-columns: 220px minmax(0, 1fr); align-items: start; column-gap: 28px; }
+  .set-tabs { position: sticky; top: 16px; display: flex; flex-direction: column; align-self: start; margin: 0; padding: 6px; gap: 2px; }
+  .set-tabs button { width: 100%; justify-content: flex-start; height: 44px; padding: 0 14px; }
 }
 .app .pcard {
   --pr: 26px; --pad: 7px;
@@ -532,11 +535,11 @@ button.nav { border: 0; background: none; width: 100%; text-align: right; font-f
   /* سه ستون پهن امکانات را از هم دور می‌کرد */
   .fd-am { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); max-width: 640px; }
 }
-/* سرصفحهٔ مشتری‌ها در پنجرهٔ باریک: «مشتری جدید» کنار عنوان می‌ماند و فیلترها یک ردیف پایین‌تر،
-   به جای دکمه‌ای که تنها زیر متن شمارش می‌افتاد. */
-.cl-hd { container-type: inline-size; }
-@container (max-width: 900px) {
-  .cl-hd .cl-filters { order: 3; flex: 1 1 100%; }
+/* سرصفحهٔ مشتری‌ها: عنوان و «مشتری جدید» یک ردیف، فیلترها ردیف زیر (همان ترتیب فوکوس کیبورد) */
+.cl-hd .cl-filters { flex: 1 1 100%; flex-wrap: wrap; }
+/* الگوی همهٔ سرصفحه‌ها روی کامپیوتر: دکمهٔ اصلی وسطِ بلوک عنوان، نه چسبیده به پایینش */
+@media (min-width: 768px) {
+  .hd { align-items: center; }
 }
 /* جعبه‌های ستون کناری هم‌گوشه و هم‌حاشیهٔ جدول «مشخصات»؛ کارت مالک هم لبهٔ هم‌اندازه دارد. */
 .fd-box { padding: 12px 16px; border-radius: 14px; }

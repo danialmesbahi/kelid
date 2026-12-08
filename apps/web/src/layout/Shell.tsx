@@ -197,10 +197,8 @@ export function Shell() {
             منو
             {unread > 0 && <span className="mset-dot" aria-hidden="true" />}
           </button>
-          <Link className="btn btn-p top-new" to="/add" viewTransition>
-            <Icon name="plus" size="s" thick />
-            فایل جدید
-          </Link>
+          {/* «فایل جدید» در نوار بالای همهٔ صفحه‌ها با دکمهٔ اصلی خود صفحه رقابت می‌کرد (تنظیمات، پشتیبانی، مشتری‌ها…)؛
+              حالا فقط در «امروز» و «فایل‌ها» است و Ctrl+N همه‌جا کار می‌کند. */}
         </div>
         <div className="page col" style={{ flex: 1 }}>
           <LicenseBar />

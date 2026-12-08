@@ -70,6 +70,8 @@ export function TodayPage() {
           <Stat label="فایل فعال" value={toFaDigits(listings.length)} border />
           <Stat label="مشتری در جستجو" value={toFaDigits(clients.length)} />
         </div>
+        {/* بی‌فایل، دکمهٔ «ثبت اولین فایل» پایین صفحه تنها دکمهٔ اصلی است */}
+        {!phone && listings.length > 0 && <Link viewTransition className="btn btn-p" to="/add"><Icon name="plus" size="s" thick />فایل جدید</Link>}
       </div>
 
       <div className={first ? 'bd enter' : 'bd'}>
