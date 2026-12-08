@@ -295,39 +295,36 @@
   font-weight: 600;
 }
 
-/* «در همه پلن‌ها»: نوار سبز ملایم و جمع‌وجور زیر کارت‌های پلن (سبز تند چشم را می‌زد)؛ عنوان یک طرف، تیک‌ها در دو ردیف کوتاه (طرح «ب»، انتخاب مهدی) */
+/* «در همه پلن‌ها»: نوار جمع‌وجور زیر کارت‌های پلن، نوشته‌ها وسط‌چین؛ پشتش «نور شفقی»:
+   گرادیان نرم سبز به طلایی و یک نور مات پخش‌شده (انتخاب مهدی) */
 .pl-incl {
-  display: flex;
-  align-items: center;
-  gap: 28px;
-  padding: 22px 28px 40px;
   position: relative;
   isolation: isolate;
   overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 28px;
+  padding: 24px 28px;
   border: 1px solid var(--sel-line);
   border-radius: 20px;
-  /* جلوهٔ پشت: نور سبز از گوشهٔ عنوان و نور طلایی از گوشهٔ مقابل، روی زمینهٔ سبز خیلی روشن */
-  background:
-    radial-gradient(90% 160% at 100% 0%, color-mix(in srgb, var(--pri) 16%, transparent), transparent 62%),
-    radial-gradient(70% 150% at 0% 100%, color-mix(in srgb, var(--brass) 16%, transparent), transparent 60%),
-    var(--sel);
+  background: linear-gradient(
+    120deg,
+    color-mix(in srgb, var(--pri) 12%, var(--sel)) 0%,
+    var(--sel) 40%,
+    var(--sel) 60%,
+    color-mix(in srgb, var(--brass) 14%, var(--sel)) 100%
+  );
   color: var(--ink2);
 }
-/* خط آسمان شهر کم‌رنگ پایین نوار، همان نقش سایت معرفی؛ فقط تزئینی */
-.pl-incl::after {
+.pl-incl::before {
   content: '';
   position: absolute;
-  inset: auto 0 0;
+  inset: -40% -10%;
   z-index: -1;
-  height: 44px;
-  background: linear-gradient(to top, var(--pri), transparent);
-  opacity: 0.14;
-  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 360 70' preserveAspectRatio='none'%3E%3Cpath d='M0 70V44h18V30h16v14h10V20h22v24h8V36h14v34h6V26l12-8 12 8v44h8V40h20v30h6V14h4V4h4v10h4v56h8V34h18v36h6V46h14V28h20v42h8V38h12v32h6V22h20v48h8V42h16v28h8V32h18v38z'/%3E%3C/svg%3E") bottom / 520px 100% repeat-x;
-  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 360 70' preserveAspectRatio='none'%3E%3Cpath d='M0 70V44h18V30h16v14h10V20h22v24h8V36h14v34h6V26l12-8 12 8v44h8V40h20v30h6V14h4V4h4v10h4v56h8V34h18v36h6V46h14V28h20v42h8V38h12v32h6V22h20v48h8V42h16v28h8V32h18v38z'/%3E%3C/svg%3E") bottom / 520px 100% repeat-x;
+  background: conic-gradient(from 200deg at 70% 50%, transparent, color-mix(in srgb, var(--pri) 10%, transparent), transparent 40%);
+  filter: blur(24px);
   pointer-events: none;
-}
-.app.dark .pl-incl::after {
-  opacity: 0.22;
 }
 .pl-incl h2 {
   margin: 0;
@@ -337,10 +334,10 @@
   color: var(--pri-text);
 }
 .pl-incl ul {
-  flex: 1;
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 12px 20px;
+  grid-template-columns: repeat(3, auto);
+  justify-content: center;
+  gap: 12px 36px;
   margin: 0;
   padding: 0;
   padding-inline-start: 28px;
@@ -372,8 +369,11 @@
     gap: 14px;
     padding: 18px 20px;
   }
+  .pl-incl h2 {
+    text-align: center;
+  }
   .pl-incl ul {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(2, auto);
     padding-inline-start: 0;
     border-inline-start: 0;
   }
@@ -385,15 +385,18 @@
     gap: 14px;
     padding: 18px 20px;
   }
+  .pl-incl h2 {
+    text-align: center;
+  }
   .pl-incl ul {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(2, auto);
     padding-inline-start: 0;
     border-inline-start: 0;
   }
 }
 @container plans (max-width: 520px) {
   .pl-incl ul {
-    grid-template-columns: minmax(0, 1fr);
+    grid-template-columns: auto;
   }
 }
 
