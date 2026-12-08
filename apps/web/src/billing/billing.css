@@ -300,11 +300,34 @@
   display: flex;
   align-items: center;
   gap: 28px;
-  padding: 22px 28px;
+  padding: 22px 28px 40px;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
   border: 1px solid var(--sel-line);
   border-radius: 20px;
-  background: var(--sel);
+  /* جلوهٔ پشت: نور سبز از گوشهٔ عنوان و نور طلایی از گوشهٔ مقابل، روی زمینهٔ سبز خیلی روشن */
+  background:
+    radial-gradient(90% 160% at 100% 0%, color-mix(in srgb, var(--pri) 16%, transparent), transparent 62%),
+    radial-gradient(70% 150% at 0% 100%, color-mix(in srgb, var(--brass) 16%, transparent), transparent 60%),
+    var(--sel);
   color: var(--ink2);
+}
+/* خط آسمان شهر کم‌رنگ پایین نوار، همان نقش سایت معرفی؛ فقط تزئینی */
+.pl-incl::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 0;
+  z-index: -1;
+  height: 44px;
+  background: linear-gradient(to top, var(--pri), transparent);
+  opacity: 0.14;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 360 70' preserveAspectRatio='none'%3E%3Cpath d='M0 70V44h18V30h16v14h10V20h22v24h8V36h14v34h6V26l12-8 12 8v44h8V40h20v30h6V14h4V4h4v10h4v56h8V34h18v36h6V46h14V28h20v42h8V38h12v32h6V22h20v48h8V42h16v28h8V32h18v38z'/%3E%3C/svg%3E") bottom / 520px 100% repeat-x;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 360 70' preserveAspectRatio='none'%3E%3Cpath d='M0 70V44h18V30h16v14h10V20h22v24h8V36h14v34h6V26l12-8 12 8v44h8V40h20v30h6V14h4V4h4v10h4v56h8V34h18v36h6V46h14V28h20v42h8V38h12v32h6V22h20v48h8V42h16v28h8V32h18v38z'/%3E%3C/svg%3E") bottom / 520px 100% repeat-x;
+  pointer-events: none;
+}
+.app.dark .pl-incl::after {
+  opacity: 0.22;
 }
 .pl-incl h2 {
   margin: 0;
