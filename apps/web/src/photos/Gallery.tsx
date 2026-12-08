@@ -94,10 +94,13 @@ export function PhotoGallery({ listing, bare }: { listing: Listing; bare?: boole
             گرفتن عکس
           </button>
         )}
-        <button type="button" className="btn btn-s" onClick={() => pickRef.current?.click()}>
-          <Icon name="up" size="s" />
-          افزودن عکس یا ویدیو
-        </button>
+        {/* بی‌عکس، خود کادر خالی دکمهٔ افزودن است؛ دکمهٔ دوم تکراری می‌شد */}
+        {list.length > 0 && (
+          <button type="button" className="btn btn-s" onClick={() => pickRef.current?.click()}>
+            <Icon name="up" size="s" />
+            افزودن عکس یا ویدیو
+          </button>
+        )}
         <input ref={pickRef} type="file" accept="image/*,video/*" multiple hidden onChange={(e) => { onFiles(e.target.files); e.target.value = ''; }} />
         <input ref={camRef} type="file" accept="image/*" capture="environment" hidden onChange={(e) => { onFiles(e.target.files); e.target.value = ''; }} />
       </div>
@@ -134,7 +137,7 @@ function PhotoGrid({ listing, photos, loaded, small, onOpen, onPick }: { listing
         {loaded && (
           <span className="col" style={{ gap: 4, minWidth: 0 }}>
             <span className="rw b" style={{ gap: 8 }}><Icon name="cam" size="s" className="lnk" />هنوز عکسی نیست</span>
-            <span className="sm mute">عکس‌ها را اینجا بکشید یا برای انتخاب بزنید</span>
+            <span className="sm mute">عکس یا ویدیو را اینجا بکشید یا برای انتخاب بزنید</span>
           </span>
         )}
       </button>
