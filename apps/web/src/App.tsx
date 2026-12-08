@@ -16,6 +16,7 @@ import { EditClientPage, NewClientPage } from './pages/ClientForm';
 import { EditListingPage } from './pages/EditListing';
 import { ShowPage } from './pages/Show';
 import { SettingsPage } from './pages/Settings';
+import { MenuPage } from './pages/Menu';
 import { CalendarPage } from './calendar/CalendarPage';
 import { DealsPage } from './deals/DealsPage';
 import { ReportsPage } from './reports/ReportsPage';
@@ -65,6 +66,7 @@ const router = createHashRouter([
               { path: 'calendar', element: <CalendarPage /> },
               { path: 'deals', element: <DealsPage /> },
               { path: 'reports', element: <ReportsPage /> },
+              { path: 'menu', element: <MenuPage /> },
               { path: 'settings', element: <SettingsPage /> },
               { path: 'plans', element: <PlansPage /> },
               { path: 'support', element: <SupportPage /> },

@@ -235,34 +235,39 @@ button.pcard { font: inherit; text-align: right; cursor: pointer; }
 
 /* ── گوشی (زیر ۷۶۸ پیکسل؛ همان مرز usePhone) ─────────────────── */
 .mtab, .gs-short { display: none; }
-.mset { display: none !important; position: relative; flex: none; align-items: center; gap: 6px; height: 44px; padding: 0 14px; border: 1px solid var(--line2); border-radius: 99px; background: var(--paper); color: var(--ink); font: inherit; font-size: 15px; font-weight: 700; }
-.mset:active { background: var(--sunk); }
-.mset .ic { color: var(--pri-text); }
-.mset-dot { position: absolute; top: 4px; left: 6px; width: 10px; height: 10px; border-radius: 50%; background: var(--pri); box-shadow: 0 0 0 2px var(--paper); }
-/* منوی گوشی: کارت دفتر بالا، بعد ردیف‌هایی مثل تنظیمات آیفون */
-.mm-who { display: flex; align-items: center; gap: 12px; margin: 2px 16px 10px; padding: 12px 14px; border-radius: 16px; background: var(--paper2); border: 1px solid var(--line); }
-.mm-ell { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.mm-list { display: flex; flex-direction: column; padding: 0 10px max(14px, env(safe-area-inset-bottom)); }
-.mm-row { display: flex; align-items: center; gap: 12px; min-height: 62px; padding: 8px 8px; border-radius: 14px; color: var(--ink); text-decoration: none; }
-.mm-row + .mm-row { border-top: 1px solid var(--line); }
-.mm-row:active { background: var(--sunk); }
-.mm-row b { font-size: 16px; }
-.mm-row > .ic { color: var(--faint); }
-.mm-row.on b { color: var(--pri-text); }
-.mm-ic { display: grid; place-items: center; flex: none; width: 40px; height: 40px; border-radius: 12px; background: var(--pri-tint); color: var(--pri-text); }
+/* «منو» در نوار پایین گوشی دکمه است نه پیوند؛ ظاهرش همان زبانه‌های کناری */
+button.tab { background: none; border: 0; font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; }
+.mtab-ic { position: relative; display: inline-flex; }
+.mset-dot { position: absolute; top: -3px; left: -5px; width: 10px; height: 10px; border-radius: 50%; background: var(--pri); box-shadow: 0 0 0 2px var(--paper); }
+/* «بخش‌ها»ی گوشی، مثل صفحهٔ خدمات: چهار ستون، آیکون در کاشی گرد و نام زیرش */
+.mn-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 18px 8px; }
+.mn-tile { position: relative; display: flex; flex-direction: column; align-items: center; gap: 8px; min-width: 0; color: var(--ink) !important; text-decoration: none; text-align: center; }
+.mn-tile b { font-size: 14px; font-weight: 600; }
+.mn-tile > .badge { position: absolute; top: -4px; left: calc(50% - 44px); }
+/* با صفحهٔ باریک کوچک می‌شود و هیچ‌وقت از ستون خودش بیرون نمی‌زند */
+.mn-ic { display: grid; place-items: center; width: min(72px, 100%); height: auto; aspect-ratio: 1; padding: 10%; border-radius: 22px; background: var(--paper2); box-shadow: inset 0 0 0 1px var(--line); transition: transform 120ms var(--ease-out); }
+.mn-tile:active .mn-ic { transform: scale(.94); }
+/* نوار بالای گوشی (مثل بلو): تصویر حساب راست، دکمه‌های کوچک چپ؛ روی دسکتاپ پنهان */
+.mtop-av, .mtop-ic { display: none !important; }
+.mtop-av { place-items: center; flex: none; width: 42px; height: 42px; border-radius: 50%; overflow: hidden; box-shadow: 0 0 0 1px var(--line); }
+.mtop-ic { align-items: center; gap: 4px; }
+.mtop-ic .ib { width: 44px; height: 44px; color: var(--ink2); }
+/* «+» تنها معلوم نبود چه می‌کند؛ آیکون اختصاصی برگه و «+» */
+.mtop-ic .mtop-add { padding: 0; }
 @media (max-width: 767px) {
   .side { display: none; }
   .shell { display: block; }
   .main { margin: 0; border: 0; border-radius: 0; box-shadow: none; min-height: 100vh; padding-bottom: calc(76px + env(safe-area-inset-bottom)); }
   .top { position: sticky; top: 0; z-index: 5; background: var(--paper); padding: 10px 12px; padding-top: max(10px, env(safe-area-inset-top)); gap: 8px; flex-wrap: nowrap; }
   .top .gs { flex: 1 1 auto; min-width: 0; }
+  .top .gs { display: none; }
+  .mtop-av { display: grid !important; }
+  .mtop-ic { display: flex !important; }
   .top .gs .kbd, .top-new { display: none !important; }
   .page-back { padding: 12px 16px 0; margin-bottom: -6px; }
   /* کش آمدن صفحه در آیفون (بالا و پایین) نوار جستجو را پایین می‌کشید و پشتش سیاه دیده می‌شد؛ صفحه سر جایش بماند */
   html, body { overscroll-behavior: none; }
   html.app, html.app.dark, body { background: var(--paper); }
-  /* روی گوشی «منو» سمت راست (اول خط) و جستجو کنارش؛ خواستهٔ مالک */
-  .mset { display: inline-flex !important; order: -1; }
   .gs-long { display: none; }
   .gs-short { display: block; }
   .hd { padding: 18px 16px 12px; }
@@ -294,7 +299,8 @@ button.pcard { font: inherit; text-align: right; cursor: pointer; }
     background: var(--paper); border-top: 1px solid var(--line);
   }
   .mtab .tab { min-height: 60px; justify-content: center; padding-top: 4px; }
-  .mtab .fab { margin-top: -16px; }
+  /* نوشتهٔ زبانه‌ها برای چشم‌های مسن‌تر کمی درشت‌تر */
+  .mtab .tab { font-size: 13px; }
 
   /* پنجرهٔ قرار روی گوشی: برگه‌ای که از پایین بالا می‌آید و دکمه‌هایش زیر انگشت شست است */
   .vd-ov { padding: 0; align-items: flex-end; }
