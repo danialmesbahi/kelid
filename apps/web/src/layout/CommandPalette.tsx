@@ -66,8 +66,9 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
     if (!it) return;
     leaveLayer();
     onClose();
-    // replace: روی گوشی ورودی تاریخچهٔ برگهٔ جستجو جای صفحهٔ تازه را می‌دهد تا برگشت مستقیم به صفحهٔ قبلی برود
-    navigate(it.to, { replace: true, viewTransition: true });
+    // replace فقط روی گوشی: آنجا ورودی تاریخچهٔ برگهٔ جستجو جای صفحهٔ تازه را می‌دهد تا برگشت مستقیم به صفحهٔ قبلی برود.
+    // روی کامپیوتر جستجو ورودی تاریخچه ندارد؛ replace صفحهٔ قبلی را از «برگشت» پاک می‌کرد.
+    navigate(it.to, { replace: phone, viewTransition: true });
   };
 
   const onKeyDown = (e: KeyboardEvent) => {

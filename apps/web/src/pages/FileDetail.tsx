@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, useParams } from 'react-router';
+import { Link, useNavigate, useParams } from 'react-router';
 import { Icon, Plaque, Segmented } from '@kelid/ui';
 import { hasBedrooms, listingFacts, listingPlace, dealLabel, floorLabel, formatArea, formatPlaque, formatToman, fullDepositOf, headlinePrice, listingTitle, matchListing, secondaryPrice, toFaDigits, type Listing } from '@kelid/core';
 import { usePrefsContext } from '../App';
@@ -12,7 +12,9 @@ import { CallLink } from '../layout/CallLink';
 import { VisitDialog } from '../visits/VisitDialog';
 import { statusOptions } from './ListingForm';
 import { PhotoGallery } from '../photos/Gallery';
-import { cachedListing } from '../queries';
+import { cachedListing, dealsQuery } from '../queries';
+import { NewDealDialog } from '../deals/NewDeal';
+import '../deals/deals.css';
 import { useGoBack } from '../layout/useGoBack';
 import { usePhone } from '../layout/usePhone';
 import { amountText, onlyAmount } from '../layout/Field';
@@ -22,6 +24,7 @@ export function FileDetailPage() {
   const [showPhone, setShowPhone] = useState(false);
   const { ownerPhones } = useMember();
   const [visitOpen, setVisitOpen] = useState(false);
+  const [dealOpen, setDealOpen] = useState(false);
   const store = useStore();
   const toast = useToast();
   const [confirm, confirmDialog] = useConfirm();
@@ -82,7 +85,7 @@ export function FileDetailPage() {
 
       <div className="rw" style={{ flexWrap: 'wrap', gap: 18 }}>
         <span style={{ viewTransitionName: `plaque-${l.id}` }}><Plaque value={l.plaque} deal={l.deal} size="l" /></span>
-        <div className="col" style={{ flex: '1 1 220px', minWidth: 0, gap: 2 }}>
+        <div className="col fd-title" style={{ gap: 2 }}>
           <h1 className="t1">{listingTitle(l)}</h1>
           <span className="mute rw" style={{ flexWrap: 'wrap', gap: '6px 14px' }}>
             <span className="rw" style={{ gap: 6 }}><Icon name="pin" size="s" />{listingPlace(l)}{l.city && l.city !== officeCity ? `، ${l.city}` : ''}</span>
@@ -104,10 +107,11 @@ export function FileDetailPage() {
         />
         </span>
         {!phone && (
-          <Link viewTransition className="btn btn-s" to={`/deals?new=${l.id}`}>
+          // پنجره روی همین فایل باز می‌شود؛ انصراف آدم را به صفحهٔ قراردادها پرت نمی‌کند (خواستهٔ مهدی: پنجره به جای رفتن به صفحه)
+          <button type="button" className="btn btn-s" onClick={() => setDealOpen(true)}>
             <Icon name="deal" size="s" />
             شروع معامله
-          </Link>
+          </button>
         )}
       </div>
 
@@ -137,7 +141,7 @@ export function FileDetailPage() {
           {l.features.length > 0 && (
             <section aria-labelledby="am" className="col" style={{ gap: 12 }}>
               <h2 id="am" className="t2">امکانات</h2>
-              <ul style={{ margin: 0, padding: 0, listStyle: 'none', display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))', gap: '10px 20px', maxWidth: 640 }}>
+              <ul className="fd-am">
                 {l.features.map((f) => (
                   <li key={f} className="rw" style={{ gap: 10 }}><Icon name="check" size="s" className="lnk" />{f}</li>
                 ))}
@@ -204,6 +208,7 @@ export function FileDetailPage() {
         </div>
       </div>
       {visitOpen && <VisitDialog preset={{ listingId: l.id }} onClose={() => setVisitOpen(false)} />}
+      {dealOpen && <StartDeal listingId={l.id} onClose={() => setDealOpen(false)} />}
     </div>
   );
 }
@@ -320,4 +325,12 @@ function ConvertCalc({ l, rate }: { l: Listing; rate: number }) {
       <span className="xs mute">معادل رهن کامل {formatToman(Math.round(full))} تومان؛ یکی را عوض کنید، دیگری خودش حساب می‌شود.</span>
     </div>
   );
+}
+
+/** شروع معامله از صفحهٔ فایل؛ بعد از ثبت، پروندهٔ معاملهٔ تازه در صفحهٔ قراردادها باز می‌شود. */
+function StartDeal({ listingId, onClose }: { listingId: string; onClose: () => void }) {
+  const data = useQuery(dealsQuery.key, dealsQuery.fn);
+  const navigate = useNavigate();
+  if (!data) return null;
+  return <NewDealDialog data={data} listingId={listingId} onClose={onClose} onCreated={(id) => navigate(`/deals?d=${id}`, { viewTransition: true })} />;
 }

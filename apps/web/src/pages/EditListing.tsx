@@ -19,7 +19,7 @@ export function EditListingPage() {
   const l = data.l;
   if (!l) {
     return (
-      <FormNotFound title="این فایل پیدا نشد" text="شاید حذف یا بایگانی شده باشد؛ فهرست فایل‌ها را ببینید." back="/files" />
+      <FormNotFound title="این فایل پیدا نشد" text="شاید حذف یا بایگانی شده باشد." to="/files" label="فایل‌ها" />
     );
   }
 

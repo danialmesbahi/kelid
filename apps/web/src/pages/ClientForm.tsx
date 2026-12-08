@@ -411,7 +411,7 @@ export function EditClientPage() {
   if (!data) return <PageSkeleton />;
   if (!data.c) {
     return (
-      <FormNotFound title="این مشتری پیدا نشد" text="شاید حذف شده باشد؛ فهرست مشتری‌ها را ببینید." back="/clients" />
+      <FormNotFound title="این مشتری پیدا نشد" text="شاید حذف شده باشد." to="/clients" label="مشتری‌ها" />
     );
   }
   return (
