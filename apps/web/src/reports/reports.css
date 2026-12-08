@@ -39,6 +39,10 @@
 .rp-bar-v { font-size: 12.5px; color: var(--mute); min-height: 20px; white-space: nowrap; }
 .rp-bar-col { width: 100%; max-width: 56px; height: 150px; display: flex; align-items: flex-end; border-radius: 10px; background: var(--sunk); overflow: hidden; }
 .rp-bar-col > span { width: 100%; height: calc(var(--v, 0) * 100%); border-radius: 10px; background: color-mix(in srgb, var(--pri) 45%, var(--paper)); }
+/* روی کامپیوتر ماه بی‌مقدار ستون خاکستری تمام‌قد نمی‌کشد (شبیه عدد بزرگ دیده می‌شد)؛ فقط خط پایه و «۰» */
+@media (min-width: 768px) {
+  .rp-bars:not(.ghost) .rp-bar-col { background: none; box-shadow: inset 0 -2px 0 var(--line); border-radius: 0; }
+}
 .rp-bar.now .rp-bar-col > span { background: var(--brass); }
 .rp-bar.now .rp-bar-v { color: var(--brass-text); font-weight: 600; }
 .rp-bar-l { font-size: 13.5px; font-weight: 600; white-space: nowrap; }

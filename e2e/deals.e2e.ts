@@ -11,8 +11,9 @@ test('start a deal from a file and move it along', async ({ page }) => {
   await page.getByRole('button', { name: 'ثبت فایل' }).click();
   await expect(page.getByRole('heading', { name: 'آپارتمان ۱۴۰ متری' })).toBeVisible();
 
-  await page.getByRole('link', { name: 'شروع معامله' }).click();
+  // پنجرهٔ معامله روی همان صفحهٔ فایل باز می‌شود
   await page.getByRole('button', { name: 'شروع معامله' }).click();
+  await page.getByRole('dialog', { name: 'معامله تازه' }).getByRole('button', { name: 'شروع معامله' }).click();
   const panel = page.getByRole('dialog', { name: 'پرونده معامله' });
   await expect(panel.getByRole('heading', { name: 'آپارتمان ۱۴۰ متری' })).toBeVisible();
   // کمیسیون پیشنهادی: نیم درصد از هر طرف
