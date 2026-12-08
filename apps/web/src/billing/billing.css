@@ -1070,3 +1070,17 @@
     border-radius: 12px;
   }
 }
+@container plans (max-width: 420px) {
+  .pl-card .pl-ic {
+    width: 32px;
+    height: 32px;
+    padding: 1px;
+    border-radius: 10px;
+  }
+  /* «تومان در ماه» زیر عدد می‌رود تا نام پلن کنار تصویر نشکند */
+  .pl-card .pl-big {
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 0;
+  }
+}
