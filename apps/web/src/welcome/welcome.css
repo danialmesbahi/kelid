@@ -65,6 +65,8 @@ html:has(.wl:not(.out)) { overflow: hidden; }
 .lg .wl-after { display: flex; flex-direction: column; gap: 14px; margin-bottom: auto; padding-top: 18px; animation: kl-fadein 260ms ease both; }
 .lg .wl-after .lg-switch { justify-content: center; margin: 0; }
 @media (prefers-reduced-motion: reduce) { .lg .wl-after { animation: none; } }
+/* ورود و ثبت‌نام: قدم تازه آرام از پایین بالا می‌آید، نه از کنار؛ لغزش افقی شبیه لرزش «رمز اشتباه» بود (خواست مهدی) */
+.lg .wl-body.fwd > *, .lg .wl-body.back > * { animation-name: kl-rise; animation-duration: 260ms; animation-timing-function: var(--ease-out); }
 /* قدم‌های ثبت‌نام (با خط پیشرفت) از بالا شروع می‌شوند: فلش «قبلی» درست بالای عنوان می‌نشیند و عنوان قدم‌ها با رفتن به قدم بعد بالا و پایین نمی‌پرد */
 .lg .wl-main:has(.wl-prog) .wl-body { margin-top: 10px; }
 .lg .wl-primary { flex: 1; }
