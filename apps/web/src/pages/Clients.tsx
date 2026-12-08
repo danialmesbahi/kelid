@@ -15,6 +15,7 @@ import { useNarrow, usePhone } from '../layout/usePhone';
 import { Select } from '../layout/Select';
 import { useProgressive } from '../layout/useProgressive';
 import { inScope, type Scope } from '../layout/Visibility';
+import { NewClientIcon } from '../layout/NewClientIcon';
 
 type Kind = 'all' | 'buy' | 'rent';
 
@@ -101,8 +102,8 @@ export function ClientsPage() {
               <span className="mute sm">{toFaDigits(list.length)} مشتری{waiting > 0 ? ` · ${toFaDigits(waiting)} نفر منتظر خبر` : ''}</span>
             </div>
             <span className="sp" />
-            {/* «+» تنها معلوم نبود چه می‌کند؛ دکمهٔ نوشته‌دار کنار عنوان (خواستهٔ مهدی) */}
-            <Link viewTransition className="btn btn-p cl-new" to="/clients/new"><Icon name="plus" size="s" thick />مشتری جدید</Link>
+            {/* «+» تنها معلوم نبود چه می‌کند؛ آیکون اختصاصی آدمک و «+» کنار عنوان، هم‌سبک «فایل جدید» (خواستهٔ مهدی) */}
+            <Link viewTransition className="ib ghost cl-new" to="/clients/new" aria-label="مشتری جدید" title="مشتری جدید"><NewClientIcon /></Link>
           </div>
           <div className="fl-bar">
             <Select<Kind>
