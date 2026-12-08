@@ -131,7 +131,7 @@ export function MySubscription(p: Props) {
           <b>{last ? `${formatGrouped(last.amount)} تومان` : 'ثبت شده توسط پشتیبانی'}</b>
           {last?.paidAt && <span className="xs mute">{formatDate(new Date(last.paidAt))}</span>}
         </div>
-        <Link className="card ms-stat ms-link" to="/settings" viewTransition>
+        <Link className="card ms-stat ms-link" to="/settings?tab=plan" viewTransition>
           <span className="ms-stat-ic" aria-hidden="true">
             <Icon name="doc" size="s" />
           </span>

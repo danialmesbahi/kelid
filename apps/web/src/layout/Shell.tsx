@@ -112,7 +112,7 @@ export function Shell() {
     const key = invite ? `${invite.officeName}|${invite.role}` : '';
     if (!invite || toldInvite === key) return;
     toldInvite = key;
-    toast(`«${invite.officeName}» شما را به دفترش دعوت کرده است`, { label: 'دیدن', run: () => void navigate('/settings', { viewTransition: true }) });
+    toast(`«${invite.officeName}» شما را به دفترش دعوت کرده است`, { label: 'دیدن', run: () => void navigate('/settings?tab=office', { viewTransition: true }) });
   }, [invite, toast, navigate]);
 
   // میانبرهای سراسری: Ctrl+K جستجو، Ctrl+N فایل جدید.
