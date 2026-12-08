@@ -494,6 +494,15 @@ button.nav { border: 0; background: none; width: 100%; text-align: right; font-f
 .tp-fold { display: flex; align-items: center; gap: 8px; min-height: 44px; margin-top: 2px; padding: 0 2px; border: 0; border-top: 1px solid var(--line); background: none; color: var(--mute); font: inherit; font-size: 14px; font-weight: 600; }
 .tp-fold > .ic:first-child { color: var(--pri-text); }
 .tp-up { transform: rotate(180deg); }
+/* تازه‌ترین فایل‌ها روی گوشی: ردیف‌های جمع‌وجور زیر هم */
+.td-files { display: flex; flex-direction: column; padding: 4px 14px; }
+.td-frow { display: flex; align-items: center; gap: 12px; min-height: 76px; padding: 10px 0; color: var(--ink) !important; text-decoration: none; }
+.td-frow + .td-frow { border-top: 1px solid var(--line); }
+.td-frow:active { opacity: .7; }
+.td-fcov { flex: none; width: 60px; height: 56px; border-radius: 12px; }
+.td-ft { max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.td-fp { flex: none; max-width: 38%; font-size: 14px; text-align: left; }
+.td-frow .rw .num { white-space: nowrap; }
 
 .tp-bar { height: 6px; margin: 0 0 4px; }
 .tp-todo { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 4px 2px; border-top: 1px solid var(--line); }
