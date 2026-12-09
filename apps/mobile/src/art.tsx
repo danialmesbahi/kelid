@@ -40,7 +40,7 @@ export function NewFileIcon({ size = 32 }: { size?: number }) {
   return (
     <Svg width={size} height={size} viewBox="0 0 32 32">
       <Defs>
-        <LinearGradient id={`${id}P`} x1="0" y1="0" x2=".7" y2="1">
+        <LinearGradient id={`${id}P`} x1="0" y1="0" x2="0.7" y2="1">
           <Stop offset="0" stopColor={c.paper} />
           <Stop offset="1" stopColor={c.priTint} />
         </LinearGradient>
@@ -48,13 +48,13 @@ export function NewFileIcon({ size = 32 }: { size?: number }) {
           <Stop offset="0" stopColor={c.priTint} />
           <Stop offset="1" stopColor={c.priText} stopOpacity={0.55} />
         </LinearGradient>
-        <LinearGradient id={`${id}B`} x1=".2" y1="0" x2=".8" y2="1">
+        <LinearGradient id={`${id}B`} x1="0.2" y1="0" x2="0.8" y2="1">
           <Stop offset="0" stopColor={c.priText} />
           <Stop offset="1" stopColor={c.pri} />
         </LinearGradient>
-        <RadialGradient id={`${id}G`} cx=".35" cy=".25" r=".7">
+        <RadialGradient id={`${id}G`} cx="0.35" cy="0.25" r="0.7">
           <Stop offset="0" stopColor="#FFFFFF" stopOpacity={0.55} />
-          <Stop offset=".6" stopColor="#FFFFFF" stopOpacity={0} />
+          <Stop offset="0.6" stopColor="#FFFFFF" stopOpacity={0} />
         </RadialGradient>
         <Mask id={`${id}M`} x="0" y="0" width="32" height="32" maskUnits="userSpaceOnUse">
           <Rect width="32" height="32" fill="#FFFFFF" />
@@ -86,17 +86,17 @@ export function NewClientIcon({ size = 32 }: { size?: number }) {
   return (
     <Svg width={size} height={size} viewBox="0 0 32 32">
       <Defs>
-        <LinearGradient id={`${id}P`} x1="0" y1="0" x2=".7" y2="1">
+        <LinearGradient id={`${id}P`} x1="0" y1="0" x2="0.7" y2="1">
           <Stop offset="0" stopColor={c.paper} />
           <Stop offset="1" stopColor={c.priTint} />
         </LinearGradient>
-        <LinearGradient id={`${id}B`} x1=".2" y1="0" x2=".8" y2="1">
+        <LinearGradient id={`${id}B`} x1="0.2" y1="0" x2="0.8" y2="1">
           <Stop offset="0" stopColor={c.priText} />
           <Stop offset="1" stopColor={c.pri} />
         </LinearGradient>
-        <RadialGradient id={`${id}G`} cx=".35" cy=".25" r=".7">
+        <RadialGradient id={`${id}G`} cx="0.35" cy="0.25" r="0.7">
           <Stop offset="0" stopColor="#FFFFFF" stopOpacity={0.55} />
-          <Stop offset=".6" stopColor="#FFFFFF" stopOpacity={0} />
+          <Stop offset="0.6" stopColor="#FFFFFF" stopOpacity={0} />
         </RadialGradient>
         <Mask id={`${id}M`} x="0" y="0" width="32" height="32" maskUnits="userSpaceOnUse">
           <Rect width="32" height="32" fill="#FFFFFF" />
