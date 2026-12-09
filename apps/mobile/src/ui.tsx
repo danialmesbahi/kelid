@@ -3,7 +3,7 @@ import { Image, Pressable, StyleSheet, Text, View, type StyleProp, type TextProp
 import { SvgXml } from 'react-native-svg';
 import { iconPaths, type IconName } from '@kelid/ui/icons';
 import { formatPlaque, type DealType, type PropertyKind } from '@kelid/core';
-import { dealColor, font, radius, useColors } from './theme';
+import { TEXT_ZOOM, dealColor, font, radius, useColors, usePrefs } from './theme';
 import coverApartment from '../../../packages/ui/src/art/covers/cover-apartment-640.webp';
 import coverVilla from '../../../packages/ui/src/art/covers/cover-villa-640.webp';
 import coverShop from '../../../packages/ui/src/art/covers/cover-shop-640.webp';
@@ -21,10 +21,17 @@ export function T({
   ...rest
 }: TextProps & { w?: Weight; size?: number; color?: string; style?: StyleProp<TextStyle> }) {
   const c = useColors();
+  const z = TEXT_ZOOM[usePrefs().textSize];
+  const flat = StyleSheet.flatten(style);
+  // اندازهٔ نوشته از تنظیمات؛ ارتفاع سطرِ دستی هم هم‌پای آن بزرگ می‌شود
+  const zoomed =
+    z === 1 || !flat
+      ? style
+      : [style, { ...(flat.lineHeight ? { lineHeight: flat.lineHeight * z } : {}), ...(flat.fontSize ? { fontSize: flat.fontSize * z } : {}) }];
   return (
     <Text
       {...rest}
-      style={[{ fontFamily: font[w], fontSize: size, lineHeight: Math.round(size * 1.6), color: color ?? c.ink, writingDirection: 'rtl' }, style]}
+      style={[{ fontFamily: font[w], fontSize: size * z, lineHeight: Math.round(size * z * 1.6), color: color ?? c.ink, writingDirection: 'rtl' }, zoomed]}
     />
   );
 }
@@ -125,20 +132,23 @@ export function Segmented<V extends string>({
   tight,
   dense,
   small,
+  fit,
 }: {
+  /** به اندازهٔ محتوا، با شکستن به سطر بعد اگر جا نشد (پوسته در تنظیمات) */
+  fit?: boolean;
   /** کوچک و به اندازهٔ محتوا (انتخاب سنجهٔ نمودار گزارش) */
   small?: boolean;
   /** ستون‌های برابر با فاصلهٔ کم (برگهٔ قرار روی گوشی) تا برچسب بلند بریده نشود */
   dense?: boolean;
   value: V;
-  options: Array<{ value: V; label: string }>;
+  options: Array<{ value: V; label: string; icon?: IconName }>;
   onChange: (v: V) => void;
   /** گزینه‌های زیاد در یک ردیف (نوع ملک): فاصلهٔ کمتر تا هیچ‌کدام دو خط نشود */
   tight?: boolean;
 }) {
   const c = useColors();
   return (
-    <View style={[s.seg, { backgroundColor: c.sunk }, small && { alignSelf: 'flex-start' }]} accessibilityRole="tablist">
+    <View style={[s.seg, { backgroundColor: c.sunk }, (small || fit) && { alignSelf: 'flex-start' }, fit && { flexWrap: 'wrap' }]} accessibilityRole="tablist">
       {options.map((o) => {
         const on = o.value === value;
         return (
@@ -152,9 +162,11 @@ export function Segmented<V extends string>({
               tight && { flex: undefined, flexGrow: 1, flexBasis: 'auto', paddingHorizontal: 8 },
               dense && { paddingHorizontal: 4 },
               small && { flexGrow: 0, flexShrink: 0, flexBasis: 'auto', height: 32, paddingHorizontal: 12 },
+              fit && { flexGrow: 0, flexShrink: 0, flexBasis: 'auto', flexDirection: 'row', gap: 6 },
               on && { backgroundColor: c.paper, borderColor: c.line, shadowOpacity: 0.08 },
             ]}
           >
+            {o.icon && <Icon name={o.icon} size={16} color={on ? c.ink : c.ink2} />}
             <T size={small ? 13.5 : 14.5} w={on ? 'bold' : 'medium'} color={on ? c.ink : c.ink2} numberOfLines={1}>
               {o.label}
             </T>

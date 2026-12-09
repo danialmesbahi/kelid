@@ -3,6 +3,9 @@ import { cleanVoiceDraft, type VoiceDraft, type VoiceForm } from '@kelid/core/vo
 import { toEnDigits, type Period, type Plan, type PlanId, type Term } from '@kelid/core';
 
 /** نشانی سرور بوملک هنگام ساخت (EXPO_PUBLIC_KELID_API_URL)؛ بدون آن برنامه فقط روی همین گوشی کار می‌کند. */
+export type ProfilePatch = { name?: string; officeName?: string; city?: string; rentRate?: number };
+export type ProfileReply = { name: string; officeName: string; city?: string; rentRate?: number | null };
+
 export const API_URL = (process.env.EXPO_PUBLIC_KELID_API_URL ?? '').replace(/\/+$/, '') || null;
 
 export type Role = 'manager' | 'agent';
@@ -130,6 +133,8 @@ export const authApi = {
   devices: (token: string) => call<Device[]>('GET', '/auth/devices', undefined, token),
   removeDevice: (token: string, id: string) => call<void>('DELETE', `/auth/devices/${encodeURIComponent(id)}`, undefined, token),
   team: (token: string) => call<Team>('GET', '/team', undefined, token),
+  /** نام خود کاربر، و برای مدیر نام و شهر دفتر و نرخ تبدیل رهن */
+  updateProfile: (token: string, p: ProfilePatch) => call<ProfileReply>('POST', '/auth/profile', p, token),
   invite: (token: string, i: NewInvite) => call<void>('POST', '/team/invites', i, token),
   cancelInvite: (token: string, phone: string) => call<void>('DELETE', `/team/invites/${encodeURIComponent(phone)}`, undefined, token),
   updateMember: (token: string, id: string, p: { role?: Role; seeOwnerPhones?: boolean }) =>

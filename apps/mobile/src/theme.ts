@@ -1,4 +1,6 @@
+import { useSyncExternalStore } from 'react';
 import { useColorScheme } from 'react-native';
+import { getItem, setItem } from 'expo-secure-store';
 import type { DealType } from '@kelid/core';
 
 // همان توکن‌های packages/ui/src/kelid.css؛ هر تغییری آنجا اینجا هم بیاید.
@@ -80,8 +82,48 @@ export const font = {
 
 export const radius = { s: 10, m: 14, l: 20 } as const;
 
+export type ThemePref = 'light' | 'dark' | 'auto';
+export type TextSize = 0 | 1 | 2;
+type Prefs = { theme: ThemePref; textSize: TextSize };
+
+// پوسته و اندازهٔ نوشته (تنظیمات ← برنامه)؛ روی همین گوشی می‌ماند، مثل حافظهٔ مرورگر در وب
+const PREFS_KEY = 'kelid.prefs';
+function readPrefs(): Prefs {
+  try {
+    const p = JSON.parse(getItem(PREFS_KEY) ?? '{}') as Partial<Prefs>;
+    return { theme: p.theme ?? 'auto', textSize: p.textSize ?? 0 };
+  } catch {
+    return { theme: 'auto', textSize: 0 };
+  }
+}
+let prefs: Prefs = readPrefs();
+const listeners = new Set<() => void>();
+const subscribe = (fn: () => void) => {
+  listeners.add(fn);
+  return () => listeners.delete(fn);
+};
+
+export function usePrefs(): Prefs {
+  return useSyncExternalStore(subscribe, () => prefs);
+}
+
+export function setPrefs(p: Partial<Prefs>) {
+  prefs = { ...prefs, ...p };
+  try {
+    setItem(PREFS_KEY, JSON.stringify(prefs));
+  } catch {
+    /* ذخیره نشد؛ فقط تا بسته شدن برنامه */
+  }
+  listeners.forEach((fn) => fn());
+}
+
+/** ضریب اندازهٔ نوشته؛ همان --zoom وب */
+export const TEXT_ZOOM: Record<TextSize, number> = { 0: 1, 1: 1.12, 2: 1.25 };
+
 export function useColors(): Colors {
-  return useColorScheme() === 'dark' ? dark : light;
+  const system = useColorScheme();
+  const { theme } = usePrefs();
+  return (theme === 'auto' ? system : theme) === 'dark' ? dark : light;
 }
 
 /** رنگ پلاک؛ تنها رمز رنگی برنامه. */
