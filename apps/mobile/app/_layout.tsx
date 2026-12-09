@@ -1,4 +1,5 @@
 import '../src/polyfills';
+import type { ReactElement } from 'react';
 import { I18nManager, View } from 'react-native';
 import { reloadAppAsync } from 'expo';
 import { useFonts } from 'expo-font';
@@ -10,6 +11,9 @@ import vazirMedium from 'vazirmatn/fonts/ttf/Vazirmatn-Medium.ttf';
 import vazirSemiBold from 'vazirmatn/fonts/ttf/Vazirmatn-SemiBold.ttf';
 import vazirBold from 'vazirmatn/fonts/ttf/Vazirmatn-Bold.ttf';
 import { StoreProvider } from '../src/data';
+import { AuthProvider, useAuth } from '../src/auth/AuthContext';
+import { Login } from '../src/Login';
+import { SyncRunner } from '../src/sync';
 import { font, useColors } from '../src/theme';
 
 // برنامه فارسی و راست‌به‌چپ است. در Expo Go تنظیم app.json اثری ندارد؛ بار اول یک بار دوباره بالا می‌آید.
@@ -33,22 +37,36 @@ export default function RootLayout() {
   return (
     <SafeAreaProvider>
       <StatusBar style="auto" />
-      <StoreProvider fallback={splash}>
-        <Stack
-          screenOptions={{
-            headerStyle: { backgroundColor: c.bg },
-            headerShadowVisible: false,
-            headerTintColor: c.priText,
-            headerTitleStyle: { fontFamily: font.bold, fontSize: 17, color: c.ink },
-            headerBackButtonDisplayMode: 'minimal',
-            contentStyle: { backgroundColor: c.bg },
-          }}
-        >
-          <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-          <Stack.Screen name="files/[id]" options={{ title: '' }} />
-          <Stack.Screen name="add" options={{ title: 'فایل تازه', presentation: 'modal' }} />
-        </Stack>
-      </StoreProvider>
+      <AuthProvider>
+        <Gate splash={splash} />
+      </AuthProvider>
     </SafeAreaProvider>
+  );
+}
+
+/** با سرور بوملک: تا ورود صفحهٔ ورود؛ بعد برنامه و همگام‌سازی پشت صحنه. بدون سرور مستقیم برنامه. */
+function Gate({ splash }: { splash: ReactElement }) {
+  const c = useColors();
+  const { status } = useAuth();
+  if (status === 'loading') return splash;
+  if (status === 'signedOut') return <Login />;
+  return (
+    <StoreProvider fallback={splash}>
+      {status === 'signedIn' && <SyncRunner />}
+      <Stack
+        screenOptions={{
+          headerStyle: { backgroundColor: c.bg },
+          headerShadowVisible: false,
+          headerTintColor: c.priText,
+          headerTitleStyle: { fontFamily: font.bold, fontSize: 17, color: c.ink },
+          headerBackButtonDisplayMode: 'minimal',
+          contentStyle: { backgroundColor: c.bg },
+        }}
+      >
+        <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+        <Stack.Screen name="files/[id]" options={{ title: '' }} />
+        <Stack.Screen name="add" options={{ title: 'فایل تازه', presentation: 'modal' }} />
+      </Stack>
+    </StoreProvider>
   );
 }

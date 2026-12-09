@@ -147,6 +147,8 @@ export function ClientsPage() {
             <span className="mute sm">{toFaDigits(data.clients.length)} مشتری در جستجو · {toFaDigits(data.clients.filter((c) => c.waitingForNews).length)} نفر منتظر خبر شما</span>
           </div>
           <span className="sp" />
+          <Link viewTransition className="btn btn-p" to="/clients/new"><Icon name="plus" size="s" thick />مشتری جدید</Link>
+          {/* الگوی سرصفحه: عنوان و دکمهٔ اصلی در یک ردیف، فیلترها زیرش */}
           <div className="rw cl-filters" style={{ gap: 12 }}>
           <Segmented<Scope>
             label="مشتری‌های عمومی یا خصوصی"
@@ -159,7 +161,6 @@ export function ClientsPage() {
           />
           <Segmented<Kind> label="نوع درخواست" value={kind} onChange={setKind} options={[{ value: 'all', label: 'همه' }, { value: 'buy', label: 'خرید' }, { value: 'rent', label: 'اجاره' }]} />
           </div>
-          <Link viewTransition className="btn btn-p" to="/clients/new"><Icon name="plus" size="s" thick />مشتری جدید</Link>
         </div>
       )}
 
@@ -218,6 +219,8 @@ export function ClientsPage() {
               </div>
               <CallLink className="ib" phone={cur.phone} label={`تماس با ${cur.name}`}><Icon name="phone" /></CallLink>
               <a className="ib" href={`sms:${cur.phone}`} aria-label={`پیامک به ${cur.name}`}><Icon name="msg" /></a>
+              {/* بازدید کار خود مشتری است، کنار تماس و پیامک؛ نه سرِ فهرست فایل‌ها */}
+              <button type="button" className="btn btn-s" onClick={() => setVisitFor(cur.id)} style={{ height: 44, padding: '0 14px' }}><Icon name="cal" size="s" />ثبت بازدید</button>
               {!narrow && (
                 <>
                   <Link viewTransition className="ib" to={`/clients/${cur.id}/edit`} aria-label={`ویرایش ${cur.name}`}><Icon name="edit" /></Link>
@@ -254,10 +257,7 @@ export function ClientsPage() {
             )}
 
             <section aria-labelledby="mf" className="col" style={{ gap: 10 }}>
-              <div className="rw" style={{ gap: 10, flexWrap: 'wrap' }}>
-                <h3 id="mf" className="t3 sp">فایل‌های مناسب</h3>
-                <button type="button" className="btn btn-s" onClick={() => setVisitFor(cur.id)} style={{ height: 38, padding: '0 12px' }}><Icon name="cal" size="s" />ثبت بازدید</button>
-              </div>
+              <h3 id="mf" className="t3">فایل‌های مناسب</h3>
               {matches.length === 0 && <p className="mute">فعلاً فایلی با این نیاز جور نیست. با ثبت فایل تازه خبرتان می‌کنیم.</p>}
               {matches.map((m) => {
                 const on = !!picked[pk(m.listing.id)];
@@ -277,7 +277,7 @@ export function ClientsPage() {
                 <div className={`deep rw cl-showbar${pickedIds.length ? ' on' : ''}`} style={{ gap: 12, padding: '12px 14px', borderRadius: 16, marginTop: 4 }}>
                   <Icon name="show" className="" />
                   <span className="sp">{pickedIds.length ? `${toFaDigits(pickedIds.length)} فایل برای نمایش به ${cur.name} آماده است` : 'فایل‌هایی را که می‌خواهید نشان دهید تیک بزنید'}</span>
-                  <Link viewTransition className="btn" to={`/show?f=${(pickedIds.length ? pickedIds : matches.map((m) => m.listing.id)).join(',')}`} style={{ background: 'var(--deep-ink)', color: 'var(--deep)', height: 42 }}>شروع نمایش</Link>
+                  <Link viewTransition className="btn" to={`/show?f=${(pickedIds.length ? pickedIds : matches.map((m) => m.listing.id)).join(',')}`} style={{ background: 'var(--deep-ink)', color: 'var(--deep)', height: 42 }}>{pickedIds.length ? `نمایش ${toFaDigits(pickedIds.length)} فایل` : 'نمایش همه'}</Link>
                 </div>
               )}
             </section>

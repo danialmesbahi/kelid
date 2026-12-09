@@ -21,12 +21,28 @@ const num = (s: string): number | undefined => {
 };
 /** مبلغ به میلیون تومان وارد می‌شود؛ مشاورها قیمت را همین‌طور می‌گویند. */
 const million = (s: string) => {
-  const t = toEnDigits(s).replace(/[٫/,،]/g, '.').replace(/[^\d.]/g, '');
+  const t = toEnDigits(s)
+    .replace(/[٫/,،]/g, '.')
+    .replace(/[^\d.]/g, '');
   const n = Number(t);
   return t && Number.isFinite(n) ? Math.round(n * 1_000_000) : undefined;
 };
 
-function Field({ label, value, onChange, keyboard = 'default', multiline = false, hint }: { label: string; value: string; onChange: (v: string) => void; keyboard?: KeyboardTypeOptions; multiline?: boolean; hint?: string }) {
+function Field({
+  label,
+  value,
+  onChange,
+  keyboard = 'default',
+  multiline = false,
+  hint,
+}: {
+  label: string;
+  value: string;
+  onChange: (v: string) => void;
+  keyboard?: KeyboardTypeOptions;
+  multiline?: boolean;
+  hint?: string;
+}) {
   const c = useColors();
   return (
     <View style={{ flex: 1, gap: 6 }}>
@@ -41,7 +57,20 @@ function Field({ label, value, onChange, keyboard = 'default', multiline = false
         placeholder={hint}
         placeholderTextColor={c.faint}
         accessibilityLabel={label}
-        style={{ minHeight: multiline ? 96 : 48, paddingHorizontal: 14, paddingVertical: multiline ? 12 : 0, borderRadius: radius.m, borderWidth: 1, borderColor: c.line2, backgroundColor: c.paper, color: c.ink, fontFamily: font.regular, fontSize: 16, textAlign: 'right', textAlignVertical: multiline ? 'top' : 'center' }}
+        style={{
+          minHeight: multiline ? 96 : 48,
+          paddingHorizontal: 14,
+          paddingVertical: multiline ? 12 : 0,
+          borderRadius: radius.m,
+          borderWidth: 1,
+          borderColor: c.line2,
+          backgroundColor: c.paper,
+          color: c.ink,
+          fontFamily: font.regular,
+          fontSize: 16,
+          textAlign: 'right',
+          textAlignVertical: multiline ? 'top' : 'center',
+        }}
       />
     </View>
   );
@@ -52,7 +81,19 @@ export default function AddListing() {
   const store = useStore();
   const [deal, setDeal] = useState<DealType>('sale');
   const [kind, setKind] = useState<PropertyKind>('apartment');
-  const [f, setF] = useState({ neighborhood: '', street: '', area: '', bedrooms: '', floor: '', total: '', deposit: '', rent: '', owner: '', phone: '', description: '' });
+  const [f, setF] = useState({
+    neighborhood: '',
+    street: '',
+    area: '',
+    bedrooms: '',
+    floor: '',
+    total: '',
+    deposit: '',
+    rent: '',
+    owner: '',
+    phone: '',
+    description: '',
+  });
   const [saving, setSaving] = useState(false);
   const set = (k: keyof typeof f) => (v: string) => setF((p) => ({ ...p, [k]: v }));
 

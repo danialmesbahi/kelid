@@ -323,3 +323,13 @@
   .vd.dl-all { height: calc(100dvh / var(--zoom, 1) - max(24px, env(safe-area-inset-top))); }
   .dl-ov > .dl-panel { height: calc(100dvh / var(--zoom, 1)); }
 }
+
+/* ته پرونده (فقط گوشی): «سر نگرفت» و «حذف» آرام و جدا از دکمهٔ اصلی پایین */
+.dl-p-end { display: none; }
+@media (max-width: 767px) {
+  .dl-p-end { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line); }
+  .dl-p-end > .btn { height: 44px; padding: 0 12px; border-color: transparent; }
+  .dl-p-ft > .dl-ft-lost, .dl-p-ft > .dl-ft-del { display: none; }
+  .dl-p-ft:not(:has(> .btn-p)) { display: none; }
+  .dl-p-ft { grid-template-columns: minmax(0, 1fr); }
+}

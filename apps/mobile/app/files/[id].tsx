@@ -65,7 +65,20 @@ export default function FileDetail() {
           <SectionTitle>امکانات</SectionTitle>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
             {l.features.map((f) => (
-              <View key={f} style={{ flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: c.paper, borderColor: c.line, borderWidth: 1, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 4 }}>
+              <View
+                key={f}
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: 4,
+                  backgroundColor: c.paper,
+                  borderColor: c.line,
+                  borderWidth: 1,
+                  borderRadius: 999,
+                  paddingHorizontal: 12,
+                  paddingVertical: 4,
+                }}
+              >
                 <Icon name="check" size={14} color={c.ok} />
                 <T size={14}>{f}</T>
               </View>

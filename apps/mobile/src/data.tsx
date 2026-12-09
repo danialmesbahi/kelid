@@ -1,15 +1,33 @@
 import { createContext, useCallback, useContext, useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { CachedStore, SqlStore, seed, type KelidStore } from '@kelid/core';
+import type { SyncTarget } from '@kelid/core/client';
+import { API_URL } from './auth/api';
 import { openDriver } from './db';
 
-// همان لایهٔ دادهٔ وب (apps/web/src/data.tsx)، بدون همگام‌سازی؛ ورود و همگام‌سازی مرحلهٔ بعد می‌آید.
+// همان لایهٔ دادهٔ وب (apps/web/src/data.tsx).
 let opening: Promise<KelidStore> | null = null;
+let syncTarget: SyncTarget | null = null;
+
+/** دیتابیس گوشی برای موتور همگام‌سازی. */
+export function getSyncTarget(): SyncTarget | null {
+  return syncTarget;
+}
 
 export function openStore(): Promise<KelidStore> {
   opening ??= (async () => {
     const driver = await openDriver();
-    // بدون حساب بوملک، مثل وب، بار اول دادهٔ نمونه ریخته می‌شود تا برنامه خالی نباشد.
-    return new CachedStore(await SqlStore.open(driver, seed));
+    // بدون سرور، مثل وب، بار اول دادهٔ نمونه ریخته می‌شود تا برنامه خالی نباشد؛ با حساب بوملک فقط دادهٔ واقعی دفتر.
+    const sql = await SqlStore.open(driver, API_URL ? undefined : seed);
+    const cached = new CachedStore(sql);
+    syncTarget = {
+      store: sql,
+      subscribe: (fn) => sql.subscribe(fn),
+      refresh: () => {
+        cached.dropAll();
+        sql.notifyChanged();
+      },
+    };
+    return cached;
   })();
   return opening;
 }
