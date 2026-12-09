@@ -166,9 +166,26 @@ export function TopBar() {
 }
 
 /** برگهٔ پایین‌آمدنی گوشی (PhoneSheet وب): عنوان، دکمهٔ بستن گرد، و محتوا. */
-export function Sheet({ title, onClose, children, action }: { title: string; onClose: () => void; children: ReactNode; action?: ReactNode }) {
+export function Sheet({
+  title,
+  onClose,
+  children,
+  action,
+  head,
+  tall,
+}: {
+  /** تقریباً تمام‌قد (فهرست‌های بلند با جستجو، مثل kp-sheet.tall وب) */
+  tall?: boolean;
+  title: string;
+  onClose: () => void;
+  children: ReactNode;
+  action?: ReactNode;
+  /** بالای فهرست و بیرون از اسکرول (مثل جعبهٔ جستجوی Select وب) */
+  head?: ReactNode;
+}) {
   const c = useColors();
-  const bottom = useSafeAreaInsets().bottom;
+  const insets = useSafeAreaInsets();
+  const bottom = insets.bottom;
   const y = useRef(new Animated.Value(1)).current;
   const fade = useRef(new Animated.Value(0)).current;
   useEffect(() => {
@@ -182,7 +199,7 @@ export function Sheet({ title, onClose, children, action }: { title: string; onC
   }, [y, fade]);
   return (
     <Modal transparent visible animationType="none" onRequestClose={onClose} statusBarTranslucent>
-      <Animated.View style={{ flex: 1, backgroundColor: 'rgba(18,20,18,0.45)', opacity: fade }}>
+      <Animated.View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.38)', opacity: fade }}>
         <Pressable style={{ flex: 1 }} onPress={onClose} accessibilityLabel="بستن" />
       </Animated.View>
       <Animated.View
@@ -192,16 +209,17 @@ export function Sheet({ title, onClose, children, action }: { title: string; onC
           left: 0,
           right: 0,
           bottom: 0,
-          maxHeight: '88%',
+          ...(tall ? { top: insets.top + 10 } : { maxHeight: '78%' }),
           backgroundColor: c.paper,
-          borderTopLeftRadius: 24,
-          borderTopRightRadius: 24,
-          paddingBottom: Math.max(14, bottom),
+          borderTopLeftRadius: 22,
+          borderTopRightRadius: 22,
+          paddingBottom: bottom,
           transform: [{ translateY: y.interpolate({ inputRange: [0, 1], outputRange: [0, 600] }) }],
         }}
       >
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16, paddingTop: 10, paddingBottom: 10 }}>
-          <T w="bold" size={17} style={{ flex: 1 }} accessibilityRole="header">
+        <View style={{ width: 40, height: 5, marginTop: 8, alignSelf: 'center', borderRadius: 99, backgroundColor: c.line2 }} />
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 18, paddingTop: 10, paddingBottom: 8 }}>
+          <T w="bold" size={18} style={{ flex: 1 }} accessibilityRole="header">
             {title}
           </T>
           {action}
@@ -211,10 +229,13 @@ export function Sheet({ title, onClose, children, action }: { title: string; onC
             accessibilityLabel="بستن"
             style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: c.sunk, alignItems: 'center', justifyContent: 'center' }}
           >
-            <Icon name="x" color={c.ink} />
+            <Icon name="x" size={16} color={c.ink} />
           </Pressable>
         </View>
-        <ScrollView bounces={false}>{children}</ScrollView>
+        {head}
+        <ScrollView bounces={false} keyboardShouldPersistTaps="handled">
+          {children}
+        </ScrollView>
       </Animated.View>
     </Modal>
   );

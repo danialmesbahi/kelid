@@ -123,7 +123,10 @@ export function Segmented<V extends string>({
   options,
   onChange,
   tight,
+  dense,
 }: {
+  /** ستون‌های برابر با فاصلهٔ کم (برگهٔ قرار روی گوشی) تا برچسب بلند بریده نشود */
+  dense?: boolean;
   value: V;
   options: Array<{ value: V; label: string }>;
   onChange: (v: V) => void;
@@ -144,6 +147,7 @@ export function Segmented<V extends string>({
             style={[
               s.segItem,
               tight && { flex: undefined, flexGrow: 1, flexBasis: 'auto', paddingHorizontal: 8 },
+              dense && { paddingHorizontal: 4 },
               on && { backgroundColor: c.paper, borderColor: c.line, shadowOpacity: 0.08 },
             ]}
           >

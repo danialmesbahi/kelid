@@ -72,7 +72,7 @@ function Gate({ splash }: { splash: ReactElement }) {
       >
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen name="show" options={{ headerShown: false, presentation: 'fullScreenModal' }} />
-        <Stack.Screen name="visit" options={{ title: 'قرار', presentation: 'modal' }} />
+        <Stack.Screen name="visit" options={{ headerShown: false, presentation: 'transparentModal', animation: 'none', contentStyle: { backgroundColor: 'transparent' } }} />
         <Stack.Screen name="search" options={{ headerShown: false, presentation: 'modal' }} />
       </Stack>
     </StoreProvider>
