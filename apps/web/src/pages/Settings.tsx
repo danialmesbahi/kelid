@@ -123,6 +123,7 @@ export function SettingsPage() {
                 <span className="sb" style={{ width: 120 }}>پوسته</span>
                 <div className="set-seg">
                   <Segmented<ThemePref>
+                    className="seg-fill"
                     label="پوسته"
                     value={theme}
                     onChange={setTheme}
@@ -141,6 +142,7 @@ export function SettingsPage() {
                 <div className="set-seg">
                   {/* همان حرف در سه اندازه؛ پیش از خواندن هم پیداست کدام درشت‌تر است */}
                   <Segmented<TextSize>
+                    className="seg-fill"
                     label="اندازه نوشته"
                     value={textSize}
                     onChange={setTextSize}
