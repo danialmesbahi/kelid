@@ -1,6 +1,6 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import { Animated, Modal, Pressable, ScrollView, View, AccessibilityInfo } from 'react-native';
-import { router, usePathname, type Href } from 'expo-router';
+import { router, useCanGoBack, usePathname, type Href } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { iconPaths, type IconName } from '@kelid/ui/icons';
 import { DefaultAvatar, NewFileIcon } from './art';
@@ -201,7 +201,8 @@ export function Sheet({
  */
 export function BackButton({ to = '/', onPress, exit }: { to?: Href; onPress?: () => void; exit?: boolean }) {
   const c = useColors();
-  const close = exit && !router.canGoBack();
+  const can = useCanGoBack();
+  const close = exit && !can;
   return (
     <Pressable
       onPress={onPress ?? (() => (router.canGoBack() ? router.back() : router.navigate(to)))}
@@ -228,8 +229,9 @@ export function BackButton({ to = '/', onPress, exit }: { to?: Href; onPress?: (
 /** «برگشت» بالای صفحه‌هایی که با زدن روی چیزی باز شده‌اند (TopBack وب). */
 export function PageBack({ to = '/' }: { to?: Href }) {
   const path = usePathname();
+  const can = useCanGoBack();
   // فقط وقتی از جای دیگری در برنامه آمده‌ایم؛ صفحه‌ای که مستقیم باز شده برگشت ندارد (مثل وب)
-  if (SECTIONS.has(path) || !router.canGoBack()) return null;
+  if (SECTIONS.has(path) || !can) return null;
   return (
     <View style={{ flexDirection: 'row', paddingHorizontal: 16, paddingTop: 12, marginBottom: -6 }}>
       <BackButton to={to} />

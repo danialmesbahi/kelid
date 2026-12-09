@@ -1,6 +1,6 @@
 import { useCallback, useState, type ReactNode } from 'react';
 import { Alert, Linking, Pressable, ScrollView, View } from 'react-native';
-import { router, useLocalSearchParams } from 'expo-router';
+import { router, useCanGoBack, useLocalSearchParams } from 'expo-router';
 import { bestMatches, describeMatch, listingTitle, toFaDigits, type KelidStore, type Listing } from '@kelid/core';
 import type { IconName } from '@kelid/ui/icons';
 import { useQuery, useStore } from '../../../../src/data';
@@ -13,6 +13,7 @@ import { useColors } from '../../../../src/theme';
 /** پروفایل مشتری (نمای گوشیِ ClientsPage وب): سرِ پروفایل، «دنبال چه می‌گردد»، یادداشت و فایل‌های مناسب برای نمایش. */
 export default function ClientDetail() {
   const c = useColors();
+  const canBack = useCanGoBack();
   const { id } = useLocalSearchParams<{ id: string }>();
   const store = useStore();
   const toast = useToast();
@@ -92,7 +93,7 @@ export default function ClientDetail() {
         <View style={{ paddingHorizontal: 30, paddingTop: 24, gap: 24 }}>
           {/* مثل پروندهٔ فایل: برگشت با ویرایش و حذف در یک ردیف؛ تماس و پیامک کنار نام می‌مانند */}
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-            {router.canGoBack() && <BackButton to="/clients" />}
+            {canBack && <BackButton to="/clients" />}
             <View style={{ flex: 1 }} />
             <IconBtn icon="trash" label={`حذف ${cur.name}`} onPress={remove} ghost />
             <Pressable
