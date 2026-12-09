@@ -165,10 +165,16 @@ textarea.fld{height:auto;padding:12px 14px;resize:vertical}
 .lbl{display:flex;flex-direction:column;gap:7px;font-size:14px;font-weight:600;color:var(--ink2)}
 .hint{font-size:13px;font-weight:400;color:var(--mute)}
 /* تیک گرد کوچک دیده می‌شود ولی جای لمسش ۴۴ پیکسل است (انگشت روی گوشی) */
-.checkbox{position:relative}
-.checkbox::before{content:'';position:absolute;inset:-10px}
-.chk{display:flex;align-items:center;gap:10px;min-height:48px;padding:0 14px;border:1px solid var(--line);border-radius:12px;font-size:15px}
-.chk input{width:20px;height:20px;accent-color:var(--pri)}
+/* تیک اختصاصی (CheckBox در components.tsx): input نامرئی روی جعبه، جعبه با توکن‌ها */
+.cbx{position:relative;display:inline-grid;flex:none;width:22px;height:22px}
+.cbx input{position:absolute;inset:-8px;width:calc(100% + 16px);height:calc(100% + 16px);margin:0;opacity:0;cursor:pointer;z-index:1}
+.cbx input:disabled{cursor:default}
+.cbx-box{display:grid;place-items:center;width:100%;height:100%;border-radius:30%;border:2px solid var(--line2);background:var(--paper);color:transparent}
+.cbx input:checked+.cbx-box{border-color:var(--pri);background:var(--pri);color:var(--pri-ink)}
+.cbx input:focus-visible+.cbx-box{outline:2px solid var(--pri-text);outline-offset:2px}
+.cbx input:disabled+.cbx-box{opacity:.5}
+@media (hover:hover){.cbx input:not(:checked):not(:disabled):hover+.cbx-box,label:hover>.cbx input:not(:checked):not(:disabled)+.cbx-box{border-color:var(--pri-text)}}
+.chk{display:flex;align-items:center;gap:10px;min-height:48px;padding:0 14px;border:1px solid var(--line);border-radius:12px;font-size:15px;cursor:pointer}
 .sw{width:48px;height:28px;border-radius:99px;border:0;padding:3px;display:flex;direction:ltr;background:var(--line2);flex:none;transition:background .2s}
 .sw span{width:22px;height:22px;border-radius:50%;background:#FFFFFF;box-shadow:0 1px 3px rgba(0,0,0,.3);transition:margin .2s}
 .sw[aria-checked="true"]{background:var(--pri)}
