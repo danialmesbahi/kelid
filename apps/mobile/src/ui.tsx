@@ -45,7 +45,8 @@ export function Icon({ name, size = 20, color, thick = false }: { name: IconName
   const scaled = body.startsWith('<g transform="scale(1.2)"');
   const inner = scaled ? body.replace(' transform="scale(1.2)"', '') : body;
   const xml = `<svg viewBox="0 0 ${scaled ? 20 : 24} ${scaled ? 20 : 24}" fill="none" stroke="${stroke}" stroke-width="${thick ? 2.2 : 1.75}" stroke-linecap="round" stroke-linejoin="round">${inner}</svg>`;
-  return <SvgXml xml={xml} width={size} height={size} />;
+  // key: react-native-svg ویژگی‌های حذف‌شده (مثل fill نسخهٔ پر) را روی گره قبلی جا می‌گذارد؛ با عوض شدن آیکون از نو ساخته شود
+  return <SvgXml key={name} xml={xml} width={size} height={size} />;
 }
 
 /** پلاک فایل — سبز فروش، خردلی اجاره، آبی رهن کامل. */
