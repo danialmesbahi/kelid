@@ -133,7 +133,7 @@ export default function Reports() {
 
   return (
     <Screen
-      title="کارنامه دفتر"
+      title="گزارش‌ها"
       sub={sub}
       headGap={4}
       gap={16}
