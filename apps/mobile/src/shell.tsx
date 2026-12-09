@@ -34,6 +34,8 @@ export function TabBar() {
   const bottom = useSafeAreaInsets().bottom;
   const path = usePathname();
   const tab = TABS.filter((t) => (t.path === '/' ? path === '/' : path.startsWith(t.path))).pop()?.path;
+  // فرم‌های تمام‌صفحه نوار پایین ندارند؛ دکمهٔ ثبت جایش است
+  if (path === '/add' || path === '/clients/new' || /\/edit$/.test(path)) return null;
   const item = (t: (typeof TABS)[number]) => {
     const on = t.path === tab;
     return (
@@ -304,11 +306,11 @@ export function MoreSheet({ onClose }: { onClose: () => void }) {
 }
 
 /** دکمهٔ «برگشت» (btn-back وب): به صفحهٔ قبلی، یا اگر مستقیم آمده‌ایم به `to`. */
-export function BackButton({ to = '/' }: { to?: Href }) {
+export function BackButton({ to = '/', onPress }: { to?: Href; onPress?: () => void }) {
   const c = useColors();
   return (
     <Pressable
-      onPress={() => (router.canGoBack() ? router.back() : router.navigate(to))}
+      onPress={onPress ?? (() => (router.canGoBack() ? router.back() : router.navigate(to)))}
       accessibilityRole="button"
       style={({ pressed }) => ({
         flexDirection: 'row',

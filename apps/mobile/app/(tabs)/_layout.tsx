@@ -21,6 +21,9 @@ const HIDDEN = [
   'account/team',
 ];
 
+// فرم‌ها تمام‌صفحه‌اند (مثل وب): سرِ خودشان و دکمهٔ ثبت پایین، بی نوار بالا و پایین
+const FORMS = new Set(['add', 'files/[id]/edit', 'clients/new', 'clients/[id]/edit']);
+
 export default function TabsLayout() {
   const c = useColors();
   return (
@@ -35,7 +38,7 @@ export default function TabsLayout() {
       <Tabs.Screen name="calendar" />
       {/* نوار پایین خودمان فقط چهار بخش را نشان می‌دهد؛ href: null در این نسخهٔ expo-router صفحه را کلاً غیرقابل رفتن می‌کند */}
       {HIDDEN.map((name) => (
-        <Tabs.Screen key={name} name={name} />
+        <Tabs.Screen key={name} name={name} options={FORMS.has(name) ? { headerShown: false } : undefined} />
       ))}
     </Tabs>
   );

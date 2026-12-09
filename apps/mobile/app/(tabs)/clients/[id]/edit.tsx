@@ -26,7 +26,6 @@ export default function EditClient() {
     <ClientForm
       key={cl.id}
       client={cl}
-      submitLabel="ذخیره تغییرات"
       onSubmit={async (next) => {
         await store.updateClient(cl.id, next);
         router.back();

@@ -1,8 +1,11 @@
 import type { ReactNode } from 'react';
-import { Pressable, Switch, TextInput, View, type KeyboardTypeOptions } from 'react-native';
+import { KeyboardAvoidingView, Pressable, ScrollView, Switch, TextInput, View, type KeyboardTypeOptions } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { formatToman, toEnDigits } from '@kelid/core';
+import type { IconName } from '@kelid/ui/icons';
+import { BackButton } from './shell';
 import { Icon, T } from './ui';
-import { font, radius, useColors } from './theme';
+import { font, useColors } from './theme';
 
 const groupFmt = new Intl.NumberFormat('en-US');
 
@@ -31,12 +34,21 @@ export const parseDecimal = (s: string): number | undefined => {
 };
 export const numText = (n?: number) => (n === undefined ? '' : String(n));
 
-export function Label({ text, req }: { text: string; req?: boolean }) {
+export function Label({ text, req, tag }: { text: string; req?: boolean; tag?: string }) {
   const c = useColors();
   return (
-    <T size={14} w="semibold" color={c.ink2}>
+    <T size={14} w="semibold" color={c.ink2} style={{ lineHeight: 22 }}>
       {text}
-      {req && <T color={c.bad}> *</T>}
+      {req && (
+        <T w="bold" size={14} color={c.bad} style={{ lineHeight: 22 }}>
+          {' *'}
+        </T>
+      )}
+      {!!tag && (
+        <T size={13} color={c.mute} style={{ lineHeight: 22 }}>
+          {`  ${tag}`}
+        </T>
+      )}
     </T>
   );
 }
@@ -52,7 +64,13 @@ export function Field({
   error,
   note,
   secure,
+  tag,
+  big,
+  readOnly,
 }: {
+  tag?: string;
+  big?: boolean;
+  readOnly?: boolean;
   label: string;
   value: string;
   onChange: (v: string) => void;
@@ -66,10 +84,11 @@ export function Field({
 }) {
   const c = useColors();
   return (
-    <View style={{ flex: 1, gap: 6 }}>
-      <Label text={label} req={req} />
+    <View style={{ flex: 1, gap: 7 }}>
+      <Label text={label} req={req} tag={tag} />
       <TextInput
         value={value}
+        editable={!readOnly}
         onChangeText={onChange}
         keyboardType={keyboard}
         multiline={multiline}
@@ -78,22 +97,24 @@ export function Field({
         placeholderTextColor={c.faint}
         accessibilityLabel={label}
         style={{
-          minHeight: multiline ? 96 : 48,
+          minHeight: multiline ? 120 : 50,
           paddingHorizontal: 14,
           paddingVertical: multiline ? 12 : 0,
-          borderRadius: radius.m,
+          borderRadius: 12,
           borderWidth: 1,
+          borderStyle: readOnly ? 'dashed' : 'solid',
           borderColor: error ? c.bad : c.line2,
-          backgroundColor: c.paper,
-          color: c.ink,
+          backgroundColor: readOnly ? c.sunk : c.paper,
+          color: readOnly ? c.ink2 : c.ink,
           fontFamily: font.regular,
-          fontSize: 16,
+          fontSize: big ? 19 : 16,
+          lineHeight: multiline ? 30 : undefined,
           textAlign: 'right',
           textAlignVertical: multiline ? 'top' : 'center',
         }}
       />
       {!!(error || note) && (
-        <T size={12.5} color={error ? c.bad : c.mute}>
+        <T size={13} color={error ? c.bad : c.mute}>
           {error ?? note}
         </T>
       )}
@@ -102,7 +123,19 @@ export function Field({
 }
 
 /** مبلغ به تومان؛ جداکنندهٔ هزارگان همان وقت نوشتن، و زیرش به حروف («۲۸٫۵ میلیارد»). */
-export function MoneyField({ label, value, onChange, req }: { label: string; value: string; onChange: (v: string) => void; req?: boolean }) {
+export function MoneyField({
+  label,
+  value,
+  onChange,
+  req,
+  example,
+}: {
+  label: string;
+  value: string;
+  onChange: (v: string) => void;
+  req?: boolean;
+  example?: string;
+}) {
   const n = parseAmount(value);
   return (
     <Field
@@ -110,10 +143,140 @@ export function MoneyField({ label, value, onChange, req }: { label: string; val
       value={value}
       onChange={(v) => onChange(onlyAmount(v))}
       keyboard="number-pad"
-      hint="تومان"
+      hint={example ? `مثلاً ${example}` : 'تومان'}
       req={req}
-      note={n ? `${formatToman(n)} تومان` : undefined}
+      big
+      note={n ? `${formatToman(n)} تومان` : ' '}
     />
+  );
+}
+
+/** بخش شماره‌دار فرم (fieldset وب): عنوان ۱۷ پررنگ؛ `boxed` با زمینهٔ کاغذی و قاب. */
+export function Section({ legend, children, boxed }: { legend: string; children: ReactNode; boxed?: boolean }) {
+  const c = useColors();
+  return (
+    <View style={[{ gap: 14 }, boxed && { padding: 18, borderRadius: 18, backgroundColor: c.paper2, borderWidth: 1, borderColor: c.line }]}>
+      <T w="bold" size={17}>
+        {legend}
+      </T>
+      {children}
+    </View>
+  );
+}
+
+/** چک‌باکس با نوشته در یک قاب (chk وب). */
+export function CheckRow({ label, value, onChange, style }: { label: string; value: boolean; onChange: (v: boolean) => void; style?: object }) {
+  const c = useColors();
+  return (
+    <Pressable
+      onPress={() => onChange(!value)}
+      accessibilityRole="checkbox"
+      accessibilityState={{ checked: value }}
+      accessibilityLabel={label}
+      style={[
+        { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 48, paddingHorizontal: 14, borderWidth: 1, borderColor: c.line, borderRadius: 12 },
+        style,
+      ]}
+    >
+      <View
+        style={{
+          width: 22,
+          height: 22,
+          borderRadius: 7,
+          borderWidth: 1.5,
+          borderColor: value ? c.pri : c.line2,
+          backgroundColor: value ? c.pri : c.paper,
+          alignItems: 'center',
+          justifyContent: 'center',
+        }}
+      >
+        {value && <Icon name="check" size={14} color={c.priInk} thick />}
+      </View>
+      <T style={{ flexShrink: 1 }}>{label}</T>
+    </Pressable>
+  );
+}
+
+/** دو رنگ را با هم می‌آمیزد (color-mix وب)؛ p سهم رنگ اول از ۰ تا ۱. */
+export function mix(a: string, b: string, p: number): string {
+  const h = (x: string) => [1, 3, 5].map((i) => parseInt(x.slice(i, i + 2), 16));
+  const [x, y] = [h(a), h(b)];
+  return `#${x
+    .map((v, i) =>
+      Math.round(v * p + y[i]! * (1 - p))
+        .toString(16)
+        .padStart(2, '0'),
+    )
+    .join('')}`;
+}
+
+/** کارت‌های انتخاب بزرگ با آیکون (dealopt وب)؛ رنگ هر کارت رنگ خودش (پلاک یا اصلی). */
+export function OptionCards<V extends string | boolean>({
+  value,
+  options,
+  onChange,
+  label,
+}: {
+  value: V;
+  options: Array<{ value: V; icon: IconName; label: string; hint: string; color: string }>;
+  onChange: (v: V) => void;
+  label: string;
+}) {
+  const c = useColors();
+  return (
+    <View accessibilityLabel={label} style={{ gap: 8 }}>
+      {options.map((o) => {
+        const on = o.value === value;
+        return (
+          <Pressable
+            key={String(o.value)}
+            onPress={() => onChange(o.value)}
+            accessibilityRole="button"
+            accessibilityState={{ selected: on }}
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: 12,
+              minHeight: 72,
+              paddingVertical: 10,
+              paddingHorizontal: 14,
+              borderRadius: 16,
+              borderWidth: on ? 2 : 1,
+              borderColor: on ? o.color : c.line2,
+              backgroundColor: on ? mix(o.color, c.paper, 0.07) : c.paper,
+            }}
+          >
+            <View
+              style={{
+                width: 48,
+                height: 48,
+                borderRadius: 14,
+                backgroundColor: on ? o.color : mix(o.color, c.paper, 0.12),
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              <Icon name={o.icon} size={28} color={on ? '#FFFFFF' : mix(o.color, c.ink, 0.78)} />
+            </View>
+            <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+              <T w="bold" size={16}>
+                {o.label}
+              </T>
+              <T size={13} color={c.mute}>
+                {o.hint}
+              </T>
+            </View>
+            {on && (
+              <View
+                style={{ width: 24, height: 24, borderRadius: 12, backgroundColor: o.color, alignItems: 'center', justifyContent: 'center', marginLeft: 2 }}
+              >
+                <Icon name="check" size={14} color="#FFFFFF" thick />
+              </View>
+            )}
+          </Pressable>
+        );
+      })}
+    </View>
   );
 }
 
@@ -190,6 +353,93 @@ export function Group({ title, children }: { title: string; children: ReactNode 
         {title}
       </T>
       {children}
+    </View>
+  );
+}
+
+/**
+ * قاب فرم تمام‌صفحه (lf-page وب روی گوشی): سرِ «برگشت | عنوان»، محتوای پیمایشی با فاصلهٔ ۳۶ بین بخش‌ها،
+ * و دکمهٔ ثبت پهن که همیشه پایین و زیر دست است.
+ */
+export function FormPage({
+  title,
+  onBack,
+  submitLabel,
+  saving,
+  onSave,
+  children,
+}: {
+  title: string;
+  onBack: () => void;
+  submitLabel: string;
+  saving: boolean;
+  onSave: () => void;
+  children: ReactNode;
+}) {
+  const c = useColors();
+  const insets = useSafeAreaInsets();
+  return (
+    <View style={{ flex: 1, backgroundColor: c.paper }}>
+      <View
+        style={{
+          flexDirection: 'row',
+          alignItems: 'center',
+          gap: 14,
+          paddingTop: Math.max(12, insets.top),
+          paddingBottom: 10,
+          paddingHorizontal: 12,
+          borderBottomWidth: 1,
+          borderBottomColor: c.line,
+          backgroundColor: c.paper,
+        }}
+      >
+        <BackButton onPress={onBack} />
+        <View style={{ flex: 1, paddingRight: 14, borderRightWidth: 1, borderRightColor: c.line2 }}>
+          <T numberOfLines={1} size={20} w="bold" style={{ lineHeight: 30 }}>
+            {title}
+          </T>
+        </View>
+      </View>
+      <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
+        <ScrollView
+          contentContainerStyle={{ paddingTop: 28, paddingHorizontal: 20, paddingBottom: 40, gap: 36 }}
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
+        >
+          {children}
+        </ScrollView>
+        <View
+          style={{
+            paddingTop: 12,
+            paddingHorizontal: 12,
+            paddingBottom: 12 + insets.bottom,
+            borderTopWidth: 1,
+            borderTopColor: c.line,
+            backgroundColor: c.paper,
+          }}
+        >
+          <Pressable
+            onPress={onSave}
+            disabled={saving}
+            accessibilityRole="button"
+            style={({ pressed }) => ({
+              height: 54,
+              borderRadius: 14,
+              backgroundColor: c.pri,
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: 8,
+              opacity: saving ? 0.6 : pressed ? 0.92 : 1,
+            })}
+          >
+            <Icon name="check" size={16} color={c.priInk} thick />
+            <T w="semibold" size={16} color={c.priInk}>
+              {saving ? 'در حال ذخیره…' : submitLabel}
+            </T>
+          </Pressable>
+        </View>
+      </KeyboardAvoidingView>
     </View>
   );
 }

@@ -1,7 +1,7 @@
 import { useCallback } from 'react';
 import { View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
-import { changedFields, type KelidStore } from '@kelid/core';
+import { changedFields, formatPlaque, type KelidStore } from '@kelid/core';
 import { useQuery, useStore } from '../../../../src/data';
 import { ListingForm } from '../../../../src/ListingForm';
 import { useToast } from '../../../../src/Toast';
@@ -27,6 +27,7 @@ export default function EditListing() {
     <ListingForm
       key={l.id}
       listing={l}
+      title={`ویرایش فایل ${formatPlaque(l.plaque)}`}
       submitLabel="ذخیره تغییرات"
       onSubmit={async (fields) => {
         const patch = changedFields(l, { ...l, ...fields });

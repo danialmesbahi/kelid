@@ -66,7 +66,7 @@ export async function pickPhotos(from: 'camera' | 'library'): Promise<NewPhoto[]
  * عکس و ویدیوی فایل (PhotoGallery وب روی گوشی): سرتیتر، دو دکمهٔ هم‌اندازهٔ «گرفتن عکس» و «افزودن»،
  * و قاب بزرگ ورق‌خور با بندانگشتی‌ها؛ بی‌عکس، نوار نقطه‌چین دعوت به افزودن.
  */
-export function ListingPhotos({ listingId, kind }: { listingId: string; kind: PropertyKind }) {
+export function ListingPhotos({ listingId, kind, bare }: { listingId: string; kind: PropertyKind; bare?: boolean }) {
   const c = useColors();
   const store = useStore();
   const toast = useToast();
@@ -116,7 +116,7 @@ export function ListingPhotos({ listingId, kind }: { listingId: string; kind: Pr
 
   return (
     <View style={{ gap: 12 }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, display: bare ? 'none' : 'flex' }}>
         <T w="bold" size={17}>
           عکس و ویدیو
         </T>
@@ -250,6 +250,125 @@ function Stage({ photos, onOpen }: { photos: PhotoThumb[]; onOpen: (i: number) =
           ))}
         </ScrollView>
       )}
+    </View>
+  );
+}
+
+/**
+ * عکس‌های فایل تازه پیش از ثبت (PhotoPick وب): قاب نقطه‌چین با دوربین و گالری؛ عکس‌ها بعد از «ثبت فایل» ذخیره می‌شوند.
+ */
+export function PhotoPick({ photos, onChange }: { photos: NewPhoto[]; onChange: (p: NewPhoto[]) => void }) {
+  const c = useColors();
+  const [busy, setBusy] = useState(false);
+  const add = async (from: 'camera' | 'library') => {
+    setBusy(true);
+    try {
+      const list = await pickPhotos(from);
+      if (list.length) onChange([...photos, ...list].slice(0, 30));
+    } catch (e) {
+      console.error(e);
+      Alert.alert('عکس اضافه نشد', 'دوباره امتحان کنید.');
+    } finally {
+      setBusy(false);
+    }
+  };
+  const btn = (icon: 'cam' | 'up', title: string, from: 'camera' | 'library') => (
+    <Pressable
+      onPress={() => void add(from)}
+      disabled={busy}
+      accessibilityRole="button"
+      style={({ pressed }) => ({
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: 8,
+        height: 48,
+        paddingHorizontal: 20,
+        borderRadius: 12,
+        borderWidth: 1,
+        borderColor: c.line2,
+        backgroundColor: pressed ? c.sunk : c.paper,
+        opacity: busy ? 0.6 : 1,
+      })}
+    >
+      <Icon name={icon} size={16} color={c.ink} />
+      <T w="semibold">{title}</T>
+    </Pressable>
+  );
+  return (
+    <View style={{ gap: 12 }}>
+      {photos.length > 0 && (
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+          {photos.map((p, i) => (
+            <View key={i} style={{ width: 96, height: 72, borderRadius: 12, overflow: 'hidden', backgroundColor: c.sunk }}>
+              <Image source={{ uri: dataUri(p.mime, p.thumb) }} style={{ width: 96, height: 72 }} />
+              {i === 0 && (
+                <View style={{ position: 'absolute', bottom: 4, right: 4, paddingHorizontal: 6, borderRadius: 6, backgroundColor: 'rgba(18,20,18,0.62)' }}>
+                  <T size={11} w="bold" color="#FFFFFF">
+                    کاور
+                  </T>
+                </View>
+              )}
+              <Pressable
+                onPress={() => onChange(photos.filter((_, j) => j !== i))}
+                accessibilityRole="button"
+                accessibilityLabel={`برداشتن عکس ${toFaDigits(i + 1)}`}
+                hitSlop={8}
+                style={{
+                  position: 'absolute',
+                  top: 4,
+                  left: 4,
+                  width: 24,
+                  height: 24,
+                  borderRadius: 12,
+                  backgroundColor: 'rgba(18,20,18,0.62)',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                <Icon name="x" size={14} color="#FFFFFF" />
+              </Pressable>
+            </View>
+          ))}
+        </View>
+      )}
+      <View
+        style={{
+          alignItems: 'center',
+          gap: 12,
+          paddingVertical: 22,
+          paddingHorizontal: 16,
+          borderWidth: 1.5,
+          borderStyle: 'dashed',
+          borderColor: c.line2,
+          borderRadius: 18,
+          backgroundColor: c.paper2,
+        }}
+      >
+        <View
+          style={{
+            width: 56,
+            height: 56,
+            borderRadius: 16,
+            borderWidth: 1,
+            borderColor: c.line2,
+            backgroundColor: c.paper,
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}
+        >
+          <Icon name="cam" size={24} color={c.ink} />
+        </View>
+        <T size={14} color={c.mute} style={{ textAlign: 'center', lineHeight: 24 }}>
+          {photos.length
+            ? `${toFaDigits(photos.length)} عکس آماده است؛ عکس اول کاور فایل می‌شود.`
+            : 'عکس‌ها بعد از «ثبت فایل» ذخیره می‌شوند؛ عکس اول کاور فایل می‌شود. بعداً هم از صفحهٔ همین فایل می‌شود اضافه کرد.'}
+        </T>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 8 }}>
+          {btn('cam', 'گرفتن عکس', 'camera')}
+          {btn('up', 'از گالری', 'library')}
+        </View>
+      </View>
     </View>
   );
 }

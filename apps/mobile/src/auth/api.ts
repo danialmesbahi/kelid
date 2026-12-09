@@ -1,4 +1,5 @@
 import { apiRequest } from '@kelid/core/client';
+import { cleanVoiceDraft, type VoiceDraft, type VoiceForm } from '@kelid/core/voice';
 import { toEnDigits, type Period, type Plan, type PlanId, type Term } from '@kelid/core';
 
 /** نشانی سرور بوملک هنگام ساخت (EXPO_PUBLIC_KELID_API_URL)؛ بدون آن برنامه فقط روی همین گوشی کار می‌کند. */
@@ -92,12 +93,31 @@ export interface Billing {
 
 export const DEVICE_NAME = 'آیفون (برنامه iOS)';
 
-const call = <T>(method: 'GET' | 'POST' | 'DELETE', path: string, body?: object, token?: string) => {
+const call = <T>(method: 'GET' | 'POST' | 'DELETE', path: string, body?: object, token?: string, timeoutMs?: number) => {
   if (!API_URL) throw new Error('no server');
-  return apiRequest<T>(API_URL, method, path, body, token);
+  return apiRequest<T>(API_URL, method, path, body, token, timeoutMs);
 };
 
+/** پاسخ دستیار پر کردن فرم: متن خوانده‌شده و فیلدهایی که از آن فهمیده شد. */
+export interface FillResult<F extends VoiceForm> {
+  transcript: string;
+  fields: VoiceDraft<F>;
+}
+
 export const authApi = {
+  // متن یا لینک آگهی به فیلدهای فرم؛ پاسخ دوباره پاک‌سازی می‌شود تا فرم مقدار عجیب نگیرد (مثل وب).
+  textFill: async <F extends VoiceForm>(token: string, v: { form: F; text: string; hints: string[] }): Promise<FillResult<F>> => {
+    const r = await call<FillResult<F>>('POST', '/ai/text', v, token, 60_000);
+    return { transcript: r.transcript, fields: cleanVoiceDraft(v.form, r.fields) };
+  },
+  linkFill: async (token: string, v: { url: string; hints: string[] }): Promise<FillResult<'listing'> & { description: string }> => {
+    const r = await call<FillResult<'listing'> & { description?: string }>('POST', '/ai/link', v, token, 60_000);
+    return {
+      transcript: r.transcript,
+      fields: cleanVoiceDraft('listing', r.fields),
+      description: typeof r.description === 'string' ? r.description.slice(0, 2000) : '',
+    };
+  },
   login: (phone: string, password: string) => call<Session>('POST', '/auth/login', { phone, password, deviceName: DEVICE_NAME }),
   requestOtp: (phone: string) => call<{ retryAfter: number; devCode?: string }>('POST', '/auth/otp', { phone }),
   /** شماره‌ای که حساب ندارد signupToken می‌گیرد؛ ثبت‌نام فعلاً از وب است. */

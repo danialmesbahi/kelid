@@ -10,7 +10,6 @@ export default function NewClient() {
   const me = useAuth().session?.user.id;
   return (
     <ClientForm
-      submitLabel="ثبت مشتری"
       onSubmit={async (c) => {
         const cl = await store.addClient({ ...c, createdBy: me });
         router.replace(`/clients/${cl.id}`);

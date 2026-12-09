@@ -118,7 +118,18 @@ export function Button({
 }
 
 /** گزینه‌های کنار هم (مثل Segmented وب). */
-export function Segmented<V extends string>({ value, options, onChange }: { value: V; options: Array<{ value: V; label: string }>; onChange: (v: V) => void }) {
+export function Segmented<V extends string>({
+  value,
+  options,
+  onChange,
+  tight,
+}: {
+  value: V;
+  options: Array<{ value: V; label: string }>;
+  onChange: (v: V) => void;
+  /** گزینه‌های زیاد در یک ردیف (نوع ملک): فاصلهٔ کمتر تا هیچ‌کدام دو خط نشود */
+  tight?: boolean;
+}) {
   const c = useColors();
   return (
     <View style={[s.seg, { backgroundColor: c.sunk }]} accessibilityRole="tablist">
@@ -130,9 +141,13 @@ export function Segmented<V extends string>({ value, options, onChange }: { valu
             onPress={() => onChange(o.value)}
             accessibilityRole="tab"
             accessibilityState={{ selected: on }}
-            style={[s.segItem, on && { backgroundColor: c.paper, borderColor: c.line, shadowOpacity: 0.08 }]}
+            style={[
+              s.segItem,
+              tight && { flex: undefined, flexGrow: 1, flexBasis: 'auto', paddingHorizontal: 8 },
+              on && { backgroundColor: c.paper, borderColor: c.line, shadowOpacity: 0.08 },
+            ]}
           >
-            <T size={14.5} w={on ? 'bold' : 'medium'} color={on ? c.ink : c.ink2}>
+            <T size={14.5} w={on ? 'bold' : 'medium'} color={on ? c.ink : c.ink2} numberOfLines={1}>
               {o.label}
             </T>
           </Pressable>
