@@ -40,7 +40,11 @@ export function T({
 export function Icon({ name, size = 20, color, thick = false }: { name: IconName; size?: number; color?: string; thick?: boolean }) {
   const c = useColors();
   const stroke = color ?? c.ink;
-  const xml = `<svg viewBox="0 0 24 24" fill="none" stroke="${stroke}" stroke-width="${thick ? 2.2 : 1.75}" stroke-linecap="round" stroke-linejoin="round">${iconPaths[name].replaceAll('currentColor', stroke)}</svg>`;
+  // scale(1.2) گروه بیرونی همان کادر ۲۰×۲۰ است؛ بدون transform، چون SvgXml روی وب از آن ویژگی نادرست transform-origin می‌سازد
+  const body = iconPaths[name].replaceAll('currentColor', stroke);
+  const scaled = body.startsWith('<g transform="scale(1.2)"');
+  const inner = scaled ? body.replace(' transform="scale(1.2)"', '') : body;
+  const xml = `<svg viewBox="0 0 ${scaled ? 20 : 24} ${scaled ? 20 : 24}" fill="none" stroke="${stroke}" stroke-width="${thick ? 2.2 : 1.75}" stroke-linecap="round" stroke-linejoin="round">${inner}</svg>`;
   return <SvgXml xml={xml} width={size} height={size} />;
 }
 

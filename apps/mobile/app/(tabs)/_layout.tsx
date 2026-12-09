@@ -2,7 +2,7 @@ import { Tabs } from 'expo-router';
 import { TabBar, TopBar } from '../../src/shell';
 import { useColors } from '../../src/theme';
 
-// همهٔ صفحه‌ها زیر نوار بالا و بالای نوار پایین‌اند، مثل نسخهٔ گوشی وب؛ صفحه‌های غیر از چهار بخش اصلی در نوار دیده نمی‌شوند.
+// همهٔ صفحه‌ها زیر نوار بالا و بالای نوار پایین‌اند، مثل نسخهٔ گوشی وب؛ نوار پایین خودش پنج زبانه دارد.
 const HIDDEN = [
   'add',
   'files/[id]/index',
@@ -34,7 +34,8 @@ export default function TabsLayout() {
       <Tabs.Screen name="files" />
       <Tabs.Screen name="clients" />
       <Tabs.Screen name="calendar" />
-      {/* نوار پایین خودمان فقط چهار بخش را نشان می‌دهد؛ href: null در این نسخهٔ expo-router صفحه را کلاً غیرقابل رفتن می‌کند */}
+      <Tabs.Screen name="menu" />
+      {/* href: null در این نسخهٔ expo-router صفحه را کلاً غیرقابل رفتن می‌کند */}
       {HIDDEN.map((name) => (
         <Tabs.Screen key={name} name={name} options={FORMS.has(name) ? { headerShown: false } : undefined} />
       ))}

@@ -1,25 +1,25 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import { Animated, Modal, Pressable, ScrollView, View, AccessibilityInfo } from 'react-native';
 import { router, usePathname, type Href } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { iconPaths, type IconName } from '@kelid/ui/icons';
-import { useAuth } from './auth/AuthContext';
-import { Logo } from './logo';
+import { DefaultAvatar, NewFileIcon } from './art';
 import { Icon, T } from './ui';
 import { useColors } from './theme';
 
-// قاب نسخهٔ گوشی وب (apps/web/src/layout/Shell.tsx و app.css زیر ۷۶۷px): نوار بالا با «منو» و جستجو،
-// نوار پایین با چهار بخش و دکمهٔ + وسطش، و برگهٔ منو برای بقیهٔ بخش‌ها.
+// قاب نسخهٔ گوشی وب (apps/web/src/layout/Shell.tsx و app.css زیر ۷۶۷px)، مثل اپ بانک بلو:
+// نوار بالا با تصویر حساب و دکمه‌های کوچک، نوار پایین با پنج زبانه و «بخش‌ها» وسطش.
 
 export const TABS: Array<{ to: Href; path: string; icon: IconName; label: string }> = [
   { to: '/', path: '/', icon: 'today', label: 'امروز' },
   { to: '/files', path: '/files', icon: 'files', label: 'فایل‌ها' },
+  { to: '/menu', path: '/menu', icon: 'grid', label: 'بخش‌ها' },
   { to: '/clients', path: '/clients', icon: 'users', label: 'مشتری‌ها' },
-  { to: '/calendar', path: '/calendar', icon: 'cal', label: 'تقویم' },
+  { to: '/settings', path: '/settings', icon: 'set', label: 'تنظیمات' },
 ];
 
-/** بخش‌هایی که از منو یا نوار پایین باز می‌شوند؛ «برگشت» فقط بعد از رفتن به صفحهٔ تازه می‌آید (مثل وب). */
-const SECTIONS = new Set(['/', '/files', '/clients', '/calendar', '/deals', '/reports', '/settings', '/plans']);
+/** بخش‌های اصلی؛ «برگشت» فقط بعد از رفتن به صفحهٔ تازه می‌آید (مثل وب). */
+const SECTIONS = new Set(['/', '/files', '/clients', '/menu', '/calendar', '/deals', '/reports', '/settings']);
 
 /** گزینهٔ فعال نسخهٔ توپُر آیکونش را نشان می‌دهد، اگر داشته باشد. */
 function filled(icon: IconName): IconName {
@@ -33,27 +33,11 @@ export function TabBar() {
   const c = useColors();
   const bottom = useSafeAreaInsets().bottom;
   const path = usePathname();
-  const tab = TABS.filter((t) => (t.path === '/' ? path === '/' : path.startsWith(t.path))).pop()?.path;
+  // زبانهٔ روشن: تنظیمات خودش زبانه است؛ بقیهٔ بخش‌های بیرون از نوار زیر «بخش‌ها»
+  const own = TABS.filter((t) => (t.path === '/' ? path === '/' : path.startsWith(t.path))).pop()?.path;
+  const tab = own ?? '/menu';
   // فرم‌های تمام‌صفحه نوار پایین ندارند؛ دکمهٔ ثبت جایش است
   if (path === '/add' || path === '/clients/new' || /\/edit$/.test(path)) return null;
-  const item = (t: (typeof TABS)[number]) => {
-    const on = t.path === tab;
-    return (
-      <Pressable
-        key={t.path}
-        onPress={() => router.navigate(t.to)}
-        accessibilityRole="tab"
-        accessibilityState={{ selected: on }}
-        accessibilityLabel={t.label}
-        style={{ flex: 1, minHeight: 60, alignItems: 'center', justifyContent: 'center', gap: 3, paddingTop: 4 }}
-      >
-        <Icon name={on ? filled(t.icon) : t.icon} color={on ? c.ink : c.mute} />
-        <T size={12} w="semibold" color={on ? c.ink : c.mute} style={{ lineHeight: 18 }}>
-          {t.label}
-        </T>
-      </Pressable>
-    );
-  };
   return (
     <View
       accessibilityRole="tablist"
@@ -68,39 +52,42 @@ export function TabBar() {
         borderTopColor: c.line,
       }}
     >
-      {TABS.slice(0, 2).map(item)}
-      <Pressable
-        onPress={() => router.push('/add')}
-        accessibilityRole="button"
-        accessibilityLabel="ثبت فایل جدید"
-        style={({ pressed }) => ({
-          width: 56,
-          height: 56,
-          marginTop: -16,
-          marginHorizontal: 6,
-          borderRadius: 18,
-          backgroundColor: c.pri,
-          alignItems: 'center',
-          justifyContent: 'center',
-          shadowColor: c.pri,
-          shadowOpacity: 0.5,
-          shadowRadius: 10,
-          shadowOffset: { width: 0, height: 10 },
-          transform: [{ scale: pressed ? 0.96 : 1 }],
-        })}
-      >
-        <Icon name="plus" size={28} color={c.priInk} thick />
-      </Pressable>
-      {TABS.slice(2).map(item)}
+      {TABS.map((t) => {
+        const on = t.path === tab;
+        return (
+          <Pressable
+            key={t.path}
+            onPress={() => router.navigate(t.to)}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: on }}
+            accessibilityLabel={t.label}
+            style={{ flex: 1, minHeight: 60, alignItems: 'center', justifyContent: 'center', gap: 3, paddingTop: 4 }}
+          >
+            <Icon name={on ? filled(t.icon) : t.icon} color={on ? c.ink : c.mute} />
+            <T size={13} w="semibold" color={on ? c.ink : c.mute} style={{ lineHeight: 19 }} numberOfLines={1}>
+              {t.label}
+            </T>
+          </Pressable>
+        );
+      })}
     </View>
   );
 }
 
-/** نوار بالای همهٔ صفحه‌ها: «منو» با نوشته (نه فقط آیکون) و جعبهٔ جستجو. */
+/** نوار بالای همهٔ صفحه‌ها (مثل بلو): تصویر حساب راست، «فایل جدید» و جستجو چپ. */
 export function TopBar() {
   const c = useColors();
   const top = useSafeAreaInsets().top;
-  const [more, setMore] = useState(false);
+  const icon = (label: string, onPress: () => void, child: ReactNode) => (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      style={({ pressed }) => ({ width: 44, height: 44, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: pressed ? c.sunk : 'transparent' })}
+    >
+      {child}
+    </Pressable>
+  );
   return (
     <View
       style={{
@@ -116,51 +103,18 @@ export function TopBar() {
       }}
     >
       <Pressable
-        onPress={() => setMore(true)}
-        accessibilityRole="button"
-        accessibilityLabel="منو"
-        style={({ pressed }) => ({
-          flexDirection: 'row',
-          alignItems: 'center',
-          gap: 6,
-          height: 44,
-          paddingHorizontal: 14,
-          borderRadius: 99,
-          borderWidth: 1,
-          borderColor: c.line2,
-          backgroundColor: pressed ? c.sunk : c.paper,
-        })}
+        onPress={() => router.navigate('/settings')}
+        accessibilityRole="link"
+        accessibilityLabel="حساب و تنظیمات"
+        style={{ width: 42, height: 42, borderRadius: 21, overflow: 'hidden', borderWidth: 1, borderColor: c.line }}
       >
-        <Icon name="grid" size={16} color={c.priText} />
-        <T w="bold" size={15}>
-          منو
-        </T>
+        <DefaultAvatar size={40} />
       </Pressable>
-      <Pressable
-        onPress={() => router.push('/search')}
-        accessibilityRole="search"
-        accessibilityLabel="جستجو"
-        style={{
-          flexGrow: 1,
-          flexShrink: 1,
-          flexBasis: 218,
-          flexDirection: 'row',
-          alignItems: 'center',
-          gap: 10,
-          height: 44,
-          paddingHorizontal: 14,
-          borderRadius: 12,
-          backgroundColor: c.sunk,
-        }}
-      >
-        <Icon name="search" color={c.mute} />
-        <T size={15} color={c.mute} numberOfLines={1} style={{ flex: 1 }}>
-          جستجوی فایل، مشتری و کار
-        </T>
-      </Pressable>
-      {/* مثل وب: فضای اضافه بین جعبهٔ جستجو و لبه پخش می‌شود */}
-      <View style={{ flexGrow: 1, flexBasis: 0 }} />
-      {more && <MoreSheet onClose={() => setMore(false)} />}
+      <View style={{ flex: 1 }} />
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+        {icon('ثبت فایل جدید', () => router.push('/add'), <NewFileIcon />)}
+        {icon('جستجو', () => router.push('/search'), <Icon name="search" color={c.ink2} />)}
+      </View>
     </View>
   );
 }
@@ -241,91 +195,6 @@ export function Sheet({
   );
 }
 
-/** منوی گوشی: بخش‌هایی که در نوار پایین جا نشده‌اند، هر کدام با یک خط توضیح. */
-export function MoreSheet({ onClose }: { onClose: () => void }) {
-  const c = useColors();
-  const { session } = useAuth();
-  const path = usePathname();
-  const items: Array<{ to: Href; icon: IconName; label: string; hint: string }> = [
-    { to: '/deals', icon: 'deal', label: 'قراردادها', hint: 'امضاها، کمیسیون و پرداخت‌ها' },
-    { to: '/reports', icon: 'chart', label: 'گزارش‌ها', hint: 'درآمد، معامله‌ها و محله‌های پرکار' },
-    ...(session ? [{ to: '/plans' as Href, icon: 'card' as const, label: 'اشتراک', hint: 'پلن دفتر و تمدید' }] : []),
-    { to: '/settings', icon: 'set', label: 'تنظیمات', hint: 'دفتر، همکاران، نوشته و رنگ صفحه' },
-  ];
-  return (
-    <Sheet title="منو" onClose={onClose}>
-      <View
-        style={{
-          flexDirection: 'row',
-          alignItems: 'center',
-          gap: 12,
-          marginHorizontal: 16,
-          marginTop: 2,
-          marginBottom: 10,
-          paddingVertical: 12,
-          paddingHorizontal: 14,
-          borderRadius: 16,
-          backgroundColor: c.paper2,
-          borderWidth: 1,
-          borderColor: c.line,
-        }}
-      >
-        <Logo size={40} />
-        <View style={{ flex: 1, minWidth: 0 }}>
-          <T w="bold" numberOfLines={1}>
-            {session?.office.name || 'دفتر املاک'}
-          </T>
-          {!!session?.user.name && (
-            <T size={13} color={c.mute} numberOfLines={1}>
-              {session.user.name}
-            </T>
-          )}
-        </View>
-      </View>
-      <View style={{ paddingHorizontal: 10 }}>
-        {items.map((n, i) => {
-          const on = path.startsWith(String(n.to));
-          return (
-            <Pressable
-              key={n.label}
-              onPress={() => {
-                onClose();
-                router.navigate(n.to);
-              }}
-              accessibilityRole="link"
-              style={({ pressed }) => ({
-                flexDirection: 'row',
-                alignItems: 'center',
-                gap: 12,
-                minHeight: 62,
-                paddingVertical: 8,
-                paddingHorizontal: 8,
-                borderRadius: 14,
-                borderTopWidth: i ? 1 : 0,
-                borderTopColor: c.line,
-                backgroundColor: pressed ? c.sunk : 'transparent',
-              })}
-            >
-              <View style={{ width: 40, height: 40, borderRadius: 12, backgroundColor: c.priTint, alignItems: 'center', justifyContent: 'center' }}>
-                <Icon name={n.icon} color={c.priText} />
-              </View>
-              <View style={{ flex: 1, minWidth: 0 }}>
-                <T w="bold" size={16} color={on ? c.priText : c.ink}>
-                  {n.label}
-                </T>
-                <T size={13} color={c.mute}>
-                  {n.hint}
-                </T>
-              </View>
-              <Icon name="chl" size={16} color={c.faint} />
-            </Pressable>
-          );
-        })}
-      </View>
-    </Sheet>
-  );
-}
-
 /** دکمهٔ «برگشت» (btn-back وب): به صفحهٔ قبلی، یا اگر مستقیم آمده‌ایم به `to`. */
 export function BackButton({ to = '/', onPress }: { to?: Href; onPress?: () => void }) {
   const c = useColors();
@@ -355,7 +224,8 @@ export function BackButton({ to = '/', onPress }: { to?: Href; onPress?: () => v
 /** «برگشت» بالای صفحه‌هایی که با زدن روی چیزی باز شده‌اند (TopBack وب). */
 export function PageBack({ to = '/' }: { to?: Href }) {
   const path = usePathname();
-  if (SECTIONS.has(path)) return null;
+  // فقط وقتی از جای دیگری در برنامه آمده‌ایم؛ صفحه‌ای که مستقیم باز شده برگشت ندارد (مثل وب)
+  if (SECTIONS.has(path) || !router.canGoBack()) return null;
   return (
     <View style={{ flexDirection: 'row', paddingHorizontal: 16, paddingTop: 12, marginBottom: -6 }}>
       <BackButton to={to} />
