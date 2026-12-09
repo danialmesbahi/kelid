@@ -13,7 +13,8 @@ import { useToast } from './Toasts';
 import { LicenseBar, PlanLine } from '../billing/LicenseUi';
 import { useSupportUnread, useSupportUnreadSync } from '../support/unread';
 import { useSharperThumbs } from '../photos/sharpen';
-import { useGoBack } from './useGoBack';
+import { BackButton } from './BackButton';
+import { useCanGoBack } from './useGoBack';
 import { useNarrow } from './usePhone';
 import { DefaultAvatar } from './DefaultAvatar';
 import { NewFileIcon } from './NewFileIcon';
@@ -227,25 +228,23 @@ export function Shell() {
 }
 
 /**
- * دکمهٔ «برگشت» زیر نوار جستجو، بالای محتوای صفحه، در همهٔ صفحه‌ها جز «امروز» که خانه است.
+ * دکمهٔ «برگشت» زیر نوار جستجو، بالای محتوای صفحه، در همهٔ صفحه‌ها جز «امروز» که خانه است،
+ * فقط وقتی کاربر از جای دیگری در برنامه آمده؛ صفحه‌ای که مستقیم با نشانی باز شده برگشت ندارد.
  * صفحه‌هایی که برگشت خودشان را دارند (پروندهٔ فایل، گفتگوی پشتیبانی، پروفایل مشتری روی گوشی) دو دکمه نشان نمی‌دهند.
  * اشتراک (خرید و ارتقا) هم برگشت دارد، جز مرحلهٔ پرداخت گوشی و صفحهٔ نتیجهٔ پرداخت که راه برگشت خودشان را دارند.
  */
 function TopBack() {
   const { pathname, search, state } = useLocation();
   const narrow = useNarrow();
-  const goBack = useGoBack();
+  const can = useCanGoBack();
   const q = new URLSearchParams(search);
   const step = (state as { step?: unknown } | null)?.step;
   const plansOwn = pathname === '/plans' && (q.has('pay') || (typeof step === 'number' && step > 0));
   const own = /^\/(files|support)\/[^/]+$/.test(pathname) || (narrow && pathname === '/clients' && !!q.get('c')) || plansOwn;
-  if (pathname === '/' || own) return null;
+  if (!can || pathname === '/' || own) return null;
   return (
     <div className="page-back">
-      <button type="button" className="btn btn-back" onClick={() => goBack('/')}>
-        <Icon name="back" size="s" />
-        برگشت
-      </button>
+      <BackButton fallback="/" />
     </div>
   );
 }

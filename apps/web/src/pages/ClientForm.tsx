@@ -9,6 +9,7 @@ import { useQuery, useStore } from '../data';
 import { PageSkeleton } from '../layout/PageSkeleton';
 import { useToast } from '../layout/Toasts';
 import { useGoBack } from '../layout/useGoBack';
+import { FormExit } from '../layout/BackButton';
 import { LeaveDialog } from '../layout/LeaveDialog';
 import { amountText, FieldError, onlyAmount, onlyDigits, phoneDigits, PhoneInput, Req } from '../layout/Field';
 import { VoiceFill } from '../voice/VoiceFill';
@@ -143,7 +144,6 @@ function ClientForm({ client, onSaved }: { client?: Client; onSaved: (c: Client,
   const [phoneErr, setPhoneErr] = useState(false);
   const saving = useRef(false);
   const formRef = useRef<HTMLFormElement>(null);
-  const goBack = useGoBack();
   const set = <K extends keyof FormState>(k: K) => (v: FormState[K]) => setF((x) => ({ ...x, [k]: v }));
   const dirty = JSON.stringify(f) !== initial;
   const blocker = useBlocker(({ currentLocation, nextLocation }) => dirty && !saving.current && currentLocation.pathname !== nextLocation.pathname);
@@ -214,7 +214,7 @@ function ClientForm({ client, onSaved }: { client?: Client; onSaved: (c: Client,
     <div className="lf-page">
       <form ref={formRef} onSubmit={submit} noValidate className="col lf-card">
         <header className="top lf-top">
-          <button type="button" className="btn btn-back" onClick={() => goBack(client ? `/clients?c=${client.id}` : '/clients')}><Icon name="back" size="s" />برگشت</button>
+          <FormExit fallback={client ? `/clients?c=${client.id}` : '/clients'} />
           <span className="b lf-title">{client ? `ویرایش ${client.name}` : 'مشتری جدید'}</span>
         </header>
         {blocker.state === 'blocked' && <LeaveDialog onStay={() => blocker.reset()} onLeave={() => blocker.proceed()} />}

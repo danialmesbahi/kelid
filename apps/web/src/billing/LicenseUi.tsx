@@ -6,7 +6,7 @@ import { useAuth, useMember } from '../auth/AuthContext';
 import { useToast } from '../layout/Toasts';
 import { useLicense } from './license';
 import { onBlockedWrite } from './readOnly';
-import { useGoBack } from '../layout/useGoBack';
+import { useCanGoBack, useGoBack } from '../layout/useGoBack';
 import { useCatalog } from './catalog';
 import { daysLeftText, planName, untilText, useLicenseWatch, useLiveLicense } from './useBilling';
 import './billing.css';
@@ -143,6 +143,7 @@ export function WriteGate({ children }: { children: ReactNode }) {
   const lic = useLicense();
   const { manager } = useMember();
   const goBack = useGoBack();
+  const canBack = useCanGoBack();
   const { status } = useAuth();
   if (status !== 'signedIn' || !lic?.readOnly) return children;
   return (
@@ -163,7 +164,7 @@ export function WriteGate({ children }: { children: ReactNode }) {
             </Link>
           )}
           <button type="button" className="btn btn-s btn-lg" onClick={() => goBack('/')}>
-            برگشت
+            {canBack ? 'برگشت' : 'رفتن به امروز'}
           </button>
         </div>
       </section>
