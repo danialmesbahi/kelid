@@ -151,14 +151,16 @@
   align-items: center;
   gap: 12px;
 }
+/* تصویر سه‌بعدی پلن (PlanArt) خودش سایه دارد؛ قاب فقط زمینهٔ ملایم می‌دهد */
 .pl-ic {
-  width: 44px;
-  height: 44px;
+  width: 52px;
+  height: 52px;
   flex: none;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  border-radius: 14px;
+  padding: 3px;
+  border-radius: 16px;
   background: var(--pri-tint);
   color: var(--pri-text);
 }
@@ -767,6 +769,14 @@
 .ms-link {
   transition: border-color 0.15s;
 }
+/* «رسیدها» حالا دکمه است (پنجره باز می‌کند)؛ ظاهرش همان کارت‌های کناری */
+button.ms-link {
+  align-items: flex-start;
+  font: inherit;
+  color: inherit;
+  text-align: start;
+  cursor: pointer;
+}
 .ms-link:hover {
   border-color: var(--line2);
 }
@@ -893,7 +903,8 @@
   .ms-stat {
     padding: 14px;
   }
-  .ms-link {
+  /* button.ms-link بالاتر align-items: flex-start دارد؛ این‌جا باید ردیف وسط‌چین شود */
+  .ms-stats > .ms-link {
     grid-column: 1 / -1;
     flex-direction: row;
     flex-wrap: wrap;
@@ -1056,4 +1067,29 @@
   display: inline-flex;
   align-items: center;
   gap: 8px;
+}
+
+/* در کارت فشردهٔ پلن (صفحهٔ باریک) هم تصویر پلن کوچک‌تر دیده می‌شود (خواست مهدی) */
+@container plans (max-width: 820px) {
+  .pl-card .pl-ic {
+    display: inline-flex;
+    width: 40px;
+    height: 40px;
+    padding: 2px;
+    border-radius: 12px;
+  }
+}
+@container plans (max-width: 420px) {
+  .pl-card .pl-ic {
+    width: 32px;
+    height: 32px;
+    padding: 1px;
+    border-radius: 10px;
+  }
+  /* «تومان در ماه» زیر عدد می‌رود تا نام پلن کنار تصویر نشکند */
+  .pl-card .pl-big {
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 0;
+  }
 }

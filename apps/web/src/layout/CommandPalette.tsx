@@ -14,7 +14,8 @@ const ACTIONS: Array<{ label: string; to: string; icon: IconName; kbd: string }>
   { label: 'ثبت فایل جدید', to: '/add', icon: 'plus', kbd: 'Ctrl N' },
   { label: 'ثبت مشتری جدید', to: '/clients/new', icon: 'user', kbd: '' },
   { label: 'شروع نمایش به مشتری', to: '/show', icon: 'show', kbd: '' },
-  { label: 'تنظیمات و اشتراک', to: '/settings', icon: 'set', kbd: '' },
+  { label: 'تنظیمات', to: '/settings', icon: 'set', kbd: '' },
+  { label: 'اشتراک و پرداخت', to: '/plans', icon: 'gem', kbd: '' },
 ];
 
 /** جستجوی سراسری؛ با Ctrl+K از هر صفحه باز می‌شود و کاملاً روی همین دستگاه کار می‌کند. */

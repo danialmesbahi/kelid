@@ -94,10 +94,13 @@ export function PhotoGallery({ listing, bare }: { listing: Listing; bare?: boole
             گرفتن عکس
           </button>
         )}
-        <button type="button" className="btn btn-s" onClick={() => pickRef.current?.click()}>
-          <Icon name="up" size="s" />
-          افزودن عکس یا ویدیو
-        </button>
+        {/* بی‌عکس، خود کارت خالی دکمهٔ افزودن است؛ دکمهٔ دوم تکراری است */}
+        {(list.length > 0 || photos === undefined) && (
+          <button type="button" className="btn btn-s" onClick={() => pickRef.current?.click()}>
+            <Icon name="up" size="s" />
+            افزودن عکس یا ویدیو
+          </button>
+        )}
         <input ref={pickRef} type="file" accept="image/*,video/*" multiple hidden onChange={(e) => { onFiles(e.target.files); e.target.value = ''; }} />
         <input ref={camRef} type="file" accept="image/*" capture="environment" hidden onChange={(e) => { onFiles(e.target.files); e.target.value = ''; }} />
       </div>
@@ -106,7 +109,7 @@ export function PhotoGallery({ listing, bare }: { listing: Listing; bare?: boole
         {managing && list.length > 0 ? (
           <PhotoManager listing={listing} photos={list} />
         ) : (
-          <PhotoGrid listing={listing} photos={list} loaded={photos !== undefined} small={bare} onOpen={setViewing} onPick={() => pickRef.current?.click()} />
+          <PhotoGrid listing={listing} photos={list} loaded={photos !== undefined} small={bare} touch={touch} onOpen={setViewing} onPick={() => pickRef.current?.click()} />
         )}
         {dropping && (
           <span className="col" style={{ position: 'absolute', inset: 0, borderRadius: 18, background: 'color-mix(in srgb, var(--paper) 82%, transparent)', alignItems: 'center', justifyContent: 'center', gap: 8, pointerEvents: 'none' }}>
@@ -121,7 +124,7 @@ export function PhotoGallery({ listing, bare }: { listing: Listing; bare?: boole
   );
 }
 
-function PhotoGrid({ listing, photos, loaded, small, onOpen, onPick }: { listing: Listing; photos: PhotoThumb[]; loaded: boolean; small?: boolean; onOpen: (i: number) => void; onPick: () => void }) {
+function PhotoGrid({ listing, photos, loaded, small, touch, onOpen, onPick }: { listing: Listing; photos: PhotoThumb[]; loaded: boolean; small?: boolean; touch?: boolean; onOpen: (i: number) => void; onPick: () => void }) {
   const thumbs = useCoverThumbs();
   const first = photos[0];
 
@@ -134,7 +137,7 @@ function PhotoGrid({ listing, photos, loaded, small, onOpen, onPick }: { listing
         {loaded && (
           <span className="col" style={{ gap: 4, minWidth: 0 }}>
             <span className="rw b" style={{ gap: 8 }}><Icon name="cam" size="s" className="lnk" />هنوز عکسی نیست</span>
-            <span className="sm mute">عکس‌ها را اینجا بکشید یا برای انتخاب بزنید</span>
+            <span className="sm mute">{touch ? 'برای افزودن عکس یا ویدیو بزنید' : 'عکس یا ویدیو را اینجا بکشید یا برای انتخاب بزنید'}</span>
           </span>
         )}
       </button>
