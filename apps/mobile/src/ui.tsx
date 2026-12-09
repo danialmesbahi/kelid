@@ -124,7 +124,10 @@ export function Segmented<V extends string>({
   onChange,
   tight,
   dense,
+  small,
 }: {
+  /** کوچک و به اندازهٔ محتوا (انتخاب سنجهٔ نمودار گزارش) */
+  small?: boolean;
   /** ستون‌های برابر با فاصلهٔ کم (برگهٔ قرار روی گوشی) تا برچسب بلند بریده نشود */
   dense?: boolean;
   value: V;
@@ -135,7 +138,7 @@ export function Segmented<V extends string>({
 }) {
   const c = useColors();
   return (
-    <View style={[s.seg, { backgroundColor: c.sunk }]} accessibilityRole="tablist">
+    <View style={[s.seg, { backgroundColor: c.sunk }, small && { alignSelf: 'flex-start' }]} accessibilityRole="tablist">
       {options.map((o) => {
         const on = o.value === value;
         return (
@@ -148,10 +151,11 @@ export function Segmented<V extends string>({
               s.segItem,
               tight && { flex: undefined, flexGrow: 1, flexBasis: 'auto', paddingHorizontal: 8 },
               dense && { paddingHorizontal: 4 },
+              small && { flexGrow: 0, flexShrink: 0, flexBasis: 'auto', height: 32, paddingHorizontal: 12 },
               on && { backgroundColor: c.paper, borderColor: c.line, shadowOpacity: 0.08 },
             ]}
           >
-            <T size={14.5} w={on ? 'bold' : 'medium'} color={on ? c.ink : c.ink2} numberOfLines={1}>
+            <T size={small ? 13.5 : 14.5} w={on ? 'bold' : 'medium'} color={on ? c.ink : c.ink2} numberOfLines={1}>
               {o.label}
             </T>
           </Pressable>
