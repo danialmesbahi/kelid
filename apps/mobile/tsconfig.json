@@ -1,19 +1,9 @@
 {
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
-    "types": [
-      "react-native"
-    ],
+    "types": ["react-native"],
     "allowArbitraryExtensions": true
   },
-  "include": [
-    "app",
-    "src",
-    "../../packages/core/src",
-    "../../packages/ui/src/icons.ts"
-  ],
-  "exclude": [
-    "../../packages/core/src/**/*.test.ts",
-    "../../packages/core/src/sql/nodeDriver.ts"
-  ]
+  "include": ["app", "src", "../../packages/core/src", "../../packages/ui/src/icons.ts"],
+  "exclude": ["../../packages/core/src/**/*.test.ts", "../../packages/core/src/sql/nodeDriver.ts"]
 }
