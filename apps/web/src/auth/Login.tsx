@@ -123,6 +123,7 @@ export function Login({ onDone }: { onDone: (mode: AuthMode) => void }) {
   const bodyRef = useRef<HTMLDivElement>(null);
   const codeRef = useRef<HTMLInputElement>(null);
   const passRef = useRef<HTMLInputElement>(null);
+  const phoneRef = useRef<HTMLInputElement>(null);
 
   const order: Step[] = ['phone', 'otp', 'plan', 'details', 'place', 'account', 'code', 'nouser', 'newpass', 'join', 'devices'];
   const go = (s: Step, f: Flow = flow) => {
@@ -388,7 +389,11 @@ export function Login({ onDone }: { onDone: (mode: AuthMode) => void }) {
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    if (step === 'phone') void logIn();
+    if (step === 'phone') {
+      // «بعدی» صفحه‌کلید گوشی در خانهٔ شماره به خانهٔ رمز می‌رود، نه اینکه خطای «رمز را بنویسید» بدهد
+      if (phone && document.activeElement === phoneRef.current) return passRef.current?.focus();
+      void logIn();
+    }
     else if (step === 'otp') void sendCode();
     else if (step === 'details') {
       if (validNames()) go('place');
@@ -442,6 +447,7 @@ export function Login({ onDone }: { onDone: (mode: AuthMode) => void }) {
       <span className={`lg-phone${phoneBad ? ' bad' : ''}${shake && phoneBad ? ' shake' : ''}${ticket ? ' done' : ''}`} onAnimationEnd={() => setShake(false)}>
         <Icon name={ticket ? 'check' : 'mobile'} />
         <input
+          ref={phoneRef}
           className="lg-input"
           type="tel"
           inputMode="numeric"
