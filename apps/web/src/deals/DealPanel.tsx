@@ -104,6 +104,37 @@ export function DealPanel({ d, l, clients, onMove, onClose }: {
   const toggle = (id: string, on: boolean) => save({ checklist: on ? [...d.checklist, id] : d.checklist.filter((x) => x !== id) });
   const ring = items.length ? doneCount / items.length : 0;
 
+  // «سر نگرفت» معامله را در سابقه نگه می‌دارد و فایل را دوباره موجود می‌کند؛ «حذف» پرونده را کلاً پاک می‌کند (برای ثبت اشتباه).
+  const endActions = (cls: string) => (
+    <>
+      {d.stage !== 'lost' && (
+        <button type="button" className={`${cls} dl-ft-lost`} title="معامله انجام نشد؛ در سابقه می‌ماند و فایل دوباره موجود می‌شود" onClick={() => move('lost')}>
+          <Icon name="out" size="s" />
+          معامله سر نگرفت
+        </button>
+      )}
+      <button
+        type="button"
+        className={`${cls} dl-ft-del`}
+        title="پرونده این معامله کلاً پاک می‌شود؛ برای معامله‌ای که اشتباه ثبت شده"
+        onClick={async () => {
+          if (!(await confirm({
+            title: 'پرونده این معامله حذف شود؟',
+            text: `${l ? `پرونده معامله ${listingTitle(l)} پاک می‌شود و در سابقه و گزارش‌ها نمی‌آید.` : 'پرونده این معامله پاک می‌شود.'} اگر فقط معامله انجام نشده، «معامله سر نگرفت» را بزنید.`,
+            yes: 'بله، حذف شود',
+            danger: true,
+          }))) return;
+          await store.archiveDeal(d.id);
+          onClose();
+          toast('معامله حذف شد', { label: 'برگرداندن', run: () => void store.restoreDeal(d.id) });
+        }}
+      >
+        <Icon name="trash" size="s" />
+        حذف پرونده
+      </button>
+    </>
+  );
+
   return createPortal(
     <div className="overlay dl-ov" onMouseDown={close}>
       <div ref={ref} role="dialog" aria-modal="true" aria-label="پرونده معامله" tabIndex={-1} className={`dl-panel${items.length ? ' wide' : ''}`} onMouseDown={(e) => e.stopPropagation()}>
@@ -246,35 +277,12 @@ export function DealPanel({ d, l, clients, onMove, onClose }: {
               </label>
             </div>
           </div>
+          {/* گوشی: فقط دکمهٔ مرحلهٔ بعد پایین می‌چسبد؛ «سر نگرفت» و «حذف» کارهای کم‌پیش‌آمدند و ته پرونده، آرام، می‌آیند */}
+          <div className="dl-p-end">{endActions('btn btn-g')}</div>
         </div>
 
         <footer className="dl-p-ft">
-          {/* «سر نگرفت» معامله را در سابقه نگه می‌دارد و فایل را دوباره موجود می‌کند؛ «حذف» پرونده را کلاً پاک می‌کند (برای ثبت اشتباه). */}
-          {d.stage !== 'lost' && (
-            <button type="button" className="btn dl-ft-lost" title="معامله انجام نشد؛ در سابقه می‌ماند و فایل دوباره موجود می‌شود" onClick={() => move('lost')}>
-              <Icon name="out" size="s" />
-              معامله سر نگرفت
-            </button>
-          )}
-          <button
-            type="button"
-            className="btn dl-ft-del"
-            title="پرونده این معامله کلاً پاک می‌شود؛ برای معامله‌ای که اشتباه ثبت شده"
-            onClick={async () => {
-              if (!(await confirm({
-                title: 'پرونده این معامله حذف شود؟',
-                text: `${l ? `پرونده معامله ${listingTitle(l)} پاک می‌شود و در سابقه و گزارش‌ها نمی‌آید.` : 'پرونده این معامله پاک می‌شود.'} اگر فقط معامله انجام نشده، «معامله سر نگرفت» را بزنید.`,
-                yes: 'بله، حذف شود',
-                danger: true,
-              }))) return;
-              await store.archiveDeal(d.id);
-              onClose();
-              toast('معامله حذف شد', { label: 'برگرداندن', run: () => void store.restoreDeal(d.id) });
-            }}
-          >
-            <Icon name="trash" size="s" />
-            حذف پرونده
-          </button>
+          {endActions('btn')}
           <span className="sp" />
           {d.stage !== 'done' && d.stage !== 'lost' && (
             <button type="button" className="btn btn-p" onClick={() => move(STAGES[Math.min(stageIdx + 1, STAGES.length - 1)]!.id)}>

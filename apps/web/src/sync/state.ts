@@ -1,5 +1,4 @@
 import { useSyncExternalStore } from 'react';
-import { toFaDigits } from '@kelid/core';
 import type { SyncTarget } from '../data';
 import { syncApiFromEnv } from './api';
 import { SyncEngine, type SyncStatus } from './engine';
@@ -61,22 +60,7 @@ export function fetchFullPhoto(id: string): Promise<boolean> {
   return engine?.fetchFull(id) ?? Promise.resolve(false);
 }
 
-export function syncText(s: SyncStatus): { label: string; tone: 'ok' | 'busy' | 'warn' | 'bad' } {
-  const queued = s.pending ? ` · ${toFaDigits(s.pending)} تغییر در صف` : '';
-  switch (s.phase) {
-    case 'syncing':
-      return { label: 'در حال همگام‌سازی…', tone: 'busy' };
-    case 'offline':
-      return { label: `بدون اینترنت${queued}`, tone: 'warn' };
-    case 'error':
-      return { label: `همگام نشد؛ دوباره امتحان می‌شود${queued}`, tone: 'warn' };
-    case 'blocked':
-      return { label: 'این دستگاه مال دفتر دیگری است', tone: 'bad' };
-    case 'held':
-      return { label: `${toFaDigits(s.pending)} تغییر تا تمدید اشتراک همین‌جا می‌ماند`, tone: 'warn' };
-    default:
-      return { label: s.pending ? `${toFaDigits(s.pending)} تغییر در صف` : 'همگام با دفتر', tone: 'ok' };
-  }
-}
+// متن وضعیت در هستهٔ مشترک است تا اپ گوشی هم همین را بگوید.
+export { syncText } from '@kelid/core/client';
 
 export const toneColor = { ok: 'var(--ok)', busy: 'var(--pri)', warn: 'var(--warn)', bad: 'var(--bad)' } as const;

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { useBlocker } from 'react-router';
-import { useGoBack } from '../layout/useGoBack';
+import { FormExit } from '../layout/BackButton';
 import { LeaveDialog } from '../layout/LeaveDialog';
 import { amountText, FieldError, onlyAmount, onlyDecimal, onlyDigits, phoneDigits, PhoneInput, Req } from '../layout/Field';
 import { useMember } from '../auth/AuthContext';
@@ -297,7 +297,6 @@ export function ListingForm({ listing, title, submitLabel, cancelTo, showStatus,
   const [photos, setPhotos] = useState<File[]>([]);
   const saving = useRef(false);
   const formRef = useRef<HTMLFormElement>(null);
-  const goBack = useGoBack();
   const set = <K extends keyof FormState>(k: K) => (v: FormState[K]) => {
     setF((x) => ({ ...x, [k]: v }));
     // با نوشتن در فیلد، پیام خطای همان فیلد می‌رود
@@ -373,7 +372,7 @@ export function ListingForm({ listing, title, submitLabel, cancelTo, showStatus,
     <div className="lf-page">
       <form ref={formRef} onSubmit={submit} noValidate className="col lf-card">
         <header className="top lf-top">
-          <button type="button" className="btn btn-back" onClick={() => goBack(cancelTo)}><Icon name="back" size="s" />برگشت</button>
+          <FormExit fallback={cancelTo} />
           <span className="b lf-title">{title}</span>
         </header>
         {blocker.state === 'blocked' && <LeaveDialog onStay={() => blocker.reset()} onLeave={() => blocker.proceed()} />}
@@ -415,12 +414,12 @@ export function ListingForm({ listing, title, submitLabel, cancelTo, showStatus,
             </div>
             <div className="rw" style={{ gap: 12, flexWrap: 'wrap' }}>
               <span className="sb sm" style={{ color: 'var(--ink2)' }}>نوع ملک</span>
-              <Segmented<PropertyKind> label="نوع ملک" value={f.kind} onChange={set('kind')} options={KINDS} />
+              <Segmented<PropertyKind> className="seg-fill" label="نوع ملک" value={f.kind} onChange={set('kind')} options={KINDS} />
             </div>
             {showStatus && (
               <div className="rw" style={{ gap: 12, flexWrap: 'wrap' }}>
                 <span className="sb sm" style={{ color: 'var(--ink2)' }}>وضعیت</span>
-                <Segmented<ListingStatus> label="وضعیت فایل" value={f.status} onChange={set('status')} options={statusOptions(f.deal, listing?.status)} />
+                <Segmented<ListingStatus> className="seg-fill" label="وضعیت فایل" value={f.status} onChange={set('status')} options={statusOptions(f.deal, listing?.status)} />
               </div>
             )}
           </Section>

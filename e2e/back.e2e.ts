@@ -53,3 +53,32 @@ test('phone sections tab opens sections and back returns to it', async ({ page }
   await page.goBack();
   await expect(page).toHaveURL(/#\/files$/);
 });
+
+/** صفحه‌ای که مستقیم با نشانی باز شده قبلی ندارد: «برگشت» نشان داده نمی‌شود و فرم‌ها به جایش «بستن» دارند. */
+test('no back button when a page is opened directly by its address', async ({ page }) => {
+  await page.goto('/#/add');
+  await expect(page.getByRole('button', { name: 'بستن' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'برگشت' })).toHaveCount(0);
+
+  await page.getByLabel('محله').fill('الهیه');
+  await page.getByLabel('متراژ').fill('۱۲۰');
+  await page.getByRole('button', { name: 'ثبت فایل' }).click();
+  await expect(page.getByRole('heading', { name: 'آپارتمان ۱۲۰ متری' })).toBeVisible();
+  // ثبت جای فرم را گرفته و قبلی هنوز در برنامه نیست
+  await expect(page.getByRole('button', { name: 'برگشت' })).toHaveCount(0);
+
+  // همان فایل با نشانی مستقیم در برگهٔ تازه (برگهٔ قبلی بسته می‌شود تا پایگاه داده آزاد شود): بی برگشت
+  const url = page.url();
+  const ctx = page.context();
+  await page.close();
+  const fresh = await ctx.newPage();
+  await fresh.goto(url);
+  await expect(fresh.getByRole('heading', { name: 'آپارتمان ۱۲۰ متری' })).toBeVisible();
+  await expect(fresh.getByRole('button', { name: 'برگشت' })).toHaveCount(0);
+
+  // از همین صفحه به فرم ویرایش رفتن یعنی قبلی داریم: «برگشت» به همان فایل
+  await fresh.getByRole('link', { name: 'ویرایش' }).click();
+  await fresh.getByRole('button', { name: 'برگشت' }).click();
+  await expect(fresh).toHaveURL(url);
+  await expect(fresh.getByRole('button', { name: 'برگشت' })).toHaveCount(0);
+});

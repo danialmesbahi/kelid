@@ -7,7 +7,7 @@ import { clientsQuery } from '../queries';
 import { PageSkeleton } from '../layout/PageSkeleton';
 import { useToast } from '../layout/Toasts';
 import { useConfirm } from '../layout/ConfirmDialog';
-import { useGoBack } from '../layout/useGoBack';
+import { BackButton } from '../layout/BackButton';
 import { CallLink } from '../layout/CallLink';
 import { VisitDialog } from '../visits/VisitDialog';
 import { coverUrl, useCoverThumbs } from '../photos/photos';
@@ -52,9 +52,9 @@ function budgetText(c: Client): string {
 
 export function ClientsPage() {
   const [params, setParams] = useSearchParams();
-  const goBack = useGoBack();
   const [tab, setTab] = useState<Scope>('public');
   const [kind, setKind] = useState<Kind>('all');
+  // کلید هر تیک «مشتری:فایل» است تا تیک‌های یک مشتری روی پروفایل مشتری بعدی نماند
   const [picked, setPicked] = useState<Record<string, boolean>>({});
   const store = useStore();
   const toast = useToast();
@@ -84,7 +84,16 @@ export function ClientsPage() {
   // روی گوشی بدون انتخاب، پروفایلی نیست؛ اولین ردیف فقط برای نمای کنار هم است.
   const cur = asked ?? (narrow ? undefined : list[0]);
   const matches = cur ? bestMatches(data.listings, cur.need).slice(0, 5) : [];
-  const pickedIds = matches.filter((m) => picked[m.listing.id]).map((m) => m.listing.id);
+  const archiveCur = async () => {
+    if (!cur) return;
+    const c = cur;
+    if (!(await confirm({ title: `${c.name} حذف شود؟`, text: 'این مشتری از فهرست مشتری‌ها برداشته و بایگانی می‌شود.', yes: 'بله، حذف شود', danger: true }))) return;
+    await store.archiveClient(c.id);
+    setParams({});
+    toast(`${c.name} بایگانی شد`, { label: 'برگرداندن', run: () => { void store.restoreClient(c.id).then(() => setParams({ c: c.id })); } });
+  };
+  const pk = (listingId: string) => `${cur?.id ?? ''}:${listingId}`;
+  const pickedIds = matches.filter((m) => picked[pk(m.listing.id)]).map((m) => m.listing.id);
   // روی گوشی یا فهرست دیده می‌شود یا پروفایل یک مشتری، نه هر دو زیر هم.
   const chosen = !!asked;
   const showList = !narrow || !chosen;
@@ -138,6 +147,8 @@ export function ClientsPage() {
             <span className="mute sm">{toFaDigits(data.clients.length)} مشتری در جستجو · {toFaDigits(data.clients.filter((c) => c.waitingForNews).length)} نفر منتظر خبر شما</span>
           </div>
           <span className="sp" />
+          <Link viewTransition className="btn btn-p" to="/clients/new"><Icon name="plus" size="s" thick />مشتری جدید</Link>
+          {/* الگوی سرصفحه: عنوان و دکمهٔ اصلی در یک ردیف، فیلترها زیرش */}
           <div className="rw cl-filters" style={{ gap: 12 }}>
           <Segmented<Scope>
             label="مشتری‌های عمومی یا خصوصی"
@@ -150,7 +161,6 @@ export function ClientsPage() {
           />
           <Segmented<Kind> label="نوع درخواست" value={kind} onChange={setKind} options={[{ value: 'all', label: 'همه' }, { value: 'buy', label: 'خرید' }, { value: 'rent', label: 'اجاره' }]} />
           </div>
-          <Link viewTransition className="btn btn-p" to="/clients/new"><Icon name="plus" size="s" thick />مشتری جدید</Link>
         </div>
       )}
 
@@ -183,10 +193,21 @@ export function ClientsPage() {
 
         {cur && showProfile && (
           <section key={cur.id} aria-label="پروفایل مشتری" className="col enter" style={{ flex: '999 1 520px', minWidth: 0, padding: '24px 30px 36px', gap: 24 }}>
+            {/* گوشی و آیپد عمودی: مثل پروندهٔ فایل، برگشت با ویرایش و حذف در یک ردیف؛ تماس و پیامک کنار نام می‌مانند */}
             {narrow && (
-              <button type="button" className="btn btn-back" onClick={() => goBack('/clients')} style={{ alignSelf: 'flex-start' }}>
-                <Icon name="back" size="s" />برگشت
-              </button>
+              <div className="rw np" style={{ gap: 10 }}>
+                <BackButton fallback="/clients" />
+                <span className="sp" />
+                <button
+                  type="button"
+                  className="ib ghost"
+                  aria-label={`حذف ${cur.name}`}
+                  onClick={() => void archiveCur()}
+                >
+                  <Icon name="trash" />
+                </button>
+                <Link viewTransition className="btn btn-s" to={`/clients/${cur.id}/edit`}><Icon name="edit" size="s" />ویرایش</Link>
+              </div>
             )}
             <div className="rw" style={{ flexWrap: 'wrap', gap: 14 }}>
               <span className="av on" style={{ width: 56, height: 56, fontSize: 20 }}>{initial(cur.name)}</span>
@@ -196,22 +217,23 @@ export function ClientsPage() {
               </div>
               <CallLink className="ib" phone={cur.phone} label={`تماس با ${cur.name}`}><Icon name="phone" /></CallLink>
               <a className="ib" href={`sms:${cur.phone}`} aria-label={`پیامک به ${cur.name}`}><Icon name="msg" /></a>
-              <Link viewTransition className="ib" to={`/clients/${cur.id}/edit`} aria-label={`ویرایش ${cur.name}`}><Icon name="edit" /></Link>
-              <button
-                type="button"
-                className="ib ghost"
-                // حذف دور از تماس و ویرایش، تا روی گوشی با آن‌ها اشتباه زده نشود
-                style={{ marginInlineStart: 'auto' }}
-                aria-label={`حذف ${cur.name}`}
-                onClick={async () => {
-                  if (!(await confirm({ title: `${cur.name} حذف شود؟`, text: 'این مشتری از فهرست مشتری‌ها برداشته و بایگانی می‌شود.', yes: 'بله، حذف شود', danger: true }))) return;
-                  await store.archiveClient(cur.id);
-                  setParams({});
-                  toast(`${cur.name} بایگانی شد`, { label: 'برگرداندن', run: () => { void store.restoreClient(cur.id).then(() => setParams({ c: cur.id })); } });
-                }}
-              >
-                <Icon name="trash" />
-              </button>
+              {/* بازدید کار خود مشتری است، کنار تماس و پیامک؛ نه سرِ فهرست فایل‌ها */}
+              <button type="button" className="btn btn-s" onClick={() => setVisitFor(cur.id)} style={{ height: 44, padding: '0 14px' }}><Icon name="cal" size="s" />ثبت بازدید</button>
+              {!narrow && (
+                <>
+                  <Link viewTransition className="ib" to={`/clients/${cur.id}/edit`} aria-label={`ویرایش ${cur.name}`}><Icon name="edit" /></Link>
+                  <button
+                    type="button"
+                    className="ib ghost"
+                    // حذف دور از تماس و ویرایش، تا روی گوشی با آن‌ها اشتباه زده نشود
+                    style={{ marginInlineStart: 'auto' }}
+                    aria-label={`حذف ${cur.name}`}
+                    onClick={() => void archiveCur()}
+                  >
+                    <Icon name="trash" />
+                  </button>
+                </>
+              )}
               {confirmDialog}
             </div>
 
@@ -233,19 +255,16 @@ export function ClientsPage() {
             )}
 
             <section aria-labelledby="mf" className="col" style={{ gap: 10 }}>
-              <div className="rw" style={{ gap: 10, flexWrap: 'wrap' }}>
-                <h3 id="mf" className="t3 sp">فایل‌های مناسب</h3>
-                <button type="button" className="btn btn-s" onClick={() => setVisitFor(cur.id)} style={{ height: 38, padding: '0 12px' }}><Icon name="cal" size="s" />ثبت بازدید</button>
-              </div>
+              <h3 id="mf" className="t3">فایل‌های مناسب</h3>
               {matches.length === 0 && <p className="mute">فعلاً فایلی با این نیاز جور نیست. با ثبت فایل تازه خبرتان می‌کنیم.</p>}
               {matches.map((m) => {
-                const on = !!picked[m.listing.id];
+                const on = !!picked[pk(m.listing.id)];
                 return (
                   <div key={m.listing.id} className={`row ${on ? 'sel' : ''}`} style={{ border: '1px solid var(--line)' }}>
-                    <CheckBox checked={on} size={26} label="افزودن به نمایش" onChange={(v) => setPicked((p) => ({ ...p, [m.listing.id]: v }))} />
+                    <CheckBox checked={on} size={26} label="افزودن به نمایش" onChange={(v) => setPicked((p) => ({ ...p, [pk(m.listing.id)]: v }))} />
                     <Cover kind={m.listing.kind} src={coverUrl(thumbs, m.listing.id)} style={{ flex: '0 0 76px', height: 58, borderRadius: 10 }} />
                     <Link viewTransition to={`/files/${m.listing.id}`} className="col sp" style={{ minWidth: 0, gap: 2, lineHeight: 1.5 }}>
-                      <span className="rw" style={{ gap: 8 }}><Plaque value={m.listing.plaque} deal={m.listing.deal} size="s" /><span className="sb" style={{ minWidth: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{listingTitle(m.listing)}</span></span>
+                      <span className="rw" style={{ gap: 8 }}><Plaque value={m.listing.plaque} deal={m.listing.deal} size="s" /><span className="sb fl-t" style={{ minWidth: 0 }}>{listingTitle(m.listing)}</span></span>
                       <span className="xs mute">{m.listing.neighborhood ? `${m.listing.neighborhood} · ` : ''}{describeMatch(m)}</span>
                     </Link>
                     <span className="num" style={{ fontSize: 20, fontWeight: 300, color: 'var(--pri-text)' }}>{toFaDigits(m.score)}٪</span>
@@ -253,10 +272,10 @@ export function ClientsPage() {
                 );
               })}
               {matches.length > 0 && (
-                <div className="deep rw" style={{ gap: 12, padding: '12px 14px', borderRadius: 16, marginTop: 4 }}>
+                <div className={`deep rw cl-showbar${pickedIds.length ? ' on' : ''}`} style={{ gap: 12, padding: '12px 14px', borderRadius: 16, marginTop: 4 }}>
                   <Icon name="show" className="" />
                   <span className="sp">{pickedIds.length ? `${toFaDigits(pickedIds.length)} فایل برای نمایش به ${cur.name} آماده است` : 'فایل‌هایی را که می‌خواهید نشان دهید تیک بزنید'}</span>
-                  <Link viewTransition className="btn" to={`/show?f=${(pickedIds.length ? pickedIds : matches.map((m) => m.listing.id)).join(',')}`} style={{ background: 'var(--deep-ink)', color: 'var(--deep)', height: 42 }}>شروع نمایش</Link>
+                  <Link viewTransition className="btn" to={`/show?f=${(pickedIds.length ? pickedIds : matches.map((m) => m.listing.id)).join(',')}`} style={{ background: 'var(--deep-ink)', color: 'var(--deep)', height: 42 }}>{pickedIds.length ? `نمایش ${toFaDigits(pickedIds.length)} فایل` : 'نمایش همه'}</Link>
                 </div>
               )}
             </section>
