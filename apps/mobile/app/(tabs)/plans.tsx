@@ -14,12 +14,12 @@ import {
   toFaDigits,
   type Plan,
 } from '@kelid/core';
-import { useAuth } from '../src/auth/AuthContext';
-import { authApi, errorText } from '../src/auth/api';
-import { useRemote } from '../src/auth/useRemote';
-import { Screen } from '../src/Screen';
-import { Button, Card, Empty, Icon, SectionTitle, Segmented, T } from '../src/ui';
-import { useColors } from '../src/theme';
+import { useAuth } from '../../src/auth/AuthContext';
+import { authApi, errorText } from '../../src/auth/api';
+import { useRemote } from '../../src/auth/useRemote';
+import { Screen } from '../../src/Screen';
+import { Button, Card, Empty, Icon, SectionTitle, Segmented, T } from '../../src/ui';
+import { useColors } from '../../src/theme';
 
 /** اشتراک دفتر (PlansPage وب، ساده‌تر): وضعیت فعلی، انتخاب پلن و مدت، پرداخت در مرورگر و برگشت. */
 export default function Plans() {

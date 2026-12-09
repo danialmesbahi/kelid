@@ -10,7 +10,7 @@ import coverShop from '../../../packages/ui/src/art/covers/cover-shop-640.webp';
 import coverOffice from '../../../packages/ui/src/art/covers/cover-office-640.webp';
 import coverLand from '../../../packages/ui/src/art/covers/cover-land-640.webp';
 
-type Weight = 'regular' | 'medium' | 'semibold' | 'bold';
+type Weight = 'light' | 'regular' | 'medium' | 'semibold' | 'bold';
 
 /** متن برنامه: همیشه وزیرمتن و رنگ متن پوسته. */
 export function T({
@@ -38,11 +38,13 @@ export function Icon({ name, size = 20, color, thick = false }: { name: IconName
 }
 
 /** پلاک فایل — سبز فروش، خردلی اجاره، آبی رهن کامل. */
-export function Plaque({ value, deal, small = false }: { value: number | null; deal: DealType; small?: boolean }) {
+export function Plaque({ value, deal, small = false, large = false }: { value: number | null; deal: DealType; small?: boolean; large?: boolean }) {
   const c = useColors();
   return (
-    <View style={[s.plq, small && s.plqS, { backgroundColor: dealColor(c, deal) }]}>
-      <Text style={{ fontFamily: font.bold, fontSize: small ? 12.5 : 14, color: '#FFFFFF', fontVariant: ['tabular-nums'] }}>{formatPlaque(value)}</Text>
+    <View style={[s.plq, small && s.plqS, large && s.plqL, { backgroundColor: dealColor(c, deal) }]}>
+      <Text style={{ fontFamily: font.bold, fontSize: large ? 22 : small ? 12.5 : 14, color: '#FFFFFF', fontVariant: ['tabular-nums'] }}>
+        {formatPlaque(value)}
+      </Text>
     </View>
   );
 }
@@ -128,9 +130,9 @@ export function Segmented<V extends string>({ value, options, onChange }: { valu
             onPress={() => onChange(o.value)}
             accessibilityRole="tab"
             accessibilityState={{ selected: on }}
-            style={[s.segItem, on && { backgroundColor: c.paper, shadowOpacity: 0.08 }]}
+            style={[s.segItem, on && { backgroundColor: c.paper, borderColor: c.line, shadowOpacity: 0.08 }]}
           >
-            <T size={14} w={on ? 'semibold' : 'regular'} color={on ? c.ink : c.mute}>
+            <T size={14.5} w={on ? 'bold' : 'medium'} color={on ? c.ink : c.ink2}>
               {o.label}
             </T>
           </Pressable>
@@ -176,6 +178,7 @@ const s = StyleSheet.create({
     shadowOffset: { width: 0, height: 1 },
   },
   plqS: { minWidth: 40, height: 22, paddingHorizontal: 6, borderRadius: 6 },
+  plqL: { height: 44, minWidth: 78, borderRadius: 12, paddingHorizontal: 14 },
   card: { borderRadius: radius.l, borderWidth: StyleSheet.hairlineWidth, overflow: 'hidden' },
   btn: {
     flexDirection: 'row',
@@ -192,8 +195,11 @@ const s = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 6,
+    height: 38,
+    paddingHorizontal: 14,
     borderRadius: 9,
+    borderWidth: 1,
+    borderColor: 'transparent',
     shadowColor: '#000',
     shadowOpacity: 0,
     shadowRadius: 3,
@@ -202,3 +208,29 @@ const s = StyleSheet.create({
   secT: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 },
   empty: { padding: 24, borderRadius: radius.l, borderWidth: 1, borderStyle: 'dashed', alignItems: 'center' },
 });
+
+/** چک‌باکس گرد‌گوشه (CheckBox وب). */
+export function CheckBox({ checked, onChange, label }: { checked: boolean; onChange: (v: boolean) => void; label: string }) {
+  const c = useColors();
+  return (
+    <Pressable
+      onPress={() => onChange(!checked)}
+      accessibilityRole="checkbox"
+      accessibilityState={{ checked }}
+      accessibilityLabel={label}
+      hitSlop={10}
+      style={{
+        width: 24,
+        height: 24,
+        borderRadius: 7,
+        borderWidth: 1.5,
+        borderColor: checked ? c.pri : c.line2,
+        backgroundColor: checked ? c.pri : c.paper,
+        alignItems: 'center',
+        justifyContent: 'center',
+      }}
+    >
+      {checked && <Icon name="check" size={16} color={c.priInk} thick />}
+    </Pressable>
+  );
+}

@@ -1,14 +1,14 @@
-import { useCallback, useState } from 'react';
-import { Alert, Image, Modal, Pressable, ScrollView, View, useWindowDimensions } from 'react-native';
+import { useCallback, useRef, useState } from 'react';
+import { Alert, Image, Modal, Pressable, ScrollView, View, useWindowDimensions, type ScrollViewInstance } from 'react-native';
 import { launchCameraAsync, launchImageLibraryAsync, requestCameraPermissionsAsync } from 'expo-image-picker';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { toFaDigits, type KelidStore, type NewPhoto, type PhotoThumb } from '@kelid/core';
+import { toFaDigits, type KelidStore, type NewPhoto, type PhotoThumb, type PropertyKind } from '@kelid/core';
 import { useQuery, useStore } from './data';
 import { fetchFullPhoto } from './sync';
 import { useToast } from './Toast';
-import { Button, Icon, T } from './ui';
-import { radius, useColors } from './theme';
+import { Cover, Icon, T } from './ui';
+import { useColors } from './theme';
 
 // همان اندازه‌های وب (apps/web/src/photos/resize.worker.ts): عکس اصلی ۱۶۰۰ و بندانگشتی ۸۰۰ پیکسل.
 const FULL = 1600;
@@ -62,8 +62,11 @@ export async function pickPhotos(from: 'camera' | 'library'): Promise<NewPhoto[]
   return out;
 }
 
-/** عکس‌های یک فایل: نوار بندانگشتی‌ها، افزودن از دوربین یا گالری، و نمایش تمام‌صفحه. */
-export function ListingPhotos({ listingId }: { listingId: string }) {
+/**
+ * عکس و ویدیوی فایل (PhotoGallery وب روی گوشی): سرتیتر، دو دکمهٔ هم‌اندازهٔ «گرفتن عکس» و «افزودن»،
+ * و قاب بزرگ ورق‌خور با بندانگشتی‌ها؛ بی‌عکس، نوار نقطه‌چین دعوت به افزودن.
+ */
+export function ListingPhotos({ listingId, kind }: { listingId: string; kind: PropertyKind }) {
   const c = useColors();
   const store = useStore();
   const toast = useToast();
@@ -87,27 +90,166 @@ export function ListingPhotos({ listingId }: { listingId: string }) {
       setBusy(false);
     }
   };
+  const btn = (icon: 'cam' | 'up', title: string, from: 'camera' | 'library') => (
+    <Pressable
+      onPress={() => void add(from)}
+      disabled={busy}
+      accessibilityRole="button"
+      style={({ pressed }) => ({
+        flex: 1,
+        height: 48,
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: 8,
+        borderRadius: 12,
+        borderWidth: 1,
+        borderColor: c.line2,
+        backgroundColor: pressed ? c.sunk : c.paper,
+        opacity: busy ? 0.6 : 1,
+      })}
+    >
+      <Icon name={icon} size={16} color={c.ink} />
+      <T w="semibold">{title}</T>
+    </Pressable>
+  );
 
   return (
+    <View style={{ gap: 12 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+        <T w="bold" size={17}>
+          عکس و ویدیو
+        </T>
+        {!!photos?.length && (
+          <T size={13} color={c.mute}>
+            {toFaDigits(photos.length)} عکس
+          </T>
+        )}
+      </View>
+      <View style={{ flexDirection: 'row', gap: 10 }}>
+        {btn('cam', 'گرفتن عکس', 'camera')}
+        {btn('up', busy ? 'در حال افزودن…' : 'افزودن عکس یا ویدیو', 'library')}
+      </View>
+      {photos && photos.length === 0 && (
+        <Pressable
+          onPress={() => void add('library')}
+          accessibilityRole="button"
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: 12,
+            padding: 10,
+            borderWidth: 1.5,
+            borderStyle: 'dashed',
+            borderColor: c.line2,
+            borderRadius: 18,
+            backgroundColor: c.paper2,
+          }}
+        >
+          <Cover kind={kind} style={{ width: 96, height: 72, borderRadius: 12 }} />
+          <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+              <Icon name="cam" size={16} color={c.priText} />
+              <T w="bold">هنوز عکسی نیست</T>
+            </View>
+            <T size={14} color={c.mute}>
+              برای افزودن عکس بزنید
+            </T>
+          </View>
+        </Pressable>
+      )}
+      {photos && photos.length > 0 && <Stage photos={photos} onOpen={setOpen} />}
+      {photos && open !== null && <Viewer photos={photos} start={open} onClose={() => setOpen(null)} />}
+    </View>
+  );
+}
+
+/** قاب ورق‌خور: عکس قاب را پر می‌کند، شمارهٔ عکس پایین چپ، بندانگشتی‌ها زیرش. */
+function Stage({ photos, onOpen }: { photos: PhotoThumb[]; onOpen: (i: number) => void }) {
+  const c = useColors();
+  const [w, setW] = useState(0);
+  const [at, setAt] = useState(0);
+  const track = useRef<ScrollViewInstance>(null);
+  const n = photos.length;
+  const go = (k: number) => {
+    setAt(k);
+    track.current?.scrollTo({ x: k * w, animated: true });
+  };
+  return (
     <View style={{ gap: 10 }}>
-      {photos && photos.length > 0 && (
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+      <View onLayout={(e) => setW(e.nativeEvent.layout.width)} style={{ aspectRatio: 4 / 3, borderRadius: 16, overflow: 'hidden', backgroundColor: c.sunk }}>
+        {w > 0 && (
+          <ScrollView
+            ref={track}
+            horizontal
+            pagingEnabled
+            showsHorizontalScrollIndicator={false}
+            onMomentumScrollEnd={(e) => setAt(Math.round(e.nativeEvent.contentOffset.x / w))}
+          >
+            {photos.map((p, i) => (
+              <Pressable
+                key={p.id}
+                onPress={() => onOpen(i)}
+                accessibilityRole="imagebutton"
+                accessibilityLabel={`نمایش بزرگ عکس ${toFaDigits(i + 1)} از ${toFaDigits(n)}`}
+              >
+                <Image source={{ uri: dataUri(p.mime, p.thumb) }} style={{ width: w, height: (w * 3) / 4 }} resizeMode="cover" />
+              </Pressable>
+            ))}
+          </ScrollView>
+        )}
+        <View
+          pointerEvents="none"
+          style={{
+            position: 'absolute',
+            bottom: 12,
+            right: 12,
+            width: 32,
+            height: 32,
+            borderRadius: 16,
+            backgroundColor: 'rgba(18,20,18,0.62)',
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}
+        >
+          <Icon name="expand" size={16} color="#FFFFFF" />
+        </View>
+        {n > 1 && (
+          <View
+            pointerEvents="none"
+            style={{
+              position: 'absolute',
+              bottom: 12,
+              left: 12,
+              height: 28,
+              paddingHorizontal: 11,
+              borderRadius: 99,
+              backgroundColor: 'rgba(18,20,18,0.62)',
+              justifyContent: 'center',
+            }}
+          >
+            <T size={13} color="#FFFFFF">
+              {toFaDigits(at + 1)} / {toFaDigits(n)}
+            </T>
+          </View>
+        )}
+      </View>
+      {n > 1 && (
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, padding: 3 }}>
           {photos.map((p, i) => (
-            <Pressable key={p.id} onPress={() => setOpen(i)} accessibilityRole="imagebutton" accessibilityLabel={`عکس ${toFaDigits(i + 1)}`}>
-              <Image source={{ uri: dataUri(p.mime, p.thumb) }} style={{ width: 120, height: 90, borderRadius: radius.s, backgroundColor: c.sunk }} />
+            <Pressable
+              key={p.id}
+              onPress={() => go(i)}
+              accessibilityRole="button"
+              accessibilityState={{ selected: i === at }}
+              accessibilityLabel={`عکس ${toFaDigits(i + 1)}`}
+              style={{ borderRadius: 10, padding: 2, borderWidth: 2, borderColor: i === at ? c.priText : 'transparent', opacity: i === at ? 1 : 0.55 }}
+            >
+              <Image source={{ uri: dataUri(p.mime, p.thumb) }} style={{ width: 64, height: 48, borderRadius: 8, backgroundColor: c.sunk }} />
             </Pressable>
           ))}
         </ScrollView>
       )}
-      <View style={{ flexDirection: 'row', gap: 8 }}>
-        <View style={{ flex: 1 }}>
-          <Button kind="ghost" icon="cam" title="دوربین" onPress={() => void add('camera')} disabled={busy} />
-        </View>
-        <View style={{ flex: 1 }}>
-          <Button kind="ghost" icon="plus" title={busy ? 'در حال افزودن…' : 'از گالری'} onPress={() => void add('library')} disabled={busy} />
-        </View>
-      </View>
-      {photos && open !== null && <Viewer photos={photos} start={open} onClose={() => setOpen(null)} />}
     </View>
   );
 }

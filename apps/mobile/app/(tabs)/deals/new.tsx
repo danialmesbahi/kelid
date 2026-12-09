@@ -2,13 +2,13 @@ import { useState } from 'react';
 import { Alert, ScrollView, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { formatPlaque, headlinePrice, listingTitle, matchListing, suggestedCommission, toFaDigits, type KelidStore } from '@kelid/core';
-import { useQuery, useStore } from '../../src/data';
-import { Group } from '../../src/form';
-import { Picker } from '../../src/Picker';
-import { listingStatusFor } from '../../src/deals';
-import { useToast } from '../../src/Toast';
-import { Button, Card, T } from '../../src/ui';
-import { useColors } from '../../src/theme';
+import { useQuery, useStore } from '../../../src/data';
+import { Group } from '../../../src/form';
+import { Picker } from '../../../src/Picker';
+import { listingStatusFor } from '../../../src/deals';
+import { useToast } from '../../../src/Toast';
+import { Button, Card, T } from '../../../src/ui';
+import { useColors } from '../../../src/theme';
 
 const load = async (s: KelidStore) => {
   const [deals, listings, clients] = await Promise.all([s.listDeals(), s.listListings(), s.listClients()]);

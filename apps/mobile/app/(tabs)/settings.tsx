@@ -3,12 +3,12 @@ import { router, type Href } from 'expo-router';
 import type { IconName } from '@kelid/ui/icons';
 import Constants from 'expo-constants';
 import { toFaDigits, type KelidStore } from '@kelid/core';
-import { useQuery, useStore } from '../src/data';
-import { useAuth } from '../src/auth/AuthContext';
-import { syncNow, syncText, useSyncStatus } from '../src/sync';
-import { Screen } from '../src/Screen';
-import { Button, Card, Icon, SectionTitle, T } from '../src/ui';
-import { useColors } from '../src/theme';
+import { useQuery, useStore } from '../../src/data';
+import { useAuth } from '../../src/auth/AuthContext';
+import { syncNow, syncText, useSyncStatus } from '../../src/sync';
+import { Screen } from '../../src/Screen';
+import { Button, Card, Icon, SectionTitle, T } from '../../src/ui';
+import { useColors } from '../../src/theme';
 
 const hasSample = (s: KelidStore) => s.hasSampleData();
 

@@ -29,6 +29,7 @@ const light = {
   deep: '#121412',
   deepInk: '#FFFFFF',
   deepMute: '#B4B9B5',
+  deepLine: '#2C302D',
   sale: '#0E4D3F',
   rent: '#8A5F1A',
   full: '#2F4A72',
@@ -62,6 +63,7 @@ const dark: Colors = {
   deep: '#1E2420',
   deepInk: '#ECEDE9',
   deepMute: '#A3A9A4',
+  deepLine: '#323833',
   sale: '#1C6A55',
   rent: '#9C6C22',
   full: '#3B5B8A',
@@ -69,6 +71,7 @@ const dark: Colors = {
 
 /** وزن‌های وزیرمتن جدا بار می‌شوند؛ iOS از فونت متغیر وزن درست را برنمی‌دارد. */
 export const font = {
+  light: 'Vazirmatn-Light',
   regular: 'Vazirmatn',
   medium: 'Vazirmatn-Medium',
   semibold: 'Vazirmatn-SemiBold',

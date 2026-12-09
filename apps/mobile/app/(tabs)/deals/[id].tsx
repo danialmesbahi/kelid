@@ -20,14 +20,14 @@ import {
   type KelidStore,
   type Listing,
 } from '@kelid/core';
-import { useQuery, useStore } from '../../src/data';
-import { Field, Group, MoneyField, amountText, parseAmount } from '../../src/form';
-import { MonthGrid } from '../../src/MonthGrid';
-import { Picker } from '../../src/Picker';
-import { STAGE_LABEL, useMoveDeal } from '../../src/deals';
-import { useToast } from '../../src/Toast';
-import { Button, Card, Icon, Plaque, T } from '../../src/ui';
-import { useColors } from '../../src/theme';
+import { useQuery, useStore } from '../../../src/data';
+import { Field, Group, MoneyField, amountText, parseAmount } from '../../../src/form';
+import { MonthGrid } from '../../../src/MonthGrid';
+import { Picker } from '../../../src/Picker';
+import { STAGE_LABEL, useMoveDeal } from '../../../src/deals';
+import { useToast } from '../../../src/Toast';
+import { Button, Card, Icon, Plaque, T } from '../../../src/ui';
+import { useColors } from '../../../src/theme';
 
 type Data = { deal: Deal | null; listings: Listing[]; clients: Client[] };
 

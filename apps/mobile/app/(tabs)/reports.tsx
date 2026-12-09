@@ -19,10 +19,10 @@ import {
   type PropertyKind,
   type ReportPeriod,
 } from '@kelid/core';
-import { useQuery } from '../src/data';
-import { Screen } from '../src/Screen';
-import { Card, Plaque, SectionTitle, Segmented, T } from '../src/ui';
-import { dealColor, useColors } from '../src/theme';
+import { useQuery } from '../../src/data';
+import { Screen } from '../../src/Screen';
+import { Card, Plaque, SectionTitle, Segmented, T } from '../../src/ui';
+import { dealColor, useColors } from '../../src/theme';
 
 const PERIODS: Array<{ value: ReportPeriod; label: string }> = [
   { value: 'month', label: 'این ماه' },

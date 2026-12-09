@@ -1,94 +1,138 @@
-import { useCallback, useState } from 'react';
-import { FlatList, Pressable, TextInput, View } from 'react-native';
+import { useState } from 'react';
+import { Image, View } from 'react-native';
 import { router } from 'expo-router';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { normalizeForSearch, toFaDigits, type DealType, type KelidStore, type Listing } from '@kelid/core';
+import { dealLabel, toFaDigits, type DealType, type KelidStore, type Listing } from '@kelid/core';
 import { useQuery } from '../../src/data';
-import { Header } from '../../src/Screen';
-import { ListingRow } from '../../src/ListingCard';
-import { Empty, Icon, Segmented } from '../../src/ui';
-import { font, radius, useColors } from '../../src/theme';
+import { Screen } from '../../src/Screen';
+import { FileCard, FileRow } from '../../src/ListingCard';
+import { IconSwitch, PillSelect } from '../../src/select';
+import { Button, Icon, T } from '../../src/ui';
+import { dealColor, useColors } from '../../src/theme';
+import emptyFiles from '../../../../packages/ui/src/art/empty-files-640.webp';
 
 type DealFilter = 'all' | DealType;
+type Scope = 'public' | 'private';
+type ViewMode = 'list' | 'cards';
 const listAll = (s: KelidStore) => s.listListings();
+const inScope = (l: Listing, s: Scope) => (s === 'private') === !!l.private;
 
-/** جستجو روی همان متنی که مشاور می‌بیند؛ ی/ک عربی و فاصلهٔ مجازی یکسان می‌شوند. */
-function matches(l: Listing, q: string): boolean {
-  if (!q) return true;
-  const hay = normalizeForSearch([l.neighborhood, l.street, l.owner.name, l.owner.phone, l.description ?? '', String(l.plaque ?? '')].join(' '));
-  return q.split(' ').every((w) => hay.includes(w));
-}
-
+/** فایل‌ها (FilesPage وب روی گوشی): دو دکمهٔ کشویی معامله و دسترسی، کلید نما، و فهرست یا کارت‌ها. */
 export default function Files() {
   const c = useColors();
-  const top = useSafeAreaInsets().top;
-  const [deal, setDeal] = useState<DealFilter>('all');
-  const [query, setQuery] = useState('');
   const all = useQuery('files', listAll);
-  const q = normalizeForSearch(query).trim();
-  const shown = all?.filter((l) => (deal === 'all' || l.deal === deal) && matches(l, q));
-  const renderItem = useCallback(({ item }: { item: Listing }) => <ListingRow l={item} />, []);
+  const [deal, setDeal] = useState<DealFilter>('all');
+  const [scope, setScope] = useState<Scope>('public');
+  const [view, setView] = useState<ViewMode>('list');
+  const scoped = (all ?? []).filter((l) => inScope(l, scope));
+  const list = scoped.filter((l) => deal === 'all' || l.deal === deal);
+  const count = (d: DealFilter) => toFaDigits(scoped.filter((l) => d === 'all' || l.deal === d).length);
+  const scopeCount = (s: Scope) => toFaDigits((all ?? []).filter((l) => inScope(l, s)).length);
 
   return (
-    <FlatList
-      style={{ flex: 1, backgroundColor: c.bg }}
-      contentContainerStyle={{ paddingTop: top + 12, paddingHorizontal: 16, paddingBottom: 32, gap: 10 }}
-      keyboardDismissMode="on-drag"
-      data={shown ?? []}
-      keyExtractor={(l) => l.id}
-      renderItem={renderItem}
-      ListEmptyComponent={shown ? <Empty text={all?.length ? 'فایلی با این جستجو پیدا نشد.' : 'هنوز فایلی ثبت نشده است.'} /> : undefined}
-      ListHeaderComponent={
-        <View style={{ gap: 14, marginBottom: 6 }}>
-          <Header
-            title="فایل‌ها"
-            sub={all ? `${toFaDigits(all.length)} فایل` : ' '}
-            action={
-              <Pressable
-                onPress={() => router.push('/add')}
-                accessibilityRole="button"
-                accessibilityLabel="فایل تازه"
-                style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: c.pri, alignItems: 'center', justifyContent: 'center' }}
-              >
-                <Icon name="plus" size={22} color={c.priInk} thick />
-              </Pressable>
-            }
-          />
-          <View
-            style={{
-              flexDirection: 'row',
-              alignItems: 'center',
-              gap: 8,
-              backgroundColor: c.paper,
-              borderColor: c.line,
-              borderWidth: 1,
-              borderRadius: radius.m,
-              paddingHorizontal: 12,
-            }}
-          >
-            <Icon name="search" size={18} color={c.faint} />
-            <TextInput
-              value={query}
-              onChangeText={setQuery}
-              placeholder="محله، خیابان، مالک یا پلاک"
-              placeholderTextColor={c.faint}
-              returnKeyType="search"
-              clearButtonMode="while-editing"
-              style={{ flex: 1, height: 46, fontFamily: font.regular, fontSize: 15, color: c.ink, textAlign: 'right' }}
+    <Screen title="فایل‌ها" sub={`${toFaDigits(list.length)} فایل`} flush gap={0}>
+      <View
+        style={{
+          flexDirection: 'row',
+          alignItems: 'center',
+          gap: 8,
+          paddingHorizontal: 16,
+          paddingBottom: 12,
+          borderBottomWidth: 1,
+          borderBottomColor: c.line,
+        }}
+      >
+        <PillSelect<DealFilter>
+          label="نوع معامله"
+          value={deal}
+          onChange={setDeal}
+          on={deal !== 'all'}
+          options={(['all', 'sale', 'rent', 'full'] as DealFilter[]).map((d) => ({
+            value: d,
+            label: d === 'all' ? 'همه معامله‌ها' : dealLabel[d],
+            hint: `${count(d)} فایل`,
+            lead: d === 'all' ? undefined : <View style={{ width: 10, height: 10, borderRadius: 3, backgroundColor: dealColor(c, d) }} />,
+          }))}
+        />
+        <PillSelect<Scope>
+          label="دسترسی فایل"
+          value={scope}
+          onChange={setScope}
+          on={scope !== 'public'}
+          icon={<Icon name={scope === 'public' ? 'users' : 'lock'} size={16} color={scope === 'public' ? c.ink : c.priText} />}
+          options={(['public', 'private'] as Scope[]).map((s) => ({
+            value: s,
+            label: s === 'public' ? 'عمومی' : 'خصوصی',
+            hint: `${scopeCount(s)} فایل${s === 'public' ? ' · همکاران هم می‌بینند' : ' · فقط خودتان می‌بینید'}`,
+            lead: <Icon name={s === 'public' ? 'users' : 'lock'} size={16} color={c.mute} />,
+          }))}
+        />
+        <View style={{ flex: 1 }} />
+        <IconSwitch<ViewMode>
+          value={view}
+          onChange={setView}
+          options={[
+            { value: 'list', icon: 'list', label: 'فهرست' },
+            { value: 'cards', icon: 'grid', label: 'کارت' },
+          ]}
+        />
+      </View>
+
+      {all && all.length === 0 && (
+        <View style={{ paddingVertical: 64, paddingHorizontal: 16, alignItems: 'center', gap: 6 }}>
+          <Image source={emptyFiles} style={{ width: 200, height: 200, borderRadius: 18, marginBottom: 12 }} />
+          <T w="bold" size={17}>
+            هنوز فایلی ثبت نشده
+          </T>
+          <T size={14} color={c.mute} style={{ textAlign: 'center' }}>
+            هر ملکی که برای فروش، اجاره یا رهن کامل می‌گیرید اینجا ثبت کنید تا پلاک خودش را بگیرد.
+          </T>
+          <View style={{ marginTop: 10 }}>
+            <Button title="ثبت اولین فایل" onPress={() => router.push('/add')} />
+          </View>
+        </View>
+      )}
+      {all && all.length > 0 && scoped.length === 0 && (
+        <View style={{ paddingVertical: 64, paddingHorizontal: 16, alignItems: 'center', gap: 6 }}>
+          <T w="bold" size={17}>
+            {scope === 'private' ? 'فایل خصوصی ندارید' : 'فایل عمومی ندارید'}
+          </T>
+          <T size={14} color={c.mute} style={{ textAlign: 'center' }}>
+            {scope === 'private' ? 'فایلی که موقع ثبت «خصوصی» شود فقط برای خودتان اینجا می‌آید.' : 'فایل‌های عمومی را همه همکاران دفتر می‌بینند.'}
+          </T>
+          <View style={{ marginTop: 10 }}>
+            <Button
+              kind="ghost"
+              title={scope === 'private' ? 'فایل‌های عمومی' : 'فایل‌های خصوصی'}
+              onPress={() => setScope(scope === 'private' ? 'public' : 'private')}
             />
           </View>
-          <Segmented<DealFilter>
-            value={deal}
-            onChange={setDeal}
-            options={[
-              { value: 'all', label: 'همه' },
-              { value: 'sale', label: 'فروش' },
-              { value: 'rent', label: 'اجاره' },
-              { value: 'full', label: 'رهن کامل' },
-            ]}
-          />
         </View>
-      }
-    />
+      )}
+      {list.length === 0 && deal !== 'all' && scoped.length > 0 && (
+        <View style={{ paddingVertical: 64, paddingHorizontal: 16, alignItems: 'center', gap: 6 }}>
+          <T w="bold" size={17}>
+            فایل {dealLabel[deal]} ندارید
+          </T>
+          <View style={{ marginTop: 10 }}>
+            <Button kind="ghost" title="نمایش همه فایل‌ها" onPress={() => setDeal('all')} />
+          </View>
+        </View>
+      )}
+
+      {view === 'list' && list.length > 0 && (
+        <View style={{ paddingTop: 8, paddingHorizontal: 16, paddingBottom: 24 }}>
+          {list.map((l, i) => (
+            <FileRow key={l.id} l={l} first={i === 0} />
+          ))}
+        </View>
+      )}
+      {view === 'cards' && list.length > 0 && (
+        <View style={{ padding: 24, paddingTop: 22, gap: 20 }}>
+          {list.map((l) => (
+            <FileCard key={l.id} l={l} />
+          ))}
+        </View>
+      )}
+    </Screen>
   );
 }

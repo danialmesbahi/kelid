@@ -1,8 +1,8 @@
 import { router } from 'expo-router';
-import { useStore } from '../../src/data';
-import { useAuth } from '../../src/auth/AuthContext';
-import { ClientForm } from '../../src/ClientForm';
-import { useToast } from '../../src/Toast';
+import { useStore } from '../../../src/data';
+import { useAuth } from '../../../src/auth/AuthContext';
+import { ClientForm } from '../../../src/ClientForm';
+import { useToast } from '../../../src/Toast';
 
 export default function NewClient() {
   const store = useStore();

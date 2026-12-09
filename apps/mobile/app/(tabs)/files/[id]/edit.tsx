@@ -2,11 +2,11 @@ import { useCallback } from 'react';
 import { View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { changedFields, type KelidStore } from '@kelid/core';
-import { useQuery, useStore } from '../../../src/data';
-import { ListingForm } from '../../../src/ListingForm';
-import { useToast } from '../../../src/Toast';
-import { Empty } from '../../../src/ui';
-import { useColors } from '../../../src/theme';
+import { useQuery, useStore } from '../../../../src/data';
+import { ListingForm } from '../../../../src/ListingForm';
+import { useToast } from '../../../../src/Toast';
+import { Empty } from '../../../../src/ui';
+import { useColors } from '../../../../src/theme';
 
 /** ویرایش با همان فرم ثبت؛ فقط فیلدهای عوض‌شده ذخیره می‌شوند تا همگام‌سازی فیلدبه‌فیلد ادغام کند. */
 export default function EditListing() {

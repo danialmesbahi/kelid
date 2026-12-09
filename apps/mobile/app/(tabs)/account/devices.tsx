@@ -1,13 +1,13 @@
 import { useCallback } from 'react';
 import { Alert, View } from 'react-native';
 import { formatJalaliDay, tehranDayKey } from '@kelid/core';
-import { useAuth } from '../../src/auth/AuthContext';
-import { authApi, errorText } from '../../src/auth/api';
-import { useRemote } from '../../src/auth/useRemote';
-import { Screen } from '../../src/Screen';
-import { useToast } from '../../src/Toast';
-import { Button, Card, Empty, Icon, T } from '../../src/ui';
-import { useColors } from '../../src/theme';
+import { useAuth } from '../../../src/auth/AuthContext';
+import { authApi, errorText } from '../../../src/auth/api';
+import { useRemote } from '../../../src/auth/useRemote';
+import { Screen } from '../../../src/Screen';
+import { useToast } from '../../../src/Toast';
+import { Button, Card, Empty, Icon, T } from '../../../src/ui';
+import { useColors } from '../../../src/theme';
 
 const day = (iso: string) => formatJalaliDay(tehranDayKey(new Date(iso)));
 

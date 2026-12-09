@@ -27,7 +27,7 @@ const KINDS: Array<{ value: PropertyKind; label: string }> = [
 ];
 
 /** وضعیت‌هایی که مشاور دستی عوض می‌کند (مثل وب)؛ بایگانی دکمهٔ جدا دارد. */
-function statusOptions(deal: DealType, current?: ListingStatus): Array<{ value: ListingStatus; label: string }> {
+export function statusOptions(deal: DealType, current?: ListingStatus): Array<{ value: ListingStatus; label: string }> {
   return [
     { value: 'active', label: 'موجود' },
     { value: 'reserved', label: 'رزرو' },

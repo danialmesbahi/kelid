@@ -2,11 +2,11 @@ import { useCallback } from 'react';
 import { View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import type { KelidStore } from '@kelid/core';
-import { useQuery, useStore } from '../../../src/data';
-import { ClientForm } from '../../../src/ClientForm';
-import { useToast } from '../../../src/Toast';
-import { Empty } from '../../../src/ui';
-import { useColors } from '../../../src/theme';
+import { useQuery, useStore } from '../../../../src/data';
+import { ClientForm } from '../../../../src/ClientForm';
+import { useToast } from '../../../../src/Toast';
+import { Empty } from '../../../../src/ui';
+import { useColors } from '../../../../src/theme';
 
 export default function EditClient() {
   const c = useColors();

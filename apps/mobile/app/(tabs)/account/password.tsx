@@ -2,12 +2,12 @@ import { useState } from 'react';
 import { KeyboardAvoidingView, ScrollView } from 'react-native';
 import { router } from 'expo-router';
 import { toFaDigits } from '@kelid/core';
-import { useAuth } from '../../src/auth/AuthContext';
-import { authApi, errorText } from '../../src/auth/api';
-import { Field, Group } from '../../src/form';
-import { useToast } from '../../src/Toast';
-import { Button, T } from '../../src/ui';
-import { useColors } from '../../src/theme';
+import { useAuth } from '../../../src/auth/AuthContext';
+import { authApi, errorText } from '../../../src/auth/api';
+import { Field, Group } from '../../../src/form';
+import { useToast } from '../../../src/Toast';
+import { Button, T } from '../../../src/ui';
+import { useColors } from '../../../src/theme';
 
 const MIN = 8;
 

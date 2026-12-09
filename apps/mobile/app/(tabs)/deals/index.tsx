@@ -13,11 +13,11 @@ import {
   type KelidStore,
   type Listing,
 } from '@kelid/core';
-import { useQuery } from '../../src/data';
-import { Screen } from '../../src/Screen';
-import { STAGE_LABEL } from '../../src/deals';
-import { Card, Empty, Icon, Plaque, SectionTitle, Segmented, T } from '../../src/ui';
-import { useColors } from '../../src/theme';
+import { useQuery } from '../../../src/data';
+import { Screen } from '../../../src/Screen';
+import { STAGE_LABEL } from '../../../src/deals';
+import { Card, Empty, Icon, Plaque, SectionTitle, Segmented, T } from '../../../src/ui';
+import { useColors } from '../../../src/theme';
 
 const load = async (s: KelidStore) => {
   const [deals, listings, clients] = await Promise.all([s.listDeals(), s.listListings(), s.listClients()]);

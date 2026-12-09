@@ -6,6 +6,7 @@ import { useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import vazirLight from 'vazirmatn/fonts/ttf/Vazirmatn-Light.ttf';
 import vazirRegular from 'vazirmatn/fonts/ttf/Vazirmatn-Regular.ttf';
 import vazirMedium from 'vazirmatn/fonts/ttf/Vazirmatn-Medium.ttf';
 import vazirSemiBold from 'vazirmatn/fonts/ttf/Vazirmatn-SemiBold.ttf';
@@ -29,6 +30,7 @@ else if (!I18nManager.isRTL) {
 export default function RootLayout() {
   const c = useColors();
   const [fontsReady] = useFonts({
+    [font.light]: vazirLight,
     [font.regular]: vazirRegular,
     [font.medium]: vazirMedium,
     [font.semibold]: vazirSemiBold,
@@ -69,23 +71,9 @@ function Gate({ splash }: { splash: ReactElement }) {
         }}
       >
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-        <Stack.Screen name="files/[id]/index" options={{ title: '' }} />
-        <Stack.Screen name="files/[id]/edit" options={{ title: 'ویرایش فایل' }} />
-        <Stack.Screen name="add" options={{ title: 'فایل تازه', presentation: 'modal' }} />
         <Stack.Screen name="show" options={{ headerShown: false, presentation: 'fullScreenModal' }} />
         <Stack.Screen name="visit" options={{ title: 'قرار', presentation: 'modal' }} />
-        <Stack.Screen name="settings" options={{ title: '' }} />
-        <Stack.Screen name="clients/new" options={{ title: 'مشتری تازه', presentation: 'modal' }} />
-        <Stack.Screen name="clients/[id]/index" options={{ title: '' }} />
-        <Stack.Screen name="clients/[id]/edit" options={{ title: 'ویرایش مشتری' }} />
-        <Stack.Screen name="deals/index" options={{ title: '' }} />
-        <Stack.Screen name="deals/new" options={{ title: 'معامله تازه', presentation: 'modal' }} />
-        <Stack.Screen name="deals/[id]" options={{ title: '' }} />
-        <Stack.Screen name="reports" options={{ title: '' }} />
-        <Stack.Screen name="plans" options={{ title: '' }} />
-        <Stack.Screen name="account/password" options={{ title: 'رمز عبور' }} />
-        <Stack.Screen name="account/devices" options={{ title: '' }} />
-        <Stack.Screen name="account/team" options={{ title: '' }} />
+        <Stack.Screen name="search" options={{ headerShown: false, presentation: 'modal' }} />
       </Stack>
     </StoreProvider>
   );

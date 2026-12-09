@@ -2,14 +2,14 @@ import { useCallback, useState } from 'react';
 import { Alert, Share, View } from 'react-native';
 import { router } from 'expo-router';
 import { toFaDigits } from '@kelid/core';
-import { useAuth } from '../../src/auth/AuthContext';
-import { authApi, errorText, phoneDigits, type Role } from '../../src/auth/api';
-import { useRemote } from '../../src/auth/useRemote';
-import { Field, Group, SwitchRow } from '../../src/form';
-import { Screen } from '../../src/Screen';
-import { useToast } from '../../src/Toast';
-import { Button, Card, Empty, SectionTitle, Segmented, T } from '../../src/ui';
-import { useColors } from '../../src/theme';
+import { useAuth } from '../../../src/auth/AuthContext';
+import { authApi, errorText, phoneDigits, type Role } from '../../../src/auth/api';
+import { useRemote } from '../../../src/auth/useRemote';
+import { Field, Group, SwitchRow } from '../../../src/form';
+import { Screen } from '../../../src/Screen';
+import { useToast } from '../../../src/Toast';
+import { Button, Card, Empty, SectionTitle, Segmented, T } from '../../../src/ui';
+import { useColors } from '../../../src/theme';
 
 const ROLES: Array<{ value: Role; label: string }> = [
   { value: 'agent', label: 'مشاور' },
