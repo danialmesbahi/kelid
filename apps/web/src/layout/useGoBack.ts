@@ -1,9 +1,15 @@
 import { useCallback, useEffect } from 'react';
-import { useNavigate } from 'react-router';
+import { useLocation, useNavigate } from 'react-router';
 
 /** آیا داخل خود برنامه صفحهٔ قبلی‌ای هست؟ (روتر شمارهٔ هر ورودی تاریخچه را در history.state نگه می‌دارد) */
 export function canGoBack(): boolean {
   return ((window.history.state as { idx?: number } | null)?.idx ?? 0) > 0;
+}
+
+/** مثل canGoBack ولی با هر جابه‌جایی دوباره حساب می‌شود؛ برای نشان دادن یا پنهان کردن دکمهٔ «برگشت». */
+export function useCanGoBack(): boolean {
+  useLocation();
+  return canGoBack();
 }
 
 /**

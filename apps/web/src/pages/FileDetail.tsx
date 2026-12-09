@@ -17,6 +17,7 @@ import { NewDealDialog } from '../deals/NewDeal';
 import { ShareDialog } from '../share/ShareDialog';
 import '../deals/deals.css';
 import { useGoBack } from '../layout/useGoBack';
+import { BackButton } from '../layout/BackButton';
 import { usePhone } from '../layout/usePhone';
 import { amountText, onlyAmount } from '../layout/Field';
 
@@ -55,8 +56,8 @@ export function FileDetailPage() {
   return (
     <div className="bd" style={{ paddingTop: 22 }}>
       <div className="rw np fd-bar" style={{ gap: 10 }}>
-        {/* برگشت به همان صفحه‌ای که فایل از آن باز شد (امروز، مشتری، تقویم…)، نه همیشه فهرست فایل‌ها */}
-        <button type="button" className="btn btn-back" onClick={() => goBack('/files')}><Icon name="back" size="s" />برگشت</button>
+        {/* برگشت به همان صفحه‌ای که فایل از آن باز شد (امروز، مشتری، تقویم…)، نه همیشه فهرست فایل‌ها؛ با نشانی مستقیم برگشتی نیست. */}
+        <BackButton fallback="/files" />
         <span className="sp" />
         <button
           type="button"

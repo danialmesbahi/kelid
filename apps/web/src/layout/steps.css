@@ -39,6 +39,16 @@
 .stp-count {
   font-weight: 600;
 }
+.stp-meta {
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 32px;
+}
+.stp-back {
+  height: 32px;
+  padding: 0 10px;
+  font-size: 13px;
+}
 .stp-prev {
   flex: 0 0 auto;
 }

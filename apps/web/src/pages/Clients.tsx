@@ -7,7 +7,7 @@ import { clientsQuery } from '../queries';
 import { PageSkeleton } from '../layout/PageSkeleton';
 import { useToast } from '../layout/Toasts';
 import { useConfirm } from '../layout/ConfirmDialog';
-import { useGoBack } from '../layout/useGoBack';
+import { BackButton } from '../layout/BackButton';
 import { CallLink } from '../layout/CallLink';
 import { VisitDialog } from '../visits/VisitDialog';
 import { coverUrl, useCoverThumbs } from '../photos/photos';
@@ -15,6 +15,7 @@ import { useNarrow, usePhone } from '../layout/usePhone';
 import { Select } from '../layout/Select';
 import { useProgressive } from '../layout/useProgressive';
 import { inScope, type Scope } from '../layout/Visibility';
+import { NewClientIcon } from '../layout/NewClientIcon';
 
 type Kind = 'all' | 'buy' | 'rent';
 
@@ -51,7 +52,6 @@ function budgetText(c: Client): string {
 
 export function ClientsPage() {
   const [params, setParams] = useSearchParams();
-  const goBack = useGoBack();
   const [tab, setTab] = useState<Scope>('public');
   const [kind, setKind] = useState<Kind>('all');
   // کلید هر تیک «مشتری:فایل» است تا تیک‌های یک مشتری روی پروفایل مشتری بعدی نماند
@@ -136,8 +136,8 @@ export function ClientsPage() {
                 lead: <Icon name={s === 'public' ? 'users' : 'lock'} size="s" />,
               }))}
             />
-            {/* گوشی: «+» در جای خالی ته ردیف فیلترها (مثل «+» نوار بالای iOS)، نه سرتیتر جدا؛ کم‌رنگ تا با دکمهٔ گرد پایین (فایل تازه) قاطی نشود */}
-            <Link viewTransition className="ib fl-add" to="/clients/new" aria-label="مشتری تازه" title="مشتری تازه"><Icon name="plus" thick /></Link>
+            {/* «مشتری جدید» ته ردیف فیلترها، روبه‌روی «عمومی»؛ آیکون اختصاصی آدمک و «+» تا معلوم باشد چه می‌کند (خواستهٔ مهدی) */}
+            <Link viewTransition className="ib ghost fl-new" to="/clients/new" aria-label="مشتری جدید" title="مشتری جدید"><NewClientIcon /></Link>
           </div>
         </>
       ) : (
@@ -196,9 +196,7 @@ export function ClientsPage() {
             {/* گوشی و آیپد عمودی: مثل پروندهٔ فایل، برگشت با ویرایش و حذف در یک ردیف؛ تماس و پیامک کنار نام می‌مانند */}
             {narrow && (
               <div className="rw np" style={{ gap: 10 }}>
-                <button type="button" className="btn btn-back" onClick={() => goBack('/clients')}>
-                  <Icon name="back" size="s" />برگشت
-                </button>
+                <BackButton fallback="/clients" />
                 <span className="sp" />
                 <button
                   type="button"

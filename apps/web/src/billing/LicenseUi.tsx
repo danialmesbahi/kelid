@@ -6,7 +6,7 @@ import { useAuth, useMember } from '../auth/AuthContext';
 import { useToast } from '../layout/Toasts';
 import { useLicense } from './license';
 import { onBlockedWrite } from './readOnly';
-import { useGoBack } from '../layout/useGoBack';
+import { useCanGoBack, useGoBack } from '../layout/useGoBack';
 import { useCatalog } from './catalog';
 import { daysLeftText, planName, untilText, useLicenseWatch, useLiveLicense } from './useBilling';
 import './billing.css';
@@ -65,12 +65,16 @@ export function LicenseBar() {
         {lic.daysLeft === 1
           ? 'اشتراک دفتر امروز تمام می‌شود.'
           : `${toFaDigits(lic.daysLeft)} روز تا پایان ${lic.trial ? 'دوره آزمایشی' : 'اشتراک دفتر'} مانده است.`}
-        {manager ? ' برای اینکه کار دفتر نخوابد، از همین حالا تمدید کنید.' : ' به مدیر دفتر یادآوری کنید.'}
+        {!manager
+          ? ' به مدیر دفتر یادآوری کنید.'
+          : lic.trial
+            ? ' برای اینکه کار دفتر نخوابد، از همین حالا اشتراک بخرید.'
+            : ' بعد از پایان، از صفحه اشتراک با یک دکمه تمدید کنید.'}
       </span>
       <span className="lic-acts">
         {manager && (
           <Link className="btn btn-p" to="/plans" viewTransition>
-            {lic.trial ? 'خرید اشتراک' : 'تمدید'}
+            {lic.trial ? 'خرید اشتراک' : 'دیدن اشتراک'}
           </Link>
         )}
         <button
@@ -139,6 +143,7 @@ export function WriteGate({ children }: { children: ReactNode }) {
   const lic = useLicense();
   const { manager } = useMember();
   const goBack = useGoBack();
+  const canBack = useCanGoBack();
   const { status } = useAuth();
   if (status !== 'signedIn' || !lic?.readOnly) return children;
   return (
@@ -159,7 +164,7 @@ export function WriteGate({ children }: { children: ReactNode }) {
             </Link>
           )}
           <button type="button" className="btn btn-s btn-lg" onClick={() => goBack('/')}>
-            برگشت
+            {canBack ? 'برگشت' : 'رفتن به امروز'}
           </button>
         </div>
       </section>
