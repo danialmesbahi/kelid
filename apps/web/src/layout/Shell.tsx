@@ -10,13 +10,13 @@ import { usePrefsContext } from '../App';
 import { useUpdatedToast } from '../updates';
 import { useAuth } from '../auth/AuthContext';
 import { useToast } from './Toasts';
-import { PhoneSheet } from './Select';
-import { leaveLayer } from './useBackClose';
 import { LicenseBar, PlanLine } from '../billing/LicenseUi';
 import { useSupportUnread, useSupportUnreadSync } from '../support/unread';
 import { useSharperThumbs } from '../photos/sharpen';
 import { useGoBack } from './useGoBack';
 import { useNarrow } from './usePhone';
+import { DefaultAvatar } from './DefaultAvatar';
+import { NewFileIcon } from './NewFileIcon';
 
 const NAV: Array<{ to: string; icon: IconName; label: string }> = [
   { to: '/', icon: 'today', label: 'امروز' },
@@ -29,15 +29,17 @@ const NAV: Array<{ to: string; icon: IconName; label: string }> = [
 
 const ROW = 46; // ارتفاع هر گزینه + فاصله، برای نشانگر لغزان
 
-/** نوار پایین گوشی: سه بخش پرکار، دکمهٔ فایل تازه وسط و «منو» برای بقیه؛ همهٔ راه‌ها یک جا زیر شست (خواستهٔ مهدی). */
+/** نوار پایین گوشی مثل اپ بانک بلو (خواستهٔ مهدی): سه بخش پرکار، «بخش‌ها» وسط برای بقیه، تنظیمات آخر (چپ). */
 const TABS: Array<{ to: string; icon: IconName; label: string }> = [
   { to: '/', icon: 'today', label: 'امروز' },
   { to: '/files', icon: 'files', label: 'فایل‌ها' },
+  { to: '/menu', icon: 'grid', label: 'بخش‌ها' },
   { to: '/clients', icon: 'users', label: 'مشتری‌ها' },
+  { to: '/settings', icon: 'set', label: 'تنظیمات' },
 ];
 
 // بخش‌های اصلی که از منو باز می‌شوند؛ برگشت فقط جایی است که با زدن روی چیزی به صفحهٔ تازه رفته‌ایم (خواستهٔ مهدی).
-const SECTIONS = new Set([...NAV.map((n) => n.to), '/settings', '/plans', '/support']);
+const SECTIONS = new Set([...NAV.map((n) => n.to), '/menu', '/settings', '/plans', '/support']);
 
 /** صفحه‌های اصلی ردیف «برگشت» ندارند: منو (کناری یا نوار پایین گوشی) راه رفتن است و آن ردیف فقط جا می‌گرفت. */
 function useSectionRoot(): boolean {
@@ -74,7 +76,6 @@ let toldInvite = '';
 
 export function Shell() {
   const [paletteOpen, setPaletteOpen] = useState(false);
-  const [more, setMore] = useState(false);
   // پشتیبانی روی سرور بوملک است؛ بی حساب جایی برای فرستادن نیست.
   const signedIn = useAuth().status === 'signedIn';
   useSupportUnreadSync();
@@ -99,6 +100,9 @@ export function Shell() {
     return () => clearTimeout(t);
   }, [store]);
   const tab = useActiveTab();
+  const { pathname } = useLocation();
+  // تب روشن نوار پایین گوشی: تنظیمات خودش تب است؛ بقیهٔ بخش‌های بیرون از نوار زیر «بخش‌ها»
+  const phoneTab = pathname.startsWith('/settings') ? '/settings' : TABS.some((t) => t.to === tab) ? tab : '/menu';
   const sectionRoot = useSectionRoot();
   const idx = NAV.findIndex((n) => n.to === tab);
   // فرم‌های ثبت و ویرایش برگهٔ خودشان را دارند (برگشت، ذخیره)؛ فقط منوی کناری کنارشان می‌ماند تا هیچ‌جا گم نشود.
@@ -189,7 +193,18 @@ export function Shell() {
             <span className="sp gs-short" style={{ textAlign: 'right' }}>جستجوی فایل، مشتری و کار</span>
             <Kbd>Ctrl K</Kbd>
           </button>
+          {/* گوشی، مثل بلو: تصویر حساب راست، چند دکمهٔ کوچک چپ */}
+          <Link className="mtop-av" to="/settings" viewTransition aria-label="حساب و تنظیمات"><DefaultAvatar /></Link>
           <span className="sp" />
+          <div className="mtop-ic">
+            <Link className="ib ghost mtop-add" to="/add" viewTransition aria-label="ثبت فایل جدید" title="ثبت فایل جدید"><NewFileIcon /></Link>
+            <button type="button" className="ib ghost" onClick={() => setPaletteOpen(true)} aria-label="جستجو"><Icon name="search" /></button>
+            {signedIn && (
+              <Link className="ib ghost" to="/support" viewTransition aria-label={unread > 0 ? 'پشتیبانی، پاسخ تازه' : 'پشتیبانی'}>
+                <span className="mtab-ic"><Icon name="msg" />{unread > 0 && <span className="mset-dot" aria-hidden="true" />}</span>
+              </Link>
+            )}
+          </div>
           {/* «فایل جدید» در نوار بالای همهٔ صفحه‌ها با دکمهٔ اصلی خود صفحه رقابت می‌کرد (تنظیمات، پشتیبانی، مشتری‌ها…)؛
               حالا فقط در «امروز» و «فایل‌ها» است و Ctrl+N همه‌جا کار می‌کند. */}
         </div>
@@ -201,26 +216,11 @@ export function Shell() {
       </main>
 
       <nav aria-label="منوی اصلی" className="mtab">
-        {TABS.slice(0, 2).map((t) => <TabLink key={t.to} {...t} on={t.to === tab} />)}
-        {/* نوشتهٔ زیر + که معلوم باشد چه می‌سازد، مثل بقیهٔ دکمه‌های نوار */}
-        <Link className="tab fab-tab" to="/add" viewTransition>
-          <span className="fab"><Icon name="plus" size="l" thick /></span>
-          فایل جدید
-        </Link>
-        <TabLink {...TABS[2]!} on={TABS[2]!.to === tab} />
-        {/* بقیهٔ بخش‌ها؛ وقتی در یکی از آن‌هاییم همین دکمه روشن است تا معلوم باشد کجاییم */}
-        <button type="button" className={TABS.some((t) => t.to === tab) ? 'tab' : 'tab on'} aria-label={unread > 0 ? 'منو، پاسخ تازه از پشتیبانی' : 'منو'} aria-haspopup="dialog" aria-expanded={more} onClick={() => setMore(true)}>
-          <span className="mtab-ic">
-            <Icon name="grid" />
-            {unread > 0 && <span className="mset-dot" aria-hidden="true" />}
-          </span>
-          منو
-        </button>
+        {TABS.map((t) => <TabLink key={t.to} {...t} on={phoneTab === t.to} />)}
       </nav>
       </>}
 
       {paletteOpen && <CommandPalette onClose={() => setPaletteOpen(false)} />}
-      {more && <MoreSheet onClose={() => setMore(false)} support={signedIn} unread={unread} office={officeName} user={userName} />}
     </div>
   );
 }
@@ -258,42 +258,5 @@ function TabLink({ to, icon, label, on }: { to: string; icon: IconName; label: s
       <Icon name={on ? active(icon) : icon} />
       {label}
     </Link>
-  );
-}
-
-/** منوی گوشی: بخش‌هایی که در نوار پایین جا نشده‌اند، کاشی‌های درشت و هم‌اندازه که با یک نگاه پیدا شوند. */
-function MoreSheet({ onClose, support, unread, office, user }: { onClose: () => void; support: boolean; unread: number; office: string; user: string }) {
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
-  const items: Array<{ to: string; icon: IconName; label: string; badge?: number }> = [
-    { to: '/calendar', icon: 'cal', label: 'تقویم' },
-    { to: '/deals', icon: 'deal', label: 'قراردادها' },
-    { to: '/reports', icon: 'chart', label: 'گزارش‌ها' },
-    ...(support ? [{ to: '/support', icon: 'msg' as const, label: 'پشتیبانی', badge: unread }] : []),
-    { to: '/plans', icon: 'card', label: 'اشتراک' },
-    { to: '/settings', icon: 'set', label: 'تنظیمات' },
-  ];
-  return (
-    <PhoneSheet label="منو" onClose={onClose}>
-      <nav className="mm-grid" aria-label="منو">
-        {items.map((n) => (
-          <NavLink key={n.to} to={n.to} replace viewTransition className={({ isActive }) => (isActive ? 'mm-tile on' : 'mm-tile')} onClick={() => { leaveLayer(); onClose(); }}>
-            {({ isActive }) => <>
-              <span className="mm-ic"><Icon name={isActive ? active(n.icon) : n.icon} /></span>
-              <b>{n.label}</b>
-              {!!n.badge && <span className="badge num" aria-label={`${toFaDigits(n.badge)} پاسخ تازه`}>{toFaDigits(n.badge)}</span>}
-            </>}
-          </NavLink>
-        ))}
-      </nav>
-      {/* فقط برای اینکه معلوم باشد با کدام دفتر و حساب کار می‌کنید؛ دکمه نیست، پس شبیه دکمه هم نیست */}
-      <div className="mm-who xs mute">
-        <Logo size={22} />
-        <span>{[office || 'دفتر املاک', user].filter(Boolean).join(' · ')}</span>
-      </div>
-    </PhoneSheet>
   );
 }
