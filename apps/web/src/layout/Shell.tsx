@@ -32,9 +32,9 @@ const ROW = 46; // ارتفاع هر گزینه + فاصله، برای نشان
 const TABS: Array<{ to: string; icon: IconName; label: string }> = [
   { to: '/', icon: 'today', label: 'امروز' },
   { to: '/files', icon: 'files', label: 'فایل‌ها' },
-  { to: '/menu', icon: 'grid', label: 'بخش‌ها' },
+  { to: '/add', icon: 'plus', label: 'ثبت فایل' },
   { to: '/clients', icon: 'users', label: 'مشتری‌ها' },
-  { to: '/settings', icon: 'set', label: 'تنظیمات' },
+  { to: '/menu', icon: 'grid', label: 'بخش‌ها' },
 ];
 
 // بخش‌های اصلی که از منو باز می‌شوند؛ برگشت فقط جایی است که با زدن روی چیزی به صفحهٔ تازه رفته‌ایم (خواستهٔ مهدی).
@@ -101,9 +101,8 @@ export function Shell() {
   const tab = useActiveTab();
   const { pathname } = useLocation();
   // تب روشن نوار پایین گوشی: تنظیمات خودش تب است؛ بقیهٔ بخش‌های بیرون از نوار زیر «بخش‌ها»
-  const phoneTab = pathname.startsWith('/settings') ? '/settings' : TABS.some((t) => t.to === tab) ? tab : '/menu';
+  const phoneTab = pathname.startsWith('/settings') ? '' : pathname === '/add' ? '/add' : TABS.some((t) => t.to === tab) ? tab : '/menu';
   const sectionRoot = useSectionRoot();
-  const fabOn = pathname === '/' || pathname === '/files';
   const idx = NAV.findIndex((n) => n.to === tab);
   // فرم‌های ثبت و ویرایش برگهٔ خودشان را دارند (برگشت، ذخیره)؛ فقط منوی کناری کنارشان می‌ماند تا هیچ‌جا گم نشود.
   const bare = useMatches().some((m) => (m.handle as { bare?: boolean } | undefined)?.bare);
@@ -213,18 +212,9 @@ export function Shell() {
           <LicenseBar />
           {!sectionRoot && <TopBack />}
           <Outlet />
-          {/* جا برای دکمهٔ شناور تا آخرین ردیف زیرش نماند */}
-          {fabOn && <div className="mfab-gap" aria-hidden="true" />}
         </div>
       </main>
 
-      {/* گوشی: دو کاربر آزمایشی آیکون کوچک بالا را پیدا نکردند؛ دکمهٔ شناور نوشته‌دار، دمِ دست شست، در امروز و فایل‌ها */}
-      {fabOn && (
-        <Link className="btn btn-p mfab" to="/add" viewTransition>
-          <Icon name="plus" thick />
-          فایل جدید
-        </Link>
-      )}
 
       <nav aria-label="منوی اصلی" className="mtab">
         {TABS.map((t) => <TabLink key={t.to} {...t} on={phoneTab === t.to} />)}
@@ -264,6 +254,15 @@ function active(icon: IconName): IconName {
 }
 
 function TabLink({ to, icon, label, on }: { to: string; icon: IconName; label: string; on: boolean }) {
+  // «ثبت فایل» وسط نوار، دکمهٔ گرد سبزِ برجسته (الگوی دیوار و اینستاگرام): کار اصلی برنامه، دمِ دست
+  if (to === '/add') {
+    return (
+      <Link to={to} viewTransition className={on ? 'tab mtab-add on' : 'tab mtab-add'} aria-current={on ? 'page' : undefined}>
+        <span className="mtab-add-ic"><Icon name="plus" thick /></span>
+        {label}
+      </Link>
+    );
+  }
   return (
     <Link to={to} className={on ? 'tab on' : 'tab'} aria-current={on ? 'page' : undefined}>
       <Icon name={on ? active(icon) : icon} />
