@@ -4,7 +4,7 @@ import { listingShareSections, listingShareText, seedListings, type Listing } fr
 const base = seedListings.find((l) => l.deal === 'sale')!;
 
 describe('listing share', () => {
-  it('groups the specs and never leaks office-only data', () => {
+  it('groups the specs, adds the owner phone and never leaks office-only data', () => {
     const l: Listing = { ...base, address: 'نشانی محرمانه', unit: 7, owner: { name: 'مالک', phone: '09121112233' }, description: 'نورگیر و دنج' };
     const text = listingShareText(l, 'املاک نمونه', 'تهران');
     for (const title of ['📍 موقعیت', '💰 قیمت', '📐 مشخصات', '✨ امکانات', '📝 توضیحات']) expect(text).toContain(title);
@@ -12,8 +12,7 @@ describe('listing share', () => {
     expect(text).toContain('🏢 املاک نمونه');
     expect(text).toContain('تهران، ');
     expect(text).not.toContain('نشانی محرمانه');
-    expect(text).not.toContain('09121112233');
-    expect(text).not.toContain('مالک');
+    expect(text).toContain('📞 تماس\n▫️ شماره مالک: 09121112233');
     expect(text).not.toContain('واحد');
   });
 
@@ -22,6 +21,8 @@ describe('listing share', () => {
     const titles = listingShareSections(l).map((s) => s.title);
     expect(titles).not.toContain('امکانات');
     expect(titles).not.toContain('توضیحات');
+    // مشاوری که اجازهٔ دیدن شمارهٔ مالک را ندارد شماره را خالی می‌گیرد
+    expect(listingShareSections({ ...l, owner: { name: 'مالک', phone: '' } }).map((s) => s.title)).not.toContain('تماس');
     const text = listingShareText(l);
     expect(text).toContain('ودیعه: ۵۰۰ میلیون تومان');
     expect(text).toContain('اجاره ماهانه: ۲۰ میلیون تومان');

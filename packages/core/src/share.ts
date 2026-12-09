@@ -15,7 +15,8 @@ export type ShareSection = { title: string; icon: string; rows: Array<[string, s
 
 /**
  * مشخصات فایل که برای مشتری فرستاده می‌شود، دسته‌بندی‌شده.
- * عمداً بدون مالک، نشانی کامل، شمارهٔ واحد و جای روی نقشه: این‌ها فقط برای دفترند.
+ * بدون نشانی کامل، شمارهٔ واحد و جای روی نقشه: این‌ها فقط برای دفترند.
+ * شمارهٔ مالک فقط در متن می‌آید (خواستهٔ مهدی)، و فقط اگر این کاربر آن را ببیند؛ برای مشاور بی‌اجازه خالی است.
  */
 export function listingShareSections(l: Listing, officeCity = ''): ShareSection[] {
   const out: ShareSection[] = [];
@@ -47,6 +48,9 @@ export function listingShareSections(l: Listing, officeCity = ''): ShareSection[
   if (l.features.length) out.push({ title: 'امکانات', icon: '✨', rows: l.features.map((f) => ['', f]) });
   const about = l.description?.trim();
   if (about) out.push({ title: 'توضیحات', icon: '📝', rows: [['', about]] });
+  // رقم انگلیسی تا پیام‌رسان‌ها شماره را لمس‌کردنی (تماس) نشان دهند
+  const phone = l.owner.phone.trim();
+  if (phone) out.push({ title: 'تماس', icon: '📞', rows: [['شماره مالک', phone]] });
   return out;
 }
 

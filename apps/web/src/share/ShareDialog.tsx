@@ -20,7 +20,7 @@ const canShare = () => !!navigator.share && matchMedia('(pointer: coarse)').matc
 
 /**
  * ارسال فایل برای مشتری به دو شکل: کارت تصویری (کاور، مشخصات اصلی، نشان بوملک) یا متن کامل دسته‌بندی‌شده.
- * هیچ‌کدام اطلاعات مالک، نشانی کامل و شمارهٔ واحد را ندارند.
+ * هیچ‌کدام نشانی کامل و شمارهٔ واحد را ندارند؛ شمارهٔ مالک فقط در متن هست.
  */
 export function ShareDialog({ listing: l, office, officeCity, onClose }: { listing: Listing; office: string; officeCity: string; onClose: () => void }) {
   useBackClose(onClose);
@@ -150,7 +150,7 @@ export function ShareDialog({ listing: l, office, officeCity, onClose }: { listi
           )}
           <span className="rw xs mute" style={{ gap: 6 }}>
             <Icon name="lock" size="s" />
-            {kind === 'image' ? 'عکس کاور، مشخصات اصلی و نشان بوملک؛ بدون شماره مالک و نشانی دقیق.' : 'همهٔ مشخصات، دسته‌بندی‌شده؛ بدون شماره مالک و نشانی دقیق.'}
+            {kind === 'image' ? 'عکس کاور، مشخصات اصلی و نشان بوملک؛ بدون شماره مالک و نشانی دقیق.' : 'همهٔ مشخصات، دسته‌بندی‌شده، با شماره مالک؛ بدون نشانی دقیق.'}
           </span>
         </div>
         <div className="vd-ft rw">
