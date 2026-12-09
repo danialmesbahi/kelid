@@ -25,6 +25,11 @@ graphify-out/manifest.json
 !graphify-out/.graphify_labels.json
 graphify-out/[0-9][0-9][0-9][0-9]-*/
 
+# Expo (apps/mobile): cache and generated native projects
+.expo/
+apps/mobile/ios/
+apps/mobile/android/
+
 # Playwright
 test-results/
 playwright-report/
