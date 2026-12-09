@@ -53,7 +53,7 @@ export function MySubscription(p: Props) {
   const usedDays = Math.min(totalDays, Math.max(0, Math.floor((now - start) / DAY)));
   const phase = p.lic?.phase ?? (daysLeft > 0 ? 'active' : 'expired');
   const tag = phaseTag[phase];
-  const tone = phase === 'expired' || phase === 'suspended' ? 'bad' : phase === 'ending' || phase === 'stale' ? 'warn' : '';
+  const tone = phase === 'expired' || phase === 'suspended' ? 'bad' : phase === 'ending' ? 'warn' : '';
   const full = p.used >= p.mineSeats;
   const soon = phase === 'ending' || phase === 'expired';
 
