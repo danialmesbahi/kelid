@@ -1,10 +1,11 @@
 import { useCallback } from 'react';
-import { Linking, ScrollView, View } from 'react-native';
-import { Stack, useLocalSearchParams } from 'expo-router';
-import { dealLabel, headlinePrice, listingFacts, listingPlace, listingTitle, secondaryPrice, type KelidStore } from '@kelid/core';
-import { useQuery } from '../../src/data';
-import { Button, Card, Cover, Empty, Icon, Plaque, SectionTitle, T } from '../../src/ui';
-import { dealColor, useColors } from '../../src/theme';
+import { Alert, Linking, Pressable, ScrollView, View } from 'react-native';
+import { Stack, router, useLocalSearchParams } from 'expo-router';
+import { dealLabel, formatPlaque, headlinePrice, listingFacts, listingPlace, listingTitle, secondaryPrice, type KelidStore } from '@kelid/core';
+import { useQuery, useStore } from '../../../src/data';
+import { useToast } from '../../../src/Toast';
+import { Button, Card, Cover, Empty, Icon, Plaque, SectionTitle, T } from '../../../src/ui';
+import { dealColor, useColors } from '../../../src/theme';
 
 export default function FileDetail() {
   const c = useColors();
@@ -12,12 +13,23 @@ export default function FileDetail() {
   // null یعنی پیدا نشد؛ undefined یعنی هنوز در حال خواندن.
   const load = useCallback(async (s: KelidStore) => (await s.getListing(id)) ?? null, [id]);
   const l = useQuery(`listing:${id}`, load);
+  const store = useStore();
+  const toast = useToast();
 
   if (!l) return <View style={{ flex: 1, backgroundColor: c.bg, padding: 16 }}>{l === null && <Empty text="این فایل پیدا نشد." />}</View>;
   const facts = listingFacts(l);
   return (
     <ScrollView style={{ flex: 1, backgroundColor: c.bg }} contentContainerStyle={{ padding: 16, paddingBottom: 40, gap: 20 }}>
-      <Stack.Screen options={{ title: listingTitle(l) }} />
+      <Stack.Screen
+        options={{
+          title: listingTitle(l),
+          headerRight: () => (
+            <Pressable onPress={() => router.push(`/files/${l.id}/edit`)} accessibilityRole="button" accessibilityLabel="ویرایش فایل" hitSlop={10}>
+              <Icon name="edit" size={22} color={c.priText} />
+            </Pressable>
+          ),
+        }}
+      />
       <Cover kind={l.kind} style={{ height: 230, borderRadius: 20 }} />
 
       <View style={{ gap: 6 }}>
@@ -117,6 +129,26 @@ export default function FileDetail() {
           )}
         </Card>
       </View>
+
+      <Button
+        kind="ghost"
+        icon="trash"
+        title="بایگانی فایل"
+        onPress={() =>
+          Alert.alert(`بایگانی فایل ${formatPlaque(l.plaque)}`, 'فایل از فهرست‌ها برداشته می‌شود و می‌شود برش گرداند.', [
+            { text: 'انصراف', style: 'cancel' },
+            {
+              text: 'بایگانی',
+              style: 'destructive',
+              onPress: () =>
+                void store.archiveListing(l.id).then(() => {
+                  router.back();
+                  toast(`فایل ${formatPlaque(l.plaque)} بایگانی شد`, { label: 'برگرداندن', run: () => store.restoreListing(l.id) });
+                }),
+            },
+          ])
+        }
+      />
     </ScrollView>
   );
 }

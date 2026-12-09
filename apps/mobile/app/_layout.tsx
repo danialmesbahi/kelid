@@ -14,6 +14,7 @@ import { StoreProvider } from '../src/data';
 import { AuthProvider, useAuth } from '../src/auth/AuthContext';
 import { Login } from '../src/Login';
 import { SyncRunner } from '../src/sync';
+import { ToastProvider } from '../src/Toast';
 import { font, useColors } from '../src/theme';
 
 // برنامه فارسی و راست‌به‌چپ است. در Expo Go تنظیم app.json اثری ندارد؛ بار اول یک بار دوباره بالا می‌آید.
@@ -38,7 +39,9 @@ export default function RootLayout() {
     <SafeAreaProvider>
       <StatusBar style="auto" />
       <AuthProvider>
-        <Gate splash={splash} />
+        <ToastProvider>
+          <Gate splash={splash} />
+        </ToastProvider>
       </AuthProvider>
     </SafeAreaProvider>
   );
@@ -64,7 +67,8 @@ function Gate({ splash }: { splash: ReactElement }) {
         }}
       >
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-        <Stack.Screen name="files/[id]" options={{ title: '' }} />
+        <Stack.Screen name="files/[id]/index" options={{ title: '' }} />
+        <Stack.Screen name="files/[id]/edit" options={{ title: 'ویرایش فایل' }} />
         <Stack.Screen name="add" options={{ title: 'فایل تازه', presentation: 'modal' }} />
       </Stack>
     </StoreProvider>
