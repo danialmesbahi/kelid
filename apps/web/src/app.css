@@ -81,6 +81,10 @@ button.pcard { font: inherit; text-align: right; cursor: pointer; }
   .cl-showbar.on { position: sticky; bottom: calc(80px + env(safe-area-inset-bottom)); z-index: 3; box-shadow: 0 12px 30px -14px rgba(12, 13, 12, .55); }
   /* اعلان‌ها بالای همین نوار می‌آیند، نه رویش */
   body:has(.cl-showbar.on) .toasts { bottom: calc(164px + env(safe-area-inset-bottom)); }
+  /* مراحل خرید اشتراک کار متمرکز است، مثل فرم فایل: نوار پایین و «+ فایل» زیر دکمهٔ «ادامه» نمی‌مانند */
+  body:has(.pl-page > .stp) .mtab { display: none; }
+  body:has(.pl-page > .stp) .main { padding-bottom: env(safe-area-inset-bottom); }
+  .pl-page > .stp ~ .pl-sum, .pl-page > .stp ~ * .pl-sum { bottom: calc(12px + env(safe-area-inset-bottom)); }
   /* کلید فهرست/کارت کوچک دیده می‌شود ولی جای لمسش بزرگ‌تر است */
   .fl-bar > .seg button { position: relative; min-width: 40px; }
   .fl-bar > .seg button::after { content: ''; position: absolute; inset: -6px 0; }

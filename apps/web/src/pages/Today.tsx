@@ -203,8 +203,15 @@ function PhoneAgenda({ visits, next, byId, clients, now, onNew, onEdit }: {
               {l && <span className="tp-place xs mute"><Plaque value={l.plaque} deal={l.deal} size="s" />{listingPlace(l)}</span>}
             </button>
             <div className="tp-next-act">
-              <Link viewTransition className="btn btn-p" to={l ? `/show?f=${l.id}` : '/show'}><Icon name="show" size="s" />آماده‌سازی نمایش</Link>
-              {c?.phone && <CallLink className="ib" phone={c.phone} label={`تماس با ${c.name}`}><Icon name="phone" size="s" /></CallLink>}
+              {/* دکمهٔ اصلی همان کار قرار است: با فایل، نمایش همان ملک؛ بی‌فایل (مثل تماس)، زنگ زدن؛ نه نمایش پنج فایل تصادفی */}
+              {l ? (
+                <>
+                  <Link viewTransition className="btn btn-p" to={`/show?f=${l.id}`}><Icon name="show" size="s" />آماده‌سازی نمایش</Link>
+                  {c?.phone && <CallLink className="ib" phone={c.phone} label={`تماس با ${c.name}`}><Icon name="phone" size="s" /></CallLink>}
+                </>
+              ) : c?.phone ? (
+                <CallLink className="btn btn-p" phone={c.phone} label={`تماس با ${c.name}`}><Icon name="phone" size="s" />تماس با {c.name}</CallLink>
+              ) : null}
             </div>
           </div>
         );
@@ -347,8 +354,8 @@ function AgendaRow({ v, listing, client, isNext, showNow, onEdit }: { v: Visit; 
             {listing ? listingPlace(listing) : v.done ? 'انجام شد' : ''}
           </span>
         </button>
-        {isNext && (
-          <Link viewTransition className="btn btn-p" to={listing ? `/show?f=${listing.id}` : '/show'} style={{ height: 40, padding: '0 14px' }}>
+        {isNext && listing && (
+          <Link viewTransition className="btn btn-p" to={`/show?f=${listing.id}`} style={{ height: 40, padding: '0 14px' }}>
             <Icon name="show" size="s" />
             آماده‌سازی نمایش
           </Link>
