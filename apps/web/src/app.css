@@ -304,6 +304,8 @@ button.tab { background: none; border: 0; font: inherit; font-size: 12px; font-w
   .facts { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
   .facts > div:nth-child(2n) { border-left: 0; }
   .facts > div:nth-child(n + 3) { border-top: 1px solid var(--line); }
+  /* تعداد فرد: آخری تمام عرض، تا خط‌ها نیمه‌کاره نمانند */
+  .facts > div:last-child:nth-child(odd) { grid-column: 1 / -1; }
 
   /* فهرست فایل‌ها: پلاک، ملک و قیمت؛ متراژ و خواب در خط دوم هر ردیف هست */
   .filelist { min-width: 0; }
