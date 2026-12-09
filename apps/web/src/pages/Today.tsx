@@ -214,6 +214,13 @@ function PhoneAgenda({ visits, next, byId, clients, now, onNew, onEdit }: {
           {showPast && past.map((v) => <PhoneVisit key={v.id} v={v} listing={listingOf(v)} client={clientOf(v)} onEdit={() => onEdit(v)} faded />)}
         </>
       )}
+      {/* تقویم روی گوشی در منوست؛ راه کوتاه به قرارهای فردا و روزهای بعد همین‌جاست */}
+      <Link viewTransition className="tp-fold" to="/calendar">
+        <Icon name="cal" size="s" />
+        تقویم کامل
+        <span className="sp" />
+        <Icon name="chl" size="s" />
+      </Link>
     </section>
   );
 }
