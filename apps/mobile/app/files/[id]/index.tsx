@@ -66,7 +66,16 @@ export default function FileDetail() {
           <Button kind="ghost" title="فرستادن" icon="send" onPress={() => void shareListing(l, officeName)} />
         </View>
       </View>
-      <Button kind="ghost" title="قرار بازدید" icon="cal" onPress={() => router.push({ pathname: '/visit', params: { listingId: l.id } })} />
+      <View style={{ flexDirection: 'row', gap: 8 }}>
+        <View style={{ flex: 1 }}>
+          <Button kind="ghost" title="قرار بازدید" icon="cal" onPress={() => router.push({ pathname: '/visit', params: { listingId: l.id } })} />
+        </View>
+        {l.status !== 'closed' && (
+          <View style={{ flex: 1 }}>
+            <Button kind="ghost" title="شروع معامله" icon="deal" onPress={() => router.push({ pathname: '/deals/new', params: { listingId: l.id } })} />
+          </View>
+        )}
+      </View>
 
       <Card style={{ padding: 16, gap: 2 }}>
         <T w="bold" size={22}>

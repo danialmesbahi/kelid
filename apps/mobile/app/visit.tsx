@@ -36,7 +36,7 @@ function suggest(kind: VisitKind, who: string, file: string): string {
 /** قرار تازه یا ویرایش قرار (مثل VisitDialog وب). */
 export default function VisitScreen() {
   const c = useColors();
-  const p = useLocalSearchParams<{ id?: string; day?: string; listingId?: string; clientId?: string }>();
+  const p = useLocalSearchParams<{ id?: string; day?: string; listingId?: string; clientId?: string; kind?: VisitKind }>();
   const store = useStore();
   const toast = useToast();
   const load = useCallback(
@@ -62,13 +62,13 @@ function VisitForm({
     listings: Awaited<ReturnType<KelidStore['listListings']>>;
     clients: Awaited<ReturnType<KelidStore['listClients']>>;
   };
-  initial: { day?: string; listingId?: string; clientId?: string };
+  initial: { day?: string; listingId?: string; clientId?: string; kind?: VisitKind };
   store: KelidStore;
   toast: ReturnType<typeof useToast>;
 }) {
   const c = useColors();
   const v = data.visit;
-  const [kind, setKind] = useState<VisitKind>(v?.kind ?? 'visit');
+  const [kind, setKind] = useState<VisitKind>(v?.kind ?? initial.kind ?? 'visit');
   const [title, setTitle] = useState(v?.title ?? '');
   const [listingId, setListingId] = useState(v?.listingId ?? initial.listingId ?? '');
   const [clientId, setClientId] = useState(v?.clientId ?? initial.clientId ?? '');
