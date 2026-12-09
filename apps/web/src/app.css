@@ -182,7 +182,8 @@ button.pcard { font: inherit; text-align: right; cursor: pointer; }
 .pgal-empty:hover { border-color: var(--pri-text); }
 .pgal-empty .ph { flex: none; width: 128px; height: 88px; border-radius: 12px; }
 @media (max-width: 767px) {
-  .pstage { border-radius: 16px; }
+  /* گوشی: قاب کوتاه با ارتفاع ثابت تا عکس صفحه را نگیرد؛ عکس کامل با زدن، تمام‌صفحه باز می‌شود */
+  .pstage { aspect-ratio: auto; width: 100%; height: min(56vw, 240px); border-radius: 16px; }
   .pstage-th { width: 64px; height: 48px; border-radius: 8px; }
 }
 @media (pointer: coarse) {
