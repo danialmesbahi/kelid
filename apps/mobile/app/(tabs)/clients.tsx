@@ -1,5 +1,6 @@
 import { useCallback } from 'react';
 import { FlatList, Linking, Pressable, View } from 'react-native';
+import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { bestMatches, dealLabel, formatToman, toFaDigits, type Client, type KelidStore, type Listing } from '@kelid/core';
 import { useQuery } from '../../src/data';
@@ -21,7 +22,7 @@ function ClientRow({ cl, listings }: { cl: Client; listings: Listing[] }) {
   const matches = bestMatches(listings, cl.need).length;
   const budget = cl.need.budgetMax ? `تا ${formatToman(cl.need.budgetMax, true)}` : '';
   return (
-    <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14 }}>
+    <Card onPress={() => router.push(`/clients/${cl.id}`)} label={cl.name} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14 }}>
       <View style={{ flex: 1, gap: 2 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
           <T w="bold" numberOfLines={1} style={{ flexShrink: 1 }}>
@@ -70,7 +71,22 @@ export default function Clients() {
       data={data?.clients ?? []}
       keyExtractor={(cl) => cl.id}
       renderItem={renderItem}
-      ListHeaderComponent={<Header title="مشتری‌ها" sub={data ? `${toFaDigits(data.clients.length)} مشتری` : ' '} />}
+      ListHeaderComponent={
+        <Header
+          title="مشتری‌ها"
+          sub={data ? `${toFaDigits(data.clients.length)} مشتری` : ' '}
+          action={
+            <Pressable
+              onPress={() => router.push('/clients/new')}
+              accessibilityRole="button"
+              accessibilityLabel="مشتری تازه"
+              style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: c.pri, alignItems: 'center', justifyContent: 'center' }}
+            >
+              <Icon name="plus" size={22} color={c.priInk} thick />
+            </Pressable>
+          }
+        />
+      }
       ListEmptyComponent={data ? <Empty text="هنوز مشتری‌ای ثبت نشده است." /> : undefined}
     />
   );

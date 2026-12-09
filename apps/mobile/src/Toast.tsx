@@ -39,9 +39,27 @@ function ToastView({ toast, onDone }: { toast: Toast; onDone: () => void }) {
   return (
     <Animated.View
       pointerEvents="box-none"
-      style={{ position: 'absolute', left: 16, right: 16, bottom: bottom + 70, opacity: fade, transform: [{ translateY: fade.interpolate({ inputRange: [0, 1], outputRange: [12, 0] }) }] }}
+      style={{
+        position: 'absolute',
+        left: 16,
+        right: 16,
+        bottom: bottom + 70,
+        opacity: fade,
+        transform: [{ translateY: fade.interpolate({ inputRange: [0, 1], outputRange: [12, 0] }) }],
+      }}
     >
-      <View accessibilityLiveRegion="polite" style={{ flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: c.deep, borderRadius: radius.m, paddingHorizontal: 16, paddingVertical: 12 }}>
+      <View
+        accessibilityLiveRegion="polite"
+        style={{
+          flexDirection: 'row',
+          alignItems: 'center',
+          gap: 12,
+          backgroundColor: c.deep,
+          borderRadius: radius.m,
+          paddingHorizontal: 16,
+          paddingVertical: 12,
+        }}
+      >
         <T color={c.deepInk} style={{ flex: 1 }}>
           {toast.text}
         </T>

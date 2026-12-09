@@ -22,7 +22,11 @@ export const parseNum = (s: string): number | undefined => {
 };
 /** متراژ اعشار دارد («85.5»). */
 export const parseDecimal = (s: string): number | undefined => {
-  const n = Number(toEnDigits(s).replace(/[٫/,،]/g, '.').replace(/[^\d.]/g, ''));
+  const n = Number(
+    toEnDigits(s)
+      .replace(/[٫/,،]/g, '.')
+      .replace(/[^\d.]/g, ''),
+  );
   return Number.isFinite(n) && n > 0 ? Math.round(n * 100) / 100 : undefined;
 };
 export const numText = (n?: number) => (n === undefined ? '' : String(n));
@@ -100,14 +104,32 @@ export function Field({
 /** مبلغ به تومان؛ جداکنندهٔ هزارگان همان وقت نوشتن، و زیرش به حروف («۲۸٫۵ میلیارد»). */
 export function MoneyField({ label, value, onChange, req }: { label: string; value: string; onChange: (v: string) => void; req?: boolean }) {
   const n = parseAmount(value);
-  return <Field label={label} value={value} onChange={(v) => onChange(onlyAmount(v))} keyboard="number-pad" hint="تومان" req={req} note={n ? `${formatToman(n)} تومان` : undefined} />;
+  return (
+    <Field
+      label={label}
+      value={value}
+      onChange={(v) => onChange(onlyAmount(v))}
+      keyboard="number-pad"
+      hint="تومان"
+      req={req}
+      note={n ? `${formatToman(n)} تومان` : undefined}
+    />
+  );
 }
 
 export function Row({ children }: { children: ReactNode }) {
   return <View style={{ flexDirection: 'row', gap: 10 }}>{children}</View>;
 }
 
-export function Chips<V extends string>({ value, options, onToggle }: { value: readonly V[]; options: ReadonlyArray<{ value: V; label: string }>; onToggle: (v: V) => void }) {
+export function Chips<V extends string>({
+  value,
+  options,
+  onToggle,
+}: {
+  value: readonly V[];
+  options: ReadonlyArray<{ value: V; label: string }>;
+  onToggle: (v: V) => void;
+}) {
   const c = useColors();
   return (
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
@@ -119,7 +141,17 @@ export function Chips<V extends string>({ value, options, onToggle }: { value: r
             onPress={() => onToggle(o.value)}
             accessibilityRole="checkbox"
             accessibilityState={{ checked: on }}
-            style={{ flexDirection: 'row', alignItems: 'center', gap: 4, borderRadius: 999, borderWidth: 1, paddingHorizontal: 12, paddingVertical: 6, backgroundColor: on ? c.sel : c.paper, borderColor: on ? c.selLine : c.line }}
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: 4,
+              borderRadius: 999,
+              borderWidth: 1,
+              paddingHorizontal: 12,
+              paddingVertical: 6,
+              backgroundColor: on ? c.sel : c.paper,
+              borderColor: on ? c.selLine : c.line,
+            }}
           >
             {on && <Icon name="check" size={14} color={c.priText} />}
             <T size={14} w={on ? 'semibold' : 'regular'} color={on ? c.priText : c.ink2}>

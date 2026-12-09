@@ -1,6 +1,16 @@
 import { useState } from 'react';
 import { Alert, KeyboardAvoidingView, ScrollView } from 'react-native';
-import { featuresFor, hasSpec, KIND_FEATURES, toEnDigits, type DealType, type Listing, type ListingStatus, type NewListing, type PropertyKind } from '@kelid/core';
+import {
+  featuresFor,
+  hasSpec,
+  KIND_FEATURES,
+  toEnDigits,
+  type DealType,
+  type Listing,
+  type ListingStatus,
+  type NewListing,
+  type PropertyKind,
+} from '@kelid/core';
 import { phoneDigits } from './auth/api';
 import { Chips, Field, Group, MoneyField, Row, SwitchRow, amountText, numText, parseAmount, parseDecimal, parseNum } from './form';
 import { Button, Segmented } from './ui';
@@ -90,7 +100,10 @@ function check(f: State): Errors {
 
 function toFields(f: State, l?: Listing): ListingFields {
   const only = (spec: Parameters<typeof hasSpec>[1], v: string) => (hasSpec(f.kind, spec) ? parseNum(v) : undefined);
-  const price = f.deal === 'sale' ? { total: parseAmount(f.total) } : { deposit: parseAmount(f.deposit), ...(f.deal === 'rent' ? { monthlyRent: parseAmount(f.rent) } : {}) };
+  const price =
+    f.deal === 'sale'
+      ? { total: parseAmount(f.total) }
+      : { deposit: parseAmount(f.deposit), ...(f.deal === 'rent' ? { monthlyRent: parseAmount(f.rent) } : {}) };
   return {
     deal: f.deal,
     kind: f.kind,
@@ -118,7 +131,15 @@ function toFields(f: State, l?: Listing): ListingFields {
 }
 
 /** فرم ثبت و ویرایش فایل؛ همان فیلدها و قاعده‌های فرم وب. */
-export function ListingForm({ listing, submitLabel, onSubmit }: { listing?: Listing; submitLabel: string; onSubmit: (fields: ListingFields) => Promise<void> }) {
+export function ListingForm({
+  listing,
+  submitLabel,
+  onSubmit,
+}: {
+  listing?: Listing;
+  submitLabel: string;
+  onSubmit: (fields: ListingFields) => Promise<void>;
+}) {
   const c = useColors();
   const [f, setF] = useState<State>(() => toState(listing));
   const [errors, setErrors] = useState<Errors>({});
@@ -208,7 +229,14 @@ export function ListingForm({ listing, submitLabel, onSubmit }: { listing?: List
         <Group title="مالک">
           <Row>
             <Field label="نام مالک" value={f.ownerName} onChange={set('ownerName')} />
-            <Field label="شماره مالک" value={f.ownerPhone} onChange={(v) => set('ownerPhone')(phoneDigits(v))} keyboard="phone-pad" hint="09…" error={errors.ownerPhone} />
+            <Field
+              label="شماره مالک"
+              value={f.ownerPhone}
+              onChange={(v) => set('ownerPhone')(phoneDigits(v))}
+              keyboard="phone-pad"
+              hint="09…"
+              error={errors.ownerPhone}
+            />
           </Row>
           <Field label="بهترین زمان تماس" value={f.ownerBestTime} onChange={set('ownerBestTime')} hint="مثلاً عصرها" />
         </Group>
