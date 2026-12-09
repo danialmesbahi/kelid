@@ -7,7 +7,7 @@ import { clientsQuery } from '../queries';
 import { PageSkeleton } from '../layout/PageSkeleton';
 import { useToast } from '../layout/Toasts';
 import { useConfirm } from '../layout/ConfirmDialog';
-import { useGoBack } from '../layout/useGoBack';
+import { BackButton } from '../layout/BackButton';
 import { CallLink } from '../layout/CallLink';
 import { VisitDialog } from '../visits/VisitDialog';
 import { coverUrl, useCoverThumbs } from '../photos/photos';
@@ -51,7 +51,6 @@ function budgetText(c: Client): string {
 
 export function ClientsPage() {
   const [params, setParams] = useSearchParams();
-  const goBack = useGoBack();
   const [tab, setTab] = useState<Scope>('public');
   const [kind, setKind] = useState<Kind>('all');
   // کلید هر تیک «مشتری:فایل» است تا تیک‌های یک مشتری روی پروفایل مشتری بعدی نماند
@@ -196,9 +195,7 @@ export function ClientsPage() {
             {/* گوشی و آیپد عمودی: مثل پروندهٔ فایل، برگشت با ویرایش و حذف در یک ردیف؛ تماس و پیامک کنار نام می‌مانند */}
             {narrow && (
               <div className="rw np" style={{ gap: 10 }}>
-                <button type="button" className="btn btn-back" onClick={() => goBack('/clients')}>
-                  <Icon name="back" size="s" />برگشت
-                </button>
+                <BackButton fallback="/clients" />
                 <span className="sp" />
                 <button
                   type="button"
