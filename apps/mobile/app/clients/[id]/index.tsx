@@ -92,7 +92,34 @@ export default function ClientDetail() {
       )}
 
       <View>
-        <SectionTitle>فایل‌های جور {matches.length > 0 && `(${toFaDigits(matches.length)})`}</SectionTitle>
+        <SectionTitle
+          extra={
+            matches.length > 0 ? (
+              <Pressable
+                onPress={() =>
+                  router.push({
+                    pathname: '/show',
+                    params: {
+                      ids: matches
+                        .slice(0, 10)
+                        .map((m) => m.listing.id)
+                        .join(','),
+                    },
+                  })
+                }
+                accessibilityRole="button"
+                style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}
+              >
+                <Icon name="show" size={16} color={c.priText} />
+                <T size={14} w="semibold" color={c.priText}>
+                  نمایش به مشتری
+                </T>
+              </Pressable>
+            ) : undefined
+          }
+        >
+          فایل‌های جور {matches.length > 0 && `(${toFaDigits(matches.length)})`}
+        </SectionTitle>
         {matches.length === 0 && <Empty text="فعلاً فایلی با خواستهٔ این مشتری جور نیست." />}
         <View style={{ gap: 10 }}>
           {matches.slice(0, 20).map((m) => (
@@ -106,6 +133,7 @@ export default function ClientDetail() {
         </View>
       </View>
 
+      <Button kind="ghost" title="قرار با این مشتری" icon="cal" onPress={() => router.push({ pathname: '/visit', params: { clientId: cl.id } })} />
       <Button
         kind="ghost"
         icon="trash"

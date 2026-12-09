@@ -70,6 +70,7 @@ function Gate({ splash }: { splash: ReactElement }) {
         <Stack.Screen name="files/[id]/index" options={{ title: '' }} />
         <Stack.Screen name="files/[id]/edit" options={{ title: 'ویرایش فایل' }} />
         <Stack.Screen name="add" options={{ title: 'فایل تازه', presentation: 'modal' }} />
+        <Stack.Screen name="show" options={{ headerShown: false, presentation: 'fullScreenModal' }} />
         <Stack.Screen name="visit" options={{ title: 'قرار', presentation: 'modal' }} />
         <Stack.Screen name="settings" options={{ title: '' }} />
         <Stack.Screen name="clients/new" options={{ title: 'مشتری تازه', presentation: 'modal' }} />

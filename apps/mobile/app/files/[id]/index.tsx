@@ -5,6 +5,8 @@ import { dealLabel, formatPlaque, headlinePrice, listingFacts, listingPlace, lis
 import { useQuery, useStore } from '../../../src/data';
 import { useToast } from '../../../src/Toast';
 import { ListingPhotos } from '../../../src/photos';
+import { shareListing } from '../../../src/share';
+import { useAuth } from '../../../src/auth/AuthContext';
 import { useCoverUri } from '../../../src/covers';
 import { Button, Card, Cover, Empty, Icon, Plaque, SectionTitle, T } from '../../../src/ui';
 import { dealColor, useColors } from '../../../src/theme';
@@ -18,6 +20,7 @@ export default function FileDetail() {
   const store = useStore();
   const toast = useToast();
   const cover = useCoverUri(id);
+  const officeName = useAuth().session?.office.name ?? '';
 
   if (!l) return <View style={{ flex: 1, backgroundColor: c.bg, padding: 16 }}>{l === null && <Empty text="این فایل پیدا نشد." />}</View>;
   const facts = listingFacts(l);
@@ -54,6 +57,16 @@ export default function FileDetail() {
           <T color={c.mute}>{listingPlace(l)}</T>
         </View>
       </View>
+
+      <View style={{ flexDirection: 'row', gap: 8 }}>
+        <View style={{ flex: 1 }}>
+          <Button title="نمایش به مشتری" icon="show" onPress={() => router.push({ pathname: '/show', params: { ids: l.id } })} />
+        </View>
+        <View style={{ flex: 1 }}>
+          <Button kind="ghost" title="فرستادن" icon="send" onPress={() => void shareListing(l, officeName)} />
+        </View>
+      </View>
+      <Button kind="ghost" title="قرار بازدید" icon="cal" onPress={() => router.push({ pathname: '/visit', params: { listingId: l.id } })} />
 
       <Card style={{ padding: 16, gap: 2 }}>
         <T w="bold" size={22}>
