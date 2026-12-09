@@ -1,0 +1,19 @@
+{
+  "expo": {
+    "name": "بوملک",
+    "slug": "boomelk",
+    "scheme": "boomelk",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "icon": "../web/public/icons/icon-512.png",
+    "userInterfaceStyle": "automatic",
+    "backgroundColor": "#EFEEEA",
+    "ios": {
+      "bundleIdentifier": "ir.kelid.mobile",
+      "supportsTablet": true,
+      "infoPlist": { "CFBundleDevelopmentRegion": "fa" }
+    },
+    "extra": { "supportsRTL": true, "forcesRTL": true },
+    "plugins": ["expo-router", "expo-sqlite", "expo-localization", "expo-font"]
+  }
+}

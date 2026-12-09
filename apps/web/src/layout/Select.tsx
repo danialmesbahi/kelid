@@ -102,6 +102,22 @@ export function PhoneSheet({ label, tall, typing, onClose, onKeyDown, action, ch
   useBackClose(onClose);
   const sheet = useRef<HTMLDivElement>(null);
   const drag = useRef<{ y: number; t: number; dy: number } | null>(null);
+  // صفحه‌خوان و صفحه‌کلید: فوکوس با باز شدن داخل برگه می‌رود و بعد از بستن به دکمه‌ای که آن را باز کرد برمی‌گردد
+  useEffect(() => {
+    const prev = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    if (!typing) sheet.current?.focus({ preventScroll: true });
+    return () => { if (prev?.isConnected) prev.focus({ preventScroll: true }); };
+  }, [typing]);
+  // Tab از برگه بیرون نمی‌رود (پنجرهٔ مودال)
+  const keepFocus = (e: KeyboardEvent<HTMLDivElement>) => {
+    onKeyDown?.(e);
+    if (e.key !== 'Tab' || !sheet.current) return;
+    const all = [...sheet.current.querySelectorAll<HTMLElement>('a[href], button:not([disabled]), input:not([disabled]), textarea, select, [tabindex]:not([tabindex="-1"])')];
+    const first = all[0], last = all[all.length - 1];
+    if (!first || !last) return;
+    if (e.shiftKey && (document.activeElement === first || document.activeElement === sheet.current)) { e.preventDefault(); last.focus(); }
+    else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+  };
   // کشیدن برگه به پایین با انگشت (از دستگیره یا عنوان)، مثل برگه‌های iOS؛ کمی که پایین برود یا تند کشیده شود بسته می‌شود
   const onDown = (e: React.PointerEvent) => {
     if ((e.target as HTMLElement).closest('button')) return;
@@ -135,7 +151,7 @@ export function PhoneSheet({ label, tall, typing, onClose, onKeyDown, action, ch
         ref={sheet}
         className={`kp-sheet${tall ? ' tall' : ''}${typing ? ' typing' : ''}`}
         style={{ paddingBottom: box.below ? box.below : undefined, height: tall ? `calc(100% - ${box.top + 10}px - env(safe-area-inset-top))` : undefined }}
-        role="dialog" aria-modal="true" aria-label={label} onClick={(e) => e.stopPropagation()} onKeyDown={onKeyDown}
+        role="dialog" aria-modal="true" aria-label={label} tabIndex={-1} onClick={(e) => e.stopPropagation()} onKeyDown={keepFocus}
         // مثل فهرست‌های iOS: با کشیدن فهرست صفحه‌کلید پایین می‌رود؛ وگرنه iOS کل صفحه را زیر برگه جابه‌جا می‌کند و برگه می‌پرد
         onTouchMove={(e) => {
           const a = document.activeElement;

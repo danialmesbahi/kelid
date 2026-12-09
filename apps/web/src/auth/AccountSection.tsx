@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
-import { Icon, Skeleton } from '@kelid/ui';
+import { CheckBox, Icon, Skeleton } from '@kelid/ui';
 import { formatLongDate, toFaDigits } from '@kelid/core';
 import { getSyncTarget, useSlow } from '../data';
 import { useToast } from '../layout/Toasts';
@@ -150,10 +150,7 @@ export function SignOutSection() {
             <>
               برای ورود دوباره شماره موبایل و رمز عبور لازم است.
               <label className={wipe ? 'acc-wipe xs on' : 'acc-wipe xs'}>
-                <input type="checkbox" className="visually-hidden" checked={wipe} onChange={(e) => setWipe(e.target.checked)} />
-                <span className="acc-box" aria-hidden="true">
-                  <Icon name="check" size="s" thick />
-                </span>
+                <CheckBox checked={wipe} onChange={setWipe} />
                 اطلاعات دفتر را هم از این دستگاه پاک کن (کامپیوتر مشترک)
               </label>
               {wipe && !!sync?.pending && (
@@ -245,7 +242,7 @@ function PasswordRow() {
             <input className="fld" type={show ? 'text' : 'password'} dir="ltr" autoComplete="new-password" value={next} onChange={(e) => setNext(e.target.value)} maxLength={128} autoFocus={!has} />
           </label>
           <label className="acc-show xs">
-            <input type="checkbox" checked={show} onChange={(e) => setShow(e.target.checked)} />
+            <CheckBox checked={show} onChange={setShow} />
             نمایش رمز
           </label>
           {error && <p className="acc-err xs" role="alert"><Icon name="warn" size="s" />{error}</p>}

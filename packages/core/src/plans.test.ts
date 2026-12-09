@@ -92,7 +92,8 @@ describe('license', () => {
   it('tells the phase', () => {
     expect(licenseInfo(base, now)).toMatchObject({ phase: 'active', readOnly: false, daysLeft: 30 });
     expect(licenseInfo({ ...base, trial: true }, now).phase).toBe('trial');
-    expect(licenseInfo(base, now + 25 * DAY).phase).toBe('stale');
+    // بی اینترنت ماندن (گذشتن از chk) ثبت را نمی‌بندد؛ فقط پایان اشتراک می‌بندد.
+    expect(licenseInfo(base, now + 25 * DAY)).toMatchObject({ phase: 'ending', readOnly: false });
     expect(licenseInfo({ ...base, chk: base.exp }, now + 24 * DAY)).toMatchObject({ phase: 'ending', daysLeft: 6, readOnly: false });
     expect(licenseInfo(base, now + 31 * DAY)).toMatchObject({ phase: 'expired', readOnly: true, daysLeft: 0 });
     expect(licenseInfo({ ...base, sus: true }, now)).toMatchObject({ phase: 'suspended', readOnly: true });
