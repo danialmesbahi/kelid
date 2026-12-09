@@ -92,7 +92,7 @@ export function SupportPage() {
 
   return (
     <div className={first ? 'bd enter' : 'bd'} style={{ paddingTop: 26 }}>
-      <div className="rw" style={{ gap: 14, flexWrap: 'wrap', alignItems: 'flex-end' }}>
+      <div className="rw" style={{ gap: 14, flexWrap: 'wrap', alignItems: 'center' }}>
         <div className="col sp" style={{ gap: 4, minWidth: 220 }}>
           <h1 className="t1">پشتیبانی</h1>
           <span className="mute sm">سؤال، مشکل یا درخواستی دارید؟ تیکت بزنید؛ تیم بوملک همین‌جا جواب می‌دهد.</span>

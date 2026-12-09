@@ -414,12 +414,12 @@ export function ListingForm({ listing, title, submitLabel, cancelTo, showStatus,
             </div>
             <div className="rw" style={{ gap: 12, flexWrap: 'wrap' }}>
               <span className="sb sm" style={{ color: 'var(--ink2)' }}>نوع ملک</span>
-              <Segmented<PropertyKind> label="نوع ملک" value={f.kind} onChange={set('kind')} options={KINDS} />
+              <Segmented<PropertyKind> className="seg-fill" label="نوع ملک" value={f.kind} onChange={set('kind')} options={KINDS} />
             </div>
             {showStatus && (
               <div className="rw" style={{ gap: 12, flexWrap: 'wrap' }}>
                 <span className="sb sm" style={{ color: 'var(--ink2)' }}>وضعیت</span>
-                <Segmented<ListingStatus> label="وضعیت فایل" value={f.status} onChange={set('status')} options={statusOptions(f.deal, listing?.status)} />
+                <Segmented<ListingStatus> className="seg-fill" label="وضعیت فایل" value={f.status} onChange={set('status')} options={statusOptions(f.deal, listing?.status)} />
               </div>
             )}
           </Section>

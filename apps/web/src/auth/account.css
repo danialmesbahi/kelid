@@ -12,7 +12,6 @@
 .acc-pwform { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 14px; align-items: end; }
 .acc-pwform > .acc-show, .acc-pwform > .acc-err, .acc-pwform > .acc-ask { grid-column: 1 / -1; }
 .acc-show { display: inline-flex; align-items: center; gap: 8px; justify-self: start; color: var(--mute); cursor: pointer; }
-.acc-show input { width: 18px; height: 18px; accent-color: var(--pri); }
 .acc-err { display: flex; align-items: center; gap: 6px; margin: 0; color: var(--bad); font-weight: 600; }
 /* تأیید خروج جای خودش را دارد تا نام کاربر کنارش له نشود. */
 .acc-head > .acc-ask { grid-column: 1 / -1; padding-top: 4px; border-top: 1px solid var(--line); }
@@ -38,9 +37,4 @@
 .acc-out { grid-column: 1 / -1; display: flex; justify-content: flex-start; padding: 16px 24px; }
 /* پنجرهٔ تأیید خروج: تیک پاک کردن زیر متن، وسط‌چین مثل خود متن */
 .ld-p .acc-wipe { display: flex; justify-content: center; margin-top: 12px; }
-/* تیک خود بوملک (مثل تیک‌های صفحهٔ خرید)، نه تیک مرورگر */
-.acc-box { display: grid; place-items: center; width: 22px; height: 22px; flex: none; border-radius: 7px; border: 2px solid var(--line2); color: transparent; transition: background .15s, border-color .15s; }
-.acc-wipe.on .acc-box { border-color: var(--pri); background: var(--pri); color: var(--pri-ink); }
-.acc-wipe:has(input:focus-visible) .acc-box { outline: 2px solid var(--pri-text); outline-offset: 2px; }
-@media (prefers-reduced-motion: reduce) { .acc-box { transition: none; } }
 .ld-p .acc-wipe-warn { display: block; margin-top: 8px; text-align: center; }

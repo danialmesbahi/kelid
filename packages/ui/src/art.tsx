@@ -58,3 +58,8 @@ export function CoverArt({ kind, sizes, eager = false }: { kind: PropertyKind; s
     </picture>
   );
 }
+
+/** نشانی عکس پیش‌فرض بزرگ نوع ملک؛ برای کارت تصویری فایلی که عکس ندارد. */
+export function coverArtUrl(kind: PropertyKind): string | undefined {
+  return covers[`./art/covers/cover-${kind}-1280.webp`];
+}
