@@ -28,6 +28,13 @@ export interface Device {
   current: boolean;
 }
 
+/** دفتر به سقف دستگاه رسیده؛ با ticket یکی از دستگاه‌ها بیرون می‌رود (replaceDevice). */
+export interface DeviceLimit {
+  ticket: string;
+  seats: number;
+  devices: Array<Omit<Device, 'current'> & { owner: string; mine: boolean; locked: boolean }>;
+}
+
 export interface Member {
   id: string;
   name: string;
@@ -95,6 +102,7 @@ export const authApi = {
   requestOtp: (phone: string) => call<{ retryAfter: number; devCode?: string }>('POST', '/auth/otp', { phone }),
   /** شماره‌ای که حساب ندارد signupToken می‌گیرد؛ ثبت‌نام فعلاً از وب است. */
   verify: (phone: string, code: string) => call<Session | { signupToken: string }>('POST', '/auth/verify', { phone, code, deviceName: DEVICE_NAME }),
+  replaceDevice: (ticket: string, deviceId: string) => call<Session>('POST', '/auth/devices/replace', { ticket, deviceId }),
   refresh: (refreshToken: string) => call<Session>('POST', '/auth/refresh', { refreshToken }),
   logout: (refreshToken: string) => call<void>('POST', '/auth/signout', { refreshToken }),
   setPassword: (token: string, password: string, current?: string) =>

@@ -1,6 +1,6 @@
 import '../src/polyfills';
 import type { ReactElement } from 'react';
-import { I18nManager, View } from 'react-native';
+import { I18nManager, Platform, View } from 'react-native';
 import { reloadAppAsync } from 'expo';
 import { useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
@@ -18,7 +18,9 @@ import { ToastProvider } from '../src/Toast';
 import { font, useColors } from '../src/theme';
 
 // برنامه فارسی و راست‌به‌چپ است. در Expo Go تنظیم app.json اثری ندارد؛ بار اول یک بار دوباره بالا می‌آید.
-if (!I18nManager.isRTL) {
+// پیش‌نمایش وب (فقط برای مقایسه با نسخهٔ وب): جهت را خود صفحه می‌گیرد، نه I18nManager.
+if (Platform.OS === 'web') document.documentElement.dir = 'rtl';
+else if (!I18nManager.isRTL) {
   I18nManager.allowRTL(true);
   I18nManager.forceRTL(true);
   void reloadAppAsync('rtl');
