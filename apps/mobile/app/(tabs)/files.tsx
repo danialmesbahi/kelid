@@ -44,12 +44,28 @@ export default function Files() {
             title="فایل‌ها"
             sub={all ? `${toFaDigits(all.length)} فایل` : ' '}
             action={
-              <Pressable onPress={() => router.push('/add')} accessibilityRole="button" accessibilityLabel="فایل تازه" style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: c.pri, alignItems: 'center', justifyContent: 'center' }}>
+              <Pressable
+                onPress={() => router.push('/add')}
+                accessibilityRole="button"
+                accessibilityLabel="فایل تازه"
+                style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: c.pri, alignItems: 'center', justifyContent: 'center' }}
+              >
                 <Icon name="plus" size={22} color={c.priInk} thick />
               </Pressable>
             }
           />
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: c.paper, borderColor: c.line, borderWidth: 1, borderRadius: radius.m, paddingHorizontal: 12 }}>
+          <View
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: 8,
+              backgroundColor: c.paper,
+              borderColor: c.line,
+              borderWidth: 1,
+              borderRadius: radius.m,
+              paddingHorizontal: 12,
+            }}
+          >
             <Icon name="search" size={18} color={c.faint} />
             <TextInput
               value={query}

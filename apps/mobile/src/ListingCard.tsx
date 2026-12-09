@@ -1,7 +1,18 @@
 import { memo } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
-import { dealLabel, floorLabel, formatArea, hasBedrooms, headlinePrice, listingPlace, listingTitle, secondaryPrice, toFaDigits, type Listing } from '@kelid/core';
+import {
+  dealLabel,
+  floorLabel,
+  formatArea,
+  hasBedrooms,
+  headlinePrice,
+  listingPlace,
+  listingTitle,
+  secondaryPrice,
+  toFaDigits,
+  type Listing,
+} from '@kelid/core';
 import { Card, Cover, Icon, Plaque, T } from './ui';
 import { dealColor, useColors } from './theme';
 
@@ -10,7 +21,13 @@ const statusLabel: Partial<Record<Listing['status'], string>> = { reserved: 'ر�
 /** ردیف فایل: عکس کوچک کنار جزئیات، مثل نمای فهرست وب روی گوشی. */
 export const ListingRow = memo(function ListingRow({ l }: { l: Listing }) {
   const c = useColors();
-  const facts = [`${formatArea(l.area)} متر`, hasBedrooms(l) && l.bedrooms > 0 ? `${toFaDigits(l.bedrooms)} خواب` : '', l.floor !== undefined ? `طبقه ${floorLabel(l)}` : ''].filter(Boolean).join(' · ');
+  const facts = [
+    `${formatArea(l.area)} متر`,
+    hasBedrooms(l) && l.bedrooms > 0 ? `${toFaDigits(l.bedrooms)} خواب` : '',
+    l.floor !== undefined ? `طبقه ${floorLabel(l)}` : '',
+  ]
+    .filter(Boolean)
+    .join(' · ');
   const badge = statusLabel[l.status];
   return (
     <Card onPress={() => router.push(`/files/${l.id}`)} label={listingTitle(l)} style={s.row}>

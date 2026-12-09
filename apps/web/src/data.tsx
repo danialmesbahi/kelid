@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
-import { CachedStore, MemoryStore, SqlStore, seed, type KelidStore, type Syncable } from '@kelid/core';
+import type { SyncTarget } from '@kelid/core/client';
+import { CachedStore, MemoryStore, SqlStore, seed, type KelidStore } from '@kelid/core';
 import { API_URL } from './auth/api';
 import { guardWrites } from './billing/readOnly';
 import { openDriver } from './db/drivers';
@@ -7,13 +8,7 @@ import { Splash } from './layout/Splash';
 
 export type StorageInfo = { persistent: boolean; where: 'desktop' | 'browser' | 'memory' | 'locked' };
 
-export interface SyncTarget {
-  store: Syncable;
-  /** فقط نوشتن‌های واقعی؛ اعمال آرام همگام‌سازی خبری نمی‌دهد. */
-  subscribe(fn: () => void): () => void;
-  /** حافظهٔ خواندن‌ها دور ریخته و صفحه‌ها تازه می‌شوند. */
-  refresh(): void;
-}
+export type { SyncTarget };
 
 // SqlStore هم مثل درایور فقط یک بار ساخته می‌شود.
 let opening: Promise<{ store: KelidStore; storage: StorageInfo }> | null = null;

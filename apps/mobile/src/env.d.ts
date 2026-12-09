@@ -11,3 +11,6 @@ declare module '*.png' {
   const id: number;
   export default id;
 }
+
+// Expo متغیرهای EXPO_PUBLIC_* را هنگام ساخت جایگزین می‌کند.
+declare const process: { env: { EXPO_PUBLIC_KELID_API_URL?: string } };

@@ -24,7 +24,14 @@ export default function TabsLayout() {
       }}
     >
       {tabs.map((t) => (
-        <Tabs.Screen key={t.name} name={t.name} options={{ title: t.title, tabBarIcon: ({ color, focused }) => <Icon name={t.icon} size={24} color={typeof color === 'string' ? color : undefined} thick={focused} /> }} />
+        <Tabs.Screen
+          key={t.name}
+          name={t.name}
+          options={{
+            title: t.title,
+            tabBarIcon: ({ color, focused }) => <Icon name={t.icon} size={24} color={typeof color === 'string' ? color : undefined} thick={focused} />,
+          }}
+        />
       ))}
     </Tabs>
   );
