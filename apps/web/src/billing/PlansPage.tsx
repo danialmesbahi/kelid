@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link } from 'react-router';
+import { Link, useSearchParams } from 'react-router';
 import { Icon } from '@kelid/ui';
 import { PlanArt } from './PlanArt';
-import { bestTerm, formatGrouped, forSale, monthlyOf, nextExpiry, perMonthOf, priceOf, seatsFor, termDays, toFaDigits, type Period, type Plan, type PlanId } from '@kelid/core';
-import { API_URL, type PaymentStatus, type Receipt } from '../auth/api';
+import { bestTerm, formatGrouped, forSale, isDowngrade, isEarlyRenewal, monthlyOf, perMonthOf, priceOf, quoteOf, seatsFor, toFaDigits, type Period, type Plan, type PlanId, type Term } from '@kelid/core';
+import { API_URL, ApiError, type PaymentStatus, type Receipt } from '../auth/api';
 import { useAuth, useMember } from '../auth/AuthContext';
 import { useToast } from '../layout/Toasts';
 import { useFirstVisit } from '../layout/useFirstVisit';
@@ -62,6 +62,9 @@ export function PlansPage() {
   const first = useFirstVisit('plans');
   const { billing, failed, reload } = useBilling();
   const catalog = useCatalog();
+  // دفتری که اشتراک خریده: ‎/plans‎ وضعیت اشتراک و تمدید یک‌ضربه‌ای است، ‎/plans?change=1‎ فهرست پلن‌ها برای ارتقا.
+  const [params] = useSearchParams();
+  const change = params.get('change') === '1';
   const [period, setPeriod] = useState<Period | null>(null);
   const [picked, setPicked] = useState<PlanId | null>(null);
   const [wantSeats, setWantSeats] = useState<number | null>(null);
@@ -140,40 +143,61 @@ export function PlansPage() {
   const used = billing?.used ?? 1;
   const curSeats = billing?.seats ?? lic?.seats;
   const fits = (p: Plan) => (p.extra?.max ?? p.seats) >= used;
+  const left = current ? Date.parse(current.expiresAt) - Date.now() : 0;
+  // اشتراک پولیِ هنوز فعال: نفرات همان پلن کمتر از خریده‌شده نمی‌شود (کاهش فقط بعد از پایان دوره).
+  const paidActive = !!current && !current.trial && left > 0;
+  const minSeats = (p: Plan) => Math.max(p.seats, used, paidActive && current?.plan === p.id ? (curSeats ?? 0) : 0);
   // پلن با نفر اضافه: کمتر از نفرات فعلی دفتر نمی‌شود؛ پیش‌فرض همان تعدادی که الان خریده.
-  const seatsOf = (p: Plan) => seatsFor(p, Math.max(used, wantSeats ?? (current?.plan === p.id ? (curSeats ?? 0) : 0)));
-  const fallback = plans.find((p) => p.id === current?.plan && fits(p)) ?? plans.find((p) => !!p.badge && fits(p)) ?? plans.find(fits);
+  // وسط اشتراک پولی همان تعداد یعنی تمدید زودهنگام که بسته است؛ پیش‌فرض یک نفر بیشتر (ارتقا).
+  const mineDefault = (p: Plan) => (curSeats ?? 0) + (paidActive && p.extra ? 1 : 0);
+  const seatsOf = (p: Plan) => seatsFor(p, Math.max(minSeats(p), wantSeats ?? (current?.plan === p.id ? mineDefault(p) : 0)));
+  const curState = current ? { ...current, seats: curSeats } : null;
+  const oldPlan = current ? all.find((p) => p.id === current.plan) : undefined;
+  // پلن ارزان‌تر وسط دوره خریدنی نیست؛ کارتش هست ولی خاموش.
+  // تمدید همان پلن هم فقط بعد از پایان اشتراک؛ تا آن وقت فقط ارتقا.
+  const down = (p: Plan) => !!curState && (isDowngrade(curState, oldPlan, p, Date.now(), seatsOf(p)) || isEarlyRenewal(curState, p, Date.now(), seatsOf(p)));
+  const open = (p: Plan) => fits(p) && !down(p);
+  const fallback = plans.find((p) => p.id === current?.plan && open(p)) ?? plans.find((p) => !!p.badge && open(p)) ?? plans.find(open) ?? plans.find((p) => p.id === current?.plan);
   // پلنی که جا ندارد هم انتخاب می‌شود تا کاربر ببیند چه زده؛ ولی تا نفرات کم نشده پرداخت نمی‌شود.
   const plan = plans.find((p) => p.id === picked) ?? fallback;
   const planFits = !!plan && fits(plan);
   const extra = plan && !planFits ? used - (plan.extra?.max ?? plan.seats) : 0;
   const seats = plan ? seatsOf(plan) : 0;
-  const term = terms.find((t) => t.id === period) ?? best;
-  const amount = plan && term ? priceOf(plan, term, seats) : 0;
+  // ارتقای وسط دوره فقط با همان مدت خرید فعلی (سرور هم term_locked می‌دهد).
+  const lockedTerm = paidActive && billing?.period ? terms.find((t) => t.id === billing.period) : undefined;
+  const term = lockedTerm ?? terms.find((t) => t.id === period) ?? best;
+  const dayValue = billing?.dayValue ?? 0;
+  // همان حساب سرور: ارتقا = قیمت پلن تازه منهای ارزش روزهای کامل مانده؛ تمدید = قیمت کامل و روزها به آخر اضافه.
+  const quote = (p: Plan, t: Term, n: number) => (curState ? quoteOf(curState, p, t, Date.now(), dayValue, n) : null);
+  const q = plan && term ? quote(plan, term, seats) : null;
+  const price = plan && term ? priceOf(plan, term, seats) : 0;
+  const amount = q?.amount ?? price;
   const termMonths = term ? term.months + term.gift : 1;
-  const until =
-    plan && term && current ? nextExpiry({ ...current, seats: curSeats }, all.find((p) => p.id === current.plan), plan, termDays(term), Date.now(), seats) : null;
-  const left = current ? Date.parse(current.expiresAt) - Date.now() : 0;
+  const until = q?.until ?? null;
+  const planDown = !!plan && down(plan);
   const carryNote =
-    !current || left <= 0 || !plan
+    !current || left <= 0 || !plan || !q
       ? null
       : current.trial
         ? 'روزهای باقی‌مانده دوره آزمایشی هم سر جایش می‌ماند.'
-        : current.plan === plan.id && (!plan.extra || curSeats === seats)
-          ? 'روزهای باقی‌مانده اشتراک فعلی به آن اضافه می‌شود.'
-          : 'ارزش روزهای باقی‌مانده پلن فعلی به این پلن منتقل می‌شود.';
+        : q.credit > 0
+          ? q.amount > 0
+            ? `ارزش ${toFaDigits(q.daysLeft)} روز مانده از پلن فعلی (${formatGrouped(q.credit)} تومان) از مبلغ کم شد؛ اعتبار پلن تازه از امروز حساب می‌شود.`
+            : `اعتبار ${toFaDigits(q.daysLeft)} روز مانده از پلن فعلی (${formatGrouped(q.credit)} تومان) از قیمت این پلن بیشتر است؛ پرداختی لازم نیست و مازادش روز اضافه می‌شود.`
+          : 'روزهای باقی‌مانده اشتراک فعلی به آن اضافه می‌شود.';
 
   // پلن کوچک‌تر از دستگاه‌های واردشده: بعد از پرداخت قدیمی‌ترها بیرون می‌روند (سرور)؛ پیش از پرداخت گفته می‌شود.
   const extraDevices = plan && billing?.devices ? Math.max(0, billing.devices - seats) : 0;
 
-  const pay = async () => {
-    if (!plan || !planFits || !term || flow.step === 'opening' || flow.step === 'going') return;
+  // مبلغی که کاربر دیده هم می‌رود؛ سرور اگر حساب خودش فرق کند پرداختی نمی‌سازد و صفحه دوباره می‌خواند.
+  const payFor = async (p: Plan, t: Term, n: number, sum: number) => {
+    if (flow.step === 'opening' || flow.step === 'going') return;
     const web = !window.kelid;
     setFlow({ step: 'opening' });
     try {
       // صفحهٔ نتیجهٔ درگاه همان پوسته‌ای را می‌گیرد که الان روی برنامه است (روشن یا تیره)، نه پوستهٔ سیستم.
       const theme = document.documentElement.classList.contains('dark') ? 'dark' : 'light';
-      const r = await withToken((t) => api.checkout(t, plan.id, term.id, plan.extra ? seats : undefined, web ? location.origin : undefined, theme));
+      const r = await withToken((tk) => api.checkout(tk, p.id, t.id, p.extra ? n : undefined, web ? location.origin : undefined, theme, billing ? sum : undefined));
       const waiting: Flow = { step: 'waiting', id: r.id, payUrl: r.payUrl, at: Date.now() };
       if (r.payUrl && web) {
         // رفتن به بانک بیرون از برنامه است، نه جابه‌جایی صفحه‌های کلید؛ پرداخت در انتظار در حافظهٔ برگه می‌ماند تا برگشت.
@@ -188,8 +212,10 @@ export function PlansPage() {
     } catch (e) {
       setFlow({ step: 'idle' });
       toast(payError(e));
+      if (e instanceof ApiError && (e.code === 'price_changed' || e.code === 'downgrade')) reload();
     }
   };
+  const pay = () => (plan && planFits && !planDown && term ? payFor(plan, term, seats, amount) : undefined);
 
   if (flow.step === 'going') {
     return (
@@ -259,7 +285,7 @@ export function PlansPage() {
             پلن {planName(r.plan)} تا {r.expiresAt ? untilText(r.expiresAt) : ''}
           </p>
           <p className="mute sm">
-            {formatGrouped(r.amount)} تومان پرداخت شد
+            {r.amount > 0 ? `${formatGrouped(r.amount)} تومان پرداخت شد` : 'با اعتبار روزهای مانده پلن قبلی، بی پرداخت'}
             {r.refId ? (
               <>
                 ، کد پیگیری بانک <span className="pl-ref">{toFaDigits(r.refId)}</span>
@@ -301,8 +327,8 @@ export function PlansPage() {
   const rules =
     plan && term
       ? [
-          `پلن ${plan.name}${plan.extra ? ` برای ${toFaDigits(seats)} نفر` : ''}، مدت ${term.name} و مبلغ ${formatGrouped(amount)} تومان را خودم انتخاب کرده‌ام${until ? `؛ اعتبار تا ${untilText(until)} است` : ''}.`,
-          'بعد از پایان اعتبار، تا تمدید نشود برنامه فقط‌خواندنی می‌شود و اطلاعات پاک نمی‌شود. تمدید یا تغییر پلن بعد از خرید فقط با پیام به پشتیبانی بوملک است.',
+          `پلن ${plan.name}${plan.extra ? ` برای ${toFaDigits(seats)} نفر` : ''}، مدت ${term.name} و ${amount === 0 ? 'بدون پرداخت (با اعتبار پلن فعلی)' : `مبلغ ${formatGrouped(amount)} تومان`} را خودم انتخاب کرده‌ام${until ? `؛ اعتبار تا ${untilText(until)} است` : ''}.`,
+          'بعد از پایان اعتبار، تا تمدید نشود برنامه فقط‌خواندنی می‌شود و اطلاعات پاک نمی‌شود. ارتقا هر وقت خواستید از صفحه اشتراک انجام می‌شود؛ تمدید و پلن ارزان‌تر بعد از پایان دوره.',
         ]
       : [];
   const ticked = (i: number) => agreed.sel === sel && agreed.ids.includes(i);
@@ -313,7 +339,8 @@ export function PlansPage() {
   const allTicked = rules.every((_, i) => ticked(i));
   const missing = rules.filter((_, i) => !ticked(i)).length;
   // دکمهٔ پرداخت فقط برای مانع واقعی خاموش است؛ تیک‌های نزده را خودش نشان می‌دهد.
-  const canPay = manager && !!plan && !!term && (billing ? billing.canPay : !failed);
+  // اعتبار کافی (مبلغ صفر) درگاه لازم ندارد.
+  const canPay = manager && !!plan && !!term && !planDown && (billing ? billing.canPay || (billing.dayValue !== undefined && amount === 0) : !failed);
   const showAgree = () => {
     const box = agreeRef.current;
     if (!box) return;
@@ -346,7 +373,21 @@ export function PlansPage() {
         {plan && term ? `پلن ${plan.name}${plan.extra ? ` برای ${toFaDigits(seats)} نفر` : ''}، ${term.name}` : 'پلنی انتخاب نشده'}
       </span>
       <span className="pl-total">
-        <span className="num">{formatGrouped(amount)}</span> <span className="sm mute">تومان</span>
+        {q && q.credit > 0 && (
+          <s className="sm mute num">
+            {formatGrouped(price)}
+          </s>
+        )}
+        {amount === 0 && q && q.credit > 0 ? (
+          // اعتبار روزهای مانده کل قیمت را می‌پوشاند؛ «۰ تومان» تنها گیج‌کننده بود.
+          <>
+            <span>بدون پرداخت</span> <span className="sm mute pl-free-note">با اعتبار پلن فعلی</span>
+          </>
+        ) : (
+          <>
+            <span className="num">{formatGrouped(amount)}</span> <span className="sm mute">تومان</span>
+          </>
+        )}
       </span>
       {until && (
         <span className="sm">
@@ -361,6 +402,58 @@ export function PlansPage() {
       )}
     </div>
   );
+  // خلاصهٔ خرید مثل رسید صفحه‌های پرداخت خوب: قیمت، اعتبار کم‌شده، مبلغ نهایی و تاریخ، هر کدام یک ردیف.
+  const lines =
+    plan && term ? (
+      <dl className="pl-lines">
+        <dt>
+          پلن {plan.name}
+          {plan.extra ? ` برای ${toFaDigits(seats)} نفر` : ''}، {term.name}
+        </dt>
+        <dd className="num">{formatGrouped(price)}</dd>
+        {q && q.credit > 0 && (
+          <>
+            <dt>اعتبار {toFaDigits(q.daysLeft)} روز مانده از پلن فعلی</dt>
+            <dd className="num pl-minus-line">
+              <span dir="ltr">−{formatGrouped(Math.min(q.credit, price))}</span>
+            </dd>
+          </>
+        )}
+        <hr />
+        <dt className="pl-lines-total">مبلغ پرداخت</dt>
+        <dd className="pl-lines-total">
+          {amount === 0 ? (
+            'بدون پرداخت'
+          ) : (
+            <>
+              <span className="num">{formatGrouped(amount)}</span> <span className="sm mute">تومان</span>
+            </>
+          )}
+        </dd>
+        {until && (
+          <>
+            <dt>اعتبار تا</dt>
+            <dd>{untilText(until)}</dd>
+          </>
+        )}
+        {q && q.credit > price && <p className="xs mute pl-lines-note">اعتبار باقی‌مانده بیشتر از قیمت است؛ مازادش به روزهای پلن تازه اضافه شده.</p>}
+        {current?.trial && left > 0 && <p className="xs mute pl-lines-note">روزهای باقی‌مانده دوره آزمایشی هم سر جایش می‌ماند.</p>}
+        {extraDevices > 0 && (
+          <p className="xs pl-why pl-lines-note">
+            این پلن {toFaDigits(seats)} دستگاه جا دارد؛ بعد از پرداخت همین دستگاه{seats > 1 ? ' و تازه‌ترین‌ها' : ''} وارد می‌ماند و {toFaDigits(extraDevices)} دستگاه دیگر خارج می‌شود. اطلاعاتی پاک نمی‌شود.
+          </p>
+        )}
+      </dl>
+    ) : null;
+  const ticks = rules.map((t, i) => (
+    <label key={i} className={ticked(i) ? 'pl-tick on' : 'pl-tick'}>
+      <input type="checkbox" className="visually-hidden" checked={ticked(i)} onChange={(e) => tick(i, e.target.checked)} />
+      <span className="pl-box" aria-hidden="true">
+        <Icon name="check" size="s" thick />
+      </span>
+      <span className="sm">{t}</span>
+    </label>
+  ));
   const payButton = (
     <button
       type="button"
@@ -384,7 +477,7 @@ export function PlansPage() {
         ) : (
           <>
             <Icon name="card" size="s" />
-            <span>پرداخت<span className="pl-long"> و فعال‌سازی</span></span>
+            {amount === 0 ? <span>فعال‌سازی<span className="pl-long"> پلن تازه</span></span> : <span>پرداخت<span className="pl-long"> و فعال‌سازی</span></span>}
           </>
         )}
       </span>
@@ -400,20 +493,27 @@ export function PlansPage() {
         {plan && !planFits ? (
           <span>برداشتن {toFaDigits(extra)} نفر</span>
         ) : (
-          <>
-            <span>ادامه</span>
-            <Icon name="fwd" size="s" />
-          </>
+          <span>تأیید و پرداخت</span>
         )}
       </span>
     </button>
   );
 
-  // دفتری که اشتراک خریده فهرست پلن‌ها نمی‌بیند؛ فقط اشتراک خودش. تمدید و تغییر پلن از راه پشتیبانی است.
+  // دفتری که اشتراک خریده اول اشتراک خودش را می‌بیند با تمدید یک‌ضربه‌ای همان پلن؛ ارتقا به فهرست پلن‌ها (‎?change=1‎) می‌رود.
   const mineOf = current && !current.trial ? all.find((p) => p.id === current.plan) : undefined;
-  if (mineOf && current) {
+  if (mineOf && current && !change) {
+    // تمدید: همان پلن، همان نفرات، همان مدت آخرین خرید (اگر هنوز فروشی است).
+    const again = plans.find((p) => p.id === mineOf.id);
+    const lastTerm = terms.find((t) => t.id === billing?.payments.find((x) => x.plan === mineOf.id)?.period) ?? best;
+    const n = again ? seatsFor(again, curSeats) : 0;
+    const rq = again && lastTerm ? quote(again, lastTerm, n) : null;
     return (
       <MySubscription
+        renew={
+          again && lastTerm && rq
+            ? { term: lastTerm, amount: rq.amount, until: rq.until, early: left > 0, busy: flow.step === 'opening', canPay: billing ? billing.canPay : !failed, run: () => void payFor(again, lastTerm, n, rq.amount) }
+            : null
+        }
         mine={mineOf}
         mineSeats={curSeats ?? mineOf.seats}
         used={used}
@@ -432,10 +532,13 @@ export function PlansPage() {
       <StepBar steps={steps} titles={['انتخاب پلن', 'تأیید و پرداخت']} />
       {pickStep && (
       <header className="col pl-head">
+        {/* خرید و ارتقا یک چیدمان دارند؛ برگشتِ هر دو همان دکمهٔ «برگشت» بالای صفحه است */}
         <span className="eb">اشتراک</span>
-        <h1 className="t1">پلن دفترتان را انتخاب کنید</h1>
+        <h1 className="t1">{mineOf && change ? 'ارتقا یا تغییر پلن' : 'پلن دفترتان را انتخاب کنید'}</h1>
         <p className="mute" style={{ margin: 0 }}>
-          همه امکانات بوملک در همه پلن‌ها هست؛ فرقشان فقط در تعداد همکاران است.
+          {mineOf && change && paidActive
+            ? 'ارزش روزهای استفاده‌نشده پلن فعلی از مبلغ پلن تازه کم می‌شود. تمدید همین پلن یا پلن ارزان‌تر بعد از پایان اشتراک فعلی است.'
+            : 'همه امکانات بوملک در همه پلن‌ها هست؛ فرقشان فقط در تعداد همکاران است.'}
         </p>
         {lic && tag && (
           <p className="rw sm pl-now" style={{ margin: '6px 0 0' }}>
@@ -451,21 +554,32 @@ export function PlansPage() {
 
       {pickStep && (
       <div className="pl-terms" role="radiogroup" aria-label="مدت اشتراک">
-        {terms.map((t) => (
-          <label key={t.id} className={`pl-term${t === term ? ' on' : ''}`}>
-            <input type="radio" name="term" className="visually-hidden" checked={t === term} onChange={() => setPeriod(t.id)} />
-            {t === best && terms.length > 1 && (t.gift > 0 || t.off > 0) && <span className="pl-flag">بیشترین تخفیف</span>}
-            <span className="pl-term-name">{t.name}</span>
-            <span className={t.gift ? 'pl-gift' : 'xs mute'}>{t.gift ? `${toFaDigits(t.gift)} ماه هدیه` : 'ماه به ماه'}</span>
-          </label>
-        ))}
+        {terms.map((t) => {
+          // ارتقا وسط دوره فقط با همان مدت فعلی است؛ مدت‌های دیگر دیده می‌شوند ولی خاموش‌اند.
+          const off = !!lockedTerm && t !== lockedTerm;
+          return (
+            <label key={t.id} className={`pl-term${t === term ? ' on' : ''}${off ? ' off' : ''}`}>
+              <input type="radio" name="term" className="visually-hidden" checked={t === term} disabled={off} onChange={() => setPeriod(t.id)} />
+              <span className="pl-term-name">{t.name}</span>
+              {/* مثل صفحه‌های قیمت خوب: سود هر مدت کنار نامش روی خود دکمه، و بهترین مدت پررنگ‌تر */}
+              {t.gift > 0 && <span className={t === best && terms.length > 1 ? 'pl-gift best' : 'pl-gift'}>{toFaDigits(t.gift)} ماه هدیه</span>}
+            </label>
+          );
+        })}
       </div>
+      )}
+      {pickStep && lockedTerm && (
+        <p className="rw xs mute pl-locked">
+          <Icon name="lock" size="s" />
+          <span>ارتقا فقط با مدت فعلی شما ({lockedTerm.name}) است.</span>
+        </p>
       )}
 
       {pickStep && (
       <div className="pl-grid stagger" role="radiogroup" aria-label="پلن">
         {plans.map((p) => {
           const ok = fits(p);
+          const later = down(p);
           const on = p.id === plan?.id;
           const isCurrent = !!current && !current.trial && current.plan === p.id;
           const n = seatsOf(p);
@@ -481,11 +595,11 @@ export function PlansPage() {
           return (
             <label
               key={p.id}
-              className={`pl-card${on ? ' on' : ''}${ok ? '' : ' off'}${p.badge ? ' best' : ''}`}
+              className={`pl-card${on ? ' on' : ''}${ok && !later ? '' : ' off'}${p.badge ? ' best' : ''}`}
               // پلنی که جا ندارد: زدن هر جای کارت (برای مدیر) همان پنجرهٔ برداشتن نفرات است.
-              onClick={!ok && manager ? () => (setPicked(p.id), setTrimFor(p)) : undefined}
+              onClick={!ok && !later && manager ? () => (setPicked(p.id), setTrimFor(p)) : undefined}
             >
-              <input type="radio" name="plan" className="visually-hidden" checked={on} onChange={() => setPicked(p.id)} />
+              <input type="radio" name="plan" className="visually-hidden" checked={on} disabled={later} onChange={() => setPicked(p.id)} />
               {isCurrent ? <span className="pl-ribbon cur">پلن فعلی شما</span> : p.badge ? <span className="pl-ribbon">{p.badge}</span> : null}
               <span className="pl-top">
                 <span className="pl-ic" aria-hidden="true">
@@ -542,7 +656,7 @@ export function PlansPage() {
                       <span className="num" aria-live="polite">
                         {toFaDigits(n)}
                       </span>
-                      <button type="button" aria-label="یک نفر کمتر" disabled={!ok || n <= Math.max(p.seats, used)} onClick={() => step(-1)}>
+                      <button type="button" aria-label="یک نفر کمتر" disabled={!ok || n <= minSeats(p)} onClick={() => step(-1)}>
                         <span className="pl-minus" />
                       </button>
                     </span>
@@ -554,7 +668,15 @@ export function PlansPage() {
                   </span>
                 </span>
               )}
-              {!ok && (
+              {later && (
+                <span className="pl-why xs">
+                  <Icon name="lock" size="s" />
+                  <span>
+                    {isCurrent ? 'تمدید همین پلن' : 'پلن ارزان‌تر'} بعد از پایان اشتراک فعلی ({untilText(Date.parse(current!.expiresAt))}) خریدنی است.
+                  </span>
+                </span>
+              )}
+              {!ok && !later && (
                 // راه چاره همین‌جا: چند نفر باید کم شود و کجا.
                 <span className="col pl-trim">
                   <span className="pl-why">
@@ -589,26 +711,62 @@ export function PlansPage() {
                 تغییر
               </button>
             </span>
-            {sumText}
+            {lines}
           </section>
         </>
       )}
 
-      {manager && plan && planFits && (!steps.on || payStep) && (
+      {manager && plan && planFits && payStep && (
         <section ref={agreeRef} className={flash ? 'card pl-agree flash' : 'card pl-agree'} aria-labelledby="pl-agree">
           <h2 id="pl-agree" className="sm sb">
             پیش از پرداخت، این‌ها را بخوانید و تیک بزنید
           </h2>
-          {rules.map((t, i) => (
-            <label key={i} className={ticked(i) ? 'pl-tick on' : 'pl-tick'}>
-              <input type="checkbox" className="visually-hidden" checked={ticked(i)} onChange={(e) => tick(i, e.target.checked)} />
-              <span className="pl-box" aria-hidden="true">
-                <Icon name="check" size="s" thick />
-              </span>
-              <span className="sm">{t}</span>
-            </label>
-          ))}
+          {ticks}
         </section>
+      )}
+
+
+      {payStep ? (
+        <div className="col pl-pay pl-paystep">
+          {payButton}
+          <span className="xs mute rw pl-trust">{payNote}</span>
+          <button type="button" className="btn btn-g" onClick={steps.back}>
+            <Icon name="back" size="s" />
+            برگشت به انتخاب پلن
+          </button>
+        </div>
+      ) : steps.on ? (
+        // گوشی، مرحلهٔ اول: فقط مبلغ و دکمهٔ رفتن به «تأیید و پرداخت».
+        manager ? (
+          <section className="pl-sum compact" aria-label="خلاصه پرداخت">
+            {sumText}
+            <div className="col pl-pay">{nextButton}</div>
+          </section>
+        ) : null
+      ) : manager ? (
+        // صفحهٔ بزرگ: یک کارت «خلاصه خرید» زیر پلن‌ها؛ رسید، تیک‌ها و دکمهٔ پرداخت با هم، بی نوار شناور.
+        <section ref={agreeRef} className={flash ? 'card pl-checkout flash' : 'card pl-checkout'} aria-labelledby="pl-checkout">
+          {/* تمام عرض: رسید یک طرف، تیک‌ها و دکمهٔ پرداخت طرف دیگر */}
+          <div className="col pl-checkout-sum">
+            <h2 id="pl-checkout" className="t2">
+              خلاصه خرید
+            </h2>
+            {lines}
+          </div>
+          <div className="col pl-checkout-act">
+            {plan && planFits && <div className="col pl-checkout-ticks">{ticks}</div>}
+            <div className="col pl-pay pl-paystep">
+              {payButton}
+              <span className="xs mute rw pl-trust">{payNote}</span>
+            </div>
+          </div>
+        </section>
+      ) : null}
+      {!manager && (
+        <p className="rw sm pl-agent">
+          <Icon name="lock" size="s" />
+          پرداخت و تمدید را مدیر دفتر انجام می‌دهد. اگر اشتراک تمام شده، به مدیرتان خبر دهید.
+        </p>
       )}
 
       {!steps.on && (
@@ -624,32 +782,6 @@ export function PlansPage() {
             </li>
           ))}
         </ul>
-      </section>
-      )}
-
-      {payStep ? (
-        <div className="col pl-pay pl-paystep">
-          {payButton}
-          <span className="xs mute rw pl-trust">{payNote}</span>
-        </div>
-      ) : (
-      <section className="pl-sum" aria-label="خلاصه پرداخت">
-        {manager ? (
-          <>
-            {sumText}
-            <div className="col pl-pay">
-              {pickStep && steps.on ? nextButton : payButton}
-              <span className="xs mute rw pl-trust">
-                {payNote}
-              </span>
-            </div>
-          </>
-        ) : (
-          <p className="rw sm pl-agent">
-            <Icon name="lock" size="s" />
-            پرداخت و تمدید را مدیر دفتر انجام می‌دهد. اگر اشتراک تمام شده، به مدیرتان خبر دهید.
-          </p>
-        )}
       </section>
       )}
       {trimFor && (
