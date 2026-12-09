@@ -1,0 +1,137 @@
+import type { ReactNode } from 'react';
+import { Image, Pressable, StyleSheet, Text, View, type StyleProp, type TextProps, type TextStyle, type ViewStyle } from 'react-native';
+import { SvgXml } from 'react-native-svg';
+import { iconPaths, type IconName } from '@kelid/ui/icons';
+import { formatPlaque, type DealType, type PropertyKind } from '@kelid/core';
+import { dealColor, font, radius, useColors } from './theme';
+import coverApartment from '../../../packages/ui/src/art/covers/cover-apartment-640.webp';
+import coverVilla from '../../../packages/ui/src/art/covers/cover-villa-640.webp';
+import coverShop from '../../../packages/ui/src/art/covers/cover-shop-640.webp';
+import coverOffice from '../../../packages/ui/src/art/covers/cover-office-640.webp';
+import coverLand from '../../../packages/ui/src/art/covers/cover-land-640.webp';
+
+type Weight = 'regular' | 'medium' | 'semibold' | 'bold';
+
+/** متن برنامه: همیشه وزیرمتن و رنگ متن پوسته. */
+export function T({ w = 'regular', size = 15, color, style, ...rest }: TextProps & { w?: Weight; size?: number; color?: string; style?: StyleProp<TextStyle> }) {
+  const c = useColors();
+  return <Text {...rest} style={[{ fontFamily: font[w], fontSize: size, lineHeight: Math.round(size * 1.6), color: color ?? c.ink, writingDirection: 'rtl' }, style]} />;
+}
+
+/** آیکون خطی سیستم طراحی (همان مسیرهای وب). */
+export function Icon({ name, size = 20, color, thick = false }: { name: IconName; size?: number; color?: string; thick?: boolean }) {
+  const c = useColors();
+  const stroke = color ?? c.ink;
+  const xml = `<svg viewBox="0 0 24 24" fill="none" stroke="${stroke}" stroke-width="${thick ? 2.2 : 1.75}" stroke-linecap="round" stroke-linejoin="round">${iconPaths[name].replaceAll('currentColor', stroke)}</svg>`;
+  return <SvgXml xml={xml} width={size} height={size} />;
+}
+
+/** پلاک فایل — سبز فروش، خردلی اجاره، آبی رهن کامل. */
+export function Plaque({ value, deal, small = false }: { value: number | null; deal: DealType; small?: boolean }) {
+  const c = useColors();
+  return (
+    <View style={[s.plq, small && s.plqS, { backgroundColor: dealColor(c, deal) }]}>
+      <Text style={{ fontFamily: font.bold, fontSize: small ? 12.5 : 14, color: '#FFFFFF', fontVariant: ['tabular-nums'] }}>{formatPlaque(value)}</Text>
+    </View>
+  );
+}
+
+const covers: Record<PropertyKind, number> = {
+  apartment: coverApartment,
+  villa: coverVilla,
+  shop: coverShop,
+  office: coverOffice,
+  land: coverLand,
+};
+
+/** عکس پیش‌فرض نوع ملک تا وقتی عکس واقعی نیامده. */
+export function Cover({ kind, style }: { kind: PropertyKind; style?: StyleProp<ViewStyle> }) {
+  const c = useColors();
+  return (
+    <View style={[{ backgroundColor: c.sunk, overflow: 'hidden' }, style]}>
+      <Image source={covers[kind]} style={StyleSheet.absoluteFill} resizeMode="cover" />
+    </View>
+  );
+}
+
+export function Card({ children, style, onPress, label }: { children: ReactNode; style?: StyleProp<ViewStyle>; onPress?: () => void; label?: string }) {
+  const c = useColors();
+  const base = [s.card, { backgroundColor: c.paper, borderColor: c.line }, style];
+  if (!onPress) return <View style={base}>{children}</View>;
+  return (
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} style={({ pressed }) => [base, pressed && { opacity: 0.85, transform: [{ scale: 0.99 }] }]}>
+      {children}
+    </Pressable>
+  );
+}
+
+export function Button({ title, onPress, kind = 'pri', icon, disabled }: { title: string; onPress: () => void; kind?: 'pri' | 'ghost'; icon?: IconName; disabled?: boolean }) {
+  const c = useColors();
+  const pri = kind === 'pri';
+  const fg = pri ? c.priInk : c.ink;
+  return (
+    <Pressable
+      onPress={onPress}
+      disabled={disabled}
+      accessibilityRole="button"
+      style={({ pressed }) => [s.btn, { backgroundColor: pri ? c.pri : c.paper, borderColor: pri ? c.pri : c.line2, opacity: disabled ? 0.5 : pressed ? 0.85 : 1 }]}
+    >
+      {icon && <Icon name={icon} size={18} color={fg} />}
+      <T w="semibold" color={fg}>
+        {title}
+      </T>
+    </Pressable>
+  );
+}
+
+/** گزینه‌های کنار هم (مثل Segmented وب). */
+export function Segmented<V extends string>({ value, options, onChange }: { value: V; options: Array<{ value: V; label: string }>; onChange: (v: V) => void }) {
+  const c = useColors();
+  return (
+    <View style={[s.seg, { backgroundColor: c.sunk }]} accessibilityRole="tablist">
+      {options.map((o) => {
+        const on = o.value === value;
+        return (
+          <Pressable key={o.value} onPress={() => onChange(o.value)} accessibilityRole="tab" accessibilityState={{ selected: on }} style={[s.segItem, on && { backgroundColor: c.paper, shadowOpacity: 0.08 }]}>
+            <T size={14} w={on ? 'semibold' : 'regular'} color={on ? c.ink : c.mute}>
+              {o.label}
+            </T>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
+export function SectionTitle({ children, extra }: { children: ReactNode; extra?: ReactNode }) {
+  return (
+    <View style={s.secT}>
+      <T w="bold" size={17}>
+        {children}
+      </T>
+      {extra}
+    </View>
+  );
+}
+
+export function Empty({ text }: { text: string }) {
+  const c = useColors();
+  return (
+    <View style={[s.empty, { borderColor: c.line2 }]}>
+      <T color={c.mute} style={{ textAlign: 'center' }}>
+        {text}
+      </T>
+    </View>
+  );
+}
+
+const s = StyleSheet.create({
+  plq: { minWidth: 50, height: 28, paddingHorizontal: 9, borderRadius: 8, alignItems: 'center', justifyContent: 'center', shadowColor: '#000', shadowOpacity: 0.18, shadowRadius: 2, shadowOffset: { width: 0, height: 1 } },
+  plqS: { minWidth: 40, height: 22, paddingHorizontal: 6, borderRadius: 6 },
+  card: { borderRadius: radius.l, borderWidth: StyleSheet.hairlineWidth, overflow: 'hidden' },
+  btn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, minHeight: 50, paddingHorizontal: 18, borderRadius: radius.m, borderWidth: 1 },
+  seg: { flexDirection: 'row', padding: 3, borderRadius: 12, gap: 2 },
+  segItem: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: 6, borderRadius: 9, shadowColor: '#000', shadowOpacity: 0, shadowRadius: 3, shadowOffset: { width: 0, height: 1 } },
+  secT: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 },
+  empty: { padding: 24, borderRadius: radius.l, borderWidth: 1, borderStyle: 'dashed', alignItems: 'center' },
+});

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { Icon } from '@kelid/ui';
+import { PlanArt } from './PlanArt';
 import { bestTerm, formatGrouped, forSale, isDowngrade, isEarlyRenewal, monthlyOf, perMonthOf, priceOf, quoteOf, seatsFor, toFaDigits, type Period, type Plan, type PlanId, type Term } from '@kelid/core';
 import { API_URL, ApiError, type PaymentStatus, type Receipt } from '../auth/api';
 import { useAuth, useMember } from '../auth/AuthContext';
@@ -602,7 +603,7 @@ export function PlansPage() {
               {isCurrent ? <span className="pl-ribbon cur">پلن فعلی شما</span> : p.badge ? <span className="pl-ribbon">{p.badge}</span> : null}
               <span className="pl-top">
                 <span className="pl-ic" aria-hidden="true">
-                  <Icon name={p.seats > 1 ? 'users' : 'user'} />
+                  <PlanArt seats={p.seats} />
                 </span>
                 <span className="col" style={{ gap: 0, minWidth: 0 }}>
                   <span className="t2">{p.name}</span>

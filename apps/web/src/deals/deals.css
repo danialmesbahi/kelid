@@ -159,6 +159,12 @@
 .dl-tabs button .num { min-width: 20px; height: 20px; padding: 0 5px; border-radius: 99px; background: var(--sunk); font-size: 12.5px; display: grid; place-items: center; }
 .dl-tabs button[aria-selected="true"] { background: var(--ink); border-color: transparent; color: var(--paper); }
 .dl-tabs button[aria-selected="true"] .num { background: rgba(255, 255, 255, .18); }
+/* گوشی باریک (۳۲۰ پیکسل): «تمام شد» و شمارش از خانهٔ خودش بیرون می‌زد */
+@media (max-width: 360px) {
+  .dl-tabs { gap: 4px; }
+  .dl-tabs button { gap: 3px; padding: 0 2px; font-size: 12.5px; }
+  .dl-tabs button .num { min-width: 17px; height: 17px; padding: 0 4px; font-size: 11.5px; }
+}
 
 /* ── تبلت: زبانهٔ مرحله (شماره، نام و تعداد در یک خط)، کارت‌ها در شبکه؛ لمسی است و کشیدن ندارد ── */
 .dl-tab .dl-tabs { gap: 10px; padding: 6px 0 0; }
@@ -310,4 +316,10 @@
   .dl-p-ft > .dl-ft-del:first-child { grid-column: 1 / -1; }
   .dl-p-ft > .sp { display: none; }
   .dl-matches { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* پنجره‌های معامله داخل #root هستند که با اندازهٔ نوشته zoom می‌خورد؛ بی‌تقسیم، با «خیلی درشت» دکمه‌های پایین از صفحه بیرون می‌افتاد */
+@media (max-width: 767px) {
+  .vd.dl-all { height: calc(100dvh / var(--zoom, 1) - max(24px, env(safe-area-inset-top))); }
+  .dl-ov > .dl-panel { height: calc(100dvh / var(--zoom, 1)); }
 }

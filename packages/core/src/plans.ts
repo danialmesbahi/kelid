@@ -107,7 +107,7 @@ export function termDays(t: Term): number {
 }
 /** از چند روز مانده به پایان، برنامه یادآوری می‌کند. */
 export const WARN_DAYS = 7;
-/** دستگاهی که این‌قدر به سرور سر نزده، تا یک بار وصل نشود فقط‌خواندنی است (اشتراک لغوشده یا معلق دیر نماند). */
+/** مهلت سر زدن به سرور که در مجوز (chk) نوشته می‌شود؛ برنامه به خاطرش بسته نمی‌شود چون بوملک باید بی اینترنت کار کند. */
 export const OFFLINE_GRACE_DAYS = 14;
 
 /** تعداد نفرات معتبر برای پلن: پلن بی‌نفر اضافه همیشه seats خودش، بقیه بین seats و سقف. */
@@ -220,13 +220,13 @@ export interface LicensePayload {
   exp: number;
   /** زمان سرور هنگام صدور. */
   iat: number;
-  /** تا این زمان باید دوباره به سرور سر بزند. */
+  /** مهلت پیشنهادی سر زدن به سرور؛ فقط برای سازگاری می‌ماند و چیزی را نمی‌بندد. */
   chk: number;
   /** فروشنده دفتر را معلق کرده (پنل فروشنده). */
   sus?: boolean;
 }
 
-export type LicensePhase = 'active' | 'trial' | 'ending' | 'expired' | 'stale' | 'suspended';
+export type LicensePhase = 'active' | 'trial' | 'ending' | 'expired' | 'suspended';
 
 export interface LicenseInfo {
   phase: LicensePhase;
@@ -249,16 +249,14 @@ export function licenseInfo(p: LicensePayload, now: number): LicenseInfo {
     ? 'suspended'
     : left <= 0
       ? 'expired'
-      : now > p.chk * 1000
-        ? 'stale'
-        : daysLeft <= WARN_DAYS
+      : daysLeft <= WARN_DAYS
           ? 'ending'
           : p.trial
             ? 'trial'
             : 'active';
   return {
     phase,
-    readOnly: phase === 'expired' || phase === 'stale' || phase === 'suspended',
+    readOnly: phase === 'expired' || phase === 'suspended',
     plan: p.plan,
     seats: p.seats,
     trial: p.trial,
