@@ -1,5 +1,6 @@
 import { memo } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Image, StyleSheet, View } from 'react-native';
+import { useCoverUri } from './covers';
 import { router } from 'expo-router';
 import {
   dealLabel,
@@ -29,9 +30,10 @@ export const ListingRow = memo(function ListingRow({ l }: { l: Listing }) {
     .filter(Boolean)
     .join(' · ');
   const badge = statusLabel[l.status];
+  const cover = useCoverUri(l.id);
   return (
     <Card onPress={() => router.push(`/files/${l.id}`)} label={listingTitle(l)} style={s.row}>
-      <Cover kind={l.kind} style={s.ph} />
+      {cover ? <Image source={{ uri: cover }} style={[s.ph, { backgroundColor: c.sunk }]} /> : <Cover kind={l.kind} style={s.ph} />}
       <View style={s.bd}>
         <View style={s.tags}>
           <Plaque value={l.plaque} deal={l.deal} small />

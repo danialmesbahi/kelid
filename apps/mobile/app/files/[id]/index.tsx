@@ -1,9 +1,11 @@
 import { useCallback } from 'react';
-import { Alert, Linking, Pressable, ScrollView, View } from 'react-native';
+import { Alert, Image, Linking, Pressable, ScrollView, View } from 'react-native';
 import { Stack, router, useLocalSearchParams } from 'expo-router';
 import { dealLabel, formatPlaque, headlinePrice, listingFacts, listingPlace, listingTitle, secondaryPrice, type KelidStore } from '@kelid/core';
 import { useQuery, useStore } from '../../../src/data';
 import { useToast } from '../../../src/Toast';
+import { ListingPhotos } from '../../../src/photos';
+import { useCoverUri } from '../../../src/covers';
 import { Button, Card, Cover, Empty, Icon, Plaque, SectionTitle, T } from '../../../src/ui';
 import { dealColor, useColors } from '../../../src/theme';
 
@@ -15,6 +17,7 @@ export default function FileDetail() {
   const l = useQuery(`listing:${id}`, load);
   const store = useStore();
   const toast = useToast();
+  const cover = useCoverUri(id);
 
   if (!l) return <View style={{ flex: 1, backgroundColor: c.bg, padding: 16 }}>{l === null && <Empty text="این فایل پیدا نشد." />}</View>;
   const facts = listingFacts(l);
@@ -30,7 +33,11 @@ export default function FileDetail() {
           ),
         }}
       />
-      <Cover kind={l.kind} style={{ height: 230, borderRadius: 20 }} />
+      {cover ? (
+        <Image source={{ uri: cover }} style={{ height: 230, borderRadius: 20, backgroundColor: c.sunk }} />
+      ) : (
+        <Cover kind={l.kind} style={{ height: 230, borderRadius: 20 }} />
+      )}
 
       <View style={{ gap: 6 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
@@ -57,6 +64,11 @@ export default function FileDetail() {
           {l.negotiable ? ' · قابل مذاکره' : ''}
         </T>
       </Card>
+
+      <View>
+        <SectionTitle>عکس‌ها</SectionTitle>
+        <ListingPhotos listingId={l.id} />
+      </View>
 
       <View>
         <SectionTitle>مشخصات</SectionTitle>

@@ -76,3 +76,8 @@ export function SyncRunner() {
   }, [store]);
   return null;
 }
+
+/** عکس کاملی که روی این گوشی نیست، همین حالا از سرور؛ true = حالا هست. */
+export function fetchFullPhoto(id: string): Promise<boolean> {
+  return engine?.fetchFull(id) ?? Promise.resolve(false);
+}
