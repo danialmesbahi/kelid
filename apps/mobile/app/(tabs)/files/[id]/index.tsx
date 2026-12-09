@@ -20,7 +20,6 @@ import { useQuery, useStore } from '../../../../src/data';
 import { statusOptions } from '../../../../src/ListingForm';
 import { initial } from '../../../../src/people';
 import { ListingPhotos } from '../../../../src/photos';
-import { shareListing } from '../../../../src/share';
 import { useToast } from '../../../../src/Toast';
 import { Empty, Icon, Plaque, Segmented, T } from '../../../../src/ui';
 import { useColors } from '../../../../src/theme';
@@ -34,7 +33,6 @@ export default function FileDetail() {
   const store = useStore();
   const toast = useToast();
   const { session } = useAuth();
-  const officeName = session?.office.name ?? '';
   // بدون حساب (فقط همین گوشی) یا مدیر/کسی که اجازه دارد، شمارهٔ مالک را می‌بیند
   const ownerPhones = !session || session.user.role === 'manager' || session.user.seeOwnerPhones !== false;
   const [showPhone, setShowPhone] = useState(false);
@@ -151,7 +149,7 @@ export default function FileDetail() {
           </T>
         </Pressable>
         <View style={{ flexDirection: 'row', gap: 8 }}>
-          <Act icon="send" label="ارسال فایل" onPress={() => void shareListing(l, officeName)} />
+          <Act icon="send" label="ارسال فایل" onPress={() => router.push({ pathname: '/share', params: { id: l.id } })} />
           <Act icon="cal" label="ثبت بازدید" onPress={() => router.push({ pathname: '/visit', params: { listingId: l.id } })} />
           <Act icon="deal" label="شروع معامله" onPress={() => router.push({ pathname: '/new-deal', params: { listingId: l.id } })} />
         </View>
@@ -168,11 +166,12 @@ export default function FileDetail() {
             <View
               key={k}
               style={{
-                width: '50%',
+                // تعداد فرد: آخری تمام عرض، تا خط‌ها نیمه‌کاره نمانند
+                width: i === facts.length - 1 && i % 2 === 0 ? '100%' : '50%',
                 paddingVertical: 12,
                 paddingHorizontal: 16,
                 borderColor: c.line,
-                borderLeftWidth: i % 2 === 0 ? 1 : 0,
+                borderLeftWidth: i % 2 === 0 && i !== facts.length - 1 ? 1 : 0,
                 borderTopWidth: i > 1 ? 1 : 0,
               }}
             >

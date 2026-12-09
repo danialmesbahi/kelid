@@ -79,6 +79,41 @@ export function NewFileIcon({ size = 32 }: { size?: number }) {
   );
 }
 
+/** آیکون «مشتری جدید»: آدمک و نشان «+» روی هم؛ هم‌سبک «فایل جدید». */
+export function NewClientIcon({ size = 32 }: { size?: number }) {
+  const c = useColors();
+  const id = useSvgId();
+  return (
+    <Svg width={size} height={size} viewBox="0 0 32 32">
+      <Defs>
+        <LinearGradient id={`${id}P`} x1="0" y1="0" x2=".7" y2="1">
+          <Stop offset="0" stopColor={c.paper} />
+          <Stop offset="1" stopColor={c.priTint} />
+        </LinearGradient>
+        <LinearGradient id={`${id}B`} x1=".2" y1="0" x2=".8" y2="1">
+          <Stop offset="0" stopColor={c.priText} />
+          <Stop offset="1" stopColor={c.pri} />
+        </LinearGradient>
+        <RadialGradient id={`${id}G`} cx=".35" cy=".25" r=".7">
+          <Stop offset="0" stopColor="#FFFFFF" stopOpacity={0.55} />
+          <Stop offset=".6" stopColor="#FFFFFF" stopOpacity={0} />
+        </RadialGradient>
+        <Mask id={`${id}M`} x="0" y="0" width="32" height="32" maskUnits="userSpaceOnUse">
+          <Rect width="32" height="32" fill="#FFFFFF" />
+          <Circle cx="10" cy="22.5" r="9" fill="#000000" />
+        </Mask>
+      </Defs>
+      <G mask={`url(#${id}M)`} stroke={c.priText} strokeOpacity={0.45} strokeWidth={0.9}>
+        <Circle cx="18.5" cy="10.5" r="6" fill={`url(#${id}P)`} />
+        <Path d="M7.5 28.5c0-6.6 4.9-11 11-11s11 4.4 11 11a1 1 0 0 1-1 1h-20a1 1 0 0 1-1-1Z" fill={`url(#${id}P)`} />
+      </G>
+      <Circle cx="10" cy="22.5" r="7" fill={`url(#${id}B)`} />
+      <Circle cx="10" cy="22.5" r="7" fill={`url(#${id}G)`} />
+      <Path d="M10 19v7M6.5 22.5h7" stroke={c.priInk} strokeWidth={2.1} strokeLinecap="round" />
+    </Svg>
+  );
+}
+
 export type SectionName = 'calendar' | 'deals' | 'reports' | 'plan' | 'support';
 
 /** نگاره‌های رنگی کاشی‌های «بخش‌ها» (SectionArt وب). */

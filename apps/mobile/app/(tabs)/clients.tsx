@@ -1,6 +1,7 @@
 import { memo, useState } from 'react';
 import { Image, Pressable, View } from 'react-native';
 import { router } from 'expo-router';
+import { NewClientIcon } from '../../src/art';
 import { toFaDigits, type Client, type KelidStore } from '@kelid/core';
 import { useQuery } from '../../src/data';
 import { initial, needSummary } from '../../src/people';
@@ -68,24 +69,22 @@ export default function Clients() {
           }))}
         />
         <View style={{ flex: 1 }} />
-        {/* «+» کم‌رنگ ته ردیف فیلترها تا با دکمهٔ گرد پایین (فایل تازه) قاطی نشود */}
+        {/* «مشتری جدید» ته ردیف فیلترها؛ آیکون آدمک و «+» تا معلوم باشد چه می‌کند (fl-new وب) */}
         <Pressable
           onPress={() => router.push('/clients/new')}
           accessibilityRole="button"
-          accessibilityLabel="مشتری تازه"
-          hitSlop={4}
-          style={{
-            width: 36,
-            height: 36,
-            borderRadius: 999,
-            borderWidth: 1,
-            borderColor: c.selLine,
-            backgroundColor: c.sel,
+          accessibilityLabel="مشتری جدید"
+          style={({ pressed }) => ({
+            width: 44,
+            height: 44,
+            marginVertical: -4,
+            borderRadius: 12,
             alignItems: 'center',
             justifyContent: 'center',
-          }}
+            backgroundColor: pressed ? c.sunk : 'transparent',
+          })}
         >
-          <Icon name="plus" size={20} color={c.priText} thick />
+          <NewClientIcon />
         </Pressable>
       </View>
 

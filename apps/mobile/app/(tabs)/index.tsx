@@ -1,18 +1,13 @@
 import { useMemo, useState } from 'react';
-import { Alert, Image, Linking, Pressable, ScrollView, TextInput, View, useWindowDimensions } from 'react-native';
+import { Alert, Image, Linking, Pressable, TextInput, View } from 'react-native';
 import { router } from 'expo-router';
-import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import {
-  dealLabel,
-  floorLabel,
   formatArea,
   formatLongDate,
   formatTime,
-  hasBedrooms,
   headlinePrice,
   listingPlace,
   listingTitle,
-  secondaryPrice,
   tehranToday,
   toFaDigits,
   type Client,
@@ -134,7 +129,7 @@ export default function Today() {
             </Pressable>
           </View>
         ) : (
-          <Recent listings={listings.slice(0, 6)} />
+          <Recent listings={listings.slice(0, 4)} />
         )}
       </View>
     </Screen>
@@ -275,12 +270,54 @@ function Agenda({ visits, next, byId, clients, now }: { visits: Visit[]; next?: 
               </View>
             )}
           </Pressable>
-          <View style={{ flexDirection: 'row', gap: 8 }}>
+          {/* دکمهٔ اصلی همان کار قرار است: با فایل، نمایش همان ملک؛ بی‌فایل، زنگ زدن (مثل وب) */}
+          {nl ? (
+            <View style={{ flexDirection: 'row', gap: 8 }}>
+              <Pressable
+                onPress={() => router.push({ pathname: '/show', params: { ids: nl.id } })}
+                accessibilityRole="button"
+                style={({ pressed }) => ({
+                  flex: 1,
+                  height: 46,
+                  borderRadius: 12,
+                  backgroundColor: c.pri,
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: 8,
+                  opacity: pressed ? 0.9 : 1,
+                })}
+              >
+                <Icon name="show" size={16} color={c.priInk} />
+                <T w="semibold" color={c.priInk}>
+                  آماده‌سازی نمایش
+                </T>
+              </Pressable>
+              {!!nc?.phone && (
+                <Pressable
+                  onPress={() => call(nc.phone)}
+                  accessibilityRole="button"
+                  accessibilityLabel={`تماس با ${nc.name}`}
+                  style={{
+                    width: 46,
+                    height: 46,
+                    borderRadius: 12,
+                    borderWidth: 1,
+                    borderColor: c.line,
+                    backgroundColor: c.paper,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                >
+                  <Icon name="phone" size={16} color={c.ink} />
+                </Pressable>
+              )}
+            </View>
+          ) : nc?.phone ? (
             <Pressable
-              onPress={() => router.push({ pathname: '/show', params: nl ? { ids: nl.id } : {} })}
+              onPress={() => call(nc.phone)}
               accessibilityRole="button"
               style={({ pressed }) => ({
-                flex: 1,
                 height: 46,
                 borderRadius: 12,
                 backgroundColor: c.pri,
@@ -291,31 +328,12 @@ function Agenda({ visits, next, byId, clients, now }: { visits: Visit[]; next?: 
                 opacity: pressed ? 0.9 : 1,
               })}
             >
-              <Icon name="show" size={16} color={c.priInk} />
+              <Icon name="phone" size={16} color={c.priInk} />
               <T w="semibold" color={c.priInk}>
-                آماده‌سازی نمایش
+                تماس با {nc.name}
               </T>
             </Pressable>
-            {!!nc?.phone && (
-              <Pressable
-                onPress={() => call(nc.phone)}
-                accessibilityRole="button"
-                accessibilityLabel={`تماس با ${nc.name}`}
-                style={{
-                  width: 46,
-                  height: 46,
-                  borderRadius: 12,
-                  borderWidth: 1,
-                  borderColor: c.line,
-                  backgroundColor: c.paper,
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                }}
-              >
-                <Icon name="phone" size={16} color={c.ink} />
-              </Pressable>
-            )}
-          </View>
+          ) : null}
         </View>
       )}
       {later.map((v) => (
@@ -327,6 +345,18 @@ function Agenda({ visits, next, byId, clients, now }: { visits: Visit[]; next?: 
           {showPast && past.map((v) => <AgendaRow key={v.id} v={v} listing={listingOf(v)} client={clientOf(v)} faded />)}
         </>
       )}
+      {/* تقویم روی گوشی در «بخش‌ها»ست؛ راه کوتاه به قرارهای فردا و روزهای بعد همین‌جاست */}
+      <Pressable
+        onPress={() => router.push('/calendar')}
+        accessibilityRole="link"
+        style={{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44, marginTop: 2, paddingHorizontal: 2, borderTopWidth: 1, borderTopColor: c.line }}
+      >
+        <Icon name="cal" size={16} color={c.priText} />
+        <T size={14} w="semibold" style={{ flex: 1 }}>
+          تقویم کامل
+        </T>
+        <Icon name="chl" size={16} color={c.ink} />
+      </Pressable>
     </CardBox>
   );
 }
@@ -545,138 +575,58 @@ function Todos({ todos }: { todos: Todo[] }) {
   );
 }
 
-/** تازه‌ترین فایل‌ها: کارت‌های تیره با عکس تمام‌قد، افقی و با لغزش (hgrid وب روی گوشی). */
+/** تازه‌ترین فایل‌ها روی گوشی (td-files وب): ردیف‌های جمع‌وجور زیر هم در یک کارت. */
 function Recent({ listings }: { listings: Listing[] }) {
-  const w = useWindowDimensions().width;
-  const cardW = Math.round((w - 32) * 0.84);
+  const c = useColors();
   return (
-    <ScrollView
-      horizontal
-      showsHorizontalScrollIndicator={false}
-      snapToInterval={cardW + 12}
-      decelerationRate="fast"
-      style={{ marginHorizontal: -16 }}
-      contentContainerStyle={{ gap: 12, paddingHorizontal: 16, paddingTop: 2, paddingBottom: 14 }}
-    >
-      {listings.map((l) => (
-        <RecentCard key={l.id} l={l} width={cardW} />
+    <View style={{ paddingVertical: 4, paddingHorizontal: 14, borderRadius: 18, borderWidth: 1, borderColor: c.line, backgroundColor: c.paper }}>
+      {listings.map((l, i) => (
+        <RecentRow key={l.id} l={l} first={i === 0} />
       ))}
-    </ScrollView>
+    </View>
   );
 }
 
-function RecentCard({ l, width }: { l: Listing; width: number }) {
+/** یک ردیف: عکس کوچک، عنوان و جا، پلاک و متراژ، و قیمت. */
+function RecentRow({ l, first }: { l: Listing; first: boolean }) {
   const c = useColors();
   const cover = useCoverUri(l.id);
-  const facts = [
-    `${formatArea(l.area)} متر`,
-    hasBedrooms(l) && l.bedrooms > 0 ? `${toFaDigits(l.bedrooms)} خواب` : '',
-    l.floor !== undefined ? `طبقه ${floorLabel(l)}` : '',
-  ]
-    .filter(Boolean)
-    .join(' · ');
   return (
     <Pressable
       onPress={() => router.push(`/files/${l.id}`)}
-      accessibilityRole="button"
+      accessibilityRole="link"
       accessibilityLabel={listingTitle(l)}
       style={({ pressed }) => ({
-        width,
-        aspectRatio: 4 / 3.4,
-        borderRadius: 22,
-        overflow: 'hidden',
-        backgroundColor: c.deep,
-        transform: [{ scale: pressed ? 0.985 : 1 }],
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 12,
+        minHeight: 76,
+        paddingVertical: 10,
+        borderTopWidth: first ? 0 : 1,
+        borderTopColor: c.line,
+        opacity: pressed ? 0.7 : 1,
       })}
     >
-      {cover ? (
-        <Image source={{ uri: cover }} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} />
-      ) : (
-        <Cover kind={l.kind} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} />
-      )}
-      {/* سایهٔ تیرهٔ پایین تا نوشتهٔ سفید روی هر عکسی خوانده شود */}
-      <Svg
-        pointerEvents="none"
-        style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: '70%', width: '100%' }}
-        preserveAspectRatio="none"
-        viewBox="0 0 1 1"
-      >
-        <Defs>
-          <LinearGradient id="shade" x1="0" y1="1" x2="0" y2="0">
-            <Stop offset="0" stopColor="#0A0C0B" stopOpacity={0.94} />
-            <Stop offset="0.45" stopColor="#0A0C0B" stopOpacity={0.7} />
-            <Stop offset="1" stopColor="#0A0C0B" stopOpacity={0} />
-          </LinearGradient>
-        </Defs>
-        <Rect x="0" y="0" width="1" height="1" fill="url(#shade)" />
-      </Svg>
-      <View style={{ position: 'absolute', top: 12, right: 12, left: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-        <Plaque value={l.plaque} deal={l.deal} />
-        <View
-          style={{
-            height: 26,
-            paddingHorizontal: 11,
-            borderRadius: 99,
-            justifyContent: 'center',
-            backgroundColor: 'rgba(10,12,11,0.55)',
-            borderWidth: 1,
-            borderColor: 'rgba(255,255,255,0.22)',
-          }}
-        >
-          <T size={12.5} w="bold" color="#FFFFFF">
-            {dealLabel[l.deal]}
-          </T>
-        </View>
+      <View style={{ width: 60, height: 56, borderRadius: 12, overflow: 'hidden' }}>
+        {cover ? <Image source={{ uri: cover }} style={{ width: '100%', height: '100%' }} /> : <Cover kind={l.kind} style={{ width: '100%', height: '100%' }} />}
       </View>
-      <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, gap: 3, paddingTop: 16, paddingHorizontal: 16, paddingBottom: 15 }}>
-        <T w="bold" size={17} color="#FFFFFF">
+      <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+        <T w="bold" numberOfLines={1}>
           {listingTitle(l)}
         </T>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-          <Icon name="pin" size={14} color="rgba(255,255,255,0.78)" />
-          <T size={13} color="rgba(255,255,255,0.78)" numberOfLines={1}>
-            {l.neighborhood}
-            {l.street ? `، ${l.street}` : ''}
+        <T size={13} color={c.mute} numberOfLines={1}>
+          {listingPlace(l)}
+        </T>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+          <Plaque value={l.plaque} deal={l.deal} small />
+          <T size={13} color={c.mute} numberOfLines={1}>
+            {formatArea(l.area)} متر
           </T>
         </View>
-        <T size={13} color="rgba(255,255,255,0.9)" style={{ marginTop: 4 }}>
-          {facts}
-        </T>
-        <View
-          style={{
-            flexDirection: 'row',
-            alignItems: 'flex-end',
-            justifyContent: 'space-between',
-            marginTop: 8,
-            paddingTop: 10,
-            borderTopWidth: 1,
-            borderTopColor: 'rgba(255,255,255,0.16)',
-          }}
-        >
-          <View style={{ flexShrink: 1 }}>
-            <T w="bold" size={20} color="#FFFFFF" numberOfLines={1} style={{ lineHeight: 26 }}>
-              {headlinePrice(l)}
-            </T>
-            <T size={12} color="rgba(255,255,255,0.7)" numberOfLines={1}>
-              {secondaryPrice(l)}
-            </T>
-          </View>
-          <View
-            style={{
-              width: 34,
-              height: 34,
-              borderRadius: 17,
-              backgroundColor: 'rgba(255,255,255,0.14)',
-              borderWidth: 1,
-              borderColor: 'rgba(255,255,255,0.24)',
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}
-          >
-            <Icon name="chl" size={16} color="#FFFFFF" />
-          </View>
-        </View>
       </View>
+      <T w="bold" size={14} numberOfLines={2} style={{ maxWidth: '38%' }}>
+        {headlinePrice(l)}
+      </T>
     </Pressable>
   );
 }

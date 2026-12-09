@@ -128,7 +128,8 @@ export function ListingPhotos({ listingId, kind, bare }: { listingId: string; ki
       </View>
       <View style={{ flexDirection: 'row', gap: 10 }}>
         {btn('cam', 'گرفتن عکس', 'camera')}
-        {btn('up', busy ? 'در حال افزودن…' : 'افزودن عکس یا ویدیو', 'library')}
+        {/* بی‌عکس، خود کارت خالی دکمهٔ افزودن است؛ دکمهٔ دوم تکراری بود (مثل وب) */}
+        {photos?.length !== 0 && btn('up', busy ? 'در حال افزودن…' : 'افزودن عکس یا ویدیو', 'library')}
       </View>
       {photos && photos.length === 0 && (
         <Pressable
@@ -153,7 +154,7 @@ export function ListingPhotos({ listingId, kind, bare }: { listingId: string; ki
               <T w="bold">هنوز عکسی نیست</T>
             </View>
             <T size={14} color={c.mute}>
-              برای افزودن عکس بزنید
+              برای افزودن عکس یا ویدیو بزنید
             </T>
           </View>
         </Pressable>
@@ -169,6 +170,8 @@ function Stage({ photos, onOpen }: { photos: PhotoThumb[]; onOpen: (i: number) =
   const c = useColors();
   const [w, setW] = useState(0);
   const [at, setAt] = useState(0);
+  // قاب کوتاه با ارتفاع ثابت تا عکس صفحه را نگیرد؛ عکس کامل با زدن تمام‌صفحه باز می‌شود (pstage وب)
+  const h = Math.min(useWindowDimensions().width * 0.56, 240);
   const track = useRef<ScrollViewInstance>(null);
   const n = photos.length;
   const go = (k: number) => {
@@ -177,7 +180,7 @@ function Stage({ photos, onOpen }: { photos: PhotoThumb[]; onOpen: (i: number) =
   };
   return (
     <View style={{ gap: 10 }}>
-      <View onLayout={(e) => setW(e.nativeEvent.layout.width)} style={{ aspectRatio: 4 / 3, borderRadius: 16, overflow: 'hidden', backgroundColor: c.sunk }}>
+      <View onLayout={(e) => setW(e.nativeEvent.layout.width)} style={{ height: h, borderRadius: 16, overflow: 'hidden', backgroundColor: c.sunk }}>
         {w > 0 && (
           <ScrollView
             ref={track}
@@ -193,7 +196,7 @@ function Stage({ photos, onOpen }: { photos: PhotoThumb[]; onOpen: (i: number) =
                 accessibilityRole="imagebutton"
                 accessibilityLabel={`نمایش بزرگ عکس ${toFaDigits(i + 1)} از ${toFaDigits(n)}`}
               >
-                <Image source={{ uri: dataUri(p.mime, p.thumb) }} style={{ width: w, height: (w * 3) / 4 }} resizeMode="cover" />
+                <Image source={{ uri: dataUri(p.mime, p.thumb) }} style={{ width: w, height: h }} resizeMode="cover" />
               </Pressable>
             ))}
           </ScrollView>

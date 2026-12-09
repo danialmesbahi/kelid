@@ -45,7 +45,8 @@ export const FileRow = memo(function FileRow({ l, first }: { l: Listing; first?:
         <Plaque value={l.plaque} deal={l.deal} />
       </View>
       <View style={{ flex: 1, minWidth: 0 }}>
-        <T w="semibold" numberOfLines={1}>
+        {/* روی گوشی عنوان می‌شکند تا متراژ، مهم‌ترین بخش آن، بریده نشود (fl-t وب) */}
+        <T w="semibold">
           {listingTitle(l)}
         </T>
         <T size={13} color={c.mute} numberOfLines={1}>

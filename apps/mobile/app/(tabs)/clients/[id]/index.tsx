@@ -49,67 +49,88 @@ export default function ClientDetail() {
       },
     ]);
 
+  const showBar = (
+    <View
+      style={{
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 12,
+        paddingVertical: 12,
+        paddingHorizontal: 14,
+        borderRadius: 16,
+        marginTop: 4,
+        backgroundColor: c.deep,
+        ...(pickedIds.length ? { shadowColor: '#0C0D0C', shadowOpacity: 0.55, shadowRadius: 15, shadowOffset: { width: 0, height: 12 } } : null),
+      }}
+    >
+      <T size={14} color={c.deepInk} style={{ flex: 1 }}>
+        {pickedIds.length ? `${toFaDigits(pickedIds.length)} فایل برای نمایش به ${cur.name} آماده است` : 'فایل‌هایی را که می‌خواهید نشان دهید تیک بزنید'}
+      </T>
+      <Pressable
+        onPress={() => router.push({ pathname: '/show', params: { ids: (pickedIds.length ? pickedIds : matches.map((m) => m.listing.id)).join(',') } })}
+        accessibilityRole="button"
+        style={({ pressed }) => ({
+          height: 42,
+          paddingHorizontal: 16,
+          borderRadius: 12,
+          backgroundColor: c.deepInk,
+          alignItems: 'center',
+          justifyContent: 'center',
+          opacity: pressed ? 0.9 : 1,
+        })}
+      >
+        <T w="semibold" color={c.deep}>
+          {pickedIds.length ? `نمایش ${toFaDigits(pickedIds.length)} فایل` : 'نمایش همه'}
+        </T>
+      </Pressable>
+    </View>
+  );
+
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: c.paper }} contentContainerStyle={{ paddingBottom: 36 }}>
-      <View style={{ paddingHorizontal: 30, paddingTop: 24, gap: 24 }}>
-        <View style={{ alignItems: 'flex-start' }}>
-          <BackButton />
-        </View>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 14 }}>
-          <View style={{ width: 56, height: 56, borderRadius: 28, backgroundColor: c.ink, alignItems: 'center', justifyContent: 'center' }}>
-            <T w="bold" size={20} color={c.paper}>
-              {initial(cur.name)}
-            </T>
+    <View style={{ flex: 1 }}>
+      <ScrollView style={{ flex: 1, backgroundColor: c.paper }} contentContainerStyle={{ paddingBottom: pickedIds.length ? 110 : 36 }}>
+        <View style={{ paddingHorizontal: 30, paddingTop: 24, gap: 24 }}>
+          {/* مثل پروندهٔ فایل: برگشت با ویرایش و حذف در یک ردیف؛ تماس و پیامک کنار نام می‌مانند */}
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+            {router.canGoBack() && <BackButton to="/clients" />}
+            <View style={{ flex: 1 }} />
+            <IconBtn icon="trash" label={`حذف ${cur.name}`} onPress={remove} ghost />
+            <Pressable
+              onPress={() => router.push(`/clients/${cur.id}/edit`)}
+              accessibilityRole="button"
+              style={({ pressed }) => ({
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 8,
+                height: 44,
+                paddingHorizontal: 18,
+                borderRadius: 12,
+                borderWidth: 1,
+                borderColor: c.line2,
+                backgroundColor: pressed ? c.sunk : c.paper,
+              })}
+            >
+              <Icon name="edit" size={16} color={c.ink} />
+              <T w="semibold">ویرایش</T>
+            </Pressable>
           </View>
-          <View style={{ flexGrow: 1, flexBasis: 220, minWidth: 0 }}>
-            <T w="bold" size={24} style={{ lineHeight: 35 }}>
-              {cur.name}
-            </T>
-            <T size={14} color={c.mute}>
-              {needSummary(cur)}
-            </T>
-          </View>
-          {!!cur.phone && <IconBtn icon="phone" label={`تماس با ${cur.name}`} onPress={() => void Linking.openURL(`tel:${cur.phone}`)} />}
-          {!!cur.phone && <IconBtn icon="msg" label={`پیامک به ${cur.name}`} onPress={() => void Linking.openURL(`sms:${cur.phone}`)} />}
-          <IconBtn icon="edit" label={`ویرایش ${cur.name}`} onPress={() => router.push(`/clients/${cur.id}/edit`)} />
-          {/* حذف دور از تماس و ویرایش، تا روی گوشی با آن‌ها اشتباه زده نشود */}
-          <View style={{ flex: 1 }} />
-          <IconBtn icon="trash" label={`حذف ${cur.name}`} onPress={remove} ghost />
-        </View>
-
-        <View style={{ gap: 10 }}>
-          <T w="bold" size={15}>
-            دنبال چه می‌گردد
-          </T>
-          <View style={{ borderWidth: 1, borderColor: c.line, borderRadius: 14, overflow: 'hidden', flexDirection: 'row', flexWrap: 'wrap' }}>
-            <Fact label="معامله" value={needDeal[cur.need.deal]} />
-            <Fact label="محله‌ها" value={cur.need.neighborhoods.join('، ') || 'فرقی ندارد'} small last />
-            <Fact label="متراژ" value={areaText(cur)} top />
-            <Fact label="بودجه" value={budgetText(cur)} small={!!cur.need.rentMax} top last />
-          </View>
-        </View>
-
-        {!!cur.notes && (
-          <View
-            style={{ gap: 4, paddingVertical: 14, paddingHorizontal: 16, borderRadius: 18, borderWidth: 1, borderColor: c.line, backgroundColor: c.paper2 }}
-          >
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-              <Icon name="lock" size={16} color={c.ink} />
-              <T w="bold" size={15}>
-                یادداشت دفتر
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 14 }}>
+            <View style={{ width: 56, height: 56, borderRadius: 28, backgroundColor: c.ink, alignItems: 'center', justifyContent: 'center' }}>
+              <T w="bold" size={20} color={c.paper}>
+                {initial(cur.name)}
               </T>
             </View>
-            <T size={14} color={c.ink2} style={{ lineHeight: 27 }}>
-              {cur.notes}
-            </T>
-          </View>
-        )}
-
-        <View style={{ gap: 10 }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-            <T w="bold" size={15} style={{ flex: 1 }}>
-              فایل‌های مناسب
-            </T>
+            <View style={{ flexGrow: 1, flexBasis: 220, minWidth: 0 }}>
+              <T w="bold" size={24} style={{ lineHeight: 35 }}>
+                {cur.name}
+              </T>
+              <T size={14} color={c.mute}>
+                {needSummary(cur)}
+              </T>
+            </View>
+            {!!cur.phone && <IconBtn icon="phone" label={`تماس با ${cur.name}`} onPress={() => void Linking.openURL(`tel:${cur.phone}`)} />}
+            {!!cur.phone && <IconBtn icon="msg" label={`پیامک به ${cur.name}`} onPress={() => void Linking.openURL(`sms:${cur.phone}`)} />}
+            {/* بازدید کار خود مشتری است، کنار تماس و پیامک؛ نه سرِ فهرست فایل‌ها */}
             <Pressable
               onPress={() => router.push({ pathname: '/visit', params: { clientId: cur.id, ...(pickedIds[0] ? { listingId: pickedIds[0] } : {}) } })}
               accessibilityRole="button"
@@ -117,8 +138,8 @@ export default function ClientDetail() {
                 flexDirection: 'row',
                 alignItems: 'center',
                 gap: 8,
-                height: 38,
-                paddingHorizontal: 12,
+                height: 44,
+                paddingHorizontal: 14,
                 borderRadius: 12,
                 borderWidth: 1,
                 borderColor: c.line2,
@@ -129,58 +150,57 @@ export default function ClientDetail() {
               <T w="semibold">ثبت بازدید</T>
             </Pressable>
           </View>
-          {matches.length === 0 && <T color={c.mute}>فعلاً فایلی با این نیاز جور نیست. با ثبت فایل تازه خبرتان می‌کنیم.</T>}
-          {matches.map((m) => (
-            <MatchRow
-              key={m.listing.id}
-              l={m.listing}
-              score={m.score}
-              text={`${m.listing.neighborhood ? `${m.listing.neighborhood} · ` : ''}${describeMatch(m)}`}
-              on={!!picked[m.listing.id]}
-              onChange={(v) => setPicked((p) => ({ ...p, [m.listing.id]: v }))}
-            />
-          ))}
-          {matches.length > 0 && (
+
+          <View style={{ gap: 10 }}>
+            <T w="bold" size={15}>
+              دنبال چه می‌گردد
+            </T>
+            <View style={{ borderWidth: 1, borderColor: c.line, borderRadius: 14, overflow: 'hidden', flexDirection: 'row', flexWrap: 'wrap' }}>
+              <Fact label="معامله" value={needDeal[cur.need.deal]} />
+              <Fact label="محله‌ها" value={cur.need.neighborhoods.join('، ') || 'فرقی ندارد'} small last />
+              <Fact label="متراژ" value={areaText(cur)} top />
+              <Fact label="بودجه" value={budgetText(cur)} small={!!cur.need.rentMax} top last />
+            </View>
+          </View>
+
+          {!!cur.notes && (
             <View
-              style={{
-                flexDirection: 'row',
-                alignItems: 'center',
-                gap: 12,
-                paddingVertical: 12,
-                paddingHorizontal: 14,
-                borderRadius: 16,
-                marginTop: 4,
-                backgroundColor: c.deep,
-              }}
+              style={{ gap: 4, paddingVertical: 14, paddingHorizontal: 16, borderRadius: 18, borderWidth: 1, borderColor: c.line, backgroundColor: c.paper2 }}
             >
-              <Icon name="show" size={20} color={c.deepInk} />
-              <T size={14} color={c.deepInk} style={{ flex: 1 }}>
-                {pickedIds.length
-                  ? `${toFaDigits(pickedIds.length)} فایل برای نمایش به ${cur.name} آماده است`
-                  : 'فایل‌هایی را که می‌خواهید نشان دهید تیک بزنید'}
-              </T>
-              <Pressable
-                onPress={() => router.push({ pathname: '/show', params: { ids: (pickedIds.length ? pickedIds : matches.map((m) => m.listing.id)).join(',') } })}
-                accessibilityRole="button"
-                style={({ pressed }) => ({
-                  height: 42,
-                  paddingHorizontal: 16,
-                  borderRadius: 12,
-                  backgroundColor: c.deepInk,
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  opacity: pressed ? 0.9 : 1,
-                })}
-              >
-                <T w="semibold" color={c.deep}>
-                  شروع نمایش
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                <Icon name="lock" size={16} color={c.ink} />
+                <T w="bold" size={15}>
+                  یادداشت دفتر
                 </T>
-              </Pressable>
+              </View>
+              <T size={14} color={c.ink2} style={{ lineHeight: 27 }}>
+                {cur.notes}
+              </T>
             </View>
           )}
+
+          <View style={{ gap: 10 }}>
+            <T w="bold" size={15}>
+              فایل‌های مناسب
+            </T>
+            {matches.length === 0 && <T color={c.mute}>فعلاً فایلی با این نیاز جور نیست. با ثبت فایل تازه خبرتان می‌کنیم.</T>}
+            {matches.map((m) => (
+              <MatchRow
+                key={m.listing.id}
+                l={m.listing}
+                score={m.score}
+                text={`${m.listing.neighborhood ? `${m.listing.neighborhood} · ` : ''}${describeMatch(m)}`}
+                on={!!picked[m.listing.id]}
+                onChange={(v) => setPicked((p) => ({ ...p, [m.listing.id]: v }))}
+              />
+            ))}
+            {matches.length > 0 && !pickedIds.length && showBar}
+          </View>
         </View>
-      </View>
-    </ScrollView>
+      </ScrollView>
+      {/* وقتی فایلی تیک خورده، «نمایش» پایین صفحه می‌چسبد تا دنبالش نگردند (cl-showbar.on وب) */}
+      {pickedIds.length > 0 && <View style={{ position: 'absolute', left: 30, right: 30, bottom: 12 }}>{showBar}</View>}
+    </View>
   );
 }
 
@@ -241,7 +261,7 @@ function MatchRow({ l, score, text, on, onChange }: { l: Listing; score: number;
       <Pressable onPress={() => router.push(`/files/${l.id}`)} accessibilityRole="link" style={{ flex: 1, minWidth: 0, gap: 2 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
           <Plaque value={l.plaque} deal={l.deal} small />
-          <T w="semibold" numberOfLines={1} style={{ flexShrink: 1 }}>
+          <T w="semibold" style={{ flexShrink: 1 }}>
             {listingTitle(l)}
           </T>
         </View>
