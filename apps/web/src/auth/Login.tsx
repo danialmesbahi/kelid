@@ -510,16 +510,6 @@ export function Login({ onDone }: { onDone: (mode: AuthMode) => void }) {
               />
               {/* بی‌خطا جای خالی نمی‌گیرد تا راه دوم ورود درست زیر رمز بنشیند. */}
               {error && <Message id="lg-msg" error={error} />}
-              <button type="button" className="lg-alt" onClick={() => switchTo('code')}>
-                <Icon name="mobile" size="s" />
-                <span>نمی‌خواهید رمز بزنید؟ <b>ورود با کد پیامکی</b></span>
-                <Icon name="chl" size="s" />
-              </button>
-              <p className="lg-switch">
-                دفترتان هنوز در بوملک حساب ندارد؟
-                <button type="button" className="lnk lg-link" onClick={() => switchTo('signup')}>ثبت‌نام دفتر تازه</button>
-              </p>
-              {api?.demoCode && <span className="lg-demo">پیش‌نمایش: شماره <b className="lg-num" dir="ltr">{formatPhone('09120000000')}</b> با رمز <b className="lg-num">۱۲۳۴۵۶۷۸</b></span>}
             </>
           )}
 
@@ -535,10 +525,6 @@ export function Login({ onDone }: { onDone: (mode: AuthMode) => void }) {
                 <Icon name="shield" size="s" />
                 اطلاعات دفترتان فقط برای خودتان و همکارانتان دیده می‌شود.
               </Message>
-              <p className="lg-switch">
-                رمزتان را می‌دانید؟
-                <button type="button" className="lnk lg-link" onClick={() => switchTo('password')}>ورود با رمز عبور</button>
-              </p>
             </>
           )}
 
@@ -558,7 +544,8 @@ export function Login({ onDone }: { onDone: (mode: AuthMode) => void }) {
           {step === 'plan' && (
             <>
               {/* عنوان کوچک «ثبت‌نام دفتر تازه» این‌جا نمی‌آید: خط پیشرفت نام قدم را می‌گوید و قدم باید بی‌اسکرول جا شود */}
-              {/* دورهٔ رایگان پیشنهاد اصلی این قدم است: اول دیده می‌شود، و خط زمانش نشان می‌دهد پلن انتخابی از امروز تا کی رایگان است. */}
+              <h1 id="lg-title" className="wl-h lg-plan-h">دفترتان چند نفره است؟</h1>
+              {/* اول پرسش قدم، بعد دورهٔ رایگان به‌عنوان اطمینان؛ خط زمانش نشان می‌دهد پلن انتخابی از امروز تا کی رایگان است */}
               <section className="lg-trial" aria-labelledby="lg-trial-t">
                 <div className="lg-trial-head">
                   <span className="lg-trial-n" aria-hidden="true">{toFaDigits(TRIAL_DAYS)}</span>
@@ -580,7 +567,6 @@ export function Login({ onDone }: { onDone: (mode: AuthMode) => void }) {
                   </li>
                 </ol>
               </section>
-              <h1 id="lg-title" className="wl-h lg-plan-h">دفترتان چند نفره است؟</h1>
               <p className="lg-plan-cap" aria-hidden="true">
                 <span>پلن</span>
                 <span>قیمت ماهانه، بعد از دوره رایگان</span>
@@ -611,12 +597,6 @@ export function Login({ onDone }: { onDone: (mode: AuthMode) => void }) {
                 <Icon name="check" size="s" />
                 پلن را بعداً هم می‌شود عوض کرد. بعد از دوره رایگان هیچ مبلغی خودکار پرداخت نمی‌شود.
               </Message>
-              {!ticket && (
-                <p className="lg-switch">
-                  حساب دارید؟
-                  <button type="button" className="lnk lg-link" onClick={() => switchTo('password')}>ورود</button>
-                </p>
-              )}
             </>
           )}
 
@@ -833,6 +813,35 @@ export function Login({ onDone }: { onDone: (mode: AuthMode) => void }) {
               : 'ساختن دفتر تازه'}
           </button>
         </footer>
+        {/* راه‌های دیگر (پیامک، ثبت‌نام، ورود) بعد از دکمهٔ اصلی می‌آیند تا دکمه درست زیر فیلدها باشد */}
+        {step === 'phone' ? (
+          <div key="after-phone" className="wl-after">
+            <button type="button" className="lg-alt" onClick={() => switchTo('code')}>
+              <Icon name="mobile" size="s" />
+              <span>نمی‌خواهید رمز بزنید؟ <b>ورود با کد پیامکی</b></span>
+              <Icon name="chl" size="s" />
+            </button>
+            <p className="lg-switch">
+              دفترتان هنوز در بوملک حساب ندارد؟
+              <button type="button" className="lnk lg-link" onClick={() => switchTo('signup')}>ثبت‌نام دفتر تازه</button>
+            </p>
+            {api?.demoCode && <span className="lg-demo">پیش‌نمایش: شماره <b className="lg-num" dir="ltr">{formatPhone('09120000000')}</b> با رمز <b className="lg-num">۱۲۳۴۵۶۷۸</b></span>}
+          </div>
+        ) : step === 'otp' ? (
+          <div key="after-otp" className="wl-after">
+            <p className="lg-switch">
+              رمزتان را می‌دانید؟
+              <button type="button" className="lnk lg-link" onClick={() => switchTo('password')}>ورود با رمز عبور</button>
+            </p>
+          </div>
+        ) : step === 'plan' && !ticket ? (
+          <div key="after-plan" className="wl-after">
+            <p className="lg-switch">
+              حساب دارید؟
+              <button type="button" className="lnk lg-link" onClick={() => switchTo('password')}>ورود</button>
+            </p>
+          </div>
+        ) : null}
       </form>
     </div>
   );
