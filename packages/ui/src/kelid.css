@@ -132,7 +132,8 @@ body{margin:0}
 
 /* انتخاب‌گر، برچسب، فیلد */
 .seg{display:inline-flex;flex-wrap:wrap;gap:2px;padding:3px;border-radius:12px;background:var(--sunk)}
-.seg button{height:38px;padding:0 14px;border-radius:9px;border:0;background:transparent;font-size:14.5px;font-weight:500;color:var(--ink2);display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+/* محتوای هر گزینه (آیکون یا نوشته) همیشه وسط دکمه؛ وقتی دکمه از محتوایش پهن‌تر است (پرکردن عرض، حداقل عرض لمسی) نباید به یک طرف بچسبد */
+.seg button{height:38px;padding:0 14px;border-radius:9px;border:0;background:transparent;font-size:14.5px;font-weight:500;color:var(--ink2);display:inline-flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap}
 .seg button[aria-pressed="true"],.seg button[aria-selected="true"]{background:var(--paper);color:var(--ink);font-weight:700;box-shadow:0 0 0 1px var(--line),var(--sh)}
 /* پوستهٔ تیره: گزینهٔ انتخاب‌شده روشن‌تر از زمینه است، نه تیره‌تر؛ وگرنه انتخاب‌نشده به نظر می‌آمد */
 .app.dark .seg button[aria-pressed="true"],.app.dark .seg button[aria-selected="true"]{background:var(--line2);box-shadow:none}
