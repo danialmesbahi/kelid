@@ -110,12 +110,14 @@ export function CalendarPage() {
   return (
     <div className="calpage">
       <div className="hd cal-hd">
-        <div className="col" style={{ gap: 4, minWidth: 0 }}>
-          <span className="eb">تقویم</span>
-          <h1 className="t1" aria-live="polite">{label === formatJalaliDay(day) ? label : `${label}، ${formatJalaliDay(day)}`}</h1>
-          <span className="mute sm">{sum ? <>{day === today ? 'امروز' : 'این روز'} <b style={{ color: 'var(--ink)' }}>{sum}</b> دارید.</> : 'قراری ثبت نشده.'}</span>
+        <div className="col" style={{ gap: 4, minWidth: 0, flex: '1 1 0' }}>
+          {/* عنوان هم‌نام منو مثل بقیهٔ صفحه‌ها؛ روز انتخاب‌شده در خط زیرش */}
+          <h1 className="t1">تقویم</h1>
+          <span className="col" aria-live="polite" style={{ gap: 2 }}>
+            <b className="sb">{label === formatJalaliDay(day) ? label : `${label}، ${formatJalaliDay(day)}`}</b>
+            <span className="mute sm">{sum ? <>{day === today ? 'امروز' : 'این روز'} {sum} دارید.</> : 'قراری ثبت نشده.'}</span>
+          </span>
         </div>
-        <span className="sp" />
         <button type="button" className="btn btn-p cal-new" onClick={() => setDialog({ preset: { day } })}>
           <Icon name="plus" size="s" thick />
           قرار تازه

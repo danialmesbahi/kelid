@@ -510,6 +510,17 @@ export const migrations: readonly string[] = [
     features = array(select replace(replace(f, chr(1607) || chr(1620), chr(1607)), chr(1728), chr(1607)) from unnest(features) with ordinality as t(f, i) order by i);
   update terms set name = replace(replace(name, chr(1607) || chr(1620), chr(1607)), chr(1728), chr(1607));
   `,
+  // ارتقا و تغییر پلن بی پشتیبانی: credit ارزش روزهای استفاده‌نشدهٔ پلن قبلی (ریال) که از مبلغ کم شد.
+  // اعتبار بیشتر از قیمت: مبلغ صفر، بی درگاه (gateway = 'credit')، و مازاد اعتبار روز اضافه (days بلندتر).
+  `
+  alter table payments add column credit bigint not null default 0 check (credit >= 0);
+  alter table payments drop constraint payments_amount_check;
+  alter table payments add constraint payments_amount_check check (amount >= 0);
+  alter table payments drop constraint payments_gateway_check;
+  alter table payments add constraint payments_gateway_check check (gateway in ('zarinpal', 'dev', 'credit'));
+  alter table payments drop constraint payments_days_check;
+  alter table payments add constraint payments_days_check check (days between 1 and 20000);
+  `,
 ];
 
 /** migrationهای اجرانشده را در یک تراکنش اجرا می‌کند؛ قفل advisory دو نمونهٔ هم‌زمان سرور را پشت هم می‌گذارد. */

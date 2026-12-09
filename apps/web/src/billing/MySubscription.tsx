@@ -1,10 +1,10 @@
 import { useState } from 'react';
 import { Link } from 'react-router';
 import { Icon, type IconName } from '@kelid/ui';
-import { formatDate, formatGrouped, termDays, toFaDigits, type LicenseInfo, type Plan } from '@kelid/core';
+import { formatDate, formatGrouped, termDays, toFaDigits, type LicenseInfo, type Plan, type Term } from '@kelid/core';
 import type { Billing } from '../auth/api';
-import { NewTicketDialog } from '../support/NewTicketDialog';
 import { getCatalog } from './catalog';
+import { ReceiptsDialog } from './Receipts';
 import { SeatAdd } from './SeatAdd';
 import { phaseTag } from './useBilling';
 
@@ -32,14 +32,17 @@ interface Props {
   billing: Billing | null;
   manager: boolean;
   first: boolean;
+  /** تمدید یک‌ضربه‌ای همان پلن؛ null وقتی پلن دفتر دیگر فروخته نمی‌شود (فقط تغییر پلن). */
+  /** early: اشتراک هنوز تمام نشده؛ تمدید فقط بعد از پایان است و دکمه‌اش نیست. */
+  renew: { term: Term; amount: number; until: number; early: boolean; busy: boolean; canPay: boolean; run: () => void } | null;
 }
 
 /**
- * صفحهٔ اشتراک دفتری که خرید کرده: به جای فهرست پلن‌ها فقط وضعیت اشتراک خودش.
- * تمدید و تغییر پلن در برنامه نیست تا حساب روزها و مبلغ جای خطا نداشته باشد؛ دفتر به پشتیبانی پیام می‌دهد.
+ * صفحهٔ اشتراک دفتری که خرید کرده: وضعیت اشتراک خودش، تمدید همان پلن با یک دکمه (مستقیم به درگاه)،
+ * و راه ارتقا به فهرست پلن‌ها که ارزش روزهای مانده را از مبلغ کم می‌کند. پشتیبانی لازم نیست.
  */
 export function MySubscription(p: Props) {
-  const [ask, setAsk] = useState(false);
+  const [receipts, setReceipts] = useState(false);
   const now = Date.now();
   const end = Date.parse(p.expiresAt);
   const last = p.billing?.payments[0];
@@ -53,14 +56,13 @@ export function MySubscription(p: Props) {
   const usedDays = Math.min(totalDays, Math.max(0, Math.floor((now - start) / DAY)));
   const phase = p.lic?.phase ?? (daysLeft > 0 ? 'active' : 'expired');
   const tag = phaseTag[phase];
-  const tone = phase === 'expired' || phase === 'suspended' ? 'bad' : phase === 'ending' || phase === 'stale' ? 'warn' : '';
+  const tone = phase === 'expired' || phase === 'suspended' ? 'bad' : phase === 'ending' ? 'warn' : '';
   const full = p.used >= p.mineSeats;
   const soon = phase === 'ending' || phase === 'expired';
 
   return (
     <div className={p.first ? 'bd enter pl-page' : 'bd pl-page'} style={{ paddingTop: 26 }}>
       <header className="col pl-head">
-        <span className="eb">اشتراک</span>
         <h1 className="t1">اشتراک دفتر شما</h1>
       </header>
 
@@ -132,16 +134,16 @@ export function MySubscription(p: Props) {
           <b>{last ? `${formatGrouped(last.amount)} تومان` : 'ثبت شده توسط پشتیبانی'}</b>
           {last?.paidAt && <span className="xs mute">{formatDate(new Date(last.paidAt))}</span>}
         </div>
-        <Link className="card ms-stat ms-link" to="/settings" viewTransition>
+        <button type="button" className="card ms-stat ms-link" onClick={() => setReceipts(true)}>
           <span className="ms-stat-ic" aria-hidden="true">
             <Icon name="doc" size="s" />
           </span>
           <span className="xs mute">رسیدها و تاریخچه</span>
           <b className="rw" style={{ gap: 4 }}>
-            دیدن در تنظیمات
+            دیدن رسیدها
             <Icon name="chl" size="s" />
           </b>
-        </Link>
+        </button>
       </div>
 
       <section className="card ms-incl" aria-labelledby="ms-incl">
@@ -160,34 +162,38 @@ export function MySubscription(p: Props) {
 
       <section className={`card ms-help${soon ? ' on' : ''}`} aria-labelledby="ms-help">
         <span className="ms-stat-ic" aria-hidden="true">
-          <Icon name="msg" size="s" />
+          <Icon name="gem" size="s" />
         </span>
         <div className="col" style={{ gap: 4, minWidth: 0 }}>
           <h2 id="ms-help" className="sm sb">
-            {phase === 'expired' ? 'اشتراک تمام شده؛ برای تمدید پیام بدهید' : 'تمدید یا تغییر پلن'}
+            {phase === 'expired' ? 'اشتراک تمام شده؛ تمدید کنید' : 'ارتقا یا تمدید'}
           </h2>
           <p className="xs mute" style={{ margin: 0 }}>
-            {p.manager
-              ? 'به پشتیبانی بوملک پیام بدهید؛ همکاران ما مبلغ و تاریخ تازه را با شما هماهنگ می‌کنند و کار را انجام می‌دهند.'
-              : 'تمدید و تغییر پلن را مدیر دفتر با پشتیبانی بوملک هماهنگ می‌کند.'}
+            {!p.manager
+              ? 'تمدید و ارتقای پلن را مدیر دفتر انجام می‌دهد.'
+              : p.renew?.early
+                ? `برای ارتقا، ارزش روزهای مانده از مبلغ پلن تازه کم می‌شود. تمدید همین پلن بعد از پایان اشتراک (${formatDate(new Date(end))}) از همین‌جا باز می‌شود.`
+                : p.renew
+                ? `تمدید ${p.renew.term.name} پلن ${p.mine.name}: ${formatGrouped(p.renew.amount)} تومان، اعتبار تا ${formatDate(new Date(p.renew.until))}. برای ارتقا، ارزش روزهای مانده از مبلغ پلن تازه کم می‌شود.`
+                : 'پلن فعلی دیگر فروخته نمی‌شود؛ یک پلن تازه انتخاب کنید. ارزش روزهای مانده از مبلغش کم می‌شود.'}
           </p>
         </div>
         {p.manager && (
-          <button type="button" className={soon ? 'btn btn-p' : 'btn btn-s'} onClick={() => setAsk(true)}>
-            <Icon name="msg" size="s" />
-            پیام به پشتیبانی
-          </button>
+          <span className="rw ms-acts">
+            {p.renew && !p.renew.early && (
+              <button type="button" className={soon ? 'btn btn-p' : 'btn btn-s'} disabled={p.renew.busy || !p.renew.canPay} onClick={p.renew.run}>
+                <Icon name="card" size="s" />
+                {p.renew.busy ? 'در حال رفتن به بانک…' : `تمدید ${p.renew.term.name}`}
+              </button>
+            )}
+            <Link className={p.renew && !p.renew.early ? 'btn btn-g' : soon ? 'btn btn-p' : 'btn btn-s'} to="/plans?change=1" viewTransition>
+              <Icon name="up" size="s" />
+              ارتقا
+            </Link>
+          </span>
         )}
       </section>
-
-      {ask && (
-        <NewTicketDialog
-          topic="billing"
-          subject="تمدید یا تغییر پلن"
-          text={`می‌خواهم اشتراک دفترم (پلن ${p.mine.name}، ${toFaDigits(p.mineSeats)} نفر) را تمدید کنم / پلنم را تغییر بدهم.`}
-          onClose={() => setAsk(false)}
-        />
-      )}
+      {receipts && <ReceiptsDialog payments={p.billing?.payments ?? []} onClose={() => setReceipts(false)} />}
     </div>
   );
 }

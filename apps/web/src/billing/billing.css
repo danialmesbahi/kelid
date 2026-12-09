@@ -17,76 +17,82 @@
   gap: 6px;
 }
 
-/* مدت اشتراک: سه کاشی؛ هدیهٔ هر مدت زیر نامش پیداست */
+/* مدت اشتراک: یک دکمهٔ کپسولی وسط‌چین بالای کارت‌های پلن، هم‌محور با آن‌ها (الگوی صفحه‌های قیمت مطرح، مثل Dub)؛
+   هدیهٔ هر مدت برچسبی کنار نامش است و بهترین مدت برچسب پررنگ دارد (خواست مهدی) */
 .pl-terms {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-self: center;
+  display: inline-flex;
   gap: 4px;
-  max-width: 560px;
-  padding: 4px;
-  border-radius: 16px;
+  padding: 5px;
+  border-radius: 99px;
   background: var(--sunk);
+  box-shadow: inset 0 0 0 1px var(--line);
 }
 .pl-term {
-  position: relative;
-  display: flex;
-  flex-direction: column;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 2px;
-  min-height: 64px;
-  padding: 8px 6px;
-  border-radius: 12px;
+  gap: 8px;
+  height: 46px;
+  padding: 0 20px;
+  border-radius: 99px;
+  color: var(--ink2);
   cursor: pointer;
-  text-align: center;
+  white-space: nowrap;
   transition:
     background 0.15s,
+    color 0.15s,
     box-shadow 0.2s var(--ease-out);
 }
-.pl-term:hover {
-  background: color-mix(in srgb, var(--paper) 55%, transparent);
+@media (hover: hover) {
+  .pl-term:not(.on):not(.off):hover {
+    background: var(--line);
+    color: var(--ink);
+  }
 }
 .pl-term.on {
   background: var(--paper);
+  color: var(--ink);
   box-shadow:
     0 0 0 1px var(--line),
-    var(--sh);
+    0 4px 12px -6px rgb(18 20 18 / 0.25);
+}
+/* تیره: کپسول انتخاب‌شده روشن‌تر از زمینه، نه تیره‌تر (مثل .seg) */
+.app.dark .pl-term.on {
+  background: var(--line2);
+  box-shadow: none;
 }
 .pl-term:has(input:focus-visible) {
   outline: 2px solid var(--pri-text);
   outline-offset: 2px;
 }
 .pl-term-name {
-  font-size: 15.5px;
+  font-size: 15px;
   font-weight: 600;
-  color: var(--ink2);
 }
 .pl-term.on .pl-term-name {
   font-weight: 700;
-  color: var(--ink);
 }
 .pl-gift {
-  padding: 1px 8px;
+  display: inline-flex;
+  align-items: center;
+  height: 24px;
+  padding: 0 9px;
   border-radius: 99px;
   background: var(--pri-tint);
   color: var(--pri-text);
-  font-size: 12px;
+  font-size: 12.5px;
   font-weight: 700;
 }
-.pl-flag {
-  position: absolute;
-  top: -10px;
-  inset-inline-start: 50%;
-  translate: 50% 0;
-  padding: 1px 9px;
-  border-radius: 99px;
+.pl-gift.best {
   background: var(--pri);
   color: var(--pri-ink);
-  font-size: 11px;
-  font-weight: 700;
-  white-space: nowrap;
 }
 
+/* اندازهٔ ستون‌ها از عرض خود صفحه، نه پنجره: با نوار کناری باز، صفحه باریک‌تر از پنجره است */
+.pl-page {
+  container: plans / inline-size;
+}
 .pl-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -151,14 +157,16 @@
   align-items: center;
   gap: 12px;
 }
+/* تصویر سه‌بعدی پلن (PlanArt) خودش سایه دارد؛ قاب فقط زمینهٔ ملایم می‌دهد */
 .pl-ic {
-  width: 44px;
-  height: 44px;
+  width: 52px;
+  height: 52px;
   flex: none;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  border-radius: 14px;
+  padding: 3px;
+  border-radius: 16px;
   background: var(--pri-tint);
   color: var(--pri-text);
 }
@@ -420,28 +428,33 @@
   color: var(--pri-text);
 }
 
-/* خلاصه و دکمهٔ پرداخت همیشه زیر دست می‌ماند */
+/* خلاصه و دکمهٔ پرداخت: کارت آرام زیر تیک‌ها، در جریان صفحه (شناور نیست) */
 .pl-sum {
-  position: sticky;
-  bottom: 14px;
-  z-index: 4;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 14px 24px;
-  padding: 16px 20px;
-  border-radius: 18px;
+  padding: 18px 22px;
+  border-radius: 20px;
   border: 1px solid var(--line);
-  background: color-mix(in srgb, var(--paper) 94%, transparent);
-  backdrop-filter: blur(10px);
-  box-shadow: var(--sh-lg);
+  background: var(--paper);
 }
 .pl-sum-text {
   gap: 2px;
   min-width: 0;
 }
+/* نوار چسبان فقط پلن، مبلغ و تاریخ را دارد؛ توضیح اعتبار بالای تیک‌هاست */
+.pl-sum .pl-carry {
+  display: none;
+}
+.pl-carry-note {
+  margin: 0;
+}
 .pl-total {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
   font-size: 24px;
   font-weight: 800;
   line-height: 1.4;
@@ -663,6 +676,23 @@
   background: var(--bg);
 }
 
+/* آیپد: نوار پرداخت یک ردیف می‌ماند و کارت‌ها را نمی‌پوشاند */
+@media (max-width: 1200px) {
+  .pl-sum {
+    flex-wrap: nowrap;
+    gap: 16px;
+    padding: 12px 16px;
+  }
+  .pl-sum .pl-trust {
+    display: none;
+  }
+  .pl-total {
+    font-size: 20px;
+  }
+  .pl-pay .btn {
+    min-width: 0;
+  }
+}
 @media (max-width: 767px) {
   .pl-grid {
     grid-template-columns: minmax(0, 1fr);
@@ -670,20 +700,59 @@
   .pl-feat {
     grid-template-columns: minmax(0, 1fr);
   }
+  /* گوشی: کل عرض با سهم برابر؛ برچسب هدیه زیر نام تا هیچ‌کدام نشکند */
   .pl-terms {
-    max-width: none;
+    align-self: stretch;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    border-radius: 20px;
+  }
+  .pl-term {
+    flex-direction: column;
+    gap: 3px;
+    height: auto;
+    min-height: 60px;
+    padding: 6px 4px;
+    border-radius: 15px;
+  }
+  .pl-gift {
+    height: 20px;
+    padding: 0 7px;
+    font-size: 11.5px;
   }
   .pl-grid {
     gap: 20px;
   }
   .pl-sum {
-    bottom: calc(92px + env(safe-area-inset-bottom));
     flex-wrap: nowrap;
     gap: 12px;
     padding: 12px 14px;
   }
   .pl-total {
     font-size: 19px;
+  }
+  /* گوشی: یک ردیف باریک که بالای نوار پایین می‌چسبد تا دکمهٔ پرداخت همیشه پیدا باشد */
+  .pl-sum.compact {
+    position: sticky;
+    bottom: calc(80px + env(safe-area-inset-bottom));
+    z-index: 4;
+    padding-block: 8px;
+    padding-inline: 16px 8px;
+    border-radius: 16px;
+    border-color: var(--line2);
+    background: color-mix(in srgb, var(--pri-tint) 55%, var(--paper));
+    box-shadow: var(--sh-toast);
+  }
+  .pl-sum.compact .pl-sum-text > :not(.pl-total) {
+    display: none;
+  }
+  .pl-sum.compact .pl-total {
+    font-size: 17px;
+  }
+  /* قیمت خط‌خورده و توضیح اعتبار در مرحلهٔ «تأیید و پرداخت» دیده می‌شود */
+  .pl-sum.compact .pl-total > s,
+  .pl-sum.compact .pl-free-note {
+    display: none;
   }
   .pl-carry,
   .pl-trust,
@@ -859,6 +928,14 @@
 .ms-link {
   transition: border-color 0.15s;
 }
+/* «رسیدها» حالا دکمه است (پنجره باز می‌کند)؛ ظاهرش همان کارت‌های کناری */
+button.ms-link {
+  align-items: flex-start;
+  font: inherit;
+  color: inherit;
+  text-align: start;
+  cursor: pointer;
+}
 .ms-link:hover {
   border-color: var(--line2);
 }
@@ -901,8 +978,9 @@
   margin-bottom: 0;
   flex: none;
 }
-.ms-help > .btn {
+.ms-help > .ms-acts {
   flex: none;
+  gap: 8px;
   margin-inline-start: auto;
 }
 .ms-help.on {
@@ -985,7 +1063,8 @@
   .ms-stat {
     padding: 14px;
   }
-  .ms-link {
+  /* button.ms-link بالاتر align-items: flex-start دارد؛ این‌جا باید ردیف وسط‌چین شود */
+  .ms-stats > .ms-link {
     grid-column: 1 / -1;
     flex-direction: row;
     flex-wrap: wrap;
@@ -1002,8 +1081,11 @@
     flex-wrap: wrap;
     padding: 18px 16px;
   }
-  .ms-help > .btn {
+  .ms-help > .ms-acts {
     width: 100%;
+  }
+  .ms-help > .ms-acts > .btn {
+    flex: 1;
     justify-content: center;
   }
   .pl-agree,
@@ -1148,4 +1230,199 @@
   display: inline-flex;
   align-items: center;
   gap: 8px;
+}
+
+/* صفحهٔ بزرگ: «خلاصه خرید» مثل رسید صفحه‌های پرداخت خوب؛ یک کارت آرام زیر پلن‌ها، رسید و تیک‌ها و دکمه با هم */
+.pl-checkout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 24px 40px;
+  align-items: start;
+  padding: 26px 28px;
+  border-radius: 24px;
+}
+.pl-checkout-sum,
+.pl-checkout-act {
+  gap: 18px;
+  min-width: 0;
+}
+/* تأیید و پرداخت سمت راست (جای اول چشم در راست‌به‌چپ)، خلاصه سمت چپ؛ با خط جداکنندهٔ آرام بینشان (خواست مهدی) */
+.pl-checkout-act {
+  order: -1;
+  padding-inline-end: 20px;
+  margin-inline-end: -20px;
+  border-inline-end: 1px solid var(--line);
+}
+@container plans (max-width: 820px) {
+  .pl-checkout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  /* یک ستون: اول خلاصه، بعد تیک‌ها و دکمه */
+  .pl-checkout-act {
+    order: 0;
+    padding-inline-end: 0;
+    margin-inline-end: 0;
+    border-inline-end: 0;
+  }
+}
+.pl-checkout.flash .pl-tick:not(.on) {
+  border-color: var(--warn);
+  background: var(--warn-tint);
+}
+.pl-checkout-ticks {
+  gap: 10px;
+}
+.pl-lines {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 10px 16px;
+  margin: 0;
+  align-items: baseline;
+}
+.pl-lines dt {
+  color: var(--ink2);
+}
+.pl-lines dd {
+  margin: 0;
+  text-align: end;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.pl-lines .pl-minus-line {
+  color: var(--ok);
+}
+.pl-lines hr {
+  grid-column: 1 / -1;
+  width: 100%;
+  margin: 4px 0;
+  border: 0;
+  border-top: 1px dashed var(--line2);
+}
+.pl-lines .pl-lines-total {
+  color: var(--ink);
+  font-weight: 800;
+}
+dd.pl-lines-total {
+  font-size: 22px;
+}
+.pl-lines-note {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+.pl-locked {
+  align-self: center;
+  justify-content: center;
+  gap: 6px;
+  margin: -6px 0 0;
+  text-align: center;
+}
+/* مدت‌هایی که در ارتقای وسط دوره انتخاب‌شدنی نیستند */
+.pl-term.off {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.pl-locked .ic {
+  flex: none;
+  color: var(--mute);
+}
+@media (max-width: 767px) {
+  .pl-checkout {
+    padding: 20px 16px;
+  }
+  dd.pl-lines-total {
+    font-size: 19px;
+  }
+}
+
+/* آخر فایل تا بر قاعده‌های معمولی کارت پلن بچربد */
+/* صفحهٔ باریک (گوشی، پنجرهٔ کوچک): هر پلن یک ردیف کوتاه (نام و قیمت ماهانه) تا همهٔ پلن‌ها با هم دیده شوند؛
+   فقط پلن انتخاب‌شده باز می‌شود و جزئیات و تعداد نفراتش را نشان می‌دهد. */
+@container plans (max-width: 820px) {
+  .pl-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+  }
+  .pl-card {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 10px 12px;
+    padding: 16px;
+    border-radius: 18px;
+  }
+  .pl-card:hover {
+    transform: none;
+  }
+  .pl-card > * {
+    grid-column: 1 / -1;
+  }
+  .pl-card > .pl-top {
+    grid-column: 1;
+    gap: 10px;
+  }
+  .pl-card > .pl-price {
+    grid-column: 2;
+    grid-row: 1;
+    padding-top: 0;
+    border-top: 0;
+    align-items: flex-end;
+    text-align: end;
+  }
+  .pl-ic {
+    display: none;
+  }
+  .pl-check {
+    order: -1;
+    margin-inline-start: 0;
+  }
+  .pl-big {
+    flex-wrap: nowrap;
+    gap: 4px;
+    white-space: nowrap;
+  }
+  .pl-big > .num {
+    font-size: 20px;
+  }
+  .pl-big > .sm {
+    font-size: 12px;
+  }
+  .pl-card:not(.on) .pl-was,
+  .pl-card:not(.on) .pl-bill,
+  .pl-card:not(.on) .pl-seatbox {
+    display: none;
+  }
+  .pl-card.on .pl-bill {
+    padding-top: 10px;
+    border-top: 1px solid var(--line);
+  }
+  .pl-ribbon {
+    top: -10px;
+    inset-inline-start: 14px;
+    font-size: 11.5px;
+    padding: 2px 10px;
+  }
+}
+/* در کارت فشردهٔ پلن (صفحهٔ باریک) هم تصویر پلن کوچک‌تر دیده می‌شود (خواست مهدی) */
+@container plans (max-width: 820px) {
+  .pl-card .pl-ic {
+    display: inline-flex;
+    width: 40px;
+    height: 40px;
+    padding: 2px;
+    border-radius: 12px;
+  }
+}
+@container plans (max-width: 420px) {
+  .pl-card .pl-ic {
+    width: 32px;
+    height: 32px;
+    padding: 1px;
+    border-radius: 10px;
+  }
+  /* «تومان در ماه» زیر عدد می‌رود تا نام پلن کنار تصویر نشکند */
+  .pl-card .pl-big {
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 0;
+  }
 }

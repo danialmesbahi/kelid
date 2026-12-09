@@ -78,6 +78,7 @@ export function FilesPage() {
         </div>
         <span className="sp" />
         {!phone && viewSwitch}
+        {!phone && data.all.length > 0 && <Link viewTransition className="btn btn-p" to="/add"><Icon name="plus" size="s" thick />فایل جدید</Link>}
       </div>
 
       {/* گوشی: مثل منوهای iOS دو دکمهٔ کوچک کشویی در یک ردیف؛ گزینه‌ها با تعدادشان در برگهٔ پایین باز می‌شوند */}
@@ -242,7 +243,7 @@ const FileRow = memo(function FileRow({ l, selected, cover, onOpen, onEnter }: R
       <span className="rw" style={{ gap: 12, minWidth: 0 }}>
         <Cover kind={l.kind} src={cover} style={{ flex: '0 0 56px', height: 42, borderRadius: 8 }} />
         <span className="col" style={{ minWidth: 0, lineHeight: 1.5 }}>
-          <span className="sb" style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{listingTitle(l)}</span>
+          <span className="sb fl-t">{listingTitle(l)}</span>
           <span className="xs mute">{listingPlace(l)}{statusLabel[l.status] ? ` · ${statusLabel[l.status]}` : ''}</span>
         </span>
       </span>

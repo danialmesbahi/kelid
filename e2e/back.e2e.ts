@@ -35,25 +35,50 @@ test('back and close return to the exact previous page', async ({ page }) => {
   await expect(page).toHaveURL(/:4173\/(#\/)?$/);
 });
 
-/** روی گوشی دکمهٔ برگشت اول منوی باز را می‌بندد و صفحه همان می‌ماند؛ رفتن از منو جای ورودی منو را می‌گیرد. */
-test('phone back closes the open menu before leaving the page', async ({ page }) => {
+/** روی گوشی «بخش‌ها» تب وسط است: از آن به یک بخش رفتن و برگشتن، دوباره به همان صفحه برمی‌گردد. */
+test('phone sections tab opens sections and back returns to it', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 });
   await page.goto('/#/files');
   await page.getByRole('link', { name: 'امروز' }).click();
   await expect(page).toHaveURL(/:4173\/(#\/)?$/);
 
-  await page.getByRole('button', { name: 'منو' }).click();
-  const menu = page.getByRole('dialog', { name: 'منو' });
-  await expect(menu).toBeVisible();
-  await page.goBack();
-  await expect(menu).toBeHidden();
-  await expect(page).toHaveURL(/:4173\/(#\/)?$/);
-
-  await page.getByRole('button', { name: 'منو' }).click();
-  await menu.getByRole('link', { name: /قراردادها/ }).click();
+  await page.getByRole('link', { name: 'بخش‌ها' }).click();
+  await expect(page).toHaveURL(/#\/menu$/);
+  await page.getByRole('navigation', { name: 'بخش‌ها' }).getByRole('link', { name: 'قراردادها' }).click();
   await expect(page).toHaveURL(/#\/deals$/);
+  await page.goBack();
+  await expect(page).toHaveURL(/#\/menu$/);
   await page.goBack();
   await expect(page).toHaveURL(/:4173\/(#\/)?$/);
   await page.goBack();
   await expect(page).toHaveURL(/#\/files$/);
+});
+
+/** صفحه‌ای که مستقیم با نشانی باز شده قبلی ندارد: «برگشت» نشان داده نمی‌شود و فرم‌ها به جایش «بستن» دارند. */
+test('no back button when a page is opened directly by its address', async ({ page }) => {
+  await page.goto('/#/add');
+  await expect(page.getByRole('button', { name: 'بستن' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'برگشت' })).toHaveCount(0);
+
+  await page.getByLabel('محله').fill('الهیه');
+  await page.getByLabel('متراژ').fill('۱۲۰');
+  await page.getByRole('button', { name: 'ثبت فایل' }).click();
+  await expect(page.getByRole('heading', { name: 'آپارتمان ۱۲۰ متری' })).toBeVisible();
+  // ثبت جای فرم را گرفته و قبلی هنوز در برنامه نیست
+  await expect(page.getByRole('button', { name: 'برگشت' })).toHaveCount(0);
+
+  // همان فایل با نشانی مستقیم در برگهٔ تازه (برگهٔ قبلی بسته می‌شود تا پایگاه داده آزاد شود): بی برگشت
+  const url = page.url();
+  const ctx = page.context();
+  await page.close();
+  const fresh = await ctx.newPage();
+  await fresh.goto(url);
+  await expect(fresh.getByRole('heading', { name: 'آپارتمان ۱۲۰ متری' })).toBeVisible();
+  await expect(fresh.getByRole('button', { name: 'برگشت' })).toHaveCount(0);
+
+  // از همین صفحه به فرم ویرایش رفتن یعنی قبلی داریم: «برگشت» به همان فایل
+  await fresh.getByRole('link', { name: 'ویرایش' }).click();
+  await fresh.getByRole('button', { name: 'برگشت' }).click();
+  await expect(fresh).toHaveURL(url);
+  await expect(fresh.getByRole('button', { name: 'برگشت' })).toHaveCount(0);
 });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bestTerm, DEFAULT_CATALOG, decodeLicense, encodeLicense, forSale, licenseInfo, monthlyOf, nextExpiry, priceOf, seatsFor, termDays, type LicensePayload } from './plans';
+import { bestTerm, DEFAULT_CATALOG, decodeLicense, encodeLicense, forSale, licenseInfo, isDowngrade, isEarlyRenewal, monthlyOf, priceOf, quoteOf, dayValueOf, seatsFor, termDays, type LicensePayload } from './plans';
 
 const DAY = 86_400_000;
 const now = Date.parse('2026-10-08T12:00:00Z');
@@ -32,25 +32,59 @@ describe('plans', () => {
 
   it('adds a period after the remaining days of the same plan or the trial', () => {
     const in5 = new Date(now + 5 * DAY).toISOString();
-    expect(nextExpiry({ plan: 'office', trial: false, expiresAt: in5 }, plan('office'), office, termDays(month), now)).toBe(now + 35 * DAY);
-    // روزهای آزمایشی کامل می‌مانند، حتی با پلن دیگر.
-    expect(nextExpiry({ plan: 'office', trial: true, expiresAt: in5 }, plan('office'), pro, termDays(year), now)).toBe(now + 5 * DAY + 426 * DAY);
+    const renew = quoteOf({ plan: 'office', trial: false, expiresAt: in5, seats: 5 }, office, month, now, 160_000);
+    expect(renew).toMatchObject({ price: office.monthly, credit: 0, amount: office.monthly, days: 30, until: now + 35 * DAY });
+    // روزهای آزمایشی کامل می‌مانند، حتی با پلن دیگر، و اعتباری حساب نمی‌شود.
+    expect(quoteOf({ plan: 'office', trial: true, expiresAt: in5 }, pro, year, now, 160_000)).toMatchObject({ credit: 0, until: now + 5 * DAY + 426 * DAY });
   });
 
   it('starts from now when the subscription already ended', () => {
     const ago = new Date(now - 40 * DAY).toISOString();
-    expect(nextExpiry({ plan: 'office', trial: false, expiresAt: ago }, plan('office'), office, termDays(month), now)).toBe(now + 30 * DAY);
+    expect(quoteOf({ plan: 'office', trial: false, expiresAt: ago, seats: 5 }, pro, month, now, 160_000)).toMatchObject({ credit: 0, amount: pro.monthly, until: now + 30 * DAY });
   });
 
-  it('converts the value of the remaining days when the plan changes', () => {
+  it('takes the unused days of the current plan off the price of an upgrade', () => {
+    const in10 = new Date(now + 10 * DAY + 3 * 3_600_000).toISOString();
+    const cur = { plan: 'office', trial: false, expiresAt: in10, seats: 5 };
+    const rate = dayValueOf(office.monthly, 0, 30);
+    const up = quoteOf(cur, pro, month, now, rate);
+    // فقط روزهای کامل، گرد به پایین تا هزار تومان؛ دورهٔ تازه از امروز.
+    expect(up).toMatchObject({ daysLeft: 10, credit: 1_666_000, amount: pro.monthly - 1_666_000, days: 30, until: now + 30 * DAY });
+    // نفر بیشتر روی همان پلن هم تغییر است.
+    expect(quoteOf({ plan: 'pro', trial: false, expiresAt: in10, seats: 12 }, pro, month, now, 300_000, 14).credit).toBe(3_000_000);
+  });
+
+  it('turns credit beyond the price into extra days instead of a refund', () => {
+    const in300 = new Date(now + 300 * DAY).toISOString();
+    const q = quoteOf({ plan: 'office', trial: false, expiresAt: in300, seats: 5 }, solo, month, now, 120_000);
+    expect(q).toMatchObject({ credit: 36_000_000, amount: 0, days: 30 + Math.floor((34_000_000 * 30) / solo.monthly) });
+    expect(q.until).toBe(now + q.days * DAY);
+    // نرخ نامعلوم: روزهای مانده مثل قبل سر جایش.
+    expect(quoteOf({ plan: 'gone', trial: false, expiresAt: in300 }, office, month, now, 0)).toMatchObject({ credit: 0, until: now + 330 * DAY });
+  });
+
+  it('blocks a cheaper plan until the paid period ends', () => {
     const in10 = new Date(now + 10 * DAY).toISOString();
-    const up = nextExpiry({ plan: 'office', trial: false, expiresAt: in10 }, plan('office'), pro, termDays(month), now);
-    expect(up).toBe(now + Math.floor((10 * DAY * office.monthly) / pro.monthly) + 30 * DAY);
-    const down = nextExpiry({ plan: 'office', trial: false, expiresAt: in10 }, plan('office'), solo, termDays(month), now);
-    expect(down).toBeGreaterThan(now + 40 * DAY);
-    // نفر بیشتر روی همان پلن هم ارتقاست.
-    const more = nextExpiry({ plan: 'pro', trial: false, expiresAt: in10, seats: 12 }, plan('pro'), pro, termDays(month), now, 14);
-    expect(more).toBe(now + Math.floor((10 * DAY * monthlyOf(pro, 12)) / monthlyOf(pro, 14)) + 30 * DAY);
+    const cur = { plan: 'office', trial: false, expiresAt: in10, seats: 5 };
+    expect(isDowngrade(cur, office, solo, now)).toBe(true);
+    expect(isDowngrade(cur, office, pro, now)).toBe(false);
+    expect(isDowngrade(cur, office, office, now)).toBe(false);
+    expect(isDowngrade({ ...cur, plan: 'pro', seats: 14 }, pro, pro, now, 12)).toBe(true);
+    expect(isDowngrade({ ...cur, trial: true }, office, solo, now)).toBe(false);
+    expect(isDowngrade({ ...cur, expiresAt: new Date(now - DAY).toISOString() }, office, solo, now)).toBe(false);
+  });
+
+  it('renews the same plan only after it ended', () => {
+    const cur = { plan: 'office', trial: false, expiresAt: new Date(now + 10 * DAY).toISOString(), seats: 5 };
+    expect(isEarlyRenewal(cur, office, now)).toBe(true);
+    expect(isEarlyRenewal(cur, pro, now)).toBe(false);
+    expect(isEarlyRenewal({ ...cur, expiresAt: new Date(now - DAY).toISOString() }, office, now)).toBe(false);
+    expect(isEarlyRenewal({ ...cur, trial: true }, office, now)).toBe(false);
+  });
+
+  it('values a day of a purchase by its full price, credit included', () => {
+    expect(dayValueOf(3_000_000, 2_000_000, 50)).toBe(100_000);
+    expect(dayValueOf(1, 0, 0)).toBe(0);
   });
 });
 
@@ -60,11 +94,6 @@ describe('catalog', () => {
     expect(forSale(c)).toEqual({ plans: [office], terms: [month, half] });
     expect(bestTerm(forSale(c).terms)).toBe(half);
     expect(bestTerm([])).toBeUndefined();
-  });
-
-  it('keeps the days of a plan that is no longer in the catalog', () => {
-    const in10 = new Date(now + 10 * DAY).toISOString();
-    expect(nextExpiry({ plan: 'gone', trial: false, expiresAt: in10 }, undefined, office, 30, now)).toBe(now + 40 * DAY);
   });
 });
 
@@ -92,7 +121,8 @@ describe('license', () => {
   it('tells the phase', () => {
     expect(licenseInfo(base, now)).toMatchObject({ phase: 'active', readOnly: false, daysLeft: 30 });
     expect(licenseInfo({ ...base, trial: true }, now).phase).toBe('trial');
-    expect(licenseInfo(base, now + 25 * DAY).phase).toBe('stale');
+    // بی اینترنت ماندن (گذشتن از chk) ثبت را نمی‌بندد؛ فقط پایان اشتراک می‌بندد.
+    expect(licenseInfo(base, now + 25 * DAY)).toMatchObject({ phase: 'ending', readOnly: false });
     expect(licenseInfo({ ...base, chk: base.exp }, now + 24 * DAY)).toMatchObject({ phase: 'ending', daysLeft: 6, readOnly: false });
     expect(licenseInfo(base, now + 31 * DAY)).toMatchObject({ phase: 'expired', readOnly: true, daysLeft: 0 });
     expect(licenseInfo({ ...base, sus: true }, now)).toMatchObject({ phase: 'suspended', readOnly: true });

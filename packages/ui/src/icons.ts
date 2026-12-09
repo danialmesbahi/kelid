@@ -37,6 +37,7 @@ export const iconPaths = {
   "card": "<g transform=\"scale(1.2)\" stroke-width=\"1.5\"><rect x=\"2.25\" y=\"4.25\" width=\"15.5\" height=\"11.5\" rx=\"2\"/><path d=\"M2.5 8.25h15M5.5 12.25h3\"/></g>",
   "gem": "<g transform=\"scale(1.2)\" stroke-width=\"1.5\"><path d=\"M5.5 3.25h9l3 4.5L10 17 2.5 7.75ZM3 7.75h14\"/></g>",
   "shield": "<g transform=\"scale(1.2)\" stroke-width=\"1.5\"><path d=\"M10 2.25 16.75 5v5c0 3.75-2.8 6.75-6.75 7.75C6.05 16.75 3.25 13.75 3.25 10V5ZM7.25 9.75l2 2 3.5-3.5\"/></g>",
+  "type": "<g transform=\"scale(1.2)\" stroke-width=\"1.5\"><path d=\"M4.5 16.5 10 3.5l5.5 13M6.75 11.25h6.5\"/></g>",
   "moon": "<g transform=\"scale(1.2)\" stroke-width=\"1.5\"><path d=\"M16.5 12.5A6.5 6.5 0 0 1 7.5 3a6.75 6.75 0 1 0 9 9.5Z\"/></g>",
   "grid": "<g transform=\"scale(1.2)\" stroke-width=\"1.5\"><rect x=\"3.25\" y=\"3.25\" width=\"5.5\" height=\"5.5\" rx=\"1\"/><rect x=\"11.25\" y=\"3.25\" width=\"5.5\" height=\"5.5\" rx=\"1\"/><rect x=\"3.25\" y=\"11.25\" width=\"5.5\" height=\"5.5\" rx=\"1\"/><rect x=\"11.25\" y=\"11.25\" width=\"5.5\" height=\"5.5\" rx=\"1\"/></g>",
   "list": "<g transform=\"scale(1.2)\" stroke-width=\"1.5\"><path d=\"M3 4.25h14M3 10.25h14M3 16.25h14\"/></g>",

@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router';
 import { Icon } from '@kelid/ui';
 import { dealLabel, guessColumns, headlinePrice, jalaliOf, listingPlace, listingTitle, parseCsv, sheetRows, sheetTemplate, SHEET_FIELDS, tehranDayKey, toFaDigits, type Listing, type SheetField, type SheetRow } from '@kelid/core';
 import { useStore } from '../data';
-import { useGoBack } from '../layout/useGoBack';
+import { FormExit } from '../layout/BackButton';
 import { usePhone } from '../layout/usePhone';
 import { Select } from '../layout/Select';
 import { useToast } from '../layout/Toasts';
@@ -35,7 +35,6 @@ export function ImportPage() {
   const navigate = useNavigate();
   const toast = useToast();
   const me = useMyId();
-  const goBack = useGoBack();
   const [sheet, setSheet] = useState<Sheet | null>(null);
   const [error, setError] = useState('');
   const [over, setOver] = useState(false);
@@ -108,7 +107,7 @@ export function ImportPage() {
     <div className="lf-page">
       <div className="col lf-card">
         <header className="top lf-top">
-          <button type="button" className="btn btn-back" onClick={() => goBack('/files')}><Icon name="back" size="s" />برگشت</button>
+          <FormExit fallback="/files" />
           <span className="b lf-title">ورود فایل‌ها از اکسل</span>
         </header>
 

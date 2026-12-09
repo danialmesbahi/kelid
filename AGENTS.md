@@ -26,6 +26,7 @@ If `graphify` is installed (`uv tool install graphifyy`), prefer it over broad f
 apps/web        React 19 + Vite 8 UI (shared by web, PWA and desktop). Pages in src/pages, chrome in src/layout, DB drivers in src/db
 apps/site       Marketing site (kelid.ir): one static, JS-free, SEO-first page; build/render.ts fills it from core (plans, FAQ, JSON-LD), port 5175
 apps/admin      Vendor panel (our staff only): offices, subscriptions, extend/suspend, payments. React + Vite, port 5174
+apps/mobile     iOS app: Expo SDK 58 + React Native (expo-router). Reuses @kelid/core (SqlStore on expo-sqlite), icons from @kelid/ui/icons, tokens mirrored in src/theme.ts
 apps/desktop    Electron 44 shell: main.ts (window, single-instance), database.ts (encrypted SQLite + IPC), preload.ts (window.kelid)
 apps/server     Phase 2 API: Fastify 5 + PostgreSQL 16 with row-level security per office (app.ts routes, db.ts withOffice, migrations.ts)
 packages/core   Pure TS domain: model, Persian text/number utils, formatting, client↔listing matching, KelidStore + SqlStore + schema
@@ -47,6 +48,7 @@ docs/           TECH_STACK.md, ARCHITECTURE.md, ONBOARDING.md, DEPLOY.md (produc
 | format with Prettier | `npm run format` (not enforced on existing files — see Code style) |
 | Windows installer → `apps/desktop/release/` | `npm run dist:win` |
 | vendor panel dev (http://localhost:5174; `VITE_ADMIN_API_URL=demo` for sample data) | `npm run dev:admin` |
+| iOS app dev (Expo Go on an iPhone on the same Wi‑Fi; scan the QR) | `npm run dev:mobile` |
 | marketing site dev (http://localhost:5175); build → `apps/site/dist` | `npm run dev:site` · `npm run build -w @kelid/site` |
 | refresh the site's real app screenshots (web app running offline, e.g. `npx vite` in apps/web) | `KELID_APP_URL=http://localhost:5173 npm run shots -w @kelid/site` |
 | create / reset / disable a vendor admin | `npm run admin -w @kelid/server -- add --phone 09xxxxxxxxx --name "…"` |

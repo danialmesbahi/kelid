@@ -10,13 +10,14 @@ import { usePrefsContext } from '../App';
 import { useUpdatedToast } from '../updates';
 import { useAuth } from '../auth/AuthContext';
 import { useToast } from './Toasts';
-import { PhoneSheet } from './Select';
-import { leaveLayer } from './useBackClose';
 import { LicenseBar, PlanLine } from '../billing/LicenseUi';
 import { useSupportUnread, useSupportUnreadSync } from '../support/unread';
 import { useSharperThumbs } from '../photos/sharpen';
-import { useGoBack } from './useGoBack';
+import { BackButton } from './BackButton';
+import { useCanGoBack } from './useGoBack';
 import { useNarrow } from './usePhone';
+import { DefaultAvatar } from './DefaultAvatar';
+import { NewFileIcon } from './NewFileIcon';
 
 const NAV: Array<{ to: string; icon: IconName; label: string }> = [
   { to: '/', icon: 'today', label: 'امروز' },
@@ -29,16 +30,18 @@ const NAV: Array<{ to: string; icon: IconName; label: string }> = [
 
 const ROW = 46; // ارتفاع هر گزینه + فاصله، برای نشانگر لغزان
 
-/** نوار پایین گوشی؛ قراردادها و تنظیمات در برگهٔ «بیشتر» نوار بالا هستند تا تقویم جا شود. */
+/** نوار پایین گوشی مثل اپ بانک بلو (خواستهٔ مهدی): سه بخش پرکار، «بخش‌ها» وسط برای بقیه، تنظیمات آخر (چپ). */
 const TABS: Array<{ to: string; icon: IconName; label: string }> = [
   { to: '/', icon: 'today', label: 'امروز' },
   { to: '/files', icon: 'files', label: 'فایل‌ها' },
+  { to: '/menu', icon: 'grid', label: 'بخش‌ها' },
   { to: '/clients', icon: 'users', label: 'مشتری‌ها' },
-  { to: '/calendar', icon: 'cal', label: 'تقویم' },
+  { to: '/settings', icon: 'set', label: 'تنظیمات' },
 ];
 
 // بخش‌های اصلی که از منو باز می‌شوند؛ برگشت فقط جایی است که با زدن روی چیزی به صفحهٔ تازه رفته‌ایم (خواستهٔ مهدی).
-const SECTIONS = new Set([...NAV.map((n) => n.to), '/settings', '/plans', '/support']);
+// «اشتراک» نه: معمولاً از نوار هشدار یا یک دکمه باز می‌شود و بی برگشت گیرکردن حس می‌شد (خواستهٔ مهدی).
+const SECTIONS = new Set([...NAV.map((n) => n.to), '/menu', '/settings', '/support']);
 
 /** صفحه‌های اصلی ردیف «برگشت» ندارند: منو (کناری یا نوار پایین گوشی) راه رفتن است و آن ردیف فقط جا می‌گرفت. */
 function useSectionRoot(): boolean {
@@ -75,7 +78,6 @@ let toldInvite = '';
 
 export function Shell() {
   const [paletteOpen, setPaletteOpen] = useState(false);
-  const [more, setMore] = useState(false);
   // پشتیبانی روی سرور بوملک است؛ بی حساب جایی برای فرستادن نیست.
   const signedIn = useAuth().status === 'signedIn';
   useSupportUnreadSync();
@@ -100,6 +102,9 @@ export function Shell() {
     return () => clearTimeout(t);
   }, [store]);
   const tab = useActiveTab();
+  const { pathname } = useLocation();
+  // تب روشن نوار پایین گوشی: تنظیمات خودش تب است؛ بقیهٔ بخش‌های بیرون از نوار زیر «بخش‌ها»
+  const phoneTab = pathname.startsWith('/settings') ? '/settings' : TABS.some((t) => t.to === tab) ? tab : '/menu';
   const sectionRoot = useSectionRoot();
   const idx = NAV.findIndex((n) => n.to === tab);
   // فرم‌های ثبت و ویرایش برگهٔ خودشان را دارند (برگشت، ذخیره)؛ فقط منوی کناری کنارشان می‌ماند تا هیچ‌جا گم نشود.
@@ -112,7 +117,7 @@ export function Shell() {
     const key = invite ? `${invite.officeName}|${invite.role}` : '';
     if (!invite || toldInvite === key) return;
     toldInvite = key;
-    toast(`«${invite.officeName}» شما را به دفترش دعوت کرده است`, { label: 'دیدن', run: () => void navigate('/settings', { viewTransition: true }) });
+    toast(`«${invite.officeName}» شما را به دفترش دعوت کرده است`, { label: 'دیدن', run: () => void navigate('/settings?tab=office', { viewTransition: true }) });
   }, [invite, toast, navigate]);
 
   // میانبرهای سراسری: Ctrl+K جستجو، Ctrl+N فایل جدید.
@@ -190,17 +195,20 @@ export function Shell() {
             <span className="sp gs-short" style={{ textAlign: 'right' }}>جستجوی فایل، مشتری و کار</span>
             <Kbd>Ctrl K</Kbd>
           </button>
+          {/* گوشی، مثل بلو: تصویر حساب راست، چند دکمهٔ کوچک چپ */}
+          <Link className="mtop-av" to="/settings" viewTransition aria-label="حساب و تنظیمات"><DefaultAvatar /></Link>
           <span className="sp" />
-          {/* روی گوشی: دکمهٔ «منو» با نوشته، نه فقط آیکون، تا هر کسی بفهمد قراردادها و تنظیمات کجاست */}
-          <button type="button" className="mset" aria-label={unread > 0 ? 'منو، پاسخ تازه از پشتیبانی' : undefined} aria-expanded={more} onClick={() => setMore(true)}>
-            <Icon name="grid" size="s" />
-            منو
-            {unread > 0 && <span className="mset-dot" aria-hidden="true" />}
-          </button>
-          <Link className="btn btn-p top-new" to="/add" viewTransition>
-            <Icon name="plus" size="s" thick />
-            فایل جدید
-          </Link>
+          <div className="mtop-ic">
+            <Link className="ib ghost mtop-add" to="/add" viewTransition aria-label="ثبت فایل جدید" title="ثبت فایل جدید"><NewFileIcon /></Link>
+            <button type="button" className="ib ghost" onClick={() => setPaletteOpen(true)} aria-label="جستجو"><Icon name="search" /></button>
+            {signedIn && (
+              <Link className="ib ghost" to="/support" viewTransition aria-label={unread > 0 ? 'پشتیبانی، پاسخ تازه' : 'پشتیبانی'}>
+                <span className="mtab-ic"><Icon name="msg" />{unread > 0 && <span className="mset-dot" aria-hidden="true" />}</span>
+              </Link>
+            )}
+          </div>
+          {/* «فایل جدید» در نوار بالای همهٔ صفحه‌ها با دکمهٔ اصلی خود صفحه رقابت می‌کرد (تنظیمات، پشتیبانی، مشتری‌ها…)؛
+              حالا فقط در «امروز» و «فایل‌ها» است و Ctrl+N همه‌جا کار می‌کند. */}
         </div>
         <div className="page col" style={{ flex: 1 }}>
           <LicenseBar />
@@ -210,35 +218,33 @@ export function Shell() {
       </main>
 
       <nav aria-label="منوی اصلی" className="mtab">
-        {TABS.slice(0, 2).map((t) => <TabLink key={t.to} {...t} on={t.to === tab} />)}
-        <Link className="fab" to="/add" viewTransition aria-label="ثبت فایل جدید"><Icon name="plus" size="l" thick /></Link>
-        {TABS.slice(2).map((t) => <TabLink key={t.to} {...t} on={t.to === tab} />)}
+        {TABS.map((t) => <TabLink key={t.to} {...t} on={phoneTab === t.to} />)}
       </nav>
       </>}
 
       {paletteOpen && <CommandPalette onClose={() => setPaletteOpen(false)} />}
-      {more && <MoreSheet onClose={() => setMore(false)} support={signedIn} unread={unread} office={officeName} user={userName} />}
     </div>
   );
 }
 
 /**
- * دکمهٔ «برگشت» زیر نوار جستجو، بالای محتوای صفحه، در همهٔ صفحه‌ها جز «امروز» که خانه است.
+ * دکمهٔ «برگشت» زیر نوار جستجو، بالای محتوای صفحه، در همهٔ صفحه‌ها جز «امروز» که خانه است،
+ * فقط وقتی کاربر از جای دیگری در برنامه آمده؛ صفحه‌ای که مستقیم با نشانی باز شده برگشت ندارد.
  * صفحه‌هایی که برگشت خودشان را دارند (پروندهٔ فایل، گفتگوی پشتیبانی، پروفایل مشتری روی گوشی) دو دکمه نشان نمی‌دهند.
- * خرید اشتراک هم نه: مرحله‌ها و صفحهٔ نتیجهٔ پرداخت راه خودشان را دارند و «برگشت» آنجا گیج می‌کند.
+ * اشتراک (خرید و ارتقا) هم برگشت دارد، جز مرحلهٔ پرداخت گوشی و صفحهٔ نتیجهٔ پرداخت که راه برگشت خودشان را دارند.
  */
 function TopBack() {
-  const { pathname, search } = useLocation();
+  const { pathname, search, state } = useLocation();
   const narrow = useNarrow();
-  const goBack = useGoBack();
-  const own = /^\/(files|support)\/[^/]+$/.test(pathname) || (narrow && pathname === '/clients' && !!new URLSearchParams(search).get('c'));
-  if (pathname === '/' || pathname === '/plans' || own) return null;
+  const can = useCanGoBack();
+  const q = new URLSearchParams(search);
+  const step = (state as { step?: unknown } | null)?.step;
+  const plansOwn = pathname === '/plans' && (q.has('pay') || (typeof step === 'number' && step > 0));
+  const own = /^\/(files|support)\/[^/]+$/.test(pathname) || (narrow && pathname === '/clients' && !!q.get('c')) || plansOwn;
+  if (!can || pathname === '/' || own) return null;
   return (
     <div className="page-back">
-      <button type="button" className="btn btn-back" onClick={() => goBack('/')}>
-        <Icon name="back" size="s" />
-        برگشت
-      </button>
+      <BackButton fallback="/" />
     </div>
   );
 }
@@ -255,45 +261,5 @@ function TabLink({ to, icon, label, on }: { to: string; icon: IconName; label: s
       <Icon name={on ? active(icon) : icon} />
       {label}
     </Link>
-  );
-}
-
-/** منوی گوشی: بخش‌هایی که در نوار پایین جا نشده‌اند، هر کدام با یک خط توضیح که معلوم باشد چه چیزی کجاست. */
-function MoreSheet({ onClose, support, unread, office, user }: { onClose: () => void; support: boolean; unread: number; office: string; user: string }) {
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
-  const items: Array<{ to: string; icon: IconName; label: string; hint: string; badge?: number }> = [
-    { to: '/deals', icon: 'deal', label: 'قراردادها', hint: 'امضاها، کمیسیون و پرداخت‌ها' },
-    { to: '/reports', icon: 'chart', label: 'گزارش‌ها', hint: 'درآمد، معامله‌ها و محله‌های پرکار' },
-    ...(support ? [{ to: '/support', icon: 'msg' as const, label: 'پشتیبانی', hint: 'پرسش و پیام به تیم بوملک', badge: unread }] : []),
-    { to: '/plans', icon: 'card', label: 'اشتراک', hint: 'پلن دفتر و تمدید' },
-    { to: '/settings', icon: 'set', label: 'تنظیمات', hint: 'دفتر، همکاران، نوشته و رنگ صفحه' },
-  ];
-  return (
-    <PhoneSheet label="منو" onClose={onClose}>
-      <div className="mm-who">
-        <Logo size={40} />
-        <span className="col" style={{ minWidth: 0 }}>
-          <b className="mm-ell">{office || 'دفتر املاک'}</b>
-          {user && <span className="xs mute mm-ell">{user}</span>}
-        </span>
-      </div>
-      <nav className="mm-list" aria-label="منو">
-        {items.map((n) => (
-          <NavLink key={n.to} to={n.to} replace viewTransition className={({ isActive }) => (isActive ? 'mm-row on' : 'mm-row')} onClick={() => { leaveLayer(); onClose(); }}>
-            <span className="mm-ic"><Icon name={n.icon} /></span>
-            <span className="col" style={{ minWidth: 0, flex: 1 }}>
-              <b>{n.label}</b>
-              <span className="xs mute">{n.hint}</span>
-            </span>
-            {!!n.badge && <span className="badge num" aria-label={`${toFaDigits(n.badge)} پاسخ تازه`}>{toFaDigits(n.badge)}</span>}
-            <Icon name="chl" size="s" />
-          </NavLink>
-        ))}
-      </nav>
-    </PhoneSheet>
   );
 }

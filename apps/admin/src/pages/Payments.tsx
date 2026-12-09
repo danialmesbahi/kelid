@@ -101,7 +101,7 @@ export function Payments() {
                   </span>
                   <span className="col">
                     <span className="sm">{dateText(p.paidAt ?? p.createdAt)}</span>
-                    <span className="xs mute num">{p.refId ? `کد پیگیری ${toFaDigits(p.refId)}` : p.gateway === 'dev' ? 'درگاه آزمایشی' : 'بی کد پیگیری'}</span>
+                    <span className="xs mute num">{p.refId ? `کد پیگیری ${toFaDigits(p.refId)}` : p.gateway === 'dev' ? 'درگاه آزمایشی' : p.gateway === 'credit' ? 'با اعتبار پلن قبلی' : 'بی کد پیگیری'}</span>
                   </span>
                 </Link>
               ))}
