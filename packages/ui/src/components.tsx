@@ -5,6 +5,9 @@ import { iconPaths, type IconName } from './icons';
 import logoUrl from './logo.svg';
 import { CoverArt } from './art';
 
+/** نشانی فایل نشان بوملک؛ برای جاهایی که باید روی بوم کشیده شود (کارت تصویری فایل). */
+export const logoSrc: string = logoUrl;
+
 export function Icon({ name, size = 'm', thick = false, className = '' }: { name: IconName; size?: 's' | 'm' | 'l'; thick?: boolean; className?: string }) {
   const cls = ['ic', size === 's' ? 's' : size === 'l' ? 'l' : '', thick ? 'th' : '', className].filter(Boolean).join(' ');
   // مسیرها ثابت‌های خود برنامه‌اند، نه ورودی کاربر.
