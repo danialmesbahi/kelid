@@ -15,7 +15,8 @@ import { leaveLayer } from './useBackClose';
 import { LicenseBar, PlanLine } from '../billing/LicenseUi';
 import { useSupportUnread, useSupportUnreadSync } from '../support/unread';
 import { useSharperThumbs } from '../photos/sharpen';
-import { useGoBack } from './useGoBack';
+import { BackButton } from './BackButton';
+import { useCanGoBack } from './useGoBack';
 import { useNarrow } from './usePhone';
 
 const NAV: Array<{ to: string; icon: IconName; label: string }> = [
@@ -223,22 +224,20 @@ export function Shell() {
 }
 
 /**
- * دکمهٔ «برگشت» زیر نوار جستجو، بالای محتوای صفحه، در همهٔ صفحه‌ها جز «امروز» که خانه است.
+ * دکمهٔ «برگشت» زیر نوار جستجو، بالای محتوای صفحه، در همهٔ صفحه‌ها جز «امروز» که خانه است،
+ * فقط وقتی کاربر از جای دیگری در برنامه آمده؛ صفحه‌ای که مستقیم با نشانی باز شده برگشت ندارد.
  * صفحه‌هایی که برگشت خودشان را دارند (پروندهٔ فایل، گفتگوی پشتیبانی، پروفایل مشتری روی گوشی) دو دکمه نشان نمی‌دهند.
  * خرید اشتراک هم نه: مرحله‌ها و صفحهٔ نتیجهٔ پرداخت راه خودشان را دارند و «برگشت» آنجا گیج می‌کند.
  */
 function TopBack() {
   const { pathname, search } = useLocation();
   const narrow = useNarrow();
-  const goBack = useGoBack();
+  const can = useCanGoBack();
   const own = /^\/(files|support)\/[^/]+$/.test(pathname) || (narrow && pathname === '/clients' && !!new URLSearchParams(search).get('c'));
-  if (pathname === '/' || pathname === '/plans' || own) return null;
+  if (!can || pathname === '/' || pathname === '/plans' || own) return null;
   return (
     <div className="page-back">
-      <button type="button" className="btn btn-back" onClick={() => goBack('/')}>
-        <Icon name="back" size="s" />
-        برگشت
-      </button>
+      <BackButton fallback="/" />
     </div>
   );
 }
