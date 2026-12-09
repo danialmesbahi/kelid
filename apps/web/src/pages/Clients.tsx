@@ -15,6 +15,7 @@ import { useNarrow, usePhone } from '../layout/usePhone';
 import { Select } from '../layout/Select';
 import { useProgressive } from '../layout/useProgressive';
 import { inScope, type Scope } from '../layout/Visibility';
+import { NewClientIcon } from '../layout/NewClientIcon';
 
 type Kind = 'all' | 'buy' | 'rent';
 
@@ -135,8 +136,8 @@ export function ClientsPage() {
                 lead: <Icon name={s === 'public' ? 'users' : 'lock'} size="s" />,
               }))}
             />
-            {/* گوشی: «+» در جای خالی ته ردیف فیلترها (مثل «+» نوار بالای iOS)، نه سرتیتر جدا؛ کم‌رنگ تا با دکمهٔ گرد پایین (فایل تازه) قاطی نشود */}
-            <Link viewTransition className="ib fl-add" to="/clients/new" aria-label="مشتری تازه" title="مشتری تازه"><Icon name="plus" thick /></Link>
+            {/* «مشتری جدید» ته ردیف فیلترها، روبه‌روی «عمومی»؛ آیکون اختصاصی آدمک و «+» تا معلوم باشد چه می‌کند (خواستهٔ مهدی) */}
+            <Link viewTransition className="ib ghost fl-new" to="/clients/new" aria-label="مشتری جدید" title="مشتری جدید"><NewClientIcon /></Link>
           </div>
         </>
       ) : (
