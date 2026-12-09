@@ -167,13 +167,13 @@ export function FillAssistant<F extends VoiceForm>({
     void fillFromLink(url, '');
   };
 
-  const btn = (kind: 'p' | 's', icon: 'spark' | 'mic' | 'down', title: string, onPress: () => void, disabled: boolean, flex: number | undefined = 1) => (
+  const btn = (kind: 'p' | 's', icon: 'spark' | 'mic' | 'download', title: string, onPress: () => void, disabled: boolean, flex = 1) => (
     <Pressable
       onPress={onPress}
       disabled={disabled}
       accessibilityRole="button"
       style={({ pressed }) => ({
-        flex,
+        flex: flex || undefined,
         height: 44,
         flexDirection: 'row',
         alignItems: 'center',
@@ -187,7 +187,7 @@ export function FillAssistant<F extends VoiceForm>({
         opacity: disabled ? 0.45 : pressed ? 0.92 : 1,
       })}
     >
-      {busy && ((icon === 'spark' && phase.s === 'work' && phase.via === 'text') || (icon === 'down' && phase.s === 'work' && phase.via === 'link')) ? (
+      {busy && ((icon === 'spark' && phase.s === 'work' && phase.via === 'text') || (icon === 'download' && phase.s === 'work' && phase.via === 'link')) ? (
         <ActivityIndicator size="small" color={kind === 'p' ? c.priInk : c.ink} />
       ) : (
         <Icon name={icon} size={16} color={kind === 'p' ? c.priInk : c.ink} />
@@ -236,11 +236,11 @@ export function FillAssistant<F extends VoiceForm>({
             />
             {btn(
               'p',
-              'down',
+              'download',
               phase.s === 'work' && phase.via === 'link' ? 'در حال خواندن آگهی…' : 'خواندن آگهی',
               readLink,
               !link.trim() || link.trim() === readUrl || busy,
-              undefined,
+              0,
             )}
             <T size={13} color={c.mute}>
               مشخصات، قیمت و توضیحات آگهی خودکار در فرم می‌نشینند. فیلترشکن (VPN) باید خاموش باشد.

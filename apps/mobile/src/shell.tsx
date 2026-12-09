@@ -195,9 +195,13 @@ export function Sheet({
   );
 }
 
-/** دکمهٔ «برگشت» (btn-back وب): به صفحهٔ قبلی، یا اگر مستقیم آمده‌ایم به `to`. */
-export function BackButton({ to = '/', onPress }: { to?: Href; onPress?: () => void }) {
+/**
+ * دکمهٔ «برگشت» (btn-back وب): به صفحهٔ قبلی، یا اگر مستقیم آمده‌ایم به `to`.
+ * exit: فرم تمام‌صفحه (FormExit وب)؛ بی صفحهٔ قبلی «بستن» با ضربدر می‌شود.
+ */
+export function BackButton({ to = '/', onPress, exit }: { to?: Href; onPress?: () => void; exit?: boolean }) {
   const c = useColors();
+  const close = exit && !router.canGoBack();
   return (
     <Pressable
       onPress={onPress ?? (() => (router.canGoBack() ? router.back() : router.navigate(to)))}
@@ -215,8 +219,8 @@ export function BackButton({ to = '/', onPress }: { to?: Href; onPress?: () => v
         backgroundColor: pressed ? c.line : c.sunk,
       })}
     >
-      <Icon name="back" size={16} color={c.priText} />
-      <T w="bold">برگشت</T>
+      <Icon name={close ? 'x' : 'back'} size={16} color={c.priText} />
+      <T w="bold">{close ? 'بستن' : 'برگشت'}</T>
     </Pressable>
   );
 }

@@ -393,7 +393,7 @@ export function FormPage({
           backgroundColor: c.paper,
         }}
       >
-        <BackButton onPress={onBack} />
+        <BackButton onPress={onBack} exit />
         <View style={{ flex: 1, paddingRight: 14, borderRightWidth: 1, borderRightColor: c.line2 }}>
           <T numberOfLines={1} size={20} w="bold" style={{ lineHeight: 30 }}>
             {title}
