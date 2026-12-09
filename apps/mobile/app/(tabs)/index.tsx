@@ -22,7 +22,7 @@ import { useQuery, useStore } from '../../src/data';
 import { Screen } from '../../src/Screen';
 import { useToast } from '../../src/Toast';
 import { CheckBox, Cover, Icon, Plaque, T } from '../../src/ui';
-import { font, useColors } from '../../src/theme';
+import { font, useColors, usePrefs } from '../../src/theme';
 
 function greeting(d: Date): string {
   const h = Number(new Intl.DateTimeFormat('en-US', { hour: 'numeric', hour12: false, timeZone: 'Asia/Tehran' }).format(d));
@@ -46,7 +46,8 @@ export default function Today() {
   const c = useColors();
   const now = new Date();
   const day = tehranToday();
-  const who = callName(useAuth().session?.user.name ?? '');
+  const prefName = usePrefs().userName;
+  const who = callName(useAuth().session?.user.name ?? prefName);
   const q = useMemo(() => {
     const start = new Date(`${day}T00:00:00+03:30`).toISOString();
     const end = new Date(new Date(start).getTime() + 86_400_000).toISOString();

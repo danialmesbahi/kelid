@@ -6,7 +6,7 @@ import { useAuth } from '../src/auth/AuthContext';
 import { useQuery } from '../src/data';
 import { DialogSheet } from '../src/dialog';
 import { Icon, T } from '../src/ui';
-import { useColors } from '../src/theme';
+import { useColors, usePrefs } from '../src/theme';
 
 /**
  * ارسال فایل برای مشتری (ShareDialog وب): متن کامل دسته‌بندی‌شده، همان چیزی که فرستاده می‌شود.
@@ -16,11 +16,12 @@ export default function ShareScreen() {
   const c = useColors();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { session } = useAuth();
+  const prefs = usePrefs();
   const load = useCallback(async (s: KelidStore) => (await s.getListing(id)) ?? null, [id]);
   const l = useQuery(`share:${id}`, load);
   const close = () => router.back();
   const maxH = Math.min(useWindowDimensions().height * 0.56, 520);
-  const text = l ? listingShareText(l, session?.office.name ?? '', session?.office.city ?? '') : '';
+  const text = l ? listingShareText(l, session?.office.name ?? prefs.officeName, session?.office.city ?? prefs.city) : '';
   const send = () => {
     if (!l) return;
     void Share.share({ title: listingTitle(l), message: text }).catch(() => undefined);

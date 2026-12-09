@@ -25,7 +25,7 @@ import { FillAssistant } from './fill';
 import { CheckRow, Field, FormPage, MoneyField, OptionCards, Section, amountText, numText, parseAmount, parseDecimal, parseNum } from './form';
 import { ListingPhotos, PhotoPick } from './photos';
 import { Icon, Segmented, T } from './ui';
-import { dealColor, font, useColors } from './theme';
+import { dealColor, font, useColors, usePrefs } from './theme';
 
 export type ListingFields = Omit<NewListing, 'cover' | 'photoCount'>;
 
@@ -192,7 +192,9 @@ export function ListingForm({
 }) {
   const c = useColors();
   const { session } = useAuth();
-  const [f, setF] = useState<State>(() => toState(listing, session?.office.city ?? ''));
+  const prefs = usePrefs();
+  const city = session?.office.city ?? prefs.city;
+  const [f, setF] = useState<State>(() => toState(listing, city));
   const [beforeFill, setBeforeFill] = useState<State | null>(null);
   const [errors, setErrors] = useState<Errors>({});
   const [saving, setSaving] = useState(false);
@@ -238,7 +240,7 @@ export function ListingForm({
   };
   const back = () => (router.canGoBack() ? router.back() : router.navigate('/files'));
   const leave = () => {
-    const dirty = JSON.stringify(f) !== JSON.stringify(toState(listing, session?.office.city ?? '')) || photos.length > 0;
+    const dirty = JSON.stringify(f) !== JSON.stringify(toState(listing, city)) || photos.length > 0;
     if (!dirty) return back();
     Alert.alert('تغییرات ذخیره نشده', 'اگر بیرون بروید، آنچه نوشته‌اید پاک می‌شود.', [
       { text: 'ماندن', style: 'cancel' },

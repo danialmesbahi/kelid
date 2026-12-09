@@ -137,15 +137,18 @@ export function Segmented<V extends string>({
   dense,
   small,
   fit,
+  stack,
 }: {
-  /** به اندازهٔ محتوا، با شکستن به سطر بعد اگر جا نشد (پوسته در تنظیمات) */
+  /** ستون‌های برابر، آیکون بالای نوشته (set-seg وب روی گوشی: بخش‌های تنظیمات، پوسته، اندازهٔ نوشته) */
+  stack?: boolean;
+  /** به اندازهٔ محتوا، با شکستن به سطر بعد اگر جا نشد */
   fit?: boolean;
   /** کوچک و به اندازهٔ محتوا (انتخاب سنجهٔ نمودار گزارش) */
   small?: boolean;
   /** ستون‌های برابر با فاصلهٔ کم (برگهٔ قرار روی گوشی) تا برچسب بلند بریده نشود */
   dense?: boolean;
   value: V;
-  options: Array<{ value: V; label: string; icon?: IconName }>;
+  options: Array<{ value: V; label: string; icon?: IconName; iconSize?: number }>;
   onChange: (v: V) => void;
   /** گزینه‌های زیاد در یک ردیف (نوع ملک): فاصلهٔ کمتر تا هیچ‌کدام دو خط نشود */
   tight?: boolean;
@@ -167,11 +170,18 @@ export function Segmented<V extends string>({
               dense && { paddingHorizontal: 4 },
               small && { flexGrow: 0, flexShrink: 0, flexBasis: 'auto', height: 32, paddingHorizontal: 12 },
               fit && { flexGrow: 0, flexShrink: 0, flexBasis: 'auto', flexDirection: 'row', gap: 6 },
+              stack && { flexDirection: 'column', gap: 4, height: undefined, minHeight: 58, paddingVertical: 7, paddingHorizontal: 4 },
               on && { backgroundColor: c.paper, borderColor: c.line, shadowOpacity: 0.08 },
             ]}
           >
-            {o.icon && <Icon name={o.icon} size={16} color={on ? c.ink : c.ink2} />}
-            <T size={small ? 13.5 : 14.5} w={on ? 'bold' : 'medium'} color={on ? c.ink : c.ink2} numberOfLines={1}>
+            {o.icon && <Icon name={o.icon} size={o.iconSize ?? 16} color={on ? c.ink : c.ink2} />}
+            <T
+              size={small || stack ? 13.5 : 14.5}
+              w={on ? 'bold' : stack ? 'regular' : 'medium'}
+              color={on ? c.ink : c.ink2}
+              numberOfLines={stack ? 2 : 1}
+              style={stack ? { textAlign: 'center', lineHeight: 18 } : undefined}
+            >
               {o.label}
             </T>
           </Pressable>

@@ -12,17 +12,18 @@ import { useToast } from '../../src/Toast';
 import { Icon, Segmented, T } from '../../src/ui';
 import { font, setPrefs, useColors, usePrefs, type TextSize, type ThemePref } from '../../src/theme';
 
-type Tab = 'office' | 'rules' | 'app';
-const TABS: Array<{ id: Tab; label: string; icon: IconName }> = [
-  { id: 'office', label: 'حساب و دفتر', icon: 'user' },
-  { id: 'rules', label: 'قواعد کار', icon: 'deal' },
-  { id: 'app', label: 'برنامه', icon: 'set' },
+type Tab = 'me' | 'office' | 'rules' | 'app';
+const TABS: Array<{ value: Tab; label: string; icon: IconName }> = [
+  { value: 'me', label: 'حساب من', icon: 'user' },
+  { value: 'office', label: 'دفتر', icon: 'users' },
+  { value: 'rules', label: 'قواعد کار', icon: 'deal' },
+  { value: 'app', label: 'برنامه', icon: 'set' },
 ];
 const hasSample = (s: KelidStore) => s.hasSampleData();
 // بخش باز تنظیمات تا بسته شدن برنامه می‌ماند (?tab= وب)
-let lastTab: Tab = 'office';
+let lastTab: Tab = 'me';
 
-/** تنظیمات روی گوشی (SettingsPage وب): سه بخش حساب و دفتر، قواعد کار، برنامه. */
+/** تنظیمات روی گوشی (SettingsPage وب): چهار بخش حساب من، دفتر، قواعد کار، برنامه؛ آیکون بالای نوشته. */
 export default function Settings() {
   const c = useColors();
   const [tab, setTabState] = useState<Tab>(lastTab);
@@ -39,41 +40,11 @@ export default function Settings() {
       <T size={24} w="bold" accessibilityRole="header" style={{ lineHeight: 34 }}>
         تنظیمات
       </T>
-      <View
-        style={{ flexDirection: 'row', padding: 3, gap: 2, borderRadius: 12, backgroundColor: c.sunk, marginTop: -4, marginBottom: -2 }}
-        accessibilityRole="tablist"
-      >
-        {TABS.map((t) => {
-          const on = tab === t.id;
-          return (
-            <Pressable
-              key={t.id}
-              onPress={() => setTab(t.id)}
-              accessibilityRole="tab"
-              accessibilityState={{ selected: on }}
-              style={{
-                flex: 1,
-                height: 42,
-                flexDirection: 'row',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: 5,
-                paddingHorizontal: 6,
-                borderRadius: 9,
-                borderWidth: 1,
-                borderColor: on ? c.line : 'transparent',
-                backgroundColor: on ? c.paper : 'transparent',
-              }}
-            >
-              <Icon name={t.icon} size={16} color={on ? c.ink : c.ink2} />
-              <T size={14} w={on ? 'bold' : 'medium'} color={on ? c.ink : c.ink2} numberOfLines={1}>
-                {t.label}
-              </T>
-            </Pressable>
-          );
-        })}
+      <View style={{ marginTop: -4, marginBottom: -2 }}>
+        <Segmented<Tab> stack value={tab} onChange={setTab} options={TABS} />
       </View>
       <View style={{ gap: 26 }} accessibilityRole="none">
+        {tab === 'me' && <MeTab />}
         {tab === 'office' && <OfficeTab />}
         {tab === 'rules' && <RulesTab />}
         {tab === 'app' && <AppTab />}
@@ -206,27 +177,26 @@ function SoftRow({ title, sub, children }: { title: string; sub: string; childre
   );
 }
 
-function OfficeTab() {
+/** حساب من: نام، حساب بوملک (رمز، همگام‌سازی، دستگاه‌ها) و خروج. */
+function MeTab() {
   const c = useColors();
   const toast = useToast();
   const { status, session, saveProfile, signOut } = useAuth();
   const sync = useSyncStatus();
-  const manager = !!session && session.user.role !== 'agent';
-  const [name, setName] = useState(session?.user.name ?? '');
-  const [office, setOffice] = useState(session?.office.name ?? '');
-  const [city, setCity] = useState(session?.office.city ?? '');
-  const save = (patch: { name?: string; officeName?: string; city?: string }) => saveProfile(patch).catch(() => toast('ذخیره نشد؛ اینترنت را بررسی کنید'));
+  const prefs = usePrefs();
+  const [name, setName] = useState(session?.user.name ?? prefs.userName);
 
   if (status !== 'signedIn' || !session)
     return (
-      <>
-        <SCard title="شما و دفتر">
-          <T size={14} color={c.mute} style={{ lineHeight: 25 }}>
-            این نسخه بدون حساب و فقط روی همین گوشی کار می‌کند. برای همگام شدن با دفتر، برنامه باید با نشانی سرور ساخته شود.
-          </T>
-        </SCard>
-        <SubscriptionCard />
-      </>
+      <SCard title="نام شما">
+        <Input
+          label="نامی که همکاران و مشتری‌ها می‌بینند"
+          value={name}
+          onChange={setName}
+          hint="مثلاً علی رضایی"
+          onDone={() => setPrefs({ userName: name.trim() })}
+        />
+      </SCard>
     );
 
   const st = sync && syncText(sync);
@@ -267,31 +237,15 @@ function OfficeTab() {
 
   return (
     <>
-      <SCard title="شما و دفتر">
+      <SCard title="نام شما">
         <Input
-          label="نام شما"
+          label="نامی که همکاران و مشتری‌ها می‌بینند"
           value={name}
           onChange={setName}
           hint="مثلاً علی رضایی"
-          onDone={() => name.trim() && name.trim() !== session.user.name && save({ name: name.trim() })}
-        />
-        <Input
-          label="نام دفتر"
-          value={office}
-          onChange={setOffice}
-          hint="مثلاً املاک پارسا"
-          readOnly={!manager}
-          note={manager ? undefined : 'نام دفتر را مدیر دفتر عوض می‌کند.'}
-          onDone={() => manager && office.trim() && office.trim() !== session.office.name && save({ officeName: office.trim() })}
-        />
-        <Input
-          label="شهر دفتر"
-          value={city}
-          onChange={setCity}
-          hint="مثلاً تهران"
-          readOnly={!manager}
-          note={manager ? 'محله و خیابان پیشنهادی فایل‌ها از این شهر می‌آید.' : 'شهر دفتر را مدیر دفتر عوض می‌کند.'}
-          onDone={() => manager && city.trim() && city.trim() !== (session.office.city ?? '') && save({ city: city.trim() })}
+          onDone={() =>
+            name.trim() && name.trim() !== session.user.name && saveProfile({ name: name.trim() }).catch(() => toast('ذخیره نشد؛ اینترنت را بررسی کنید'))
+          }
         />
       </SCard>
 
@@ -341,16 +295,6 @@ function OfficeTab() {
         {link('دستگاه‌هایی که وارد شده‌اند', 'دیدن و بیرون کردن دستگاه‌ها', 'mobile', '/account/devices')}
       </SCard>
 
-      {manager && (
-        <SCard title="همکاران دفتر" sub="دعوت همکار، نقش‌ها و دسترسی به شماره مالک.">
-          <View style={{ alignSelf: 'flex-start' }}>
-            <SmallBtn label="مدیریت همکاران" icon="users" onPress={() => router.push('/account/team')} />
-          </View>
-        </SCard>
-      )}
-
-      <SubscriptionCard />
-
       <View style={{ alignItems: 'flex-start', padding: 16, borderRadius: 18, borderWidth: 1, borderColor: c.line, backgroundColor: c.paper }}>
         <SmallBtn label="خروج از حساب" icon="out" onPress={askSignOut} />
       </View>
@@ -358,48 +302,62 @@ function OfficeTab() {
   );
 }
 
-function SubscriptionCard() {
-  const c = useColors();
-  const { status, session } = useAuth();
+/** دفتر: نام و شهر دفتر (فقط مدیر عوضش می‌کند) و همکاران. */
+function OfficeTab() {
+  const toast = useToast();
+  const { status, session, saveProfile } = useAuth();
   const manager = !!session && session.user.role !== 'agent';
-  return (
-    <View
-      style={{
-        flexDirection: 'row',
-        flexWrap: 'wrap',
-        alignItems: 'center',
-        gap: 20,
-        padding: 24,
-        borderRadius: 18,
-        borderWidth: 1,
-        borderColor: c.line,
-        backgroundColor: c.paper,
-      }}
-    >
-      <View style={{ width: 52, height: 52, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: c.priTint }}>
-        <Icon name="gem" size={24} color={c.priText} />
-      </View>
-      <View style={{ flexGrow: 1, flexBasis: 200, gap: 2 }}>
-        <T size={17} w="bold">
-          اشتراک
-        </T>
-        <T size={14} color={c.mute} style={{ lineHeight: 24 }}>
-          {status === 'signedIn'
-            ? manager
-              ? 'پلن دفتر، تمدید و رسید پرداخت‌ها'
-              : 'پرداخت و تمدید را مدیر دفتر انجام می‌دهد.'
-            : 'این نسخه فقط روی همین دستگاه کار می‌کند و اشتراک لازم ندارد.'}
-        </T>
-      </View>
-      {status === 'signedIn' && (
-        <SmallBtn
-          label={manager ? 'تمدید یا تغییر پلن' : 'دیدن پلن‌ها'}
-          icon={manager ? 'card' : undefined}
-          primary={manager}
-          onPress={() => router.push('/plans')}
+  const prefs = usePrefs();
+  const [office, setOffice] = useState(session?.office.name ?? prefs.officeName);
+  const [city, setCity] = useState(session?.office.city ?? prefs.city);
+  const save = (patch: { officeName?: string; city?: string }) => saveProfile(patch).catch(() => toast('ذخیره نشد؛ اینترنت را بررسی کنید'));
+
+  if (status !== 'signedIn' || !session)
+    return (
+      <SCard title="دفتر">
+        <Input label="نام دفتر" value={office} onChange={setOffice} hint="مثلاً املاک پارسا" onDone={() => setPrefs({ officeName: office.trim() })} />
+        <Input
+          label="شهر دفتر"
+          value={city}
+          onChange={setCity}
+          hint="مثلاً تهران"
+          note="محله و خیابان پیشنهادی فایل‌ها از این شهر می‌آید."
+          onDone={() => setPrefs({ city: city.trim() })}
         />
+      </SCard>
+    );
+
+  return (
+    <>
+      <SCard title="دفتر">
+        <Input
+          label="نام دفتر"
+          value={office}
+          onChange={setOffice}
+          hint="مثلاً املاک پارسا"
+          readOnly={!manager}
+          note={manager ? undefined : 'نام دفتر را مدیر دفتر عوض می‌کند.'}
+          onDone={() => manager && office.trim() && office.trim() !== session.office.name && save({ officeName: office.trim() })}
+        />
+        <Input
+          label="شهر دفتر"
+          value={city}
+          onChange={setCity}
+          hint="مثلاً تهران"
+          readOnly={!manager}
+          note={manager ? 'محله و خیابان پیشنهادی فایل‌ها از این شهر می‌آید.' : 'شهر دفتر را مدیر دفتر عوض می‌کند.'}
+          onDone={() => manager && city.trim() && city.trim() !== (session.office.city ?? '') && save({ city: city.trim() })}
+        />
+      </SCard>
+
+      {manager && (
+        <SCard title="همکاران دفتر" sub="دعوت همکار، نقش‌ها و دسترسی به شماره مالک.">
+          <View style={{ alignSelf: 'flex-start' }}>
+            <SmallBtn label="مدیریت همکاران" icon="users" onPress={() => router.push('/account/team')} />
+          </View>
+        </SCard>
       )}
-    </View>
+    </>
   );
 }
 
@@ -464,26 +422,28 @@ function AppTab() {
         <View style={{ gap: 16 }}>
           <T w="semibold">پوسته</T>
           <Segmented<ThemePref>
-            fit
+            stack
             value={prefs.theme}
             onChange={(theme) => setPrefs({ theme })}
             options={[
               { value: 'light', label: 'روشن', icon: 'today' },
               { value: 'dark', label: 'تیره', icon: 'moon' },
-              { value: 'auto', label: 'هماهنگ با دستگاه', icon: 'pc' },
+              // «خودکار» تا گزینه روی گوشی دو خط نشود (set-short وب)
+              { value: 'auto', label: 'خودکار', icon: 'pc' },
             ]}
           />
         </View>
         <View style={{ gap: 16 }}>
           <T w="semibold">اندازه نوشته</T>
+          {/* همان حرف در سه اندازه؛ پیش از خواندن هم پیداست کدام درشت‌تر است */}
           <Segmented<string>
-            fit
+            stack
             value={String(prefs.textSize)}
             onChange={(v) => setPrefs({ textSize: Number(v) as TextSize })}
             options={[
-              { value: '0', label: 'معمولی' },
-              { value: '1', label: 'درشت' },
-              { value: '2', label: 'خیلی درشت' },
+              { value: '0', label: 'معمولی', icon: 'type', iconSize: 16 },
+              { value: '1', label: 'درشت', icon: 'type', iconSize: 20 },
+              { value: '2', label: 'خیلی درشت', icon: 'type', iconSize: 24 },
             ]}
           />
         </View>

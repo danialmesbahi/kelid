@@ -84,16 +84,17 @@ export const radius = { s: 10, m: 14, l: 20 } as const;
 
 export type ThemePref = 'light' | 'dark' | 'auto';
 export type TextSize = 0 | 1 | 2;
-type Prefs = { theme: ThemePref; textSize: TextSize };
+/** نام کاربر، نام و شهر دفتر بی‌حساب (فقط همین گوشی)؛ با حساب از سرور می‌آیند */
+type Prefs = { theme: ThemePref; textSize: TextSize; userName: string; officeName: string; city: string };
 
 // پوسته و اندازهٔ نوشته (تنظیمات ← برنامه)؛ روی همین گوشی می‌ماند، مثل حافظهٔ مرورگر در وب
 const PREFS_KEY = 'kelid.prefs';
 function readPrefs(): Prefs {
   try {
     const p = JSON.parse(getItem(PREFS_KEY) ?? '{}') as Partial<Prefs>;
-    return { theme: p.theme ?? 'auto', textSize: p.textSize ?? 0 };
+    return { theme: p.theme ?? 'auto', textSize: p.textSize ?? 0, userName: p.userName ?? '', officeName: p.officeName ?? '', city: p.city ?? '' };
   } catch {
-    return { theme: 'auto', textSize: 0 };
+    return { theme: 'auto', textSize: 0, userName: '', officeName: '', city: '' };
   }
 }
 let prefs: Prefs = readPrefs();
