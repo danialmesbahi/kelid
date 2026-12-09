@@ -1,12 +1,12 @@
 import { Alert, View } from 'react-native';
 import Constants from 'expo-constants';
 import { toFaDigits, type KelidStore } from '@kelid/core';
-import { useQuery, useStore } from '../../src/data';
-import { useAuth } from '../../src/auth/AuthContext';
-import { syncNow, syncText, useSyncStatus } from '../../src/sync';
-import { Screen } from '../../src/Screen';
-import { Button, Card, Icon, SectionTitle, T } from '../../src/ui';
-import { useColors } from '../../src/theme';
+import { useQuery, useStore } from '../src/data';
+import { useAuth } from '../src/auth/AuthContext';
+import { syncNow, syncText, useSyncStatus } from '../src/sync';
+import { Screen } from '../src/Screen';
+import { Button, Card, Icon, SectionTitle, T } from '../src/ui';
+import { useColors } from '../src/theme';
 
 const hasSample = (s: KelidStore) => s.hasSampleData();
 
@@ -32,7 +32,7 @@ export default function Settings() {
     ]);
 
   return (
-    <Screen title="تنظیمات">
+    <Screen title="تنظیمات" stack>
       {session && (
         <View>
           <SectionTitle>حساب</SectionTitle>

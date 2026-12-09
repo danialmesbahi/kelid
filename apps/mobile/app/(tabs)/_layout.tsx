@@ -7,7 +7,8 @@ const tabs: Array<{ name: string; title: string; icon: IconName }> = [
   { name: 'index', title: 'امروز', icon: 'today' },
   { name: 'files', title: 'فایل‌ها', icon: 'files' },
   { name: 'clients', title: 'مشتری‌ها', icon: 'users' },
-  { name: 'settings', title: 'تنظیمات', icon: 'set' },
+  { name: 'calendar', title: 'تقویم', icon: 'cal' },
+  { name: 'more', title: 'بیشتر', icon: 'grid' },
 ];
 
 export default function TabsLayout() {

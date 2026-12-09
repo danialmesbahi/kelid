@@ -5,11 +5,27 @@ import { T } from './ui';
 import { useColors } from './theme';
 
 /** قاب صفحه‌های تب: عنوان بزرگ و محتوای قابل پیمایش. */
-export function Screen({ title, sub, action, children }: { title: string; sub?: string; action?: ReactNode; children: ReactNode }) {
+/** `stack`: صفحه‌ای که با سربرگ برگشت باز شده؛ فاصلهٔ بالای امن را خود سربرگ دارد. */
+export function Screen({
+  title,
+  sub,
+  action,
+  children,
+  stack = false,
+}: {
+  title: string;
+  sub?: string;
+  action?: ReactNode;
+  children: ReactNode;
+  stack?: boolean;
+}) {
   const c = useColors();
   const top = useSafeAreaInsets().top;
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: c.bg }} contentContainerStyle={{ paddingTop: top + 12, paddingHorizontal: 16, paddingBottom: 32, gap: 22 }}>
+    <ScrollView
+      style={{ flex: 1, backgroundColor: c.bg }}
+      contentContainerStyle={{ paddingTop: stack ? 4 : top + 12, paddingHorizontal: 16, paddingBottom: 32, gap: 22 }}
+    >
       <Header title={title} sub={sub} action={action} />
       {children}
     </ScrollView>
