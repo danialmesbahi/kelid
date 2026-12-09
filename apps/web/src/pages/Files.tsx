@@ -78,6 +78,7 @@ export function FilesPage() {
         </div>
         <span className="sp" />
         {!phone && viewSwitch}
+        {!phone && data.all.length > 0 && <Link viewTransition className="btn btn-p" to="/add"><Icon name="plus" size="s" thick />فایل جدید</Link>}
       </div>
 
       {/* گوشی: مثل منوهای iOS دو دکمهٔ کوچک کشویی در یک ردیف؛ گزینه‌ها با تعدادشان در برگهٔ پایین باز می‌شوند */}

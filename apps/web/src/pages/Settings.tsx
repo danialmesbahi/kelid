@@ -1,5 +1,5 @@
-import { Link, useLocation, useSearchParams } from 'react-router';
-import { useState, type KeyboardEvent } from 'react';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router';
+import { useEffect, useState, type KeyboardEvent } from 'react';
 import { Icon, Segmented } from '@kelid/ui';
 import { formatToman, MAX_RENT_RATE, toFaDigits } from '@kelid/core';
 import { usePrefsContext } from '../App';
@@ -12,7 +12,6 @@ import { useAuth, useMember } from '../auth/AuthContext';
 import { TeamSection } from '../auth/TeamSection';
 import { flushProfile, queueProfile } from '../auth/profile';
 import { UpdateSection } from '../updates';
-import { SubscriptionSection } from '../billing/SubscriptionSection';
 import { CityField } from '../places/CityField';
 import { useOfficeCity } from '../places/hooks';
 import { amountText, onlyAmount } from '../layout/Field';
@@ -51,16 +50,32 @@ export function SettingsPage() {
     <div className={first ? 'bd set-page enter' : 'bd set-page'} style={{ paddingTop: 26 }}>
       <h1 className="t1">تنظیمات</h1>
 
-      {/* تنظیمات در سه بخش: حساب و دفتر | قواعد کار دفتر (حساب‌وکتاب و تطبیق) | خود برنامه (ظاهر، داده، نسخه) */}
+      {/* بخش‌ها: حساب من | دفتر و همکاران | اشتراک | قواعد کار | برنامه. هر بخش حداکثر یک دکمهٔ اصلی دارد؛
+          روی کامپیوتر فهرست بخش‌ها سمت راست و محتوا سمت چپ است. */}
+      <div className="set-wrap">
       <SettingsTabs tab={tab} onChange={setTab} />
+
+      {tab === 'me' && (
+        <div className="set-panel" role="tabpanel" id="set-me" aria-labelledby="set-tab-me">
+          <div className="set-col">
+            <section aria-labelledby="me" className="card col" style={{ padding: 24, gap: 14 }}>
+              <h2 id="me" className="t2">نام شما</h2>
+              <div style={{ maxWidth: 360 }}>
+                <label className="lbl">نامی که همکاران و مشتری‌ها می‌بینند<input className="fld" defaultValue={userName} onBlur={(e) => e.target.value.trim() !== userName && saveName('name', e.target.value.trim())} placeholder="مثلاً علی رضایی" /></label>
+              </div>
+            </section>
+            <AccountSection />
+            <SignOutSection />
+          </div>
+        </div>
+      )}
 
       {tab === 'office' && (
         <div className="set-panel" role="tabpanel" id="set-office" aria-labelledby="set-tab-office">
           <div className="set-col">
-            <section aria-labelledby="me" className="card col" style={{ padding: 24, gap: 14 }}>
-              <h2 id="me" className="t2">شما و دفتر</h2>
+            <section aria-labelledby="of" className="card col" style={{ padding: 24, gap: 14 }}>
+              <h2 id="of" className="t2">دفتر</h2>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 14, maxWidth: 620 }}>
-                <label className="lbl">نام شما<input className="fld" defaultValue={userName} onBlur={(e) => e.target.value.trim() !== userName && saveName('name', e.target.value.trim())} placeholder="مثلاً علی رضایی" /></label>
                 <label className="lbl">
                   نام دفتر
                   <input
@@ -77,16 +92,8 @@ export function SettingsPage() {
                 <OfficeCity />
               </div>
             </section>
-
-            <AccountSection />
-          </div>
-
-          <div className="set-col">
             {status === 'signedIn' && <TeamSection />}
-            <SubscriptionSection />
           </div>
-
-          <SignOutSection />
         </div>
       )}
 
@@ -114,22 +121,36 @@ export function SettingsPage() {
               <h2 id="look" className="t2">ظاهر</h2>
               <div className="rw" style={{ gap: 16, flexWrap: 'wrap' }}>
                 <span className="sb" style={{ width: 120 }}>پوسته</span>
-                <Segmented<ThemePref>
-                  className="seg-fill"
-                  label="پوسته"
-                  value={theme}
-                  onChange={setTheme}
-                  options={[
-                    { value: 'light', label: <><Icon name="today" size="s" />روشن</> },
-                    { value: 'dark', label: <><Icon name="moon" size="s" />تیره</> },
-                    // در وب و گوشی «ویندوز» درست نیست؛ پوسته از خود دستگاه پیروی می‌کند.
-                    { value: 'auto', label: <><Icon name="pc" size="s" />{window.kelid ? 'هماهنگ با ویندوز' : 'هماهنگ با دستگاه'}</> },
-                  ]}
-                />
+                <div className="set-seg">
+                  <Segmented<ThemePref>
+                    label="پوسته"
+                    value={theme}
+                    onChange={setTheme}
+                    options={[
+                      { value: 'light', label: <><Icon name="today" size="s" />روشن</> },
+                      { value: 'dark', label: <><Icon name="moon" size="s" />تیره</> },
+                      // در وب و گوشی «ویندوز» درست نیست؛ پوسته از خود دستگاه پیروی می‌کند.
+                      // روی گوشی «خودکار» تا گزینه دو خط نشود
+                      { value: 'auto', label: <><Icon name="pc" size="s" /><span className="set-long">{window.kelid ? 'هماهنگ با ویندوز' : 'هماهنگ با دستگاه'}</span><span className="set-short">خودکار</span></> },
+                    ]}
+                  />
+                </div>
               </div>
               <div className="rw" style={{ gap: 16, flexWrap: 'wrap' }}>
                 <span className="sb" style={{ width: 120 }}>اندازه نوشته</span>
-                <Segmented<TextSize> className="seg-fill" label="اندازه نوشته" value={textSize} onChange={setTextSize} options={[{ value: 0, label: 'معمولی' }, { value: 1, label: 'درشت' }, { value: 2, label: 'خیلی درشت' }]} />
+                <div className="set-seg">
+                  {/* همان حرف در سه اندازه؛ پیش از خواندن هم پیداست کدام درشت‌تر است */}
+                  <Segmented<TextSize>
+                    label="اندازه نوشته"
+                    value={textSize}
+                    onChange={setTextSize}
+                    options={[
+                      { value: 0, label: <><Icon name="type" size="s" />معمولی</> },
+                      { value: 1, label: <><Icon name="type" />درشت</> },
+                      { value: 2, label: <><Icon name="type" size="l" />خیلی درشت</> },
+                    ]}
+                  />
+                </div>
               </div>
               <button type="button" className="lnk sm" style={{ alignSelf: 'flex-start', border: 0, background: 'none', padding: '4px 0', display: 'inline-flex', alignItems: 'center', gap: 6 }} onClick={() => setWelcomed(false)}>
                 <Icon name="spark" size="s" />
@@ -191,13 +212,16 @@ export function SettingsPage() {
           </div>
         </div>
       )}
+      </div>
     </div>
   );
 }
 
-type SettingsTab = 'office' | 'rules' | 'app';
-const TABS: Array<{ id: SettingsTab; label: string; icon: 'user' | 'deal' | 'set' }> = [
-  { id: 'office', label: 'حساب و دفتر', icon: 'user' },
+type SettingsTab = 'me' | 'office' | 'rules' | 'app';
+// short: نام کوتاه وقتی بخش‌ها در یک ردیف‌اند (گوشی و پنجرهٔ باریک) تا هیچ نوشته‌ای دو خط نشود
+const TABS: Array<{ id: SettingsTab; label: string; short?: string; icon: 'user' | 'users' | 'deal' | 'set' }> = [
+  { id: 'me', label: 'حساب من', icon: 'user' },
+  { id: 'office', label: 'دفتر و همکاران', short: 'دفتر', icon: 'users' },
   { id: 'rules', label: 'قواعد کار', icon: 'deal' },
   { id: 'app', label: 'برنامه', icon: 'set' },
 ];
@@ -207,18 +231,24 @@ function useSettingsTab(): [SettingsTab, (t: SettingsTab) => void] {
   const [params, setParams] = useSearchParams();
   const { hash } = useLocation();
   const asked = params.get('tab');
+  const navigate = useNavigate();
+  // اشتراک فقط یک جا دارد: صفحهٔ اشتراک (خواست مهدی)؛ پیوند قدیمی ?tab=plan همان‌جا می‌رود
+  useEffect(() => {
+    if (asked === 'plan') void navigate('/plans', { replace: true });
+  }, [asked, navigate]);
   // پیوند «تازه‌ها» از اعلان به‌روزرسانی، کارت نسخه را در بخش برنامه می‌خواهد
-  const tab: SettingsTab = TABS.some((t) => t.id === asked) ? (asked as SettingsTab) : hash === '#app-version' ? 'app' : 'office';
+  const tab: SettingsTab = TABS.some((t) => t.id === asked) ? (asked as SettingsTab) : hash === '#app-version' ? 'app' : 'me';
   // جابه‌جایی بین بخش‌ها تاریخچه نمی‌سازد تا «برگشت» از تنظیمات بیرون برود
-  const set = (t: SettingsTab) => setParams(t === 'office' ? {} : { tab: t }, { replace: true });
+  const set = (t: SettingsTab) => setParams(t === 'me' ? {} : { tab: t }, { replace: true });
   return [tab, set];
 }
 
 function SettingsTabs({ tab, onChange }: { tab: SettingsTab; onChange: (t: SettingsTab) => void }) {
   // جهت‌نماها مثل هر فهرست زبانه‌ای بین بخش‌ها می‌روند (راست‌به‌چپ: چپ = بعدی)
   const onKey = (e: KeyboardEvent) => {
-    const step = e.key === 'ArrowLeft' ? 1 : e.key === 'ArrowRight' ? -1 : 0;
+    const step = e.key === 'ArrowLeft' || e.key === 'ArrowDown' ? 1 : e.key === 'ArrowRight' || e.key === 'ArrowUp' ? -1 : 0;
     if (!step) return;
+    e.preventDefault();
     const i = (TABS.findIndex((t) => t.id === tab) + step + TABS.length) % TABS.length;
     const next = TABS[i]!.id;
     onChange(next);
@@ -227,9 +257,16 @@ function SettingsTabs({ tab, onChange }: { tab: SettingsTab; onChange: (t: Setti
   return (
     <div className="seg set-tabs" role="tablist" aria-label="بخش‌های تنظیمات" onKeyDown={onKey}>
       {TABS.map((t) => (
-        <button key={t.id} id={`set-tab-${t.id}`} type="button" role="tab" aria-selected={tab === t.id} aria-controls={`set-${t.id}`} tabIndex={tab === t.id ? 0 : -1} onClick={() => onChange(t.id)}>
+        <button key={t.id} id={`set-tab-${t.id}`} type="button" role="tab" aria-selected={tab === t.id} aria-controls={`set-${t.id}`} tabIndex={tab === t.id ? 0 : -1} onClick={() => onChange(t.id)} aria-label={t.short ? t.label : undefined}>
           <Icon name={t.icon} size="s" />
-          {t.label}
+          {t.short ? (
+            <>
+              <span className="set-tab-long">{t.label}</span>
+              <span className="set-tab-short">{t.short}</span>
+            </>
+          ) : (
+            t.label
+          )}
         </button>
       ))}
     </div>
