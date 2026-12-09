@@ -2,6 +2,7 @@
 // (src/live.ts) از همین تابع ساخته می‌شود تا هر پلنی که پنل بوملک بسازد یا بردارد همان لحظه در سایت باشد.
 import { bestTerm, perMonthOf, priceOf, type Catalog, type Plan, type Term } from '../../../packages/core/src/plans';
 import { toFaDigits } from '../../../packages/core/src/persian';
+import { planArtSvg } from '../../../packages/ui/src/planArt';
 import { icon } from './icon';
 
 // متن پلن‌ها را پنل می‌نویسد؛ پیش از رفتن در HTML بی‌خطر می‌شود.
@@ -28,7 +29,7 @@ function card(p: Plan, terms: Term[], trialDays: string): string {
       : `${esc(t.name)} ${mil(priceOf(p, t))} میلیون برای ${toFaDigits(access(t))} ماه · روزی ${kTooman(priceOf(p, t) / (access(t) * 30))}`;
   return `<article class="plan${hot ? ' hot' : ''}">
 ${hot ? `<span class="plan-badge">${icon('spark', 's')}${esc(p.badge!)}</span>` : ''}
-<div class="plan-hd"><span class="plan-ic">${icon(p.seats === 1 ? 'user' : p.extra ? 'gem' : 'users')}</span><span><h3 class="plan-name">${esc(p.name)}</h3><p class="plan-blurb">${esc(p.blurb)}</p></span></div>
+<div class="plan-hd"><span class="plan-ic">${planArtSvg(p.seats, p.id)}</span><span><h3 class="plan-name">${esc(p.name)}</h3><p class="plan-blurb">${esc(p.blurb)}</p></span></div>
 <div class="plan-price">
 <p class="pp">${terms.map((t) => `<b class="num ${cls(t)}">${mil(perMonthOf(p, t))}</b>`).join('')}<span>میلیون تومان<br>در ماه</span></p>
 ${terms

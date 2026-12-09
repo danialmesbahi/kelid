@@ -102,7 +102,6 @@ export const phaseTag: Record<LicensePhase, { label: string; tone: 'ok' | 'warn'
   active: { label: 'فعال', tone: 'ok' },
   ending: { label: 'رو به پایان', tone: 'warn' },
   expired: { label: 'تمام شده', tone: 'bad' },
-  stale: { label: 'نیاز به اینترنت', tone: 'warn' },
   suspended: { label: 'معلق', tone: 'bad' },
 };
 

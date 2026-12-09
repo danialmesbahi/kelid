@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { Link, useViewTransitionState } from 'react-router';
-import { CheckBox, Icon, Plaque } from '@kelid/ui';
-import { listingPlace, formatLongDate, formatTime, toFaDigits, type Client, type Listing, type Todo, type Visit } from '@kelid/core';
+import { CheckBox, Cover, Icon, Plaque } from '@kelid/ui';
+import { formatArea, headlinePrice, listingTitle, listingPlace, formatLongDate, formatTime, toFaDigits, type Client, type Listing, type Todo, type Visit } from '@kelid/core';
 import { useQuery, useStore } from '../data';
 import { todayQuery } from '../queries';
 import { useFirstVisit } from '../layout/useFirstVisit';
@@ -152,9 +152,16 @@ export function TodayPage() {
               <Link viewTransition className="btn btn-p" to="/add"><Icon name="plus" size="s" thick />ثبت اولین فایل</Link>
             </div>
           ) : (
+            phone ? (
+              // گوشی: فهرست جمع‌وجور زیر هم به جای کارت‌های بزرگ کشویی (خواستهٔ مهدی)
+              <div className={first ? 'card td-files stagger' : 'card td-files'}>
+                {recent.slice(0, 4).map((l) => <RecentRow key={l.id} l={l} cover={coverUrl(thumbs, l.id)} />)}
+              </div>
+            ) : (
             <div className={first ? 'hgrid stagger' : 'hgrid'}>
               {recent.map((l) => <RecentCard key={l.id} l={l} cover={coverUrl(thumbs, l.id)} />)}
             </div>
+            )
           )}
         </section>
       </div>
@@ -216,6 +223,13 @@ function PhoneAgenda({ visits, next, byId, clients, now, onNew, onEdit }: {
           {showPast && past.map((v) => <PhoneVisit key={v.id} v={v} listing={listingOf(v)} client={clientOf(v)} onEdit={() => onEdit(v)} faded />)}
         </>
       )}
+      {/* تقویم روی گوشی در منوست؛ راه کوتاه به قرارهای فردا و روزهای بعد همین‌جاست */}
+      <Link viewTransition className="tp-fold" to="/calendar">
+        <Icon name="cal" size="s" />
+        تقویم کامل
+        <span className="sp" />
+        <Icon name="chl" size="s" />
+      </Link>
     </section>
   );
 }
@@ -349,6 +363,21 @@ function AgendaRow({ v, listing, client, isNext, showNow, onEdit }: { v: Visit; 
         )}
       </div>
     </div>
+  );
+}
+
+/** یک ردیف «تازه‌ترین فایل‌ها» روی گوشی: عکس کوچک، عنوان و جا، پلاک و متراژ، و قیمت. */
+function RecentRow({ l, cover }: { l: Listing; cover: string | undefined }) {
+  return (
+    <Link viewTransition className="td-frow" to={`/files/${l.id}`}>
+      <Cover kind={l.kind} src={cover} className="td-fcov" />
+      <span className="col" style={{ minWidth: 0, flex: 1, gap: 2 }}>
+        <b className="td-ft">{listingTitle(l)}</b>
+        <span className="xs mute td-ft">{listingPlace(l)}</span>
+        <span className="rw xs mute" style={{ gap: 6 }}><Plaque value={l.plaque} deal={l.deal} size="s" /><span className="num">{formatArea(l.area)} متر</span></span>
+      </span>
+      <b className="num td-fp">{headlinePrice(l)}</b>
+    </Link>
   );
 }
 

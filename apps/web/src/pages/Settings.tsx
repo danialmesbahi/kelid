@@ -164,7 +164,7 @@ export function SettingsPage() {
           <div className="set-col">
             <section aria-labelledby="data" className="card col" style={{ padding: 24, gap: 16 }}>
               <div className="rw" style={{ gap: 16, alignItems: 'flex-start' }}>
-                <span className="ib" style={{ width: 52, height: 52, border: 0, background: storage.persistent ? 'var(--pri-tint)' : 'var(--warn-tint)', color: storage.persistent ? 'var(--pri-text)' : 'var(--warn)', borderRadius: 16 }}>
+                <span className="ib set-ico" style={{ background: storage.persistent ? 'var(--pri-tint)' : 'var(--warn-tint)', color: storage.persistent ? 'var(--pri-text)' : 'var(--warn)' }}>
                   <Icon name={storage.persistent ? 'shield' : 'warn'} size="l" />
                 </span>
                 <div className="col sp" style={{ gap: 2 }}>
