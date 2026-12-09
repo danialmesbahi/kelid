@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { Link, useViewTransitionState } from 'react-router';
-import { CheckBox, Icon, Plaque } from '@kelid/ui';
-import { listingPlace, formatLongDate, formatTime, toFaDigits, type Client, type Listing, type Todo, type Visit } from '@kelid/core';
+import { CheckBox, Cover, Icon, Plaque } from '@kelid/ui';
+import { formatArea, headlinePrice, listingTitle, listingPlace, formatLongDate, formatTime, toFaDigits, type Client, type Listing, type Todo, type Visit } from '@kelid/core';
 import { useQuery, useStore } from '../data';
 import { todayQuery } from '../queries';
 import { useFirstVisit } from '../layout/useFirstVisit';
@@ -70,6 +70,8 @@ export function TodayPage() {
           <Stat label="فایل فعال" value={toFaDigits(listings.length)} border />
           <Stat label="مشتری در جستجو" value={toFaDigits(clients.length)} />
         </div>
+        {/* بی‌فایل، دکمهٔ «ثبت اولین فایل» پایین صفحه تنها دکمهٔ اصلی است */}
+        {!phone && listings.length > 0 && <Link viewTransition className="btn btn-p" to="/add"><Icon name="plus" size="s" thick />فایل جدید</Link>}
       </div>
 
       <div className={first ? 'bd enter' : 'bd'}>
@@ -150,9 +152,16 @@ export function TodayPage() {
               <Link viewTransition className="btn btn-p" to="/add"><Icon name="plus" size="s" thick />ثبت اولین فایل</Link>
             </div>
           ) : (
+            phone ? (
+              // گوشی: فهرست جمع‌وجور زیر هم به جای کارت‌های بزرگ کشویی (خواستهٔ مهدی)
+              <div className={first ? 'card td-files stagger' : 'card td-files'}>
+                {recent.slice(0, 4).map((l) => <RecentRow key={l.id} l={l} cover={coverUrl(thumbs, l.id)} />)}
+              </div>
+            ) : (
             <div className={first ? 'hgrid stagger' : 'hgrid'}>
               {recent.map((l) => <RecentCard key={l.id} l={l} cover={coverUrl(thumbs, l.id)} />)}
             </div>
+            )
           )}
         </section>
       </div>
@@ -196,8 +205,15 @@ function PhoneAgenda({ visits, next, byId, clients, now, onNew, onEdit }: {
               {l && <span className="tp-place xs mute"><Plaque value={l.plaque} deal={l.deal} size="s" />{listingPlace(l)}</span>}
             </button>
             <div className="tp-next-act">
-              <Link viewTransition className="btn btn-p" to={l ? `/show?f=${l.id}` : '/show'}><Icon name="show" size="s" />آماده‌سازی نمایش</Link>
-              {c?.phone && <CallLink className="ib" phone={c.phone} label={`تماس با ${c.name}`}><Icon name="phone" size="s" /></CallLink>}
+              {/* دکمهٔ اصلی همان کار قرار است: با فایل، نمایش همان ملک؛ بی‌فایل (مثل تماس)، زنگ زدن؛ نه نمایش پنج فایل تصادفی */}
+              {l ? (
+                <>
+                  <Link viewTransition className="btn btn-p" to={`/show?f=${l.id}`}><Icon name="show" size="s" />آماده‌سازی نمایش</Link>
+                  {c?.phone && <CallLink className="ib" phone={c.phone} label={`تماس با ${c.name}`}><Icon name="phone" size="s" /></CallLink>}
+                </>
+              ) : c?.phone ? (
+                <CallLink className="btn btn-p" phone={c.phone} label={`تماس با ${c.name}`}><Icon name="phone" size="s" />تماس با {c.name}</CallLink>
+              ) : null}
             </div>
           </div>
         );
@@ -340,8 +356,8 @@ function AgendaRow({ v, listing, client, isNext, showNow, onEdit }: { v: Visit; 
             {listing ? listingPlace(listing) : v.done ? 'انجام شد' : ''}
           </span>
         </button>
-        {isNext && (
-          <Link viewTransition className="btn btn-p" to={listing ? `/show?f=${listing.id}` : '/show'} style={{ height: 40, padding: '0 14px' }}>
+        {isNext && listing && (
+          <Link viewTransition className="btn btn-p" to={`/show?f=${listing.id}`} style={{ height: 40, padding: '0 14px' }}>
             <Icon name="show" size="s" />
             آماده‌سازی نمایش
           </Link>
@@ -354,6 +370,21 @@ function AgendaRow({ v, listing, client, isNext, showNow, onEdit }: { v: Visit; 
         )}
       </div>
     </div>
+  );
+}
+
+/** یک ردیف «تازه‌ترین فایل‌ها» روی گوشی: عکس کوچک، عنوان و جا، پلاک و متراژ، و قیمت. */
+function RecentRow({ l, cover }: { l: Listing; cover: string | undefined }) {
+  return (
+    <Link viewTransition className="td-frow" to={`/files/${l.id}`}>
+      <Cover kind={l.kind} src={cover} className="td-fcov" />
+      <span className="col" style={{ minWidth: 0, flex: 1, gap: 2 }}>
+        <b className="td-ft">{listingTitle(l)}</b>
+        <span className="xs mute td-ft">{listingPlace(l)}</span>
+        <span className="rw xs mute" style={{ gap: 6 }}><Plaque value={l.plaque} deal={l.deal} size="s" /><span className="num">{formatArea(l.area)} متر</span></span>
+      </span>
+      <b className="num td-fp">{headlinePrice(l)}</b>
+    </Link>
   );
 }
 

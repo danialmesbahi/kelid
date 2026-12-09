@@ -13,9 +13,11 @@ import { useToast } from './Toasts';
 import { LicenseBar, PlanLine } from '../billing/LicenseUi';
 import { useSupportUnread, useSupportUnreadSync } from '../support/unread';
 import { useSharperThumbs } from '../photos/sharpen';
-import { useGoBack } from './useGoBack';
+import { BackButton } from './BackButton';
+import { useCanGoBack } from './useGoBack';
 import { useNarrow } from './usePhone';
 import { DefaultAvatar } from './DefaultAvatar';
+import { NewFileIcon } from './NewFileIcon';
 
 const NAV: Array<{ to: string; icon: IconName; label: string }> = [
   { to: '/', icon: 'today', label: 'امروز' },
@@ -114,7 +116,7 @@ export function Shell() {
     const key = invite ? `${invite.officeName}|${invite.role}` : '';
     if (!invite || toldInvite === key) return;
     toldInvite = key;
-    toast(`«${invite.officeName}» شما را به دفترش دعوت کرده است`, { label: 'دیدن', run: () => void navigate('/settings', { viewTransition: true }) });
+    toast(`«${invite.officeName}» شما را به دفترش دعوت کرده است`, { label: 'دیدن', run: () => void navigate('/settings?tab=office', { viewTransition: true }) });
   }, [invite, toast, navigate]);
 
   // میانبرهای سراسری: Ctrl+K جستجو، Ctrl+N فایل جدید.
@@ -196,7 +198,7 @@ export function Shell() {
           <Link className="mtop-av" to="/settings" viewTransition aria-label="حساب و تنظیمات"><DefaultAvatar /></Link>
           <span className="sp" />
           <div className="mtop-ic">
-            <Link className="ib ghost mtop-add" to="/add" viewTransition aria-label="ثبت فایل جدید"><Icon name="plus" /></Link>
+            <Link className="ib ghost mtop-add" to="/add" viewTransition aria-label="ثبت فایل جدید" title="ثبت فایل جدید"><NewFileIcon /></Link>
             <button type="button" className="ib ghost" onClick={() => setPaletteOpen(true)} aria-label="جستجو"><Icon name="search" /></button>
             {signedIn && (
               <Link className="ib ghost" to="/support" viewTransition aria-label={unread > 0 ? 'پشتیبانی، پاسخ تازه' : 'پشتیبانی'}>
@@ -204,10 +206,8 @@ export function Shell() {
               </Link>
             )}
           </div>
-          <Link className="btn btn-p top-new" to="/add" viewTransition>
-            <Icon name="plus" size="s" thick />
-            فایل جدید
-          </Link>
+          {/* «فایل جدید» در نوار بالای همهٔ صفحه‌ها با دکمهٔ اصلی خود صفحه رقابت می‌کرد (تنظیمات، پشتیبانی، مشتری‌ها…)؛
+              حالا فقط در «امروز» و «فایل‌ها» است و Ctrl+N همه‌جا کار می‌کند. */}
         </div>
         <div className="page col" style={{ flex: 1 }}>
           <LicenseBar />
@@ -227,22 +227,20 @@ export function Shell() {
 }
 
 /**
- * دکمهٔ «برگشت» زیر نوار جستجو، بالای محتوای صفحه، در همهٔ صفحه‌ها جز «امروز» که خانه است.
+ * دکمهٔ «برگشت» زیر نوار جستجو، بالای محتوای صفحه، در همهٔ صفحه‌ها جز «امروز» که خانه است،
+ * فقط وقتی کاربر از جای دیگری در برنامه آمده؛ صفحه‌ای که مستقیم با نشانی باز شده برگشت ندارد.
  * صفحه‌هایی که برگشت خودشان را دارند (پروندهٔ فایل، گفتگوی پشتیبانی، پروفایل مشتری روی گوشی) دو دکمه نشان نمی‌دهند.
  * خرید اشتراک هم نه: مرحله‌ها و صفحهٔ نتیجهٔ پرداخت راه خودشان را دارند و «برگشت» آنجا گیج می‌کند.
  */
 function TopBack() {
   const { pathname, search } = useLocation();
   const narrow = useNarrow();
-  const goBack = useGoBack();
+  const can = useCanGoBack();
   const own = /^\/(files|support)\/[^/]+$/.test(pathname) || (narrow && pathname === '/clients' && !!new URLSearchParams(search).get('c'));
-  if (pathname === '/' || pathname === '/plans' || own) return null;
+  if (!can || pathname === '/' || pathname === '/plans' || own) return null;
   return (
     <div className="page-back">
-      <button type="button" className="btn btn-back" onClick={() => goBack('/')}>
-        <Icon name="back" size="s" />
-        برگشت
-      </button>
+      <BackButton fallback="/" />
     </div>
   );
 }

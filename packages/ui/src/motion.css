@@ -138,9 +138,9 @@ body:has([aria-modal="true"]) .toast.out { animation-name: kl-toast-out-top; }
 @keyframes kl-toast-out-top { to { opacity: 0; transform: translateY(-8px) scale(.98); } }
 
 /* ── تیک و پسندیدن ──────────────────────────────────── */
-.checkbox { transition: background-color 180ms ease, border-color 180ms ease, transform 180ms var(--ease-spring); }
-.checkbox:active { transform: scale(.85); }
-.checkbox svg path { stroke-dasharray: 24; stroke-dashoffset: 0; animation: kl-draw 260ms var(--ease-out) both; }
+.cbx-box { transition: background-color 180ms ease, border-color 180ms ease, transform 180ms var(--ease-spring); }
+.cbx input:active + .cbx-box { transform: scale(.85); }
+.cbx input:checked + .cbx-box svg path { stroke-dasharray: 24; stroke-dashoffset: 0; animation: kl-draw 260ms var(--ease-out) both; }
 @keyframes kl-draw { from { stroke-dashoffset: 24; } }
 .pop-in { animation: kl-pop 420ms var(--ease-spring) both; }
 @keyframes kl-pop { 0% { transform: scale(.6); } 60% { transform: scale(1.15); } }
