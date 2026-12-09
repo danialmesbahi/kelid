@@ -248,7 +248,7 @@ button.tab { background: none; border: 0; font: inherit; font-size: 12px; font-w
 .mn-ic { display: grid; place-items: center; width: min(72px, 100%); height: auto; aspect-ratio: 1; padding: 10%; border-radius: 22px; background: var(--paper2); box-shadow: inset 0 0 0 1px var(--line); transition: transform 120ms var(--ease-out); }
 .mn-tile:active .mn-ic { transform: scale(.94); }
 /* نوار بالای گوشی (مثل بلو): تصویر حساب راست، دکمه‌های کوچک چپ؛ روی دسکتاپ پنهان */
-.mtop-av, .mtop-ic { display: none !important; }
+.mtop-av, .mtop-ic, .mfab, .mfab-gap { display: none !important; }
 .mtop-av { place-items: center; flex: none; width: 42px; height: 42px; border-radius: 50%; overflow: hidden; box-shadow: 0 0 0 1px var(--line); }
 .mtop-ic { align-items: center; gap: 4px; }
 .mtop-ic .ib { width: 44px; height: 44px; color: var(--ink2); }
@@ -299,6 +299,13 @@ button.tab { background: none; border: 0; font: inherit; font-size: 12px; font-w
     background: var(--paper); border-top: 1px solid var(--line);
   }
   .mtab .tab { min-height: 60px; justify-content: center; padding-top: 4px; }
+  /* دکمهٔ شناور «فایل جدید»: بالای نوار پایین، گوشهٔ چپ (دمِ دست شست راست) */
+  .mfab {
+    display: inline-flex !important; position: fixed; z-index: 29; left: 16px; bottom: calc(80px + env(safe-area-inset-bottom));
+    height: 54px; padding: 0 20px 0 22px; gap: 8px; border-radius: 999px; font-size: 16px; font-weight: 700;
+    box-shadow: 0 10px 24px -8px color-mix(in srgb, var(--pri) 70%, transparent), 0 2px 6px rgba(18, 20, 18, .18);
+  }
+  .mfab-gap { display: block !important; height: 72px; flex: none; }
   /* نوشتهٔ زبانه‌ها برای چشم‌های مسن‌تر کمی درشت‌تر */
   .mtab .tab { font-size: 13px; }
 

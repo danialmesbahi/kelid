@@ -16,7 +16,6 @@ import { useSharperThumbs } from '../photos/sharpen';
 import { useGoBack } from './useGoBack';
 import { useNarrow } from './usePhone';
 import { DefaultAvatar } from './DefaultAvatar';
-import { NewFileIcon } from './NewFileIcon';
 
 const NAV: Array<{ to: string; icon: IconName; label: string }> = [
   { to: '/', icon: 'today', label: 'امروز' },
@@ -104,6 +103,7 @@ export function Shell() {
   // تب روشن نوار پایین گوشی: تنظیمات خودش تب است؛ بقیهٔ بخش‌های بیرون از نوار زیر «بخش‌ها»
   const phoneTab = pathname.startsWith('/settings') ? '/settings' : TABS.some((t) => t.to === tab) ? tab : '/menu';
   const sectionRoot = useSectionRoot();
+  const fabOn = pathname === '/' || pathname === '/files';
   const idx = NAV.findIndex((n) => n.to === tab);
   // فرم‌های ثبت و ویرایش برگهٔ خودشان را دارند (برگشت، ذخیره)؛ فقط منوی کناری کنارشان می‌ماند تا هیچ‌جا گم نشود.
   const bare = useMatches().some((m) => (m.handle as { bare?: boolean } | undefined)?.bare);
@@ -197,7 +197,6 @@ export function Shell() {
           <Link className="mtop-av" to="/settings" viewTransition aria-label="حساب و تنظیمات"><DefaultAvatar /></Link>
           <span className="sp" />
           <div className="mtop-ic">
-            <Link className="ib ghost mtop-add" to="/add" viewTransition aria-label="ثبت فایل جدید" title="ثبت فایل جدید"><NewFileIcon /></Link>
             <button type="button" className="ib ghost" onClick={() => setPaletteOpen(true)} aria-label="جستجو"><Icon name="search" /></button>
             {signedIn && (
               <Link className="ib ghost" to="/support" viewTransition aria-label={unread > 0 ? 'پشتیبانی، پاسخ تازه' : 'پشتیبانی'}>
@@ -214,8 +213,18 @@ export function Shell() {
           <LicenseBar />
           {!sectionRoot && <TopBack />}
           <Outlet />
+          {/* جا برای دکمهٔ شناور تا آخرین ردیف زیرش نماند */}
+          {fabOn && <div className="mfab-gap" aria-hidden="true" />}
         </div>
       </main>
+
+      {/* گوشی: دو کاربر آزمایشی آیکون کوچک بالا را پیدا نکردند؛ دکمهٔ شناور نوشته‌دار، دمِ دست شست، در امروز و فایل‌ها */}
+      {fabOn && (
+        <Link className="btn btn-p mfab" to="/add" viewTransition>
+          <Icon name="plus" thick />
+          فایل جدید
+        </Link>
+      )}
 
       <nav aria-label="منوی اصلی" className="mtab">
         {TABS.map((t) => <TabLink key={t.to} {...t} on={phoneTab === t.to} />)}
