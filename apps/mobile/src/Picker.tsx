@@ -73,7 +73,20 @@ export function PickTrigger({
 }
 
 /** انتخاب از فهرست (Select وب روی گوشی): برگه‌ای از پایین؛ با بیش از ۷ گزینه جعبهٔ جستجو هم دارد. */
-export function Picker({ label, value, options, onChange }: { label: string; value: string; options: PickOption[]; onChange: (v: string) => void }) {
+export function Picker({
+  label,
+  value,
+  options,
+  onChange,
+  bare,
+}: {
+  label: string;
+  value: string;
+  options: PickOption[];
+  onChange: (v: string) => void;
+  /** بی برچسب بالای فیلد (فیلترها) */
+  bare?: boolean;
+}) {
   const c = useColors();
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState('');
@@ -87,7 +100,7 @@ export function Picker({ label, value, options, onChange }: { label: string; val
   };
   return (
     <View style={{ gap: 7 }}>
-      <Label text={label} />
+      {!bare && <Label text={label} />}
       <PickTrigger text={cur?.label ?? ''} label={label} open={open} onPress={() => setOpen(true)} />
       {open && (
         <Sheet

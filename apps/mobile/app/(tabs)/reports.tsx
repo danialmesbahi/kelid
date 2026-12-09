@@ -194,7 +194,7 @@ export default function Reports() {
                 return (
                   <Card
                     key={u.dealId}
-                    onPress={() => router.push(`/deals/${u.dealId}`)}
+                    onPress={() => router.push(`/deal/${u.dealId}`)}
                     label={l ? listingTitle(l) : 'معامله'}
                     style={{ borderWidth: 0, flexDirection: 'row', paddingVertical: 6 }}
                   >

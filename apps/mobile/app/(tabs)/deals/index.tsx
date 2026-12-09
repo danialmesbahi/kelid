@@ -1,22 +1,13 @@
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { router } from 'expo-router';
-import {
-  DEAL_STAGES,
-  dealCommission,
-  formatJalaliDay,
-  formatToman,
-  listingTitle,
-  toFaDigits,
-  type Client,
-  type Deal,
-  type KelidStore,
-  type Listing,
-} from '@kelid/core';
+import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
+import { DEAL_STAGES, dealCommission, formatToman, jalaliOf, tehranDayKey, toFaDigits, type DealStage, type KelidStore } from '@kelid/core';
 import { useQuery } from '../../../src/data';
+import { DealCard } from '../../../src/DealCard';
+import { mix } from '../../../src/form';
 import { Screen } from '../../../src/Screen';
-import { STAGE_LABEL } from '../../../src/deals';
-import { Card, Empty, Icon, Plaque, SectionTitle, Segmented, T } from '../../../src/ui';
+import { Icon, T } from '../../../src/ui';
 import { useColors } from '../../../src/theme';
 
 const load = async (s: KelidStore) => {
@@ -24,114 +15,239 @@ const load = async (s: KelidStore) => {
   return { deals, listings, clients };
 };
 
-type Filter = 'open' | 'done' | 'lost';
+type Live = Exclude<DealStage, 'lost'>;
+const MONTHS = ['فروردین', 'اردیبهشت', 'خرداد', 'تیر', 'مرداد', 'شهریور', 'مهر', 'آبان', 'آذر', 'دی', 'بهمن', 'اسفند'];
+const LIMIT = 8;
+const EMPTY: Record<Live, string> = {
+  talking: 'معامله‌ای در مذاکره نیست. از «معامله تازه» شروع کنید.',
+  deposit: 'هنوز بیعانه‌ای گرفته نشده.',
+  signed: 'قرارداد امضاشده‌ای در راه نیست.',
+  done: 'معامله تمام‌شده‌ای نیست.',
+};
 
-function DealRow({ d, l, cl }: { d: Deal; l?: Listing; cl?: Client }) {
-  const c = useColors();
-  const fee = dealCommission(d);
-  return (
-    <Card
-      onPress={() => router.push(`/deals/${d.id}`)}
-      label={l ? listingTitle(l) : 'معامله'}
-      style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14 }}
-    >
-      {l && <Plaque value={l.plaque} deal={l.deal} small />}
-      <View style={{ flex: 1, gap: 2 }}>
-        <T w="semibold" numberOfLines={1}>
-          {l ? listingTitle(l) : 'فایل پاک‌شده'}
-        </T>
-        <T size={13} color={c.mute} numberOfLines={1}>
-          {[cl?.name, d.dueDay ? `محضر ${formatJalaliDay(d.dueDay)}` : '', d.stage === 'lost' ? STAGE_LABEL.lost : ''].filter(Boolean).join(' · ') ||
-            'بدون مشتری'}
-        </T>
-      </View>
-      <View style={{ alignItems: 'flex-end', gap: 2 }}>
-        {!!d.price && <T w="bold">{formatToman(d.price, true)}</T>}
-        {!!fee && (
-          <T size={12} color={c.priText}>
-            کمیسیون {formatToman(fee, true)}
-          </T>
-        )}
-      </View>
-    </Card>
-  );
-}
+const openAll = (stage: DealStage | '') => router.push({ pathname: '/all-deals', params: { stage } });
 
-/** قراردادها: معامله‌های در جریان به ترتیب مرحله، تمام‌شده و سرنگرفته (همان DealsPage وب، یک‌ستونه). */
+/** خط معامله‌ها روی گوشی (DealsPage وب): زبانه‌های مرحله و کارت‌های همان مرحله. */
 export default function Deals() {
   const c = useColors();
   const data = useQuery('deals', load);
-  const [filter, setFilter] = useState<Filter>('open');
-  const deals = data?.deals ?? [];
-  const byId = <T extends { id: string }>(xs: T[] | undefined) => new Map((xs ?? []).map((x) => [x.id, x]));
-  const listings = byId(data?.listings);
-  const clients = byId(data?.clients);
-  const open = deals.filter((d) => d.stage !== 'done' && d.stage !== 'lost');
-  const done = deals.filter((d) => d.stage === 'done').sort((a, b) => (b.closedAt ?? '').localeCompare(a.closedAt ?? ''));
-  const lost = deals.filter((d) => d.stage === 'lost');
-  const pending = open.reduce((n, d) => n + dealCommission(d), 0);
-  const earned = done.reduce((n, d) => n + dealCommission(d), 0);
-  const row = (d: Deal) => <DealRow key={d.id} d={d} l={listings.get(d.listingId)} cl={d.clientId ? clients.get(d.clientId) : undefined} />;
+  const [tab, setTab] = useState<Live>('talking');
+  if (!data) return <View style={{ flex: 1, backgroundColor: c.paper }} />;
+
+  const listings = new Map(data.listings.map((l) => [l.id, l]));
+  const clients = new Map(data.clients.map((x) => [x.id, x]));
+  const live = data.deals.filter((d) => d.stage !== 'lost');
+  const lost = data.deals.filter((d) => d.stage === 'lost');
+  const inProgress = live.filter((d) => d.stage !== 'done');
+  const month = jalaliOf(tehranDayKey());
+  const earned = live
+    .filter((d) => {
+      if (d.stage !== 'done' || !d.closedAt) return false;
+      const j = jalaliOf(tehranDayKey(new Date(d.closedAt)));
+      return j.y === month.y && j.m === month.m;
+    })
+    .reduce((s, d) => s + dealCommission(d), 0);
+  const coming = inProgress.reduce((s, d) => s + dealCommission(d), 0);
+  const mine = live.filter((d) => d.stage === tab);
+
+  const sum = (
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', rowGap: 6, columnGap: 10 }}>
+      <T size={14} color={c.mute}>
+        {inProgress.length ? (
+          <>
+            <T size={14} w="bold">
+              {`${toFaDigits(inProgress.length)} معامله`}
+            </T>
+            {' در جریان است.'}
+          </>
+        ) : (
+          'معامله در جریانی ندارید.'
+        )}
+      </T>
+      {lost.length > 0 && (
+        <Pressable
+          onPress={() => openAll('lost')}
+          accessibilityRole="button"
+          hitSlop={7}
+          style={{ flexDirection: 'row', alignItems: 'center', gap: 2, height: 30, paddingStart: 10, paddingEnd: 6, borderRadius: 99, backgroundColor: c.sunk }}
+        >
+          <T size={12.5} w="semibold" color={c.ink2}>
+            {`${toFaDigits(lost.length)} سر نگرفته`}
+          </T>
+          <Icon name="chl" size={14} color={c.ink2} />
+        </Pressable>
+      )}
+    </View>
+  );
+
+  const stat = (label: string, value: string, gold?: boolean) => (
+    <View
+      style={{
+        flex: 1,
+        minWidth: 0,
+        gap: 2,
+        paddingVertical: 10,
+        paddingHorizontal: 14,
+        borderStartWidth: gold ? 1 : 0,
+        borderColor: c.line,
+      }}
+    >
+      {gold && (
+        <Svg pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} width="100%" height="100%">
+          <Defs>
+            <LinearGradient id="gold" x1="0" y1="0" x2="0" y2="1">
+              <Stop offset="0" stopColor={mix(c.brass, c.paper, 0.1)} />
+              <Stop offset="1" stopColor={c.paper} />
+            </LinearGradient>
+          </Defs>
+          <Rect width="100%" height="100%" fill="url(#gold)" />
+        </Svg>
+      )}
+      <T size={12.5} color={c.mute}>
+        {label}
+      </T>
+      <T size={19} w={gold ? 'semibold' : 'light'} color={gold ? c.brassText : c.ink} numberOfLines={1} style={{ lineHeight: 26 }}>
+        {value}
+      </T>
+    </View>
+  );
+
+  const action = (
+    <>
+      <Pressable
+        onPress={() => router.push('/new-deal')}
+        accessibilityRole="button"
+        style={({ pressed }) => ({
+          alignSelf: 'flex-start',
+          marginTop: 20,
+          height: 44,
+          paddingHorizontal: 16,
+          flexDirection: 'row',
+          alignItems: 'center',
+          gap: 8,
+          borderRadius: 12,
+          backgroundColor: c.pri,
+          opacity: pressed ? 0.85 : 1,
+          shadowColor: c.pri,
+          shadowOpacity: 0.35,
+          shadowRadius: 10,
+          shadowOffset: { width: 0, height: 8 },
+        })}
+      >
+        <Icon name="plus" size={16} thick color={c.priInk} />
+        <T size={15} w="semibold" color={c.priInk}>
+          معامله تازه
+        </T>
+      </Pressable>
+      <View
+        style={{ width: '100%', flexDirection: 'row', borderWidth: 1, borderColor: c.line, borderRadius: 16, backgroundColor: c.paper, overflow: 'hidden' }}
+      >
+        {stat('کمیسیون در راه', coming ? formatToman(coming) : '—')}
+        {stat(`درآمد ${MONTHS[month.m - 1]}`, earned ? formatToman(earned) : '—', true)}
+      </View>
+    </>
+  );
 
   return (
-    <Screen
-      stack
-      title="قراردادها"
-      sub={data ? `${toFaDigits(open.length)} معامله در جریان` : undefined}
-      action={
-        <Pressable
-          onPress={() => router.push('/deals/new')}
-          accessibilityRole="button"
-          accessibilityLabel="معامله تازه"
-          style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: c.pri, alignItems: 'center', justifyContent: 'center' }}
-        >
-          <Icon name="plus" size={22} color={c.priInk} thick />
-        </Pressable>
-      }
-    >
-      <View style={{ flexDirection: 'row', gap: 10 }}>
-        <Card style={{ flex: 1, padding: 14, gap: 4 }}>
-          <T size={13} color={c.mute}>
-            کمیسیون در راه
-          </T>
-          <T w="bold" size={17}>
-            {formatToman(pending, true)}
-          </T>
-        </Card>
-        <Card style={{ flex: 1, padding: 14, gap: 4 }}>
-          <T size={13} color={c.mute}>
-            کمیسیون گرفته‌شده
-          </T>
-          <T w="bold" size={17} color={c.priText}>
-            {formatToman(earned, true)}
-          </T>
-        </Card>
-      </View>
-
-      <Segmented<Filter>
-        value={filter}
-        onChange={setFilter}
-        options={[
-          { value: 'open', label: 'در جریان' },
-          { value: 'done', label: 'تمام شد' },
-          { value: 'lost', label: 'سر نگرفت' },
-        ]}
-      />
-
-      {data && filter === 'open' && open.length === 0 && <Empty text="معامله‌ای در جریان نیست. از صفحهٔ یک فایل «شروع معامله» را بزنید." />}
-      {filter === 'open' &&
-        DEAL_STAGES.filter((s) => s.id !== 'done').map((s) => {
-          const list = open.filter((d) => d.stage === s.id);
-          if (!list.length) return null;
+    <Screen eyebrow="قراردادها" title="خط معامله‌ها" sub={sum} action={action} gap={22} headGap={4}>
+      <View style={{ flexDirection: 'row', gap: 5, paddingTop: 2, paddingBottom: 6 }} accessibilityRole="tablist" accessibilityLabel="مرحله‌ها">
+        {DEAL_STAGES.map((s) => {
+          const on = tab === s.id;
+          const n = live.filter((d) => d.stage === s.id).length;
           return (
-            <View key={s.id}>
-              <SectionTitle extra={<T color={c.mute}>{toFaDigits(list.length)}</T>}>{s.label}</SectionTitle>
-              <View style={{ gap: 8 }}>{list.map(row)}</View>
-            </View>
+            <Pressable
+              key={s.id}
+              onPress={() => setTab(s.id)}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: on }}
+              style={{
+                flex: 1,
+                minWidth: 0,
+                height: 42,
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: 5,
+                paddingHorizontal: 4,
+                borderRadius: 12,
+                borderWidth: 1,
+                borderColor: on ? 'transparent' : c.line2,
+                backgroundColor: on ? c.ink : c.paper,
+              }}
+            >
+              <T size={13.5} w="semibold" color={on ? c.paper : c.ink2} numberOfLines={1}>
+                {s.label}
+              </T>
+              <View
+                style={{
+                  minWidth: 20,
+                  height: 20,
+                  paddingHorizontal: 5,
+                  borderRadius: 99,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  backgroundColor: on ? 'rgba(255,255,255,0.18)' : c.sunk,
+                }}
+              >
+                <T size={12.5} w="semibold" color={on ? c.paper : c.ink2}>
+                  {toFaDigits(n)}
+                </T>
+              </View>
+            </Pressable>
           );
         })}
-      {filter === 'done' && (data && done.length === 0 ? <Empty text="هنوز معامله‌ای تمام نشده." /> : <View style={{ gap: 8 }}>{done.map(row)}</View>)}
-      {filter === 'lost' && (data && lost.length === 0 ? <Empty text="معاملهٔ سرنگرفته‌ای نیست." /> : <View style={{ gap: 8 }}>{lost.map(row)}</View>)}
+      </View>
+      <View key={tab} style={{ gap: 12 }}>
+        {mine.slice(0, LIMIT).map((d) => (
+          <DealCard
+            key={d.id}
+            d={d}
+            l={listings.get(d.listingId)}
+            cl={d.clientId ? clients.get(d.clientId) : undefined}
+            onPress={() => router.push(`/deal/${d.id}`)}
+          />
+        ))}
+        {mine.length === 0 && (
+          <View
+            style={{
+              marginVertical: 4,
+              marginHorizontal: 6,
+              paddingVertical: 14,
+              paddingHorizontal: 12,
+              borderWidth: 1.5,
+              borderStyle: 'dashed',
+              borderColor: c.line2,
+              borderRadius: 14,
+            }}
+          >
+            <T size={12.5} color={c.mute} style={{ textAlign: 'center', lineHeight: 21 }}>
+              {EMPTY[tab]}
+            </T>
+          </View>
+        )}
+        {mine.length > LIMIT && (
+          <Pressable
+            onPress={() => openAll(tab)}
+            accessibilityRole="button"
+            style={({ pressed }) => ({
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: 8,
+              paddingVertical: 10,
+              paddingHorizontal: 12,
+              borderWidth: 1,
+              borderColor: c.line,
+              borderRadius: 14,
+              backgroundColor: pressed ? c.sunk : c.paper,
+            })}
+          >
+            <T size={13} w="semibold" color={c.ink2} style={{ flex: 1 }}>
+              {`همه ${toFaDigits(mine.length)} معامله`}
+            </T>
+            <Icon name="chl" size={14} color={c.ink2} />
+          </Pressable>
+        )}
+      </View>
     </Screen>
   );
 }

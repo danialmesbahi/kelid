@@ -62,7 +62,7 @@ export function Cover({ kind, style }: { kind: PropertyKind; style?: StyleProp<V
   const c = useColors();
   return (
     <View style={[{ backgroundColor: c.sunk, overflow: 'hidden' }, style]}>
-      <Image source={covers[kind]} style={StyleSheet.absoluteFill} resizeMode="cover" />
+      <Image source={covers[kind]} style={[StyleSheet.absoluteFill, { width: '100%', height: '100%' }]} resizeMode="cover" />
     </View>
   );
 }

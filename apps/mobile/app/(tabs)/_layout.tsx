@@ -11,8 +11,6 @@ const HIDDEN = [
   'clients/[id]/index',
   'clients/[id]/edit',
   'deals/index',
-  'deals/new',
-  'deals/[id]',
   'reports',
   'settings',
   'plans',

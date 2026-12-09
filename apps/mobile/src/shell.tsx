@@ -364,11 +364,11 @@ export function PageBack({ to = '/' }: { to?: Href }) {
 }
 
 /** سرصفحه (.hd وب روی گوشی): خط کوچک بالای عنوان، عنوان ۲۴، توضیح، و دکمهٔ کنار. */
-export function PageHead({ eyebrow, title, sub, action }: { eyebrow?: string; title: string; sub?: ReactNode; action?: ReactNode }) {
+export function PageHead({ eyebrow, title, sub, action, gap = 2 }: { eyebrow?: string; title: string; sub?: ReactNode; action?: ReactNode; gap?: number }) {
   const c = useColors();
   return (
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-end', gap: 12, paddingTop: 18, paddingHorizontal: 16, paddingBottom: 12 }}>
-      <View style={{ flex: 1, minWidth: 180, gap: 2 }}>
+      <View style={{ flex: 1, minWidth: 180, gap }}>
         {!!eyebrow && <Eyebrow text={eyebrow} />}
         <T w="bold" size={24} style={{ lineHeight: 34 }} accessibilityRole="header">
           {title}

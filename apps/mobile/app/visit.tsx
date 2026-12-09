@@ -1,7 +1,6 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { AccessibilityInfo, Animated, KeyboardAvoidingView, Pressable, ScrollView, TextInput, View, useWindowDimensions } from 'react-native';
+import { useCallback, useRef, useState } from 'react';
+import { Pressable, TextInput, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   addDays,
   formatJalaliDay,
@@ -17,6 +16,7 @@ import {
   type VisitKind,
 } from '@kelid/core';
 import { useQuery, useStore } from '../src/data';
+import { DialogSheet, SheetButtons } from '../src/dialog';
 import { Label } from '../src/form';
 import { Picker } from '../src/Picker';
 import { useToast } from '../src/Toast';
@@ -53,7 +53,6 @@ type Params = { id?: string; day?: string; time?: string; listingId?: string; cl
 
 /** قرار تازه یا ویرایش قرار: برگه‌ای از پایین روی صفحهٔ قبلی (VisitDialog وب روی گوشی). */
 export default function VisitScreen() {
-  const c = useColors();
   const p = useLocalSearchParams<Params>();
   const load = useCallback(
     async (s: KelidStore) => {
@@ -63,40 +62,14 @@ export default function VisitScreen() {
     [p.id],
   );
   const data = useQuery(`visit-form:${p.id ?? 'new'}`, load);
-  const fade = useRef(new Animated.Value(0)).current;
-  const y = useRef(new Animated.Value(1)).current;
-  useEffect(() => {
-    void AccessibilityInfo.isReduceMotionEnabled().then((reduce) => {
-      Animated.parallel([
-        Animated.timing(fade, { toValue: 1, duration: reduce ? 0 : 180, useNativeDriver: true }),
-        Animated.timing(y, { toValue: 0, duration: reduce ? 0 : 340, useNativeDriver: true }),
-      ]).start();
-    });
-  }, [fade, y]);
   const close = () => router.back();
-  const { height } = useWindowDimensions();
-  const top = useSafeAreaInsets().top;
-  return (
-    <View style={{ flex: 1 }}>
-      <Animated.View style={{ position: 'absolute', top: 0, bottom: 0, left: 0, right: 0, backgroundColor: 'rgba(0,0,0,0.38)', opacity: fade }}>
-        <Pressable style={{ flex: 1 }} onPress={close} accessibilityLabel="بستن" />
-      </Animated.View>
-      <KeyboardAvoidingView behavior="padding" style={{ flex: 1, justifyContent: 'flex-end' }} pointerEvents="box-none">
-        <Animated.View
-          accessibilityViewIsModal
-          style={{
-            maxHeight: height - Math.max(24, top),
-            backgroundColor: c.paper,
-            borderTopLeftRadius: 22,
-            borderTopRightRadius: 22,
-            transform: [{ translateY: y.interpolate({ inputRange: [0, 1], outputRange: [0, 800] }) }],
-          }}
-        >
-          {data ? <VisitForm key={data.visit?.id ?? 'new'} data={data} initial={p} onClose={close} /> : <View style={{ height: 420 }} />}
-        </Animated.View>
-      </KeyboardAvoidingView>
-    </View>
-  );
+  if (!data)
+    return (
+      <DialogSheet title={p.id ? 'ویرایش قرار' : 'قرار تازه'} onClose={close}>
+        <View style={{ height: 420 }} />
+      </DialogSheet>
+    );
+  return <VisitForm key={data.visit?.id ?? 'new'} data={data} initial={p} onClose={close} />;
 }
 
 function VisitForm({
@@ -115,7 +88,6 @@ function VisitForm({
   const c = useColors();
   const store = useStore();
   const toast = useToast();
-  const bottom = useSafeAreaInsets().bottom;
   const visit = data.visit;
   const [fresh] = useState(() => {
     const d = defaultStart();
@@ -205,195 +177,121 @@ function VisitForm({
   );
 
   return (
-    <>
-      <View
-        style={{
-          flexDirection: 'row',
-          alignItems: 'center',
-          gap: 10,
-          paddingHorizontal: 16,
-          paddingTop: 12,
-          paddingBottom: 10,
-          borderBottomWidth: 1,
-          borderColor: c.line,
-        }}
-      >
-        <T w="bold" size={19} style={{ flex: 1 }} accessibilityRole="header">
-          {visit ? 'ویرایش قرار' : 'قرار تازه'}
-        </T>
-        <Pressable
-          onPress={onClose}
-          accessibilityRole="button"
-          accessibilityLabel="بستن"
-          style={({ pressed }) => ({
-            width: 44,
-            height: 44,
+    <DialogSheet
+      title={visit ? 'ویرایش قرار' : 'قرار تازه'}
+      onClose={onClose}
+      footer={
+        <>
+          {!!error && (
+            <View
+              accessibilityRole="alert"
+              style={{ flexBasis: '100%', alignItems: 'center', paddingVertical: 6, borderRadius: 99, backgroundColor: c.badTint }}
+            >
+              <T size={13} w="semibold" color={c.bad}>
+                {error}
+              </T>
+            </View>
+          )}
+          <SheetButtons label={visit ? 'ذخیره' : 'ثبت قرار'} onSubmit={() => void submit()} onCancel={onClose} />
+        </>
+      }
+    >
+      <Segmented<VisitKind> dense value={kind} onChange={setKind} options={KINDS} />
+
+      <View style={{ gap: 7 }}>
+        <Label text="عنوان" />
+        <TextInput
+          value={title}
+          onChangeText={setTitle}
+          placeholder={suggested || 'مثلاً پیگیری سند'}
+          placeholderTextColor={c.faint}
+          accessibilityLabel="عنوان"
+          returnKeyType="done"
+          style={{
+            height: 50,
+            paddingHorizontal: 14,
             borderRadius: 12,
-            alignItems: 'center',
-            justifyContent: 'center',
-            backgroundColor: pressed ? c.sunk : 'transparent',
-          })}
-        >
-          <Icon name="x" color={c.ink} />
-        </Pressable>
+            borderWidth: 1,
+            borderColor: c.line2,
+            backgroundColor: c.paper,
+            color: c.ink,
+            fontFamily: font.regular,
+            fontSize: 16,
+            textAlign: 'right',
+          }}
+        />
       </View>
 
-      <ScrollView
-        contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 16, paddingBottom: 20, gap: 18 }}
-        keyboardShouldPersistTaps="handled"
-        bounces={false}
-      >
-        <Segmented<VisitKind> dense value={kind} onChange={setKind} options={KINDS} />
+      <Picker
+        label="فایل"
+        value={listingId}
+        onChange={setListingId}
+        options={[
+          { value: '', label: 'بدون فایل' },
+          ...data.listings.map((l) => ({
+            value: l.id,
+            label: listingTitle(l),
+            hint: `${formatPlaque(l.plaque)} · ${l.neighborhood}`,
+            lead: <Plaque value={l.plaque} deal={l.deal} small />,
+          })),
+        ]}
+      />
+      <Picker
+        label="مشتری"
+        value={clientId}
+        onChange={setClientId}
+        options={[{ value: '', label: 'بدون مشتری' }, ...data.clients.map((x) => ({ value: x.id, label: x.name, hint: toFaDigits(x.phone) }))]}
+      />
 
-        <View style={{ gap: 7 }}>
-          <Label text="عنوان" />
-          <TextInput
-            value={title}
-            onChangeText={setTitle}
-            placeholder={suggested || 'مثلاً پیگیری سند'}
-            placeholderTextColor={c.faint}
-            accessibilityLabel="عنوان"
-            returnKeyType="done"
-            style={{
-              height: 50,
-              paddingHorizontal: 14,
-              borderRadius: 12,
-              borderWidth: 1,
-              borderColor: c.line2,
-              backgroundColor: c.paper,
-              color: c.ink,
-              fontFamily: font.regular,
-              fontSize: 16,
-              textAlign: 'right',
+      <View style={{ gap: 8 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          {head('روز')}
+          <View style={{ flex: 1 }} />
+          <T size={14} w="bold" accessibilityLiveRegion="polite">
+            {formatJalaliDay(day)}
+          </T>
+        </View>
+        <View style={{ flexDirection: 'row', marginHorizontal: -3 }}>
+          {quickDays.map((q) =>
+            chip(q.l, day === q.k, () => {
+              setDay(q.k);
+              setCalendarOpen(false);
+            }),
+          )}
+          {chip('تقویم', customDay, () => setCalendarOpen((o) => !o), true)}
+        </View>
+        {calendarOpen && (
+          <JalaliPicker
+            value={day}
+            onChange={(k) => {
+              setDay(k);
+              setCalendarOpen(false);
             }}
           />
-        </View>
-
-        <Picker
-          label="فایل"
-          value={listingId}
-          onChange={setListingId}
-          options={[
-            { value: '', label: 'بدون فایل' },
-            ...data.listings.map((l) => ({
-              value: l.id,
-              label: listingTitle(l),
-              hint: `${formatPlaque(l.plaque)} · ${l.neighborhood}`,
-              lead: <Plaque value={l.plaque} deal={l.deal} small />,
-            })),
-          ]}
-        />
-        <Picker
-          label="مشتری"
-          value={clientId}
-          onChange={setClientId}
-          options={[{ value: '', label: 'بدون مشتری' }, ...data.clients.map((x) => ({ value: x.id, label: x.name, hint: toFaDigits(x.phone) }))]}
-        />
-
-        <View style={{ gap: 8 }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-            {head('روز')}
-            <View style={{ flex: 1 }} />
-            <T size={14} w="bold" accessibilityLiveRegion="polite">
-              {formatJalaliDay(day)}
-            </T>
-          </View>
-          <View style={{ flexDirection: 'row', marginHorizontal: -3 }}>
-            {quickDays.map((q) =>
-              chip(q.l, day === q.k, () => {
-                setDay(q.k);
-                setCalendarOpen(false);
-              }),
-            )}
-            {chip('تقویم', customDay, () => setCalendarOpen((o) => !o), true)}
-          </View>
-          {calendarOpen && (
-            <JalaliPicker
-              value={day}
-              onChange={(k) => {
-                setDay(k);
-                setCalendarOpen(false);
-              }}
-            />
-          )}
-        </View>
-
-        <View style={{ gap: 7 }}>
-          {head('ساعت')}
-          <TimePicker value={time} onChange={setTime} />
-        </View>
-
-        <View style={{ gap: 7 }}>
-          {head('مدت')}
-          <Segmented<string>
-            dense
-            value={String(duration)}
-            onChange={(d) => setDuration(Number(d))}
-            options={DURATIONS.map((d) => ({ value: String(d), label: d < 60 ? `${toFaDigits(d)} دقیقه` : `${toFaDigits(d / 60).replace('.', '٫')} ساعت` }))}
-          />
-        </View>
-
-        {visit && (
-          <Pressable onPress={() => setDone(!done)} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-            <CheckBox checked={done} onChange={setDone} label="انجام شد" />
-            <T size={14}>انجام شد</T>
-          </Pressable>
         )}
-      </ScrollView>
-
-      <View
-        style={{
-          flexDirection: 'row',
-          flexWrap: 'wrap',
-          gap: 8,
-          paddingHorizontal: 16,
-          paddingTop: 12,
-          paddingBottom: Math.max(12, bottom),
-          borderTopWidth: 1,
-          borderColor: c.line,
-        }}
-      >
-        {!!error && (
-          <View accessibilityRole="alert" style={{ flexBasis: '100%', alignItems: 'center', paddingVertical: 6, borderRadius: 99, backgroundColor: c.badTint }}>
-            <T size={13} w="semibold" color={c.bad}>
-              {error}
-            </T>
-          </View>
-        )}
-        <Pressable
-          onPress={onClose}
-          accessibilityRole="button"
-          style={({ pressed }) => ({
-            height: 50,
-            paddingHorizontal: 20,
-            borderRadius: 12,
-            alignItems: 'center',
-            justifyContent: 'center',
-            backgroundColor: pressed ? c.line : c.sunk,
-          })}
-        >
-          <T size={16} w="semibold" color={c.ink2}>
-            انصراف
-          </T>
-        </Pressable>
-        <Pressable
-          onPress={() => void submit()}
-          accessibilityRole="button"
-          style={({ pressed }) => ({
-            flex: 1,
-            height: 50,
-            borderRadius: 12,
-            alignItems: 'center',
-            justifyContent: 'center',
-            backgroundColor: c.pri,
-            opacity: pressed ? 0.85 : 1,
-          })}
-        >
-          <T size={16} w="semibold" color={c.priInk}>
-            {visit ? 'ذخیره' : 'ثبت قرار'}
-          </T>
-        </Pressable>
       </View>
-    </>
+
+      <View style={{ gap: 7 }}>
+        {head('ساعت')}
+        <TimePicker value={time} onChange={setTime} />
+      </View>
+
+      <View style={{ gap: 7 }}>
+        {head('مدت')}
+        <Segmented<string>
+          dense
+          value={String(duration)}
+          onChange={(d) => setDuration(Number(d))}
+          options={DURATIONS.map((d) => ({ value: String(d), label: d < 60 ? `${toFaDigits(d)} دقیقه` : `${toFaDigits(d / 60).replace('.', '٫')} ساعت` }))}
+        />
+      </View>
+
+      {visit && (
+        <Pressable onPress={() => setDone(!done)} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+          <CheckBox checked={done} onChange={setDone} label="انجام شد" />
+          <T size={14}>انجام شد</T>
+        </Pressable>
+      )}
+    </DialogSheet>
   );
 }

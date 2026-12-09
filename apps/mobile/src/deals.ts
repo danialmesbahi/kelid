@@ -17,12 +17,15 @@ export function listingStatusFor(stage: DealStage, cur: ListingStatus): ListingS
   return cur === 'active' || cur === 'closed' ? 'negotiating' : undefined;
 }
 
-/** بردن معامله به مرحلهٔ دیگر، با وضعیت فایل و یک «برگرداندن» برای هر دو. */
+/**
+ * بردن معامله به مرحلهٔ دیگر، با وضعیت فایل و یک «برگرداندن» برای هر دو.
+ * quiet: پروندهٔ معامله تغییر را خودش نشان می‌دهد و «برگرداندن» را کنار مرحله‌ها می‌گذارد؛ اعلانی نمی‌آید.
+ */
 export function useMoveDeal() {
   const store = useStore();
   const toast = useToast();
-  return async (d: Deal, l: Listing | undefined, stage: DealStage) => {
-    if (d.stage === stage) return;
+  return async (d: Deal, l: Listing | undefined, stage: DealStage, opts?: { quiet?: boolean }): Promise<(() => void) | undefined> => {
+    if (d.stage === stage) return undefined;
     const prevStage = d.stage;
     const prevClosedAt = d.closedAt;
     const prevStatus = l?.status;
@@ -36,12 +39,11 @@ export function useMoveDeal() {
         : stage === 'lost'
           ? `معامله سر نگرفت${status === 'active' ? ` · ${file} دوباره موجود است` : ''}`
           : `معامله به «${STAGE_LABEL[stage]}» رفت`;
-    toast(text, {
-      label: 'برگرداندن',
-      run: () => {
-        void store.updateDeal(d.id, { stage: prevStage, closedAt: prevClosedAt });
-        if (l && status && prevStatus) void store.updateListing(l.id, { status: prevStatus });
-      },
-    });
+    const undo = () => {
+      void store.updateDeal(d.id, { stage: prevStage, closedAt: prevClosedAt });
+      if (l && status && prevStatus) void store.updateListing(l.id, { status: prevStatus });
+    };
+    if (!opts?.quiet) toast(text, { label: 'برگرداندن', run: undo });
+    return undo;
   };
 }

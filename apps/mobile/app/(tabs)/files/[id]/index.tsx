@@ -153,7 +153,7 @@ export default function FileDetail() {
         <View style={{ flexDirection: 'row', gap: 8 }}>
           <Act icon="send" label="ارسال فایل" onPress={() => void shareListing(l, officeName)} />
           <Act icon="cal" label="ثبت بازدید" onPress={() => router.push({ pathname: '/visit', params: { listingId: l.id } })} />
-          <Act icon="deal" label="شروع معامله" onPress={() => router.push({ pathname: '/deals/new', params: { listingId: l.id } })} />
+          <Act icon="deal" label="شروع معامله" onPress={() => router.push({ pathname: '/new-deal', params: { listingId: l.id } })} />
         </View>
       </View>
 

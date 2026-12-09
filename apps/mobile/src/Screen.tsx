@@ -16,7 +16,10 @@ export function Screen({
   flush = false,
   gap = 16,
   contentStyle,
+  headGap,
 }: {
+  /** فاصلهٔ سطرهای سرصفحه (dl-hd وب ۴ است) */
+  headGap?: number;
   title: string;
   eyebrow?: string;
   sub?: ReactNode;
@@ -32,7 +35,7 @@ export function Screen({
   return (
     <ScrollView style={{ flex: 1, backgroundColor: c.paper }} contentContainerStyle={{ paddingBottom: 32 }} keyboardShouldPersistTaps="handled">
       <PageBack />
-      <PageHead eyebrow={eyebrow} title={title} sub={sub} action={action} />
+      <PageHead eyebrow={eyebrow} title={title} sub={sub} action={action} gap={headGap} />
       <View style={[{ paddingHorizontal: flush ? 0 : 16, gap }, contentStyle]}>{children}</View>
     </ScrollView>
   );
