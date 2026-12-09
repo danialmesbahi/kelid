@@ -1,5 +1,5 @@
 import { apiRequest } from '@kelid/core/client';
-import { toEnDigits } from '@kelid/core';
+import { toEnDigits, type Period, type Plan, type PlanId, type Term } from '@kelid/core';
 
 /** نشانی سرور بوملک هنگام ساخت (EXPO_PUBLIC_KELID_API_URL)؛ بدون آن برنامه فقط روی همین گوشی کار می‌کند. */
 export const API_URL = (process.env.EXPO_PUBLIC_KELID_API_URL ?? '').replace(/\/+$/, '') || null;
@@ -19,6 +19,70 @@ export interface Session {
 
 export type SavedSession = Pick<Session, 'refreshToken' | 'deviceId' | 'user' | 'office'>;
 
+// همان شکل‌های پاسخ سرور در وب (apps/web/src/auth/api.ts).
+export interface Device {
+  id: string;
+  name: string;
+  createdAt: string;
+  lastSeenAt: string;
+  current: boolean;
+}
+
+export interface Member {
+  id: string;
+  name: string;
+  phone: string;
+  role: Role;
+  seeOwnerPhones: boolean;
+  lastSeenAt: string | null;
+}
+
+export interface Invite {
+  phone: string;
+  name: string;
+  role: Role;
+  seeOwnerPhones: boolean;
+  invitedBy: string;
+  createdAt: string;
+}
+
+export interface Team {
+  seats: number;
+  members: Member[];
+  invites: Invite[];
+}
+
+export type NewInvite = Pick<Invite, 'phone' | 'name' | 'role' | 'seeOwnerPhones'>;
+
+export interface Receipt {
+  id: string;
+  plan: PlanId;
+  period: Period;
+  planName?: string;
+  termName?: string;
+  seats?: number;
+  amount: number;
+  status: 'pending' | 'paid' | 'failed' | 'canceled';
+  refId: string | null;
+  createdAt: string;
+  paidAt: string | null;
+  expiresAt: string | null;
+}
+
+export interface Billing {
+  plan: PlanId;
+  trial: boolean;
+  expiresAt: string;
+  seats: number;
+  used: number;
+  devices?: number;
+  plans: Plan[];
+  terms?: Term[];
+  canPay: boolean;
+  payments: Receipt[];
+  license: string;
+}
+
 export const DEVICE_NAME = 'آیفون (برنامه iOS)';
 
 const call = <T>(method: 'GET' | 'POST' | 'DELETE', path: string, body?: object, token?: string) => {
@@ -33,7 +97,41 @@ export const authApi = {
   verify: (phone: string, code: string) => call<Session | { signupToken: string }>('POST', '/auth/verify', { phone, code, deviceName: DEVICE_NAME }),
   refresh: (refreshToken: string) => call<Session>('POST', '/auth/refresh', { refreshToken }),
   logout: (refreshToken: string) => call<void>('POST', '/auth/signout', { refreshToken }),
+  setPassword: (token: string, password: string, current?: string) =>
+    call<void>('POST', '/auth/password', { password, ...(current ? { current } : {}) }, token),
+  devices: (token: string) => call<Device[]>('GET', '/auth/devices', undefined, token),
+  removeDevice: (token: string, id: string) => call<void>('DELETE', `/auth/devices/${encodeURIComponent(id)}`, undefined, token),
+  team: (token: string) => call<Team>('GET', '/team', undefined, token),
+  invite: (token: string, i: NewInvite) => call<void>('POST', '/team/invites', i, token),
+  cancelInvite: (token: string, phone: string) => call<void>('DELETE', `/team/invites/${encodeURIComponent(phone)}`, undefined, token),
+  updateMember: (token: string, id: string, p: { role?: Role; seeOwnerPhones?: boolean }) =>
+    call<void>('POST', `/team/members/${encodeURIComponent(id)}`, p, token),
+  removeMember: (token: string, id: string) => call<void>('DELETE', `/team/members/${encodeURIComponent(id)}`, undefined, token),
+  billing: (token: string) => call<Billing>('GET', '/billing', undefined, token),
+  checkout: (token: string, plan: PlanId, period: Period, seats?: number) =>
+    call<{ id: string; payUrl: string }>('POST', '/billing/checkout', { plan, period, ...(seats ? { seats } : {}) }, token),
 };
+
+/** متن خطاهای سرور برای کاربر (همان متن‌های وب). */
+export function errorText(e: unknown): string {
+  const code = (e as { code?: string })?.code;
+  const map: Record<string, string> = {
+    offline: 'به سرور بوملک وصل نشد. اینترنت را بررسی کنید.',
+    bad_password: 'رمز باید دست‌کم ۸ نویسه باشد.',
+    wrong: 'رمز فعلی درست نیست.',
+    bad_phone: 'شمارهٔ موبایل درست نیست.',
+    bad_name: 'نام را بنویسید.',
+    forbidden: 'این کار فقط از دست مدیر دفتر برمی‌آید.',
+    no_seat: 'جای خالی در اشتراک نمانده. اول اشتراک را بزرگ‌تر کنید.',
+    member: 'این شماره همین حالا عضو دفتر است.',
+    last_manager: 'دفتر دست‌کم یک مدیر لازم دارد.',
+    self: 'این کار روی حساب خودتان نمی‌شود.',
+    no_gateway: 'درگاه پرداخت هنوز روشن نیست.',
+    gateway: 'درگاه پرداخت جواب نداد. کمی بعد دوباره امتحان کنید.',
+    too_many: 'چند بار پشت سر هم امتحان شد. کمی صبر کنید.',
+  };
+  return (code && map[code]) || 'کار انجام نشد. دوباره امتحان کنید.';
+}
 
 /** فقط رقم‌های انگلیسی؛ ‎+98‎ و ‎0098‎ و ۹۱۲… هم به ۰۹… برمی‌گردند (مثل وب). */
 export function phoneDigits(input: string): string {

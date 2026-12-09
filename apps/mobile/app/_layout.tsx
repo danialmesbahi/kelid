@@ -80,6 +80,10 @@ function Gate({ splash }: { splash: ReactElement }) {
         <Stack.Screen name="deals/new" options={{ title: 'معامله تازه', presentation: 'modal' }} />
         <Stack.Screen name="deals/[id]" options={{ title: '' }} />
         <Stack.Screen name="reports" options={{ title: '' }} />
+        <Stack.Screen name="plans" options={{ title: '' }} />
+        <Stack.Screen name="account/password" options={{ title: 'رمز عبور' }} />
+        <Stack.Screen name="account/devices" options={{ title: '' }} />
+        <Stack.Screen name="account/team" options={{ title: '' }} />
       </Stack>
     </StoreProvider>
   );

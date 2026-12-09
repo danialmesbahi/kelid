@@ -1,4 +1,6 @@
 import { Alert, View } from 'react-native';
+import { router, type Href } from 'expo-router';
+import type { IconName } from '@kelid/ui/icons';
 import Constants from 'expo-constants';
 import { toFaDigits, type KelidStore } from '@kelid/core';
 import { useQuery, useStore } from '../src/data';
@@ -59,6 +61,38 @@ export default function Settings() {
           </Card>
         </View>
       )}
+      {session && (
+        <Card>
+          {(
+            [
+              { to: '/account/password', icon: 'lock', label: session.user.hasPassword === false ? 'گذاشتن رمز عبور' : 'عوض کردن رمز عبور' },
+              { to: '/account/devices', icon: 'mobile', label: 'دستگاه‌ها' },
+              ...(session.user.role === 'agent' ? [] : [{ to: '/account/team' as Href, icon: 'users' as const, label: 'همکاران' }]),
+              { to: '/plans', icon: 'card', label: 'اشتراک' },
+            ] satisfies Array<{ to: Href; icon: IconName; label: string }>
+          ).map((it, i) => (
+            <Card
+              key={it.label}
+              onPress={() => router.push(it.to)}
+              label={it.label}
+              style={{
+                borderWidth: 0,
+                borderTopWidth: i ? 1 : 0,
+                borderColor: c.line,
+                borderRadius: 0,
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 12,
+                padding: 16,
+              }}
+            >
+              <Icon name={it.icon} color={c.priText} />
+              <T style={{ flex: 1 }}>{it.label}</T>
+              <Icon name="chl" size={18} color={c.faint} />
+            </Card>
+          ))}
+        </Card>
+      )}
       {!session && (
         <View>
           <SectionTitle>داده‌ها</SectionTitle>
@@ -68,7 +102,7 @@ export default function Settings() {
               <View style={{ flex: 1 }}>
                 <T w="semibold">روی همین گوشی</T>
                 <T size={13} color={c.mute}>
-                  همه‌چیز در حافظهٔ گوشی ذخیره می‌شود و بدون اینترنت هم کار می‌کند. ورود به حساب بوملک و همگام‌سازی با دفتر به‌زودی.
+                  همه‌چیز در حافظهٔ گوشی ذخیره می‌شود و بدون اینترنت هم کار می‌کند. برای ورود به حساب دفتر و همگام‌سازی، برنامه باید با نشانی سرور ساخته شود.
                 </T>
               </View>
             </View>
