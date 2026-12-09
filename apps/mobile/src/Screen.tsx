@@ -1,36 +1,42 @@
 import type { ReactNode } from 'react';
-import { ScrollView, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { T } from './ui';
+import { ScrollView, View, type StyleProp, type ViewStyle } from 'react-native';
+import { PageBack, PageHead } from './shell';
 import { useColors } from './theme';
 
-/** قاب صفحه‌های تب: عنوان بزرگ و محتوای قابل پیمایش. */
-export function Screen({ title, sub, action, children }: { title: string; sub?: string; action?: ReactNode; children: ReactNode }) {
+/**
+ * قاب هر صفحه زیر نوار بالا: «برگشت» (اگر از جای دیگری آمده‌ایم)، سرصفحه و محتوای قابل پیمایش.
+ * `flush`: محتوا تا لبه می‌آید (فهرست‌های تمام‌عرض وب)؛ وگرنه ۱۶ فاصله از کنار.
+ */
+export function Screen({
+  title,
+  eyebrow,
+  sub,
+  action,
+  children,
+  flush = false,
+  gap = 16,
+  contentStyle,
+  headGap,
+}: {
+  /** فاصلهٔ سطرهای سرصفحه (dl-hd وب ۴ است) */
+  headGap?: number;
+  title: string;
+  eyebrow?: string;
+  sub?: ReactNode;
+  action?: ReactNode;
+  children: ReactNode;
+  flush?: boolean;
+  gap?: number;
+  contentStyle?: StyleProp<ViewStyle>;
+  /** سازگاری با صفحه‌های قدیمی؛ دیگر اثری ندارد */
+  stack?: boolean;
+}) {
   const c = useColors();
-  const top = useSafeAreaInsets().top;
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: c.bg }} contentContainerStyle={{ paddingTop: top + 12, paddingHorizontal: 16, paddingBottom: 32, gap: 22 }}>
-      <Header title={title} sub={sub} action={action} />
-      {children}
+    <ScrollView style={{ flex: 1, backgroundColor: c.paper }} contentContainerStyle={{ paddingBottom: 32 }} keyboardShouldPersistTaps="handled">
+      <PageBack />
+      <PageHead eyebrow={eyebrow} title={title} sub={sub} action={action} gap={headGap} />
+      <View style={[{ paddingHorizontal: flush ? 0 : 16, gap }, contentStyle]}>{children}</View>
     </ScrollView>
-  );
-}
-
-export function Header({ title, sub, action }: { title: string; sub?: string; action?: ReactNode }) {
-  const c = useColors();
-  return (
-    <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 12 }}>
-      <View style={{ flex: 1 }}>
-        {sub && (
-          <T size={14} color={c.mute}>
-            {sub}
-          </T>
-        )}
-        <T w="bold" size={28} style={{ lineHeight: 40 }}>
-          {title}
-        </T>
-      </View>
-      {action}
-    </View>
   );
 }

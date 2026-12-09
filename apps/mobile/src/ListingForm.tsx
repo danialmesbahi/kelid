@@ -1,0 +1,450 @@
+import { useState } from 'react';
+import { Alert, Pressable, TextInput, View } from 'react-native';
+import { router } from 'expo-router';
+import {
+  buildingAge,
+  buildingAgeLabel,
+  featuresFor,
+  formatToman,
+  hasSpec,
+  KIND_FEATURES,
+  pricePerMeter,
+  toEnDigits,
+  type DealType,
+  type Listing,
+  type ListingDraft,
+  type ListingStatus,
+  type NewListing,
+  type NewPhoto,
+  type PropertyKind,
+} from '@kelid/core';
+import type { IconName } from '@kelid/ui/icons';
+import { phoneDigits } from './auth/api';
+import { useAuth } from './auth/AuthContext';
+import { FillAssistant } from './fill';
+import { CheckRow, Field, FormPage, MoneyField, OptionCards, Section, amountText, numText, parseAmount, parseDecimal, parseNum } from './form';
+import { ListingPhotos, PhotoPick } from './photos';
+import { Icon, Segmented, T } from './ui';
+import { dealColor, font, useColors, usePrefs } from './theme';
+
+export type ListingFields = Omit<NewListing, 'cover' | 'photoCount'>;
+
+const KINDS: Array<{ value: PropertyKind; label: string }> = [
+  { value: 'apartment', label: 'آپارتمان' },
+  { value: 'villa', label: 'ویلایی' },
+  { value: 'shop', label: 'مغازه' },
+  { value: 'office', label: 'دفتر کار' },
+  { value: 'land', label: 'زمین' },
+];
+
+/** وضعیت‌هایی که مشاور دستی عوض می‌کند (مثل وب)؛ بایگانی دکمهٔ جدا دارد. */
+export function statusOptions(deal: DealType, current?: ListingStatus): Array<{ value: ListingStatus; label: string }> {
+  return [
+    { value: 'active', label: 'موجود' },
+    { value: 'reserved', label: 'رزرو' },
+    ...(current === 'negotiating' ? [{ value: 'negotiating' as const, label: 'در مذاکره' }] : []),
+    { value: 'closed', label: deal === 'sale' ? 'فروخته شد' : 'اجاره رفت' },
+  ];
+}
+
+type State = {
+  city: string;
+  deal: DealType;
+  kind: PropertyKind;
+  status: ListingStatus;
+  neighborhood: string;
+  street: string;
+  address: string;
+  area: string;
+  bedrooms: string;
+  floor: string;
+  floorsTotal: string;
+  unit: string;
+  yearBuilt: string;
+  features: string[];
+  total: string;
+  deposit: string;
+  rent: string;
+  negotiable: boolean;
+  description: string;
+  ownerName: string;
+  ownerPhone: string;
+  ownerBestTime: string;
+  private: boolean;
+};
+
+function toState(l?: Listing, officeCity = ''): State {
+  return {
+    city: l?.city ?? officeCity,
+    deal: l?.deal ?? 'sale',
+    kind: l?.kind ?? 'apartment',
+    status: l?.status ?? 'active',
+    neighborhood: l?.neighborhood ?? '',
+    street: l?.street ?? '',
+    address: l?.address ?? '',
+    area: numText(l?.area),
+    bedrooms: l?.bedrooms ? String(l.bedrooms) : '',
+    floor: numText(l?.floor),
+    floorsTotal: numText(l?.floorsTotal),
+    unit: numText(l?.unit),
+    yearBuilt: numText(l?.yearBuilt),
+    features: l?.features ?? [],
+    total: amountText(l?.price.total),
+    deposit: amountText(l?.price.deposit),
+    rent: amountText(l?.price.monthlyRent),
+    negotiable: l?.negotiable ?? false,
+    description: l?.description ?? '',
+    ownerName: l?.owner.name === '—' ? '' : (l?.owner.name ?? ''),
+    ownerPhone: phoneDigits(l?.owner.phone ?? ''),
+    ownerBestTime: l?.owner.bestTime ?? '',
+    private: l?.private ?? false,
+  };
+}
+
+type Errors = Partial<Record<'neighborhood' | 'area' | 'ownerPhone', string>>;
+
+function check(f: State): Errors {
+  const out: Errors = {};
+  if (!f.neighborhood.trim()) out.neighborhood = 'محله ملک را بنویسید.';
+  if (!parseDecimal(f.area)) out.area = 'متراژ را بنویسید.';
+  if (f.ownerPhone && !/^0\d{10}$/.test(toEnDigits(f.ownerPhone))) out.ownerPhone = 'شماره مالک باید ۱۱ رقم باشد و با ۰ شروع شود.';
+  return out;
+}
+
+function toFields(f: State, l?: Listing): ListingFields {
+  const only = (spec: Parameters<typeof hasSpec>[1], v: string) => (hasSpec(f.kind, spec) ? parseNum(v) : undefined);
+  const price =
+    f.deal === 'sale'
+      ? { total: parseAmount(f.total) }
+      : { deposit: parseAmount(f.deposit), ...(f.deal === 'rent' ? { monthlyRent: parseAmount(f.rent) } : {}) };
+  return {
+    deal: f.deal,
+    kind: f.kind,
+    status: f.status,
+    city: f.city.trim() || undefined,
+    neighborhood: f.neighborhood.trim(),
+    street: f.street.trim(),
+    address: f.address.trim() || undefined,
+    location: l?.location,
+    area: parseDecimal(f.area) ?? 0,
+    bedrooms: only('bedrooms', f.bedrooms) ?? 0,
+    floor: only('floor', f.floor),
+    floorsTotal: only('floorsTotal', f.floorsTotal),
+    unit: only('unit', f.unit),
+    yearBuilt: only('yearBuilt', f.yearBuilt),
+    features: featuresFor(f.kind, f.features, l?.kind === f.kind ? l.features : []),
+    price,
+    // تبدیل رهن و اجاره فعلاً فقط در وب و ویندوز تنظیم می‌شود؛ اینجا دست نمی‌خورد.
+    convertRate: f.deal === 'full' ? l?.convertRate : undefined,
+    negotiable: f.negotiable,
+    description: f.description.trim() || undefined,
+    owner: { name: f.ownerName.trim() || '—', phone: toEnDigits(f.ownerPhone), ...(f.ownerBestTime.trim() ? { bestTime: f.ownerBestTime.trim() } : {}) },
+    private: f.private || undefined,
+  };
+}
+
+/** فقط آنچه در متن آمده روی فرم می‌نشیند (withDraft وب)؛ توضیح تازه به توضیح قبلی اضافه می‌شود. */
+function withDraft(f: State, d: ListingDraft): State {
+  const n = { ...f };
+  if (d.deal) n.deal = d.deal;
+  if (d.kind) n.kind = d.kind;
+  for (const k of ['neighborhood', 'street', 'address', 'ownerName', 'ownerBestTime'] as const) if (d[k]) n[k] = d[k];
+  for (const k of ['area', 'bedrooms', 'floor', 'floorsTotal', 'unit', 'yearBuilt'] as const) if (d[k] !== undefined) n[k] = numText(d[k]);
+  const extra: string[] = [];
+  const list = KIND_FEATURES[n.kind];
+  for (const x of d.features ?? []) {
+    if (!list.includes(x)) extra.push(x);
+    else if (!n.features.includes(x)) n.features = [...n.features, x];
+  }
+  if (d.total) n.total = amountText(d.total);
+  if (d.deposit) n.deposit = amountText(d.deposit);
+  if (!d.deal && d.deposit && !d.rent && n.deal === 'sale') n.deal = 'full';
+  if (d.rent) n.rent = amountText(d.rent);
+  if (d.negotiable !== undefined) n.negotiable = d.negotiable;
+  if (d.ownerPhone) n.ownerPhone = phoneDigits(d.ownerPhone);
+  if (d.status) n.status = d.status;
+  if (d.private !== undefined) n.private = d.private;
+  const more = [d.description, extra.length ? `امکانات دیگر: ${extra.join('، ')}` : ''].filter((x): x is string => !!x && !f.description.includes(x));
+  if (more.length) n.description = [f.description.trim(), ...more].filter(Boolean).join('\n');
+  return n;
+}
+
+const DEALS: Array<{ value: DealType; icon: IconName; label: string; hint: string }> = [
+  { value: 'sale', icon: 'dealSale', label: 'فروش', hint: 'انتقال سند به خریدار' },
+  { value: 'rent', icon: 'dealRent', label: 'رهن و اجاره', hint: 'ودیعه و اجاره ماهانه' },
+  { value: 'full', icon: 'dealFull', label: 'رهن کامل', hint: 'فقط ودیعه، بی اجاره' },
+];
+
+/**
+ * فرم ثبت و ویرایش فایل (ListingForm وب روی گوشی): تمام‌صفحه با سرِ «برگشت | عنوان»، دستیار پر کردن بالای فرم،
+ * بخش‌های شماره‌دار و دکمهٔ ثبتِ همیشه پایین.
+ */
+export function ListingForm({
+  listing,
+  title,
+  submitLabel,
+  onSubmit,
+}: {
+  listing?: Listing;
+  title: string;
+  submitLabel: string;
+  onSubmit: (fields: ListingFields, photos: NewPhoto[]) => Promise<void>;
+}) {
+  const c = useColors();
+  const { session } = useAuth();
+  const prefs = usePrefs();
+  const city = session?.office.city ?? prefs.city;
+  const [f, setF] = useState<State>(() => toState(listing, city));
+  const [beforeFill, setBeforeFill] = useState<State | null>(null);
+  const [errors, setErrors] = useState<Errors>({});
+  const [saving, setSaving] = useState(false);
+  const [photos, setPhotos] = useState<NewPhoto[]>([]);
+  const [custom, setCustom] = useState('');
+  const set =
+    <K extends keyof State>(k: K) =>
+    (v: State[K]) => {
+      setF((p) => ({ ...p, [k]: v }));
+      if (k in errors) setErrors((e) => ({ ...e, [k]: undefined }));
+    };
+  const keep = listing && listing.kind === f.kind ? listing.features : [];
+  const kindFeatures = KIND_FEATURES[f.kind];
+  const allFeatures = [...kindFeatures, ...featuresFor(f.kind, f.features, keep).filter((x) => !kindFeatures.includes(x))];
+  const addCustom = () => {
+    const v = custom.trim();
+    if (v && !f.features.includes(v)) set('features')([...f.features, v]);
+    setCustom('');
+  };
+  const yb = parseNum(f.yearBuilt);
+  const age = yb ? buildingAge(yb) : undefined;
+  const total = parseAmount(f.total);
+  const area = parseDecimal(f.area);
+  const perMeter = total && area ? pricePerMeter(total, area) : undefined;
+  const no = (i: number) => `${['۱', '۲', '۳', '۴', '۵', '۶', '۷', '۸'][i]}.`;
+
+  const save = async () => {
+    if (saving) return;
+    const e = check(f);
+    setErrors(e);
+    if (Object.values(e).some(Boolean)) {
+      Alert.alert(e.neighborhood || e.area ? 'فیلدهای ستاره‌دار را پر کنید.' : 'شماره مالک درست نیست.', Object.values(e).filter(Boolean).join('\n'));
+      return;
+    }
+    setSaving(true);
+    try {
+      await onSubmit(toFields(f, listing), photos);
+    } catch (err) {
+      console.error(err);
+      setSaving(false);
+      Alert.alert('ذخیره نشد', 'دوباره امتحان کنید.');
+    }
+  };
+  const back = () => (router.canGoBack() ? router.back() : router.navigate('/files'));
+  const leave = () => {
+    const dirty = JSON.stringify(f) !== JSON.stringify(toState(listing, city)) || photos.length > 0;
+    if (!dirty) return back();
+    Alert.alert('تغییرات ذخیره نشده', 'اگر بیرون بروید، آنچه نوشته‌اید پاک می‌شود.', [
+      { text: 'ماندن', style: 'cancel' },
+      { text: 'بیرون رفتن', style: 'destructive', onPress: back },
+    ]);
+  };
+  const spec = (k: 'bedrooms' | 'floor' | 'floorsTotal' | 'unit', label: string, max: number) =>
+    hasSpec(f.kind, k) && (
+      <View key={k} style={{ width: '50%', paddingHorizontal: 7 }}>
+        <Field label={label} value={f[k]} onChange={(v) => set(k)(toEnDigits(v).replace(/\D/g, '').slice(0, max))} keyboard="number-pad" />
+      </View>
+    );
+
+  return (
+    <FormPage title={title} onBack={leave} submitLabel={submitLabel} saving={saving} onSave={() => void save()}>
+      <FillAssistant
+        form="listing"
+        withLink={!listing}
+        onDraft={(d) => {
+          setBeforeFill((b) => b ?? f);
+          setF((x) => withDraft(x, d));
+          setErrors((e) => ({ ...e, ...(d.neighborhood ? { neighborhood: undefined } : {}), ...(d.area ? { area: undefined } : {}) }));
+        }}
+        onUndo={() => {
+          if (beforeFill) setF(beforeFill);
+          setBeforeFill(null);
+        }}
+      />
+
+      <Section legend={`${no(0)} عکس و ویدیوی ملک${listing ? '' : ' (اختیاری)'}`}>
+        {listing ? <ListingPhotos listingId={listing.id} kind={listing.kind} bare /> : <PhotoPick photos={photos} onChange={setPhotos} />}
+      </Section>
+
+      <Section legend={`${no(1)} این ملک برای چیست؟`}>
+        <OptionCards<DealType> label="نوع معامله" value={f.deal} onChange={set('deal')} options={DEALS.map((d) => ({ ...d, color: dealColor(c, d.value) }))} />
+        <View style={{ gap: 12 }}>
+          <T size={14} w="semibold" color={c.ink2}>
+            نوع ملک
+          </T>
+          <Segmented<PropertyKind> value={f.kind} onChange={set('kind')} options={KINDS} tight />
+        </View>
+        {listing && (
+          <View style={{ gap: 12 }}>
+            <T size={14} w="semibold" color={c.ink2}>
+              وضعیت
+            </T>
+            <Segmented<ListingStatus> value={f.status} onChange={set('status')} options={statusOptions(f.deal, listing.status)} />
+          </View>
+        )}
+      </Section>
+
+      <Section legend={`${no(2)} کجاست؟`}>
+        <Field label="شهر" value={f.city} onChange={set('city')} hint="مثلاً تهران" />
+        <Field label="محله" req value={f.neighborhood} onChange={set('neighborhood')} hint="نام محله را بنویسید" error={errors.neighborhood} />
+        <Field label="خیابان" value={f.street} onChange={set('street')} hint="خیابان یا کوچه" />
+        <Field label="نشانی کامل" tag="فقط برای دفتر؛ به مشتری نشان داده نمی‌شود" value={f.address} onChange={set('address')} />
+      </Section>
+
+      <Section legend={`${no(3)} مشخصات`}>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -7, rowGap: 14 }}>
+          <View style={{ width: '50%', paddingHorizontal: 7 }}>
+            <Field
+              label="متراژ"
+              req
+              value={f.area}
+              onChange={(v) => set('area')(toEnDigits(v).replace(/[^\d.]/g, ''))}
+              keyboard="decimal-pad"
+              error={errors.area}
+            />
+          </View>
+          {spec('bedrooms', 'خواب', 2)}
+          {spec('floor', 'طبقه', 3)}
+          {spec('floorsTotal', 'تعداد طبقات', 3)}
+          {spec('unit', 'واحد', 4)}
+          {hasSpec(f.kind, 'yearBuilt') && (
+            <View style={{ width: '50%', paddingHorizontal: 7 }}>
+              <Field
+                label="سال ساخت"
+                value={f.yearBuilt}
+                onChange={(v) => set('yearBuilt')(toEnDigits(v).replace(/\D/g, '').slice(0, 4))}
+                keyboard="number-pad"
+                hint="مثلاً 1398"
+                note={age !== undefined ? buildingAgeLabel(age) : undefined}
+              />
+            </View>
+          )}
+        </View>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -4, rowGap: 8 }}>
+          {allFeatures.map((x) => (
+            <View key={x} style={{ width: '50%', paddingHorizontal: 4 }}>
+              <CheckRow
+                label={x}
+                value={f.features.includes(x)}
+                onChange={(on) => set('features')(on ? [...f.features, x] : f.features.filter((y) => y !== x))}
+              />
+            </View>
+          ))}
+        </View>
+        <View style={{ flexDirection: 'row', gap: 8 }}>
+          <TextInput
+            value={custom}
+            onChangeText={setCustom}
+            onSubmitEditing={addCustom}
+            placeholder="امکان دیگر، مثلاً شومینه"
+            placeholderTextColor={c.faint}
+            accessibilityLabel="افزودن امکان دیگر"
+            style={{
+              flex: 1,
+              height: 50,
+              paddingHorizontal: 14,
+              borderRadius: 12,
+              borderWidth: 1,
+              borderColor: c.line2,
+              backgroundColor: c.paper,
+              color: c.ink,
+              fontFamily: font.regular,
+              fontSize: 16,
+              textAlign: 'right',
+            }}
+          />
+          <Pressable
+            onPress={addCustom}
+            disabled={!custom.trim()}
+            accessibilityRole="button"
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: 8,
+              height: 50,
+              paddingHorizontal: 16,
+              borderRadius: 12,
+              borderWidth: 1,
+              borderColor: c.line2,
+              opacity: custom.trim() ? 1 : 0.45,
+            }}
+          >
+            <Icon name="plus" size={16} color={c.ink} />
+            <T w="semibold">افزودن</T>
+          </Pressable>
+        </View>
+      </Section>
+
+      <Section legend={`${no(4)} قیمت`}>
+        {f.deal === 'sale' && (
+          <>
+            <MoneyField label="قیمت کل (تومان)" value={f.total} onChange={set('total')} example="8,500,000,000" />
+            <Field
+              label="قیمت هر متر (تومان)"
+              tag="خودکار"
+              value={amountText(perMeter)}
+              onChange={() => {}}
+              readOnly
+              big
+              hint="از قیمت کل و متراژ"
+              note={perMeter ? `${formatToman(perMeter)} تومان` : ' '}
+            />
+          </>
+        )}
+        {f.deal === 'rent' && (
+          <>
+            <MoneyField label="ودیعه (تومان)" value={f.deposit} onChange={set('deposit')} example="500,000,000" />
+            <MoneyField label="اجاره ماهانه (تومان)" value={f.rent} onChange={set('rent')} example="25,000,000" />
+          </>
+        )}
+        {f.deal === 'full' && <MoneyField label="مبلغ رهن کامل (تومان)" value={f.deposit} onChange={set('deposit')} example="2,000,000,000" />}
+        <View style={{ alignItems: 'flex-start' }}>
+          <CheckRow label="قیمت قابل مذاکره است" value={f.negotiable} onChange={set('negotiable')} />
+        </View>
+      </Section>
+
+      <Section legend={`${no(5)} توضیحات`}>
+        <Field label="درباره این ملک" tag="نورگیری، وضعیت ساختمان، دسترسی‌ها" value={f.description} onChange={set('description')} multiline />
+      </Section>
+
+      <Section legend={`${no(6)} مالک`} boxed>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: -4 }}>
+          <Icon name="lock" size={16} color={c.brassText} />
+          <T size={13} color={c.brassText}>
+            در حالت نمایش و برگه چاپی دیده نمی‌شود
+          </T>
+        </View>
+        <Field label="نام مالک" value={f.ownerName} onChange={set('ownerName')} />
+        <Field
+          label="شماره مالک"
+          value={f.ownerPhone}
+          onChange={(v) => set('ownerPhone')(phoneDigits(v))}
+          keyboard="phone-pad"
+          hint="0912 345 6789"
+          error={errors.ownerPhone}
+        />
+        <Field label="بهترین زمان تماس" value={f.ownerBestTime} onChange={set('ownerBestTime')} hint="مثلاً عصرها" />
+      </Section>
+
+      <Section legend={`${no(7)} چه کسی ببیند؟`}>
+        <OptionCards<'public' | 'private'>
+          label="چه کسی این فایل را ببیند"
+          value={f.private ? 'private' : 'public'}
+          onChange={(v) => set('private')(v === 'private')}
+          options={[
+            { value: 'public', icon: 'users', label: 'عمومی', hint: 'همه همکاران دفتر می‌بینند', color: c.pri },
+            { value: 'private', icon: 'lock', label: 'خصوصی', hint: 'فقط خودتان می‌بینید', color: c.pri },
+          ]}
+        />
+      </Section>
+    </FormPage>
+  );
+}

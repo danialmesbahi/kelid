@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { deleteItemAsync, getItemAsync, setItemAsync } from 'expo-secure-store';
 import { ApiError } from '@kelid/core/client';
-import { API_URL, authApi, type SavedSession, type Session } from './api';
+import { API_URL, authApi, type ProfilePatch, type SavedSession, type Session } from './api';
 
 export type AuthStatus = 'off' | 'loading' | 'signedOut' | 'signedIn';
 
@@ -12,6 +12,8 @@ interface AuthValue {
   signOut(): Promise<void>;
   /** کاری که توکن دسترسی می‌خواهد؛ توکن کهنه خودکار تمدید می‌شود. */
   withToken<T>(fn: (token: string) => Promise<T>): Promise<T>;
+  /** ذخیرهٔ نام و شهر و نرخ روی سرور و در نشست همین گوشی */
+  saveProfile(p: ProfilePatch): Promise<void>;
 }
 
 // نشست در Keychain آیفون؛ هرگز در فایل یا دیتابیس ساده.
@@ -106,6 +108,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         // خروج بی‌اینترنت هم انجام می‌شود؛ دستگاه از فهرست دفتر بعداً با «خارج کردن دستگاه» پاک می‌شود.
         if (token) await authApi.logout(token).catch(() => {});
         await drop();
+      },
+      saveProfile: async (p) => {
+        const run = async (token: string) => authApi.updateProfile(token, p);
+        const a = access.current;
+        const r = await run(a && a.exp - 30_000 > Date.now() ? a.token : await refresh());
+        const cur = saved.current;
+        if (!cur) return;
+        const keep: SavedSession = { ...cur, user: { ...cur.user, name: r.name }, office: { ...cur.office, name: r.officeName, city: r.city, rentRate: r.rentRate } };
+        await setItemAsync(KEY, JSON.stringify(keep));
+        saved.current = keep;
+        setSession(keep);
       },
       withToken: async (fn) => {
         const a = access.current;
