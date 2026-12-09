@@ -133,7 +133,6 @@ export default function Reports() {
 
   return (
     <Screen
-      eyebrow="گزارش دفتر"
       title="کارنامه دفتر"
       sub={sub}
       headGap={4}

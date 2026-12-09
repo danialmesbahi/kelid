@@ -19,7 +19,7 @@ export const TABS: Array<{ to: Href; path: string; icon: IconName; label: string
 ];
 
 /** بخش‌های اصلی؛ «برگشت» فقط بعد از رفتن به صفحهٔ تازه می‌آید (مثل وب). */
-const SECTIONS = new Set(['/', '/files', '/clients', '/menu', '/calendar', '/deals', '/reports', '/settings']);
+const SECTIONS = new Set(['/', '/files', '/clients', '/menu', '/calendar', '/deals', '/reports', '/settings', '/plans']);
 
 /** گزینهٔ فعال نسخهٔ توپُر آیکونش را نشان می‌دهد، اگر داشته باشد. */
 function filled(icon: IconName): IconName {

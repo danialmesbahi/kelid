@@ -116,20 +116,16 @@ export default function Calendar() {
 
   return (
     <Screen
-      eyebrow="تقویم"
-      title={label === formatJalaliDay(day) ? label : `${label}، ${formatJalaliDay(day)}`}
+      title="تقویم"
       sub={
-        sum ? (
-          <T size={14} color={c.mute}>
-            {day === today ? 'امروز' : 'این روز'}{' '}
-            <T size={14} w="bold">
-              {sum}
-            </T>{' '}
-            دارید.
+        <View style={{ gap: 2 }}>
+          <T w="semibold" size={15}>
+            {label === formatJalaliDay(day) ? label : `${label}، ${formatJalaliDay(day)}`}
           </T>
-        ) : (
-          'قراری ثبت نشده.'
-        )
+          <T size={13.5} color={c.mute}>
+            {sum ? `${day === today ? 'امروز' : 'این روز'} ${sum} دارید.` : 'قراری ثبت نشده.'}
+          </T>
+        </View>
       }
       action={
         <Pressable

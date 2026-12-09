@@ -21,8 +21,29 @@ import { Screen } from '../../src/Screen';
 import { Button, Card, Empty, Icon, SectionTitle, Segmented, T } from '../../src/ui';
 import { useColors } from '../../src/theme';
 
-/** اشتراک دفتر (PlansPage وب، ساده‌تر): وضعیت فعلی، انتخاب پلن و مدت، پرداخت در مرورگر و برگشت. */
+/** اشتراک دفتر (PlansPage وب). بی سرور، مثل وب فقط می‌گوید این نسخه اشتراک لازم ندارد. */
 export default function Plans() {
+  const c = useColors();
+  const { status } = useAuth();
+  if (status === 'off')
+    return (
+      <Screen title="اشتراک">
+        <Card style={{ alignItems: 'center', gap: 8, paddingVertical: 48, paddingHorizontal: 20 }}>
+          <Icon name="gem" size={24} color={c.ink2} />
+          <T w="bold" size={17} color={c.ink2} style={{ textAlign: 'center' }}>
+            این نسخه اشتراک لازم ندارد
+          </T>
+          <T color={c.mute} style={{ textAlign: 'center', lineHeight: 25 }}>
+            بوملک فقط روی همین دستگاه کار می‌کند و همه امکاناتش باز است.
+          </T>
+        </Card>
+      </Screen>
+    );
+  return <PlansLive />;
+}
+
+/** اشتراک با سرور: وضعیت فعلی، انتخاب پلن و مدت، پرداخت در مرورگر و برگشت. */
+function PlansLive() {
   const c = useColors();
   const { withToken } = useAuth();
   const { data: b, error, reload } = useRemote(useCallback((t: string) => authApi.billing(t), []));
