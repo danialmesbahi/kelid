@@ -1,3 +1,5 @@
+// نشانی بی # را پیش از ساخته شدن روتر به ریشه برمی‌گرداند
+import './cleanPath';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 // فونت متغیر: یک فایل برای همهٔ وزن‌ها به جای پنج فایل جدا
