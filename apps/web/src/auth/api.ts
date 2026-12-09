@@ -1,6 +1,7 @@
 import { cleanVoiceDraft, DEFAULT_CATALOG, encodeLicense, nextExpiry, priceOf, seatsFor, termDays, TRIAL_DAYS, type Catalog, type Period, type Plan, type PlanId, type Term, type VoiceDraft, type VoiceForm } from '@kelid/core';
 import { ruleDraft } from '@kelid/core/voiceRules';
 import { jalaliOf, tehranDayKey } from '@kelid/core/jalali';
+import { ApiError as BaseApiError } from '@kelid/core/client';
 import { phoneDigits } from './phone';
 
 // ارتباط با سرور ورود (apps/server/src/auth/routes.ts). نشانی سرور در زمان ساخت: VITE_KELID_API_URL.
@@ -144,16 +145,9 @@ export interface DeviceLimit {
   devices: OfficeDevice[];
 }
 
-export class ApiError extends Error {
-  constructor(
-    readonly code: ApiErrorCode,
-    readonly retryAfter?: number,
-    readonly attemptsLeft?: number,
-    readonly limit?: DeviceLimit,
-  ) {
-    super(code);
-  }
-}
+// همان کلاس هستهٔ مشترک (همگام‌سازی و اپ گوشی هم می‌سازندش)، با کدها و سقف دستگاهِ این برنامه.
+export type ApiError = BaseApiError<ApiErrorCode, DeviceLimit>;
+export const ApiError = BaseApiError as new (code: ApiErrorCode, retryAfter?: number, attemptsLeft?: number, limit?: DeviceLimit) => ApiError;
 
 export type TicketTopic = 'problem' | 'question' | 'billing' | 'idea';
 export type TicketStatus = 'open' | 'answered' | 'closed';

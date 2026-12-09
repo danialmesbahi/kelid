@@ -14,7 +14,6 @@ import './billing.css';
 /** چرا ثبت بسته است، به زبان کاربر. */
 function blockedText(l: LicenseInfo, manager: boolean): string {
   if (l.phase === 'suspended') return 'حساب دفتر موقتاً بسته شده است. برای باز شدنش با پشتیبانی بوملک تماس بگیرید.';
-  if (l.phase === 'stale') return 'بوملک چند روز است به اینترنت وصل نشده. برای ثبت و ویرایش، یک بار به اینترنت وصل شوید.';
   return manager
     ? 'اشتراک دفتر تمام شده است. اطلاعات‌تان سر جایش است و دیده می‌شود؛ برای ثبت و ویرایش، اشتراک را تمدید کنید.'
     : 'اشتراک دفتر تمام شده است. اطلاعات‌تان سر جایش است و دیده می‌شود؛ برای ثبت و ویرایش، مدیر دفتر باید تمدید کند.';
@@ -46,7 +45,7 @@ export function LicenseBar() {
   if (lic.readOnly) {
     return (
       <div className="lic-bar bad enter" role="status">
-        <Icon name={lic.phase === 'stale' ? 'cloud' : 'lock'} />
+        <Icon name="lock" />
         <span>{blockedText(lic, manager)}</span>
         {manager && lic.phase === 'expired' && (
           <span className="lic-acts">
@@ -107,7 +106,7 @@ export function PlanLine() {
       <span className="rw sm" style={{ justifyContent: 'space-between', gap: 8 }}>
         <span className="b">{lic.trial ? 'دوره آزمایشی' : `پلن ${planName(lic.plan)}`}</span>
         <span className="xs num" style={{ color: tone ? `var(--${tone === 'bad' ? 'bad' : 'warn'})` : 'var(--mute)' }}>
-          {lic.phase === 'suspended' ? 'معلق' : lic.phase === 'stale' ? 'نیاز به اینترنت' : daysLeftText(lic)}
+          {lic.phase === 'suspended' ? 'معلق' : daysLeftText(lic)}
         </span>
       </span>
       <span className="bar">
@@ -127,11 +126,7 @@ export function ReadOnlyToast({ go }: { go: (to: string) => void }) {
       if (!lic) return;
       const renew = manager && lic.phase === 'expired';
       const text =
-        lic.phase === 'stale'
-          ? 'ذخیره نشد؛ یک بار به اینترنت وصل شوید'
-          : lic.phase === 'suspended'
-            ? 'ذخیره نشد؛ حساب دفتر معلق است'
-            : 'ذخیره نشد؛ اشتراک دفتر تمام شده است';
+        lic.phase === 'suspended' ? 'ذخیره نشد؛ حساب دفتر معلق است' : 'ذخیره نشد؛ اشتراک دفتر تمام شده است';
       toast(text, renew ? { label: 'تمدید', run: () => go('/plans') } : undefined);
     });
     return () => onBlockedWrite(null);
@@ -153,7 +148,7 @@ export function WriteGate({ children }: { children: ReactNode }) {
           <Icon name="lock" size="l" />
         </span>
         <h1 className="t2">
-          {lic.phase === 'stale' ? 'اول به اینترنت وصل شوید' : lic.phase === 'suspended' ? 'حساب دفتر معلق است' : 'اشتراک دفتر تمام شده است'}
+          {lic.phase === 'suspended' ? 'حساب دفتر معلق است' : 'اشتراک دفتر تمام شده است'}
         </h1>
         <p className="mute">{blockedText(lic, manager)}</p>
         {lic.phase === 'expired' && <p className="xs mute">پایان اشتراک: {untilText(lic.expiresAt)}</p>}

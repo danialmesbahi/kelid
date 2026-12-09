@@ -115,7 +115,7 @@ export function Shell() {
     const key = invite ? `${invite.officeName}|${invite.role}` : '';
     if (!invite || toldInvite === key) return;
     toldInvite = key;
-    toast(`«${invite.officeName}» شما را به دفترش دعوت کرده است`, { label: 'دیدن', run: () => void navigate('/settings', { viewTransition: true }) });
+    toast(`«${invite.officeName}» شما را به دفترش دعوت کرده است`, { label: 'دیدن', run: () => void navigate('/settings?tab=office', { viewTransition: true }) });
   }, [invite, toast, navigate]);
 
   // میانبرهای سراسری: Ctrl+K جستجو، Ctrl+N فایل جدید.
@@ -205,10 +205,8 @@ export function Shell() {
               </Link>
             )}
           </div>
-          <Link className="btn btn-p top-new" to="/add" viewTransition>
-            <Icon name="plus" size="s" thick />
-            فایل جدید
-          </Link>
+          {/* «فایل جدید» در نوار بالای همهٔ صفحه‌ها با دکمهٔ اصلی خود صفحه رقابت می‌کرد (تنظیمات، پشتیبانی، مشتری‌ها…)؛
+              حالا فقط در «امروز» و «فایل‌ها» است و Ctrl+N همه‌جا کار می‌کند. */}
         </div>
         <div className="page col" style={{ flex: 1 }}>
           <LicenseBar />

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { Icon, Plaque, Segmented } from '@kelid/ui';
-import { hasBedrooms, listingFacts, listingPlace, dealLabel, floorLabel, formatArea, formatPlaque, formatToman, fullDepositOf, headlinePrice, listingTitle, matchListing, secondaryPrice, toFaDigits, type Listing } from '@kelid/core';
+import { listingFacts, listingPlace, dealLabel, formatToman, fullDepositOf, headlinePrice, listingTitle, matchListing, secondaryPrice, toFaDigits, type Listing } from '@kelid/core';
 import { usePrefsContext } from '../App';
 import { useMember } from '../auth/AuthContext';
 import { useQuery, useStore } from '../data';
@@ -14,6 +14,7 @@ import { statusOptions } from './ListingForm';
 import { PhotoGallery } from '../photos/Gallery';
 import { cachedListing, dealsQuery } from '../queries';
 import { NewDealDialog } from '../deals/NewDeal';
+import { ShareDialog } from '../share/ShareDialog';
 import '../deals/deals.css';
 import { useGoBack } from '../layout/useGoBack';
 import { usePhone } from '../layout/usePhone';
@@ -25,6 +26,7 @@ export function FileDetailPage() {
   const { ownerPhones } = useMember();
   const [visitOpen, setVisitOpen] = useState(false);
   const [dealOpen, setDealOpen] = useState(false);
+  const [shareOpen, setShareOpen] = useState(false);
   const store = useStore();
   const toast = useToast();
   const [confirm, confirmDialog] = useConfirm();
@@ -76,7 +78,7 @@ export function FileDetailPage() {
         {!phone && (
           <>
             {/* پنجرهٔ باریک (کمترین اندازهٔ برنامه): این دو فقط آیکون می‌شوند تا ردیف نشکند و «نمایش به مشتری» تنها به خط بعد نیفتد */}
-            <button type="button" className="btn btn-s" aria-label="ارسال برای مشتری" title="ارسال برای مشتری" onClick={() => void shareListing(l, officeName, toast)}><Icon name="send" size="s" /><span className="fd-opt">ارسال برای مشتری</span></button>
+            <button type="button" className="btn btn-s" aria-label="ارسال برای مشتری" title="ارسال برای مشتری" onClick={() => setShareOpen(true)}><Icon name="send" size="s" /><span className="fd-opt">ارسال برای مشتری</span></button>
             <button type="button" className="btn btn-s" aria-label="ثبت بازدید" title="ثبت بازدید" onClick={() => setVisitOpen(true)}><Icon name="cal" size="s" /><span className="fd-opt">ثبت بازدید</span></button>
             <Link viewTransition className="btn btn-p" to={`/show?f=${l.id}`}><Icon name="show" size="s" />نمایش به مشتری</Link>
           </>
@@ -119,7 +121,7 @@ export function FileDetailPage() {
       {phone && (
         <div className="fd-acts np">
           <Link viewTransition className="btn btn-p btn-lg fd-show" to={`/show?f=${l.id}`}><Icon name="show" size="s" />نمایش به مشتری</Link>
-          <button type="button" className="fd-act" aria-label="ارسال برای مشتری" onClick={() => void shareListing(l, officeName, toast)}><Icon name="send" />ارسال فایل</button>
+          <button type="button" className="fd-act" aria-label="ارسال برای مشتری" onClick={() => setShareOpen(true)}><Icon name="send" />ارسال فایل</button>
           <button type="button" className="fd-act" onClick={() => setVisitOpen(true)}><Icon name="cal" />ثبت بازدید</button>
           <Link viewTransition className="fd-act" to={`/deals?new=${l.id}`}><Icon name="deal" />شروع معامله</Link>
         </div>
@@ -208,71 +210,10 @@ export function FileDetailPage() {
         </div>
       </div>
       {visitOpen && <VisitDialog preset={{ listingId: l.id }} onClose={() => setVisitOpen(false)} />}
+      {shareOpen && <ShareDialog listing={l} office={officeName} officeCity={officeCity} onClose={() => setShareOpen(false)} />}
       {dealOpen && <StartDeal listingId={l.id} onClose={() => setDealOpen(false)} />}
     </div>
   );
-}
-
-/** متن کوتاه فایل برای مشتری (بدون اطلاعات مالک)؛ برای پیام‌رسان‌ها و پیامک. */
-function listingShareText(l: Listing, officeName: string): string {
-  const facts = [`${formatArea(l.area)} متر`];
-  if (hasBedrooms(l) && l.bedrooms > 0) facts.push(`${toFaDigits(l.bedrooms)} خواب`);
-  if (l.floor !== undefined) facts.push(`طبقه ${floorLabel(l)}`);
-  const second = secondaryPrice(l);
-  return [
-    `${listingTitle(l)} — ${dealLabel[l.deal]}`,
-    `${l.neighborhood}${l.street ? `، ${l.street}` : ''}`,
-    facts.join(' · '),
-    `${headlinePrice(l)} تومان${second ? ` · ${second}` : ''}${l.negotiable ? ' · قابل مذاکره' : ''}`,
-    l.features.length ? `امکانات: ${l.features.join('، ')}` : '',
-    `کد فایل: ${formatPlaque(l.plaque)}`,
-    officeName.trim(),
-  ]
-    .filter(Boolean)
-    .join('\n');
-}
-
-// گوشی: پنجرهٔ اشتراک خود سیستم (پیام‌رسان، پیامک…). کامپیوتر: متن کپی می‌شود تا هر جا بچسبانند.
-async function shareListing(l: Listing, officeName: string, toast: ReturnType<typeof useToast>) {
-  const text = listingShareText(l, officeName);
-  if (navigator.share && matchMedia('(pointer: coarse)').matches) {
-    try {
-      await navigator.share({ title: listingTitle(l), text });
-      return;
-    } catch (e) {
-      if (e instanceof DOMException && e.name === 'AbortError') return;
-    }
-  }
-  if (await copyText(text)) toast('مشخصات فایل کپی شد؛ در پیام‌رسان یا پیامک بچسبانید');
-  else toast('کپی نشد؛ دوباره امتحان کنید');
-}
-
-/** کپی متن؛ روی نشانی بی‌https (مثل آزمایش گوشی در شبکهٔ دفتر) navigator.clipboard و share وجود ندارند، پس راه قدیمی هم هست. */
-async function copyText(text: string): Promise<boolean> {
-  try {
-    if (navigator.clipboard) {
-      await navigator.clipboard.writeText(text);
-      return true;
-    }
-  } catch {
-    /* می‌رویم سراغ راه قدیمی */
-  }
-  const prev = document.activeElement as HTMLElement | null;
-  const ta = document.createElement('textarea');
-  ta.value = text;
-  ta.setAttribute('readonly', '');
-  ta.style.cssText = 'position:fixed;top:0;left:0;opacity:0;font-size:16px';
-  document.body.append(ta);
-  ta.select();
-  ta.setSelectionRange(0, text.length);
-  try {
-    return document.execCommand('copy');
-  } catch {
-    return false;
-  } finally {
-    ta.remove();
-    prev?.focus();
-  }
 }
 
 /** ماشین‌حساب تبدیل: رهن یا اجاره را عوض کنید، دیگری با نرخ فایل خودش حساب می‌شود. قیمت ثبت‌شدهٔ فایل دست نمی‌خورد. */
