@@ -4,6 +4,8 @@
  * در نظر گرفته می‌شود تا جابه‌جایی ساعت هیچ‌وقت روز را عوض نکند. ایران از ۱۴۰۱ ساعت تابستانی ندارد.
  */
 
+import { toEnDigits, toFaDigits } from './persian';
+
 export interface JalaliDate {
   y: number;
   m: number;
@@ -19,7 +21,7 @@ const partsFmt = new Intl.DateTimeFormat('fa-IR-u-ca-persian-nu-latn', { year: '
 // ساختن Intl.DateTimeFormat گران است؛ همه یک بار ساخته می‌شوند.
 const dayKeyFmt = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Tehran' });
 const hhmmFmt = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'Asia/Tehran' });
-const dayFmt = new Intl.DateTimeFormat('fa-IR-u-ca-persian', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' });
+const weekdayFmt = new Intl.DateTimeFormat('fa-IR-u-ca-persian', { weekday: 'long', timeZone: 'UTC' });
 
 /** نتیجهٔ هر روز ثابت است؛ جدول ماه و انتخاب تاریخ در هر رندر صدها بار همین‌ها را می‌خواهند. */
 function memo<T>(fn: (key: string) => T): (key: string) => T {
@@ -56,9 +58,9 @@ export function addDays(key: string, n: number): string {
 }
 
 export const jalaliOf: (key: string) => JalaliDate = memo((key) => {
-  // ترتیب اجزا بین موتورها فرق دارد؛ فقط با formatToParts و نوع هر جزء کار می‌کنیم.
+  // ترتیب اجزا بین موتورها فرق دارد و Hermes حتی با nu-latn گاهی رقم فارسی می‌دهد.
   const parts = partsFmt.formatToParts(noon(key));
-  const get = (t: Intl.DateTimeFormatPartTypes) => Number(parts.find((p) => p.type === t)?.value);
+  const get = (t: 'year' | 'month' | 'day') => Number(toEnDigits(parts.find((p) => p.type === t)!.value));
   return Object.freeze({ y: get('year'), m: get('month'), d: get('day') });
 });
 
@@ -101,7 +103,7 @@ export function tehranTimeOf(iso: string): string {
 
 /** «یکشنبه ۱۲ مهر» */
 export const formatJalaliDay: (key: string) => string = memo((key) => {
-  const parts = dayFmt.formatToParts(noon(key));
-  const get = (t: Intl.DateTimeFormatPartTypes) => parts.find((p) => p.type === t)?.value ?? '';
-  return `${get('weekday')} ${get('day')} ${get('month')}`;
+  // آیفون گاهی نام ماه را به‌جای month با نوع literal برمی‌گرداند.
+  const { m, d } = jalaliOf(key);
+  return `${weekdayFmt.format(noon(key))} ${toFaDigits(d)} ${JALALI_MONTHS[m - 1]}`;
 });
