@@ -5,6 +5,9 @@ import { iconPaths, type IconName } from './icons';
 import logoUrl from './logo.svg';
 import { CoverArt } from './art';
 
+/** نشانی فایل نشان بوملک؛ برای جاهایی که باید روی بوم کشیده شود (کارت تصویری فایل). */
+export const logoSrc: string = logoUrl;
+
 export function Icon({ name, size = 'm', thick = false, className = '' }: { name: IconName; size?: 's' | 'm' | 'l'; thick?: boolean; className?: string }) {
   const cls = ['ic', size === 's' ? 's' : size === 'l' ? 'l' : '', thick ? 'th' : '', className].filter(Boolean).join(' ');
   // مسیرها ثابت‌های خود برنامه‌اند، نه ورودی کاربر.
@@ -40,9 +43,9 @@ export function Cover({ kind, src, alt = '', sizes = '120px', eager = false, cla
   );
 }
 
-export function Segmented<T extends string | number>({ label, value, options, onChange }: { label: string; value: T; options: Array<{ value: T; label: ReactNode }>; onChange: (v: T) => void }) {
+export function Segmented<T extends string | number>({ label, value, options, onChange, className }: { label: string; value: T; options: Array<{ value: T; label: ReactNode }>; onChange: (v: T) => void; className?: string }) {
   return (
-    <div className="seg" role="group" aria-label={label}>
+    <div className={className ? `seg ${className}` : 'seg'} role="group" aria-label={label}>
       {options.map((o) => (
         <button key={String(o.value)} type="button" aria-pressed={o.value === value} onClick={() => onChange(o.value)}>
           {o.label}
@@ -69,24 +72,22 @@ export function Skeleton({ w = '100%', h = 16, r = 10, style }: { w?: number | s
   return <span className="skel" aria-hidden="true" style={{ width: w, height: h, borderRadius: r, ...style }} />;
 }
 
-/** تیک گرد و انیمیشن‌دار؛ همه‌جای برنامه یکسان. */
-export function CheckBox({ checked, onChange, label, size = 24 }: { checked: boolean; onChange: (v: boolean) => void; label: string; size?: number }) {
+/**
+ * تیک اختصاصی بوملک؛ همهٔ چک‌باکس‌های برنامه همین‌اند (خواست مهدی).
+ * خود input واقعی و نامرئی روی جعبه است تا کیبورد، صفحه‌خوان و کلیک روی متنِ <label> دور آن مثل قبل کار کند.
+ */
+export function CheckBox({ checked, onChange, disabled, label, size }: { checked: boolean; onChange: (v: boolean) => void; disabled?: boolean; label?: string; size?: number }) {
   return (
-    <button
-      type="button"
-      role="checkbox"
-      aria-checked={checked}
-      aria-label={label}
-      className="checkbox"
-      onClick={() => onChange(!checked)}
-      style={{
-        width: size, height: size, borderRadius: size / 3.4, flex: 'none', padding: 0,
-        border: `1.5px solid ${checked ? 'var(--pri)' : 'var(--line2)'}`,
-        background: checked ? 'var(--pri)' : 'transparent', color: 'var(--pri-ink)',
-        display: 'flex', alignItems: 'center', justifyContent: 'center',
-      }}
-    >
-      {checked && <Icon name="check" size="s" thick />}
-    </button>
+    <span className="cbx" style={size ? { width: size, height: size } : undefined}>
+      <input type="checkbox" checked={checked} disabled={disabled} aria-label={label} onChange={(e) => onChange(e.target.checked)} />
+      <span className="cbx-box" aria-hidden="true">
+        <Icon name="check" size="s" thick />
+      </span>
+    </span>
   );
+}
+
+/** آیکون هر پلن از تعداد نفراتش؛ ثبت‌نام، صفحهٔ اشتراک و پنل فروشنده همه همین را نشان می‌دهند. */
+export function planIcon(seats: number): IconName {
+  return seats <= 1 ? 'user' : seats <= 5 ? 'users' : 'kindOffice';
 }

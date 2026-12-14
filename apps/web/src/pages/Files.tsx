@@ -1,7 +1,7 @@
 import { memo, useCallback, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { Art, Cover, Icon, Plaque, Segmented } from '@kelid/ui';
-import { bedroomsLabel, listingPlace, dealLabel, floorLabel, headlinePrice, listingTitle, secondaryPrice, toFaDigits, bestMatches, type DealType, type Listing } from '@kelid/core';
+import { bedroomsLabel, listingPlace, dealLabel, floorLabel, formatArea, headlinePrice, listingTitle, secondaryPrice, toFaDigits, bestMatches, type DealType, type Listing } from '@kelid/core';
 import { useQuery } from '../data';
 import { filesQuery } from '../queries';
 import { PageSkeleton } from '../layout/PageSkeleton';
@@ -43,7 +43,7 @@ export function FilesPage() {
   const list = scoped.filter((l) => deal === 'all' || l.deal === deal);
   const shown = useProgressive(list.length);
   const first = useFirstVisit('files');
-  if (!data) return <PageSkeleton rows={8} aside />;
+  if (!data) return <PageSkeleton rows={8} aside={!narrow} />;
 
   const sel = list.find((l) => l.id === selId) ?? list[0];
   const count = (d: DealFilter) => toFaDigits(scoped.filter((l) => d === 'all' || l.deal === d).length);
@@ -57,6 +57,18 @@ export function FilesPage() {
     </>
   );
 
+  const viewSwitch = (
+    <Segmented<View>
+      label="نوع نمایش"
+      value={view}
+      onChange={setView}
+      options={[
+        { value: 'list', label: <><Icon name="list" size="s" />{phone ? <span className="visually-hidden">فهرست</span> : 'فهرست'}</> },
+        { value: 'cards', label: <><Icon name="grid" size="s" />{phone ? <span className="visually-hidden">کارت</span> : 'کارت'}</> },
+      ]}
+    />
+  );
+
   return (
     <>
       <div className="hd" style={{ paddingBottom: 14 }}>
@@ -65,15 +77,8 @@ export function FilesPage() {
           <span className="mute sm">{toFaDigits(list.length)} فایل</span>
         </div>
         <span className="sp" />
-        <Segmented<View>
-          label="نوع نمایش"
-          value={view}
-          onChange={setView}
-          options={[
-            { value: 'list', label: <><Icon name="list" size="s" />{phone ? <span className="visually-hidden">فهرست</span> : 'فهرست'}</> },
-            { value: 'cards', label: <><Icon name="grid" size="s" />{phone ? <span className="visually-hidden">کارت</span> : 'کارت'}</> },
-          ]}
-        />
+        {!phone && viewSwitch}
+        {!phone && data.all.length > 0 && <Link viewTransition className="btn btn-p" to="/add"><Icon name="plus" size="s" thick />فایل جدید</Link>}
       </div>
 
       {/* گوشی: مثل منوهای iOS دو دکمهٔ کوچک کشویی در یک ردیف؛ گزینه‌ها با تعدادشان در برگهٔ پایین باز می‌شوند */}
@@ -103,6 +108,8 @@ export function FilesPage() {
               lead: <Icon name={s === 'public' ? 'users' : 'lock'} size="s" />,
             }))}
           />
+          {/* گوشی: کلید نما در جای خالی ته همین ردیف، تا سرتیتر یک خط جمع‌وجور بماند */}
+          {viewSwitch}
         </div>
       ) : (
       <div className="rw" style={{ flexWrap: 'wrap', gap: 8, padding: '0 28px 16px', borderBottom: '1px solid var(--line)' }}>
@@ -201,7 +208,7 @@ export function FilesPage() {
                 <span className="sm mute">{secondaryPrice(sel)}</span>
               </div>
               <div className="facts" style={{ gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', background: 'var(--paper)' }}>
-                <div><small>متراژ</small><b>{toFaDigits(sel.area)} متر</b></div>
+                <div><small>متراژ</small><b>{formatArea(sel.area)} متر</b></div>
                 <div><small>خواب</small><b>{bedroomsLabel(sel)}</b></div>
                 <div><small>طبقه</small><b>{floorLabel(sel)}</b></div>
               </div>
@@ -236,11 +243,11 @@ const FileRow = memo(function FileRow({ l, selected, cover, onOpen, onEnter }: R
       <span className="rw" style={{ gap: 12, minWidth: 0 }}>
         <Cover kind={l.kind} src={cover} style={{ flex: '0 0 56px', height: 42, borderRadius: 8 }} />
         <span className="col" style={{ minWidth: 0, lineHeight: 1.5 }}>
-          <span className="sb" style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{listingTitle(l)}</span>
+          <span className="sb fl-t">{listingTitle(l)}</span>
           <span className="xs mute">{listingPlace(l)}{statusLabel[l.status] ? ` · ${statusLabel[l.status]}` : ''}</span>
         </span>
       </span>
-      <span className="num">{toFaDigits(l.area)} م</span>
+      <span className="num">{formatArea(l.area)} م</span>
       <span className="num">{bedroomsLabel(l)}</span>
       <span className="col" style={{ lineHeight: 1.5 }}>
         <span className="num b">{headlinePrice(l)}</span>

@@ -28,6 +28,18 @@ export function onlyDigits(s: string, max = 15): string {
 }
 
 /**
+ * فیلد عدد اعشاری (مثل متراژ «۸۵٫۵»): رقم و یک ممیز. ممیز فارسی «٫»، «/»، ویرگول و نقطه همه نقطه می‌شوند
+ * و بعد از ممیز حداکثر دو رقم جا می‌گیرد.
+ */
+export function onlyDecimal(s: string, maxInt = 6, maxFrac = 2): string {
+  const t = toEnDigits(s).replace(/[٫/,،]/g, '.').replace(/[^\d.]/g, '');
+  const dot = t.indexOf('.');
+  if (dot < 0) return t.slice(0, maxInt);
+  const int = t.slice(0, dot).slice(0, maxInt);
+  return `${int || '0'}.${t.slice(dot + 1).replace(/\./g, '').slice(0, maxFrac)}`;
+}
+
+/**
  * شمارهٔ تلفن: فقط رقم، حداکثر ۱۱ تا. شماره‌ای که با ۹۸+ چسبانده شود ۰۹… می‌شود
  * و اگر کسی صفر اول را ننوشت (۹۱۲…) خودش گذاشته می‌شود.
  */

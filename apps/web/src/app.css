@@ -26,7 +26,8 @@
 }
 
 /* نمای «کارت» در فایل‌ها همان کارت صفحهٔ امروز است (ListingCard)؛ انتخاب‌شده با قاب سبز. */
-.fgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 20px; padding: 22px 24px 30px; }
+/* min(…, 100%): گوشی ۳۲۰ با «نوشته خیلی درشت» از ستون ۲۴۰ پیکسلی باریک‌تر است و کارت بیرون می‌زد */
+.fgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(240px, 100%), 1fr)); gap: 20px; padding: 22px 24px 30px; }
 .app .pcard.on { border-color: var(--pri-text); box-shadow: 0 0 0 1px var(--pri-text), 0 10px 24px -18px rgba(18, 20, 18, .28); }
 .pcard-st { position: absolute; bottom: 10px; right: 10px; z-index: 2; height: 24px; display: inline-flex; align-items: center; padding: 0 10px; border-radius: 99px; background: var(--warn-tint); color: var(--warn); font-size: 12px; font-weight: 700; }
 button.pcard { font: inherit; text-align: right; cursor: pointer; }
@@ -47,21 +48,66 @@ button.pcard { font: inherit; text-align: right; cursor: pointer; }
 .page-back { display: flex; padding: 18px 28px 0; margin-bottom: -12px; }
 /* سرتیتر صفحه با همان حاشیهٔ منفی روی پایین دکمه می‌افتاد و کلیک آن قسمت به دکمه نمی‌رسید؛ دکمه روی آن می‌ماند */
 .page-back .btn-back { position: relative; z-index: 1; }
-/* روی گوشی گروه‌ها کنار نمی‌روند؛ کارت‌ها با همان فاصلهٔ صفحه زیر هم می‌آیند */
+/* کارت‌های هر بخش تنظیمات زیر هم، در یک ستون خوانا */
 .set-col { display: contents; }
-.set-panel { display: flex; flex-direction: column; gap: 26px; }
-/* زبانه‌های تنظیمات؛ روی گوشی کل عرض را می‌گیرند و هر زبانه سهم برابر دارد */
-.set-tabs { align-self: flex-start; margin: -4px 0 -2px; }
-.set-tabs button { height: 42px; padding: 0 18px; font-size: 15px; }
-@media (max-width: 560px) {
-  .set-tabs { display: flex; align-self: stretch; flex-wrap: nowrap; }
-  .set-tabs button { flex: 1; justify-content: center; padding: 0 6px; font-size: 14px; gap: 5px; }
+.set-panel { display: flex; flex-direction: column; gap: 26px; min-width: 0; }
+.set-wrap { display: flex; flex-direction: column; gap: 26px; }
+/* زبانه‌های تنظیمات: زیر ۱۰۲۴ پیکسل هر پنج بخش همیشه در یک ردیف؛ ردیف نمی‌شکند و هیچ نوشته‌ای دو خط نمی‌شود (خواست مهدی). عرض هر دکمه به اندازهٔ نوشته‌اش، و «دفتر و همکاران» آن‌جا کوتاه «دفتر» است */
+.set-tabs { display: flex; flex-wrap: nowrap; align-self: stretch; margin: -4px 0 -2px; }
+.set-tabs button { flex: 1 1 auto; justify-content: center; height: 42px; padding: 0 12px; font-size: 15px; }
+.set-tab-short, .set-short { display: none; }
+@media (max-width: 1023px) {
+  .set-tab-long { display: none; }
+  .set-tab-short { display: inline; }
 }
-/* هر بخش تنظیمات روی صفحهٔ پهن دو ستون جدا دارد تا کارت‌ها درهم نریزند؛
-   سقف عرض ندارد تا گوشهٔ چپ صفحه خالی نماند */
-@media (min-width: 1100px) {
-  .set-panel { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; column-gap: 26px; }
-  .set-col { display: flex; flex-direction: column; gap: 26px; min-width: 0; }
+/* گوشی: آیکون بالای نوشته تا برنامه خشک نباشد و هر چهار بخش باز هم در یک ردیف بمانند (خواست مهدی).
+   گزینه‌های «ظاهر» (پوسته، اندازهٔ نوشته) هم همین‌طورند: کل عرض، سهم برابر، آیکون بالای نوشته */
+@media (max-width: 767px) {
+  .set-tabs { gap: 1px; }
+  .set-tabs button, .set-seg > .seg button { flex: 1 1 0; min-width: 0; flex-direction: column; justify-content: center; gap: 4px; height: auto; min-height: 58px; padding: 7px 4px; font-size: 13.5px; line-height: 1.3; white-space: normal; text-align: center; }
+  .set-seg { width: 100%; }
+  .set-seg > .seg { display: flex; flex-wrap: nowrap; width: 100%; }
+  .set-seg > .seg button svg { display: block; }
+  .set-seg .set-long { display: none; }
+  .set-seg .set-short { display: inline; }
+}
+/* کامپیوتر: فهرست بخش‌ها سمت راست (مثل تنظیمات هر برنامهٔ دسکتاپ)، محتوای بخش سمت چپ */
+@media (min-width: 1024px) {
+  .set-wrap { display: grid; grid-template-columns: 220px minmax(0, 1fr); align-items: start; column-gap: 28px; }
+  .set-tabs { position: sticky; top: 16px; display: flex; flex-direction: column; align-self: start; margin: 0; padding: 6px; gap: 2px; }
+  .set-tabs button { width: 100%; justify-content: flex-start; height: 44px; padding: 0 14px; }
+}
+/* عنوان ردیف فایل: روی صفحهٔ پهن یک خط با «…»؛ روی گوشی می‌شکند تا متراژ، مهم‌ترین بخش عنوان، بریده نشود */
+.fl-t { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.set-ico { width: 52px; height: 52px; border: 0; border-radius: 16px; }
+@media (max-width: 767px) {
+  .fl-t { white-space: normal; }
+  /* آیکون کوچک‌تر تا متن کارت «محل ذخیره» در ستون باریک له نشود */
+  .set-ico { width: 42px; height: 42px; border-radius: 13px; }
+  /* گزینه‌های کنار هم (پوسته، اندازهٔ نوشته، نوع ملک): کل عرض با سهم برابر؛ اگر جا نشد ردیف دوم هم پر می‌شود، نه یک گزینهٔ تنها */
+  /* آیکون گزینه‌ها جا را می‌گرفت و «هماهنگ با دستگاه» تنها به ردیف دوم می‌رفت */
+  .seg-fill { display: flex; flex-wrap: wrap; width: 100%; }
+  .seg-fill button { flex: 1 1 auto; justify-content: center; height: 44px; padding: 0 10px; }
+  .seg-fill button svg { display: none; }
+  /* «شروع نمایش» در پروفایل مشتری، وقتی فایلی تیک خورده، بالای نوار پایین می‌چسبد تا دنبالش نگردند */
+  .cl-showbar > svg { display: none; }
+  .cl-showbar.on { position: sticky; bottom: calc(80px + env(safe-area-inset-bottom)); z-index: 3; box-shadow: 0 12px 30px -14px rgba(12, 13, 12, .55); }
+  /* اعلان‌ها بالای همین نوار می‌آیند، نه رویش */
+  body:has(.cl-showbar.on) .toasts { bottom: calc(164px + env(safe-area-inset-bottom)); }
+  /* مراحل خرید اشتراک کار متمرکز است، مثل فرم فایل: نوار پایین و «+ فایل» زیر دکمهٔ «ادامه» نمی‌مانند */
+  body:has(.pl-page > .stp) .mtab { display: none; }
+  body:has(.pl-page > .stp) .main { padding-bottom: env(safe-area-inset-bottom); }
+  .pl-page > .stp ~ .pl-sum, .pl-page > .stp ~ * .pl-sum { bottom: calc(12px + env(safe-area-inset-bottom)); }
+  /* کلید فهرست/کارت کوچک دیده می‌شود ولی جای لمسش بزرگ‌تر است */
+  .fl-bar > .seg button { position: relative; min-width: 40px; }
+  .fl-bar > .seg button::after { content: ''; position: absolute; inset: -6px 0; }
+}
+/* گوشی ۳۲۰ پیکسلی: ستون پلاک و فاصله‌ها کمی جمع‌تر تا عنوان فایل جا بگیرد؛ گزینه‌ها سه‌تا سه‌تا، نه چهار و یکی تنها */
+@media (max-width: 360px) {
+  .filelist .listgrid { grid-template-columns: 50px minmax(0, 1fr) auto; gap: 8px; }
+  .filelist .listgrid .num.b { font-size: 14px; }
+  .seg-fill { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .seg-fill button { height: auto; min-height: 44px; padding: 4px; white-space: normal; line-height: 1.35; text-align: center; }
 }
 .app .pcard {
   --pr: 26px; --pad: 7px;
@@ -103,7 +149,11 @@ button.pcard { font: inherit; text-align: right; cursor: pointer; }
 .app.dark .pcard:hover { box-shadow: 0 30px 50px -24px rgba(0, 0, 0, .9); }
 /* روی گوشی همان کارت تمام‌عکس قبلی می‌ماند (مهدی پسندید): عکس کل کارت است و نوشته‌ها روی سایهٔ تیرهٔ پایینش. */
 @media (max-width: 767px) {
-  .hgrid { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  /* کارت‌ها کنار هم و با کشیدن انگشت ورق می‌خورند تا صفحهٔ امروز چهار کارت بلند زیر هم نشود؛ کارت بعدی کمی پیداست که معلوم باشد ادامه دارد */
+  .hgrid { display: flex; gap: 12px; overflow-x: auto; scroll-snap-type: x mandatory; overscroll-behavior-x: contain; margin-inline: -16px; padding: 2px 16px 14px; scroll-padding-inline: 16px; scrollbar-width: none; }
+  .hgrid::-webkit-scrollbar { display: none; }
+  .app .hgrid > .pcard { flex: 0 0 84%; scroll-snap-align: start; }
+  .app .hgrid > :nth-child(n + 5) { display: flex; }
   .app .hgrid > .pcard { padding: 0; border: 0; border-radius: 22px; overflow: hidden; isolation: isolate; aspect-ratio: 4 / 3.4; color: #FFFFFF; background: var(--deep); box-shadow: 0 1px 2px rgba(12, 13, 12, .08), 0 14px 30px -22px rgba(12, 13, 12, .55); }
   .hgrid .pcard-media { position: absolute; inset: 0; aspect-ratio: auto; border-radius: inherit; }
   .hgrid .pcard-media::after { background: linear-gradient(to top, rgba(10, 12, 11, .94) 0%, rgba(10, 12, 11, .7) 38%, rgba(10, 12, 11, 0) 68%), linear-gradient(to bottom, rgba(10, 12, 11, .24), rgba(10, 12, 11, 0) 22%); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .12); }
@@ -149,7 +199,8 @@ button.pcard { font: inherit; text-align: right; cursor: pointer; }
 .pgal-empty:hover { border-color: var(--pri-text); }
 .pgal-empty .ph { flex: none; width: 128px; height: 88px; border-radius: 12px; }
 @media (max-width: 767px) {
-  .pstage { border-radius: 16px; }
+  /* گوشی: قاب کوتاه با ارتفاع ثابت تا عکس صفحه را نگیرد؛ عکس کامل با زدن، تمام‌صفحه باز می‌شود */
+  .pstage { aspect-ratio: auto; width: 100%; height: min(56vw, 240px); border-radius: 16px; }
   .pstage-th { width: 64px; height: 48px; border-radius: 8px; }
 }
 @media (pointer: coarse) {
@@ -231,33 +282,39 @@ button.pcard { font: inherit; text-align: right; cursor: pointer; }
 
 /* ── گوشی (زیر ۷۶۸ پیکسل؛ همان مرز usePhone) ─────────────────── */
 .mtab, .gs-short { display: none; }
-.mset { display: none !important; position: relative; flex: none; align-items: center; gap: 6px; height: 44px; padding: 0 14px; border: 1px solid var(--line2); border-radius: 99px; background: var(--paper); color: var(--ink); font: inherit; font-size: 15px; font-weight: 700; }
-.mset:active { background: var(--sunk); }
-.mset .ic { color: var(--pri-text); }
-.mset-dot { position: absolute; top: 4px; left: 6px; width: 10px; height: 10px; border-radius: 50%; background: var(--pri); box-shadow: 0 0 0 2px var(--paper); }
-/* منوی گوشی: کارت دفتر بالا، بعد ردیف‌هایی مثل تنظیمات آیفون */
-.mm-who { display: flex; align-items: center; gap: 12px; margin: 2px 16px 10px; padding: 12px 14px; border-radius: 16px; background: var(--paper2); border: 1px solid var(--line); }
-.mm-ell { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.mm-list { display: flex; flex-direction: column; padding: 0 10px max(14px, env(safe-area-inset-bottom)); }
-.mm-row { display: flex; align-items: center; gap: 12px; min-height: 62px; padding: 8px 8px; border-radius: 14px; color: var(--ink); text-decoration: none; }
-.mm-row + .mm-row { border-top: 1px solid var(--line); }
-.mm-row:active { background: var(--sunk); }
-.mm-row b { font-size: 16px; }
-.mm-row > .ic { color: var(--faint); }
-.mm-row.on b { color: var(--pri-text); }
-.mm-ic { display: grid; place-items: center; flex: none; width: 40px; height: 40px; border-radius: 12px; background: var(--pri-tint); color: var(--pri-text); }
+/* «منو» در نوار پایین گوشی دکمه است نه پیوند؛ ظاهرش همان زبانه‌های کناری */
+button.tab { background: none; border: 0; font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; }
+.mtab-ic { position: relative; display: inline-flex; }
+.mset-dot { position: absolute; top: -3px; left: -5px; width: 10px; height: 10px; border-radius: 50%; background: var(--pri); box-shadow: 0 0 0 2px var(--paper); }
+/* «بخش‌ها»ی گوشی، مثل صفحهٔ خدمات: چهار ستون، آیکون در کاشی گرد و نام زیرش */
+.mn-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 18px 8px; }
+.mn-tile { position: relative; display: flex; flex-direction: column; align-items: center; gap: 8px; min-width: 0; color: var(--ink) !important; text-decoration: none; text-align: center; }
+.mn-tile b { font-size: 14px; font-weight: 600; }
+.mn-tile > .badge { position: absolute; top: -4px; left: calc(50% - 44px); }
+/* با صفحهٔ باریک کوچک می‌شود و هیچ‌وقت از ستون خودش بیرون نمی‌زند */
+.mn-ic { display: grid; place-items: center; width: min(72px, 100%); height: auto; aspect-ratio: 1; padding: 10%; border-radius: 22px; background: var(--paper2); box-shadow: inset 0 0 0 1px var(--line); transition: transform 120ms var(--ease-out); }
+.mn-tile:active .mn-ic { transform: scale(.94); }
+/* نوار بالای گوشی (مثل بلو): تصویر حساب راست، دکمه‌های کوچک چپ؛ روی دسکتاپ پنهان */
+.mtop-av, .mtop-ic { display: none !important; }
+.mtop-av { place-items: center; flex: none; width: 42px; height: 42px; border-radius: 50%; overflow: hidden; box-shadow: 0 0 0 1px var(--line); }
+.mtop-ic { align-items: center; gap: 4px; }
+.mtop-ic .ib { width: 44px; height: 44px; color: var(--ink2); }
+/* «+» تنها معلوم نبود چه می‌کند؛ آیکون اختصاصی برگه و «+» */
+.mtop-ic .mtop-add { padding: 0; }
 @media (max-width: 767px) {
   .side { display: none; }
   .shell { display: block; }
   .main { margin: 0; border: 0; border-radius: 0; box-shadow: none; min-height: 100vh; padding-bottom: calc(76px + env(safe-area-inset-bottom)); }
   .top { position: sticky; top: 0; z-index: 5; background: var(--paper); padding: 10px 12px; padding-top: max(10px, env(safe-area-inset-top)); gap: 8px; flex-wrap: nowrap; }
   .top .gs { flex: 1 1 auto; min-width: 0; }
+  .top .gs { display: none; }
+  .mtop-av { display: grid !important; }
+  .mtop-ic { display: flex !important; }
   .top .gs .kbd, .top-new { display: none !important; }
   .page-back { padding: 12px 16px 0; margin-bottom: -6px; }
   /* کش آمدن صفحه در آیفون (بالا و پایین) نوار جستجو را پایین می‌کشید و پشتش سیاه دیده می‌شد؛ صفحه سر جایش بماند */
   html, body { overscroll-behavior: none; }
   html.app, html.app.dark, body { background: var(--paper); }
-  .mset { display: inline-flex !important; }
   .gs-long { display: none; }
   .gs-short { display: block; }
   .hd { padding: 18px 16px 12px; }
@@ -269,6 +326,8 @@ button.pcard { font: inherit; text-align: right; cursor: pointer; }
   .facts { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
   .facts > div:nth-child(2n) { border-left: 0; }
   .facts > div:nth-child(n + 3) { border-top: 1px solid var(--line); }
+  /* تعداد فرد: آخری تمام عرض، تا خط‌ها نیمه‌کاره نمانند */
+  .facts > div:last-child:nth-child(odd) { grid-column: 1 / -1; }
 
   /* فهرست فایل‌ها: پلاک، ملک و قیمت؛ متراژ و خواب در خط دوم هر ردیف هست */
   .filelist { min-width: 0; }
@@ -285,15 +344,17 @@ button.pcard { font: inherit; text-align: right; cursor: pointer; }
 
   .mtab {
     display: flex; align-items: flex-start; position: fixed; inset-inline: 0; bottom: 0; z-index: 30;
-    height: calc(68px + env(safe-area-inset-bottom)); padding: 0 6px env(safe-area-inset-bottom);
+    height: calc(68px + env(safe-area-inset-bottom)); padding: 0 max(6px, env(safe-area-inset-right)) env(safe-area-inset-bottom) max(6px, env(safe-area-inset-left));
     background: var(--paper); border-top: 1px solid var(--line);
   }
   .mtab .tab { min-height: 60px; justify-content: center; padding-top: 4px; }
-  .mtab .fab { margin-top: -16px; }
+  /* نوشتهٔ زبانه‌ها برای چشم‌های مسن‌تر کمی درشت‌تر */
+  .mtab .tab { font-size: 13px; }
 
   /* پنجرهٔ قرار روی گوشی: برگه‌ای که از پایین بالا می‌آید و دکمه‌هایش زیر انگشت شست است */
   .vd-ov { padding: 0; align-items: flex-end; }
-  .vd { width: 100%; max-height: calc(100dvh - max(24px, env(safe-area-inset-top))); border-radius: 22px 22px 0 0; animation: kl-sheet-up 340ms var(--ease-out) both; }
+  /* پنجره داخل #root است که با اندازهٔ نوشته zoom می‌خورد؛ بی‌تقسیم، با نوشتهٔ درشت دکمه‌های پایین از صفحه بیرون می‌افتاد */
+  .vd { width: 100%; max-height: calc(100dvh / var(--zoom, 1) - max(24px, env(safe-area-inset-top))); border-radius: 22px 22px 0 0; animation: kl-sheet-up 340ms var(--ease-out) both; }
   .vd-hd { padding: 12px 16px 10px; }
   .vd-hd .t2 { font-size: 19px; }
   .vd-bd { padding: 16px 16px 20px; gap: 18px; }
@@ -311,6 +372,8 @@ button.pcard { font: inherit; text-align: right; cursor: pointer; }
 
   .toasts { left: 12px; right: 12px; bottom: calc(84px + env(safe-area-inset-bottom)); }
   .toast { min-width: 0; max-width: none; }
+  /* گوشی: پنجره‌ها تمام‌صفحه‌اند و دکمه‌هایشان پایین؛ اعلان بالا، زیر نوار وضعیت */
+  body:has([aria-modal="true"]) .toasts { top: calc(10px + env(safe-area-inset-top)); bottom: auto; left: 12px; right: 12px; transform: none; }
   /* گوشی تقویم را در نوار پایین دارد؛ سرِ «برنامهٔ امروز» جا برای هر دو نیست. */
   .ag-cal { display: none !important; }
 
@@ -402,8 +465,8 @@ button.nav { border: 0; background: none; width: 100%; text-align: right; font-f
 .shell > .lf-page, .shell > .ro-page, .shell > .rterr { flex: 999 1 640px; min-width: 0; }
 .lf-card { flex: 1; min-width: 0; background: var(--paper); border: 1px solid var(--line); border-radius: 20px; }
 .lf-top { position: sticky; top: 0; z-index: 2; background: var(--paper); border-radius: 20px 20px 0 0; }
-/* مثل صفحهٔ فایل: «برگشت» سر جای همیشگی (راست) و نام فرم آن طرف */
-.lf-title { margin-inline-start: auto; font-size: 18px; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* «برگشت» سر جای همیشگی (راست) و نام فرم کنارش با خط جداکننده؛ آن طرف نوار جای دکمهٔ «فایل جدید» است و عنوان آنجا با دکمه اشتباه می‌شد */
+.lf-title { font-size: 20px; font-weight: 800; color: var(--ink); min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-inline-start: 14px; border-inline-start: 1px solid var(--line2); line-height: 1.5; cursor: default; }
 @media (max-width: 767px) {
   .lf-page { padding: 0; background: var(--paper); }
   .lf-card { border: 0; border-radius: 0; }
@@ -431,6 +494,8 @@ button.nav { border: 0; background: none; width: 100%; text-align: right; font-f
 .lf-pics { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; }
 .lf-pic { position: relative; aspect-ratio: 4 / 3; overflow: hidden; border-radius: 12px; border: 1px solid var(--line); background: var(--sunk); }
 .lf-pic img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.lf-pic-open { padding: 0; cursor: zoom-in; }
+.lf-pic-open:focus-visible { outline: 3px solid var(--pri-text); outline-offset: 2px; }
 .lf-pic-cover { position: absolute; top: 8px; inset-inline-start: 6px; padding: 1px 8px; border-radius: 99px; background: rgba(0, 0, 0, .6); color: #FFFFFF; font-size: 12px; font-weight: 700; }
 .lf-pic-x { position: absolute; top: 4px; inset-inline-end: 4px; display: grid; place-items: center; width: 32px; height: 32px; border: 0; border-radius: 99px; background: rgba(0, 0, 0, .6); color: #FFFFFF; }
 .lf-foot { position: sticky; bottom: 0; z-index: 2; padding: 12px 20px calc(12px + env(safe-area-inset-bottom)); border-top: 1px solid var(--line); border-radius: 0 0 20px 20px; background: color-mix(in srgb, var(--paper) 94%, transparent); backdrop-filter: blur(10px); }
@@ -485,13 +550,24 @@ button.nav { border: 0; background: none; width: 100%; text-align: right; font-f
 .tp-fold { display: flex; align-items: center; gap: 8px; min-height: 44px; margin-top: 2px; padding: 0 2px; border: 0; border-top: 1px solid var(--line); background: none; color: var(--mute); font: inherit; font-size: 14px; font-weight: 600; }
 .tp-fold > .ic:first-child { color: var(--pri-text); }
 .tp-up { transform: rotate(180deg); }
+/* تازه‌ترین فایل‌ها روی گوشی: ردیف‌های جمع‌وجور زیر هم */
+.td-files { display: flex; flex-direction: column; padding: 4px 14px; }
+.td-frow { display: flex; align-items: center; gap: 12px; min-height: 76px; padding: 10px 0; color: var(--ink) !important; text-decoration: none; }
+.td-frow + .td-frow { border-top: 1px solid var(--line); }
+.td-frow:active { opacity: .7; }
+.td-fcov { flex: none; width: 60px; height: 56px; border-radius: 12px; }
+.td-ft { max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.td-fp { flex: none; max-width: 38%; font-size: 14px; text-align: left; }
+.td-frow .rw .num { white-space: nowrap; }
 
 .tp-bar { height: 6px; margin: 0 0 4px; }
 .tp-todo { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 4px 2px; border-top: 1px solid var(--line); }
 .tp-todo-t { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; font-weight: 600; }
 .tp-todo-t > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* گوشی: متن کار کامل خوانده شود؛ «تماس با…» بی‌نام به کاری نمی‌آید */
+@media (max-width: 767px) { .tp-todo-t > span { white-space: normal; overflow-wrap: anywhere; } }
 .tp-todo.done .tp-todo-t { color: var(--mute); text-decoration: line-through; font-weight: 500; }
-.tp-del { width: 36px; height: 36px; color: var(--faint) !important; }
+.tp-del { width: 44px; height: 44px; color: var(--faint) !important; }
 .tp-addrow { display: flex; align-items: center; justify-content: center; gap: 8px; height: 46px; margin-top: 6px; border: 1.5px dashed var(--line2); border-radius: 14px; background: none; color: var(--pri-text); font: inherit; font-weight: 700; }
 .tp-new { display: flex; gap: 8px; margin-top: 6px; }
 .tp-new .fld { flex: 1; height: 46px; }
@@ -506,6 +582,30 @@ button.nav { border: 0; background: none; width: 100%; text-align: right; font-f
   font: inherit; font-size: 14px; font-weight: 600 !important; text-align: center; line-height: 1.4;
 }
 .fd-act .ic { color: var(--pri-text); }
+/* ردیف ابزار بالای فایل: در پنجرهٔ باریک «ارسال» و «ثبت بازدید» آیکونی می‌شوند تا ردیف یک‌خطی بماند.
+   container query چون بزرگ‌نمایی متن هم جا را تنگ می‌کند، نه فقط پهنای پنجره. */
+.fd-bar { container-type: inline-size; flex-wrap: wrap; }
+@container (max-width: 830px) {
+  .fd-bar .fd-opt { display: none; }
+  .fd-bar .btn:has(> .fd-opt) { width: 44px; padding: 0; }
+}
+/* عنوان فایل کنار پلاک؛ روی کامپیوتر پایهٔ کوچک‌تر تا وضعیت و «شروع معامله» در پنجرهٔ باریک هم کنارش جا شوند */
+.fd-title { flex: 1 1 360px; min-width: 0; }
+.fd-am { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px 20px; }
+@media (min-width: 768px) {
+  .fd-title { flex-basis: 220px; }
+  /* سه ستون پهن امکانات را از هم دور می‌کرد */
+  .fd-am { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); max-width: 640px; }
+}
+/* سرصفحهٔ مشتری‌ها: عنوان و «مشتری جدید» یک ردیف، فیلترها ردیف زیر (همان ترتیب فوکوس کیبورد) */
+.cl-hd .cl-filters { flex: 1 1 100%; flex-wrap: wrap; }
+/* الگوی همهٔ سرصفحه‌ها روی کامپیوتر: دکمهٔ اصلی وسطِ بلوک عنوان، نه چسبیده به پایینش */
+@media (min-width: 768px) {
+  .hd { align-items: center; }
+}
+/* جعبه‌های ستون کناری هم‌گوشه و هم‌حاشیهٔ جدول «مشخصات»؛ کارت مالک هم لبهٔ هم‌اندازه دارد. */
+.fd-box { padding: 12px 16px; border-radius: 14px; }
+.fd-box.deep { border: 1px solid var(--deep-line); }
 @media (max-width: 767px) {
   .fd-status { flex: 1 1 100%; }
   .fd-status .seg { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); width: 100%; }
@@ -522,6 +622,10 @@ button.nav { border: 0; background: none; width: 100%; text-align: right; font-f
   background: var(--sunk); font-size: 14px; font-weight: 600; color: var(--ink);
 }
 .fl-pill .kp-chev { width: 22px; height: 22px; margin: 0; background: none; }
+/* ظاهر جمع‌وجور می‌ماند ولی جای لمس ۴۴ پیکسل است */
+.fl-pill, .ib.fl-add { position: relative; }
+.fl-pill::after { content: ''; position: absolute; inset: -4px 0; }
+.ib.fl-add::after { content: ''; position: absolute; inset: -2px; }
 .fl-pill.on { background: var(--sel); border-color: var(--sel-line); color: var(--pri-text); }
 .fl-pill.on .kp-chev { color: var(--pri-text); }
 /* دکمهٔ افزودن مثل دکمهٔ «+» نوار بالای iOS: کم‌رنگ و رنگِ اصلی، نه هم‌وزن دکمهٔ گرد پایین */
@@ -558,3 +662,18 @@ button.nav { border: 0; background: none; width: 100%; text-align: right; font-f
   section[aria-labelledby="ag"] .row { flex-wrap: wrap; row-gap: 10px; }
   section[aria-labelledby="ag"] .row > button.col { flex: 1 1 140px !important; }
 }
+
+/* ردیف فیلتر گوشی: دکمهٔ ته ردیف (نما یا افزودن) هم‌قد دکمه‌های کشویی است و فیلترها اگر جا نشد کوتاه می‌شوند، نه اینکه ردیف بشکند */
+@media (max-width: 767px) {
+  .fl-bar { align-items: center; }
+  .fl-bar > .fl-pill { min-width: 0; flex: 0 1 auto; }
+  .fl-bar > .seg, .fl-bar > .ib.fl-add { margin-inline-start: auto; }
+  .fl-bar > .seg { flex: none; padding: 2px; border-radius: 999px; }
+  .fl-bar > .seg button { height: 32px; padding: 0 8px; border-radius: 999px; }
+  .fl-bar > .ib.fl-add { width: 36px; height: 36px; }
+  .fl-bar > .fl-new { flex: none; width: 44px; height: 44px; padding: 0; margin: -4px 0; margin-inline-start: auto; }
+}
+
+/* تا پنجره یا برگه‌ای باز است صفحهٔ پشت اسکرول نمی‌خورد (useModalScrollLock) */
+html.kl-locked { overflow: hidden; overscroll-behavior: none; }
+html.kl-gutter { scrollbar-gutter: stable; }

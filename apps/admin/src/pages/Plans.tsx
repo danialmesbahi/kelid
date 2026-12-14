@@ -1,5 +1,5 @@
 import { useState, type FormEvent, type ReactNode } from 'react';
-import { Icon, Skeleton, Switch } from '@kelid/ui';
+import { Icon, planIcon, Skeleton, Switch } from '@kelid/ui';
 import { bestTerm, formatGrouped, perMonthOf, priceOf, toFaDigits, type Plan, type Term } from '@kelid/core';
 import type { AdminApi, AdminCatalog, CatalogKind, PlanInput, TermInput } from '../api';
 import { useAuth } from '../auth';
@@ -46,7 +46,7 @@ export function Plans() {
           <span className="eb">پنل فروشنده</span>
           <h1 className="t1">پلن‌ها و قیمت‌ها</h1>
           <span className="mute sm ad-sub">
-            همان چیزی که دفترها در صفحهٔ خرید برنامه و سایت بوملک می‌بینند؛ هر تغییر همان لحظه اعمال می‌شود. پرداخت‌های نیمه‌کاره با مبلغ قبلی تمام می‌شوند.
+            همان چیزی که دفترها در صفحه خرید برنامه و سایت بوملک می‌بینند؛ هر تغییر همان لحظه اعمال می‌شود. پرداخت‌های نیمه‌کاره با مبلغ قبلی تمام می‌شوند.
           </span>
         </div>
         <div className="rw ad-acts">
@@ -102,7 +102,7 @@ export function Plans() {
                       <b className="num">{formatGrouped(p.monthly)}</b> <span className="sm mute">تومان در ماه</span>
                     </p>
                     <p className="sm ad-pc-seats">
-                      <Icon name={p.seats > 1 ? 'users' : 'user'} size="s" />
+                      <Icon name={planIcon(p.seats)} size="s" />
                       {p.seats > 1 ? `تا ${toFaDigits(p.seats)} نفر` : 'یک نفر'}
                       {p.extra && `؛ هر نفر بیشتر ماهی ${formatGrouped(p.extra.monthly)}، تا ${toFaDigits(p.extra.max)} نفر`}
                     </p>
@@ -137,7 +137,7 @@ export function Plans() {
                 <h2 id="tm-h" className="t2">
                   مدت‌های خرید
                 </h2>
-                <span className="sm mute">قیمت هر مدت از قیمت ماهانهٔ پلن حساب می‌شود: ماه‌های پولی با تخفیف، به اضافهٔ ماه‌های هدیه.</span>
+                <span className="sm mute">قیمت هر مدت از قیمت ماهانه پلن حساب می‌شود: ماه‌های پولی با تخفیف، به اضافه ماه‌های هدیه.</span>
               </div>
               <div className="card ad-table">
                 {terms.map((t, i) => (
@@ -210,9 +210,9 @@ function PriceTable({ plans, terms }: { plans: Plan[]; terms: Term[] }) {
     <section className="col" style={{ gap: 12, marginTop: 28 }} aria-labelledby="pt-h">
       <div className="col" style={{ gap: 2 }}>
         <h2 id="pt-h" className="t2">
-          قیمت‌ها در صفحهٔ خرید
+          قیمت‌ها در صفحه خرید
         </h2>
-        <span className="sm mute">مبلغ یک‌جای هر خرید؛ زیرش هزینهٔ هر ماه. پلن‌ها و مدت‌های پنهان این‌جا نیستند.</span>
+        <span className="sm mute">مبلغ یک‌جای هر خرید؛ زیرش هزینه هر ماه. پلن‌ها و مدت‌های پنهان این‌جا نیستند.</span>
       </div>
       <div className="card ad-ptable-wrap">
         <table className="ad-ptable">
@@ -353,7 +353,7 @@ function PlanDialog({ plan, terms, onClose, onSave }: { plan: Plan | null; terms
         {extra && (
           <div className="ad-grid2">
             <Num
-              label="قیمت ماهانهٔ هر نفر اضافه (تومان)"
+              label="قیمت ماهانه هر نفر اضافه (تومان)"
               value={extraMonthly}
               onChange={setExtraMonthly}
               hint={extraMonthly ? toman(Number(extraMonthly)) : undefined}
@@ -370,7 +370,7 @@ function PlanDialog({ plan, terms, onClose, onSave }: { plan: Plan | null; terms
         <div className="chk ad-chk">
           <span className="col sp">
             <span className="sm sb">برای فروش نشان داده شود</span>
-            <span className="xs mute">خاموش: از سایت و صفحهٔ خرید برنامه می‌رود؛ دفترهایی که دارندش نگهش می‌دارند.</span>
+            <span className="xs mute">خاموش: از سایت و صفحه خرید برنامه می‌رود؛ دفترهایی که دارندش نگهش می‌دارند.</span>
           </span>
           <Switch checked={shown} onChange={setShown} label="برای فروش نشان داده شود" />
         </div>
@@ -435,7 +435,7 @@ function TermDialog({ term, plan, onClose, onSave }: { term: Term | null; plan: 
         <div className="chk ad-chk">
           <span className="col sp">
             <span className="sm sb">برای فروش نشان داده شود</span>
-            <span className="xs mute">خاموش: در سایت و صفحهٔ خرید انتخاب‌کردنی نیست.</span>
+            <span className="xs mute">خاموش: در سایت و صفحه خرید انتخاب‌کردنی نیست.</span>
           </span>
           <Switch checked={shown} onChange={setShown} label="برای فروش نشان داده شود" />
         </div>

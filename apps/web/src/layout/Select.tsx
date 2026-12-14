@@ -4,6 +4,7 @@ import { Icon } from '@kelid/ui';
 import { normalizeForSearch, toFaDigits } from '@kelid/core';
 import { usePhone } from './usePhone';
 import './picker.css';
+import { useBackClose } from './useBackClose';
 
 export type SelectOption<T extends string> = { value: T; label: string; hint?: string; lead?: ReactNode };
 
@@ -98,8 +99,25 @@ function useVisibleBox() {
  */
 export function PhoneSheet({ label, tall, typing, onClose, onKeyDown, action, children }: { label: string; tall?: boolean; /** جعبهٔ نوشتن همان اول فوکوس می‌گیرد */ typing?: boolean; onClose: () => void; onKeyDown?: (e: KeyboardEvent) => void; action?: ReactNode; children: ReactNode }) {
   const box = useVisibleBox();
+  useBackClose(onClose);
   const sheet = useRef<HTMLDivElement>(null);
   const drag = useRef<{ y: number; t: number; dy: number } | null>(null);
+  // صفحه‌خوان و صفحه‌کلید: فوکوس با باز شدن داخل برگه می‌رود و بعد از بستن به دکمه‌ای که آن را باز کرد برمی‌گردد
+  useEffect(() => {
+    const prev = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    if (!typing) sheet.current?.focus({ preventScroll: true });
+    return () => { if (prev?.isConnected) prev.focus({ preventScroll: true }); };
+  }, [typing]);
+  // Tab از برگه بیرون نمی‌رود (پنجرهٔ مودال)
+  const keepFocus = (e: KeyboardEvent<HTMLDivElement>) => {
+    onKeyDown?.(e);
+    if (e.key !== 'Tab' || !sheet.current) return;
+    const all = [...sheet.current.querySelectorAll<HTMLElement>('a[href], button:not([disabled]), input:not([disabled]), textarea, select, [tabindex]:not([tabindex="-1"])')];
+    const first = all[0], last = all[all.length - 1];
+    if (!first || !last) return;
+    if (e.shiftKey && (document.activeElement === first || document.activeElement === sheet.current)) { e.preventDefault(); last.focus(); }
+    else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+  };
   // کشیدن برگه به پایین با انگشت (از دستگیره یا عنوان)، مثل برگه‌های iOS؛ کمی که پایین برود یا تند کشیده شود بسته می‌شود
   const onDown = (e: React.PointerEvent) => {
     if ((e.target as HTMLElement).closest('button')) return;
@@ -133,7 +151,7 @@ export function PhoneSheet({ label, tall, typing, onClose, onKeyDown, action, ch
         ref={sheet}
         className={`kp-sheet${tall ? ' tall' : ''}${typing ? ' typing' : ''}`}
         style={{ paddingBottom: box.below ? box.below : undefined, height: tall ? `calc(100% - ${box.top + 10}px - env(safe-area-inset-top))` : undefined }}
-        role="dialog" aria-modal="true" aria-label={label} onClick={(e) => e.stopPropagation()} onKeyDown={onKeyDown}
+        role="dialog" aria-modal="true" aria-label={label} tabIndex={-1} onClick={(e) => e.stopPropagation()} onKeyDown={keepFocus}
         // مثل فهرست‌های iOS: با کشیدن فهرست صفحه‌کلید پایین می‌رود؛ وگرنه iOS کل صفحه را زیر برگه جابه‌جا می‌کند و برگه می‌پرد
         onTouchMove={(e) => {
           const a = document.activeElement;
@@ -191,9 +209,8 @@ export function Select<T extends string>({ value, options, onChange, label, plac
   const ready = phone ? open : !!place;
   useEffect(() => {
     if (!ready) return;
-    // روی گوشی جستجو خودش فوکوس نمی‌گیرد تا صفحه‌کلید بی‌خواسته باز نشود و فهرست را نپوشاند
-    if (searchable && !phone) search.current?.focus();
-    else list.current?.focus({ preventScroll: true });
+    // جستجو خودش فوکوس نمی‌گیرد (خواست مالک): اول فهرست دیده شود و صفحه‌کلید گوشی بی‌خواسته باز نشود
+    list.current?.focus({ preventScroll: true });
     if (phone) return;
     const away = (e: PointerEvent) => {
       const t = e.target as Node;
@@ -224,6 +241,8 @@ export function Select<T extends string>({ value, options, onChange, label, plac
       const o = shown[active];
       if (o) choose(o);
     } else if (e.key === 'Tab') close(false);
+    // با صفحه‌کلید: نوشتن روی فهرست یکراست به جعبهٔ جستجو می‌رود
+    else if (searchable && e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey && document.activeElement !== search.current) search.current?.focus();
   };
 
   const searchBox = searchable && (

@@ -7,7 +7,7 @@ import { useAuth } from './auth';
 function loginError(e: unknown): string {
   if (!(e instanceof ApiError)) return 'ورود انجام نشد؛ دوباره امتحان کنید.';
   if (e.code === 'bad_login') return 'شماره، رمز یا کد دومرحله‌ای درست نیست.';
-  if (e.code === 'locked') return `چند بار اشتباه وارد شد؛ ${toFaDigits(Math.max(1, Math.ceil(e.retryAfter / 60)))} دقیقهٔ دیگر دوباره امتحان کنید.`;
+  if (e.code === 'locked') return `چند بار اشتباه وارد شد؛ ${toFaDigits(Math.max(1, Math.ceil(e.retryAfter / 60)))} دقیقه دیگر دوباره امتحان کنید.`;
   if (e.code === 'too_many') return 'چند بار پشت هم امتحان شد؛ کمی بعد دوباره بزنید.';
   if (e.code === 'offline') return 'به سرور وصل نشد؛ اینترنت را بررسی کنید.';
   return 'ورود انجام نشد؛ دوباره امتحان کنید.';
@@ -42,7 +42,7 @@ export function Login() {
       return;
     }
     if (!phone || !password || code.length !== 6) {
-      setError(code.length !== 6 && phone && password ? 'کد شش‌رقمی برنامهٔ دومرحله‌ای را وارد کنید.' : 'شماره، رمز و کد را کامل کنید.');
+      setError(code.length !== 6 && phone && password ? 'کد شش‌رقمی برنامه دومرحله‌ای را وارد کنید.' : 'شماره، رمز و کد را کامل کنید.');
       return;
     }
     setBusy(true);
@@ -80,7 +80,7 @@ export function Login() {
               </p>
             )}
             <label className="lbl">
-              شمارهٔ موبایل
+              شماره موبایل
               <input
                 className="fld num"
                 type="tel"
@@ -97,7 +97,7 @@ export function Login() {
               />
               {phoneBad && (
                 <span id="ad-phone-err" className="hint ad-err" role="alert">
-                  شمارهٔ موبایل ۱۱ رقم است و با ۰۹ شروع می‌شود.
+                  شماره موبایل ۱۱ رقم است و با ۰۹ شروع می‌شود.
                 </span>
               )}
             </label>
@@ -136,14 +136,14 @@ export function Login() {
                 value={code}
                 onChange={(e) => setCode(digits(e.target.value).replace(/\D/g, '').slice(0, 6))}
               />
-              <span className="hint">عدد شش‌رقمی برنامهٔ Google Authenticator یا برنامهٔ مشابه روی گوشی‌تان.</span>
+              <span className="hint">عدد شش‌رقمی برنامه Google Authenticator یا برنامه مشابه روی گوشی‌تان.</span>
             </label>
             <button type="submit" className="btn btn-p btn-lg btn-w" disabled={busy} aria-busy={busy}>
               {busy ? 'لحظه‌ای صبر کنید…' : 'ورود'}
             </button>
             {DEMO && (
               <p className="xs mute" style={{ margin: 0, textAlign: 'center' }}>
-                پیش‌نمایش: شمارهٔ <span className="num">۰۹۱۲۰۰۰۰۰۰۰</span>، رمز <span className="num">۱۲۳۴۵۶۷۸</span> و هر کد شش‌رقمی
+                پیش‌نمایش: شماره <span className="num">۰۹۱۲۰۰۰۰۰۰۰</span>، رمز <span className="num">۱۲۳۴۵۶۷۸</span> و هر کد شش‌رقمی
               </p>
             )}
           </>

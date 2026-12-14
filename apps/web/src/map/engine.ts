@@ -5,7 +5,7 @@ import fontUrl from 'vazirmatn/fonts/webfonts/Vazirmatn-Medium.woff2?inline';
 import { VectorTile } from '@mapbox/vector-tile';
 import { PbfReader } from 'pbf';
 import { spotAt, streetPoint, type GeoFeature, type Layers, type Spot } from './near';
-import { mapStyle, readColors } from './style';
+import { drawIcon, mapStyle, readColors } from './style';
 
 // موتور نقشه (حدود ۱.۶ مگابایت) فقط وقتی فرم فایل باز می‌شود بار می‌شود، نه با خود برنامه.
 // worker و قلم داخل همین بسته‌اند (blob و data:)، چون برنامهٔ ویندوز از file:// باز می‌شود و آنجا
@@ -42,6 +42,11 @@ export function openMap(container: HTMLElement, center: [lng: number, lat: numbe
     locale: LOCALE,
   });
   map.setPadding(padFor(container));
+  // نشانه‌ها با رنگ پوستهٔ همان لحظه کشیده می‌شوند؛ بعد از عوض شدن پوسته (setStyle) دوباره خواسته می‌شوند
+  map.setMissingStyleImageResolver((id) => {
+    const img = drawIcon(id, readColors(container));
+    if (img && !map.hasImage(id)) map.addImage(id, img, { pixelRatio: 2 });
+  });
   map.on('resize', () => map.setPadding(padFor(container)));
   return map;
 }

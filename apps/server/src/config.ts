@@ -106,7 +106,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   let gateway: BillingConfig['gateway'] = null;
   if (gatewayName === 'zarinpal') {
     const merchantId = env.ZARINPAL_MERCHANT_ID ?? '';
-    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(merchantId)) problems.push('ZARINPAL_MERCHANT_ID باید شناسهٔ ۳۶ نویسه‌ای مرچنت زرین‌پال باشد');
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(merchantId)) problems.push('ZARINPAL_MERCHANT_ID باید شناسه ۳۶ نویسه‌ای مرچنت زرین‌پال باشد');
     const sandbox = env.ZARINPAL_SANDBOX ?? 'false';
     if (sandbox !== 'true' && sandbox !== 'false') problems.push('ZARINPAL_SANDBOX باید true یا false باشد');
     gateway = { provider: 'zarinpal', merchantId, sandbox: sandbox === 'true' };

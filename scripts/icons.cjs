@@ -26,7 +26,7 @@ function sidebar() {
   return `
   <div style="width:164px;height:314px;background:linear-gradient(170deg,#0F4640,${EMERALD} 60%,#082522);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;direction:rtl">
     ${plaque(112)}
-    <span style="font:900 13px/1.7 Vazirmatn;color:rgba(255,255,255,.88);text-align:center">سامانهٔ فایل املاک</span>
+    <span style="font:900 13px/1.7 Vazirmatn;color:rgba(255,255,255,.88);text-align:center">سامانه فایل املاک</span>
   </div>`;
 }
 
@@ -35,7 +35,7 @@ function header() {
   return `
   <div style="width:150px;height:57px;background:#fff;display:flex;align-items:center;justify-content:center;gap:8px;direction:rtl">
     ${plaque(42)}
-    <span style="font:900 11px/1.5 Vazirmatn;color:${EMERALD}">سامانهٔ<br>فایل املاک</span>
+    <span style="font:900 11px/1.5 Vazirmatn;color:${EMERALD}">سامانه<br>فایل املاک</span>
   </div>`;
 }
 

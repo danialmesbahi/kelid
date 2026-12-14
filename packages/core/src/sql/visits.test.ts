@@ -1,11 +1,12 @@
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import Database from 'better-sqlite3-multiple-ciphers';
 import { nodeSqliteDriver, openEncrypted } from './nodeDriver';
 import { SqlStore } from './sqlStore';
 import { seed } from '../seed';
+import { toFaDigits } from '../persian';
 import { MemoryStore, type KelidStore } from '../store';
 import { addDays, addJalaliMonths, formatJalaliDay, jalaliMonthDays, jalaliOf, startOfJalaliMonth, tehranIso, tehranTimeOf, weekdayIndex } from '../jalali';
 
@@ -87,6 +88,23 @@ describe('visits and todos on MemoryStore', () => {
 });
 
 describe('jalali calendar', () => {
+  it('handles Persian digits and an untyped month name from iOS Intl', () => {
+    const original = Intl.DateTimeFormat.prototype.formatToParts;
+    const parts = vi.spyOn(Intl.DateTimeFormat.prototype, 'formatToParts').mockImplementation(function (this: Intl.DateTimeFormat, date) {
+      return original.call(this, date).map((part) => ({
+        type: part.value === 'فروردین' ? 'literal' : part.type,
+        value: toFaDigits(part.value),
+      }));
+    });
+    try {
+      expect(jalaliOf('2027-03-21')).toEqual({ y: 1406, m: 1, d: 1 });
+      expect(formatJalaliDay('2027-03-21')).toBe('یکشنبه ۱ فروردین');
+      expect(jalaliMonthDays('2027-03-21')).toHaveLength(31);
+    } finally {
+      parts.mockRestore();
+    }
+  });
+
   it('converts days and builds months', () => {
     expect(jalaliOf('2026-10-04')).toEqual({ y: 1405, m: 7, d: 12 });
     expect(formatJalaliDay('2026-10-04')).toBe('یکشنبه ۱۲ مهر');

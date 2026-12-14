@@ -7,4 +7,3 @@
 *.bmp binary
 *.woff2 binary
 *.wasm binary
-graphify-out/graph.json merge=graphify

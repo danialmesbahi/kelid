@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { useBlocker } from 'react-router';
-import { useGoBack } from '../layout/useGoBack';
+import { FormExit } from '../layout/BackButton';
 import { LeaveDialog } from '../layout/LeaveDialog';
-import { amountText, FieldError, onlyAmount, onlyDigits, phoneDigits, PhoneInput, Req } from '../layout/Field';
+import { amountText, FieldError, onlyAmount, onlyDecimal, onlyDigits, phoneDigits, PhoneInput, Req } from '../layout/Field';
 import { useMember } from '../auth/AuthContext';
 import { usePrefsContext } from '../App';
 import { useCanSetPrivate, VisibilityPick } from '../layout/Visibility';
@@ -12,6 +12,7 @@ import { DEFAULT_RENT_RATE, fullDepositOf, MAX_RENT_RATE, rateFromOffer, rentFor
 import { VoiceFill } from '../voice/VoiceFill';
 import { applyDraft } from '../voice/revert';
 import { PhotoPick } from '../photos/PhotoPick';
+import { PhotoGallery } from '../photos/Gallery';
 import { LocationPick } from '../map/LocationPick';
 
 /** همهٔ فیلدهای فرم؛ کاور و تعداد عکس جدا مدیریت می‌شوند. */
@@ -55,6 +56,12 @@ function parseNum(s: string): number | undefined {
   return digits ? Number(digits) : undefined;
 }
 
+/** متراژ اعشار دارد («85.5»)؛ نقطهٔ تنها در آخر («85.») هم همان ۸۵ است. */
+function parseDecimal(s: string): number | undefined {
+  const n = Number(toEnDigits(s).replace(/[٫/,،]/g, '.').replace(/[^\d.]/g, ''));
+  return Number.isFinite(n) && n > 0 ? Math.round(n * 100) / 100 : undefined;
+}
+
 const numText = (n?: number) => (n === undefined ? '' : String(n));
 
 type FormState = {
@@ -72,7 +79,8 @@ function toState(l: Listing | undefined, officeCity: string): FormState {
   return {
     deal: l?.deal ?? 'sale', kind: l?.kind ?? 'apartment', status: l?.status ?? 'active',
     city: l?.city ?? officeCity, neighborhood: l?.neighborhood ?? '', street: l?.street ?? '', address: l?.address ?? '', location: l?.location,
-    area: numText(l?.area), bedrooms: numText(l?.bedrooms), floor: numText(l?.floor), floorsTotal: numText(l?.floorsTotal), unit: numText(l?.unit), yearBuilt: numText(l?.yearBuilt),
+    // خواب ۰ یعنی «ننوشته»؛ مثل فرم تازه خالی می‌ماند
+    area: numText(l?.area), bedrooms: l?.bedrooms ? String(l.bedrooms) : '', floor: numText(l?.floor), floorsTotal: numText(l?.floorsTotal), unit: numText(l?.unit), yearBuilt: numText(l?.yearBuilt),
     features: l?.features ?? [],
     total: amountText(l?.price.total), deposit: amountText(l?.price.deposit), rent: amountText(l?.price.monthlyRent), negotiable: l?.negotiable ?? false,
     convert: !!l?.convertRate, altDeposit: '', altRent: '', keptRate: l?.convertRate,
@@ -120,7 +128,7 @@ const PHONE_FOOT = 'شماره مالک درست نیست.';
 function missing(f: FormState): Partial<Record<Required, string>> {
   const out: Partial<Record<Required, string>> = {};
   if (!f.neighborhood.trim()) out.neighborhood = 'محله ملک را بنویسید.';
-  if (!parseNum(f.area)) out.area = 'متراژ را بنویسید.';
+  if (!parseDecimal(f.area)) out.area = 'متراژ را بنویسید.';
   // شمارهٔ مالک اختیاری است؛ ولی اگر نوشته شد باید درست باشد (موبایل یا ثابت با کد شهر: ۱۱ رقم، با ۰)
   if (f.ownerPhone && !/^0\d{10}$/.test(toEnDigits(f.ownerPhone))) out.ownerPhone = PHONE_MSG;
   return out;
@@ -128,7 +136,7 @@ function missing(f: FormState): Partial<Record<Required, string>> {
 
 /** keep: امکاناتی که فایل از قبل با همین نوع ملک داشت. */
 function toFields(f: FormState, keep: readonly string[] = []): ListingFields | string {
-  const area = parseNum(f.area);
+  const area = parseDecimal(f.area);
   if (!f.neighborhood.trim() || !area) return 'محله و متراژ را بنویسید.';
   // کلیدهای undefined عمداً نوشته می‌شوند تا با عوض شدن نوع معامله، قیمت قبلی پاک شود.
   const price: Listing['price'] =
@@ -174,7 +182,7 @@ function AmountField({ label, value, onChange, example }: { label: string; value
 /** قیمت هر متر از قیمت کل و متراژ؛ فقط نمایش است و دستی عوض نمی‌شود. */
 function PerMeterField({ total, area }: { total: string; area: string }) {
   const t = parseAmount(total);
-  const a = parseNum(area);
+  const a = parseDecimal(area);
   const n = t && a ? pricePerMeter(t, a) : undefined;
   return (
     <label className="lbl">
@@ -239,7 +247,7 @@ function ConvertField({ f, officeRate, onChange }: { f: FormState; officeRate: n
         <span className="hint">
           {valid
             ? 'اگر صاحب‌خانه حالت دیگری گفته، همین‌جا بنویسید؛ نرخ بالا خودکار حساب می‌شود.'
-            : filled ? 'رهن کمتر باید با اجارهٔ بیشتر باشد (یا برعکس).' : 'حالت دیگری که صاحب‌خانه قبول دارد؛ مثلاً ۱ میلیارد رهن و ۳۰ میلیون اجاره. خانهٔ خالی یعنی صفر.'}
+            : filled ? 'رهن کمتر باید با اجاره بیشتر باشد (یا برعکس).' : 'حالت دیگری که صاحب‌خانه قبول دارد؛ مثلاً ۱ میلیارد رهن و ۳۰ میلیون اجاره. خانه خالی یعنی صفر.'}
         </span>
       </div>
     </div>
@@ -260,10 +268,10 @@ const grid = (min: number) => ({ display: 'grid', gridTemplateColumns: `repeat(a
 /**
  * فرم مشترک ثبت و ویرایش فایل. اگر چیزی عوض شده و کاربر بی‌ذخیره بیرون برود، یک بار می‌پرسد.
  */
-export function ListingForm({ listing, title, submitLabel, cancelTo, showStatus, photoNote, onSubmit }: {
-  listing?: Listing; title: string; submitLabel: string; cancelTo: string; showStatus?: boolean; photoNote?: boolean;
+export function ListingForm({ listing, title, submitLabel, cancelTo, showStatus, onSubmit }: {
+  listing?: Listing; title: string; submitLabel: string; cancelTo: string; showStatus?: boolean;
   /** `edited` فقط فیلدهای عوض‌شده نسبت به فایلی است که فرم با آن باز شد؛ ویرایش باید همین را بفرستد. */
-  /** photos: عکس‌های اختیاری فایل تازه (فقط با photoNote). */
+  /** photos: عکس‌های اختیاری فایل تازه؛ در ویرایش عکس‌ها همان‌جا در گالری ذخیره می‌شوند. */
   onSubmit: (fields: ListingFields, edited: Partial<ListingFields>, photos: File[]) => Promise<void>;
 }) {
   const { rentRate, city: officeCity } = usePrefsContext();
@@ -289,7 +297,6 @@ export function ListingForm({ listing, title, submitLabel, cancelTo, showStatus,
   const [photos, setPhotos] = useState<File[]>([]);
   const saving = useRef(false);
   const formRef = useRef<HTMLFormElement>(null);
-  const goBack = useGoBack();
   const set = <K extends keyof FormState>(k: K) => (v: FormState[K]) => {
     setF((x) => ({ ...x, [k]: v }));
     // با نوشتن در فیلد، پیام خطای همان فیلد می‌رود
@@ -349,8 +356,8 @@ export function ListingForm({ listing, title, submitLabel, cancelTo, showStatus,
     }
   };
 
-  // عکس‌ها در فایل تازه (زیر دستیار) اولین بخش شماره‌دارند؛ شمارهٔ بقیهٔ بخش‌ها یکی جلو می‌رود.
-  const no = (i: number) => toFaDigits(i + (photoNote ? 1 : 0));
+  // عکس‌ها (زیر دستیار) اولین بخش شماره‌دارند؛ شمارهٔ بقیهٔ بخش‌ها یکی جلو می‌رود.
+  const no = (i: number) => toFaDigits(i + 1);
   const yb = parseNum(f.yearBuilt);
   const age = yb ? buildingAge(yb) : undefined;
   const kindFeatures = KIND_FEATURES[f.kind];
@@ -365,32 +372,33 @@ export function ListingForm({ listing, title, submitLabel, cancelTo, showStatus,
     <div className="lf-page">
       <form ref={formRef} onSubmit={submit} noValidate className="col lf-card">
         <header className="top lf-top">
-          <button type="button" className="btn btn-back" onClick={() => goBack(cancelTo)}><Icon name="back" size="s" />برگشت</button>
+          <FormExit fallback={cancelTo} />
           <span className="b lf-title">{title}</span>
         </header>
         {blocker.state === 'blocked' && <LeaveDialog onStay={() => blocker.reset()} onLeave={() => blocker.proceed()} />}
 
         <div className="col enter" style={{ width: '100%', maxWidth: 760, margin: '0 auto', padding: '28px 20px 40px', gap: 36, flex: 1 }}>
-          {!listing && (
-            <VoiceFill
-              form="listing"
-              onDraft={(d, prev) => {
-                setErrs((e) => {
-                  const n = { ...e };
-                  if (d.neighborhood) delete n.neighborhood;
-                  if (d.area) delete n.area;
-                  return n;
-                });
-                // برگرداندن و اصلاح فقط آنچه پیش‌نویس پر کرده را عوض می‌کند؛ چیزی که کاربر دستی نوشته می‌ماند.
-                return prev ? prev.replace(d) : applyDraft(setF, withDraft, d, ['description']);
-              }}
-            />
-          )}
-          {photoNote && (
-            <Section legend="۱. عکس و ویدیوی ملک (اختیاری)">
-              <PhotoPick files={photos} onChange={setPhotos} />
-            </Section>
-          )}
+          {/* ثبت و ویرایش یک فرم‌اند: دستیار پر کردن در ویرایش هم فقط آنچه گفته شده را عوض می‌کند. */}
+          <VoiceFill
+            form="listing"
+            withLink={!listing}
+            onDraft={(said, prev) => {
+              // شمارهٔ مالکِ قفل‌شده با دستیار هم عوض نمی‌شود
+              const d = phoneLocked ? { ...said, ownerPhone: undefined } : said;
+              setErrs((e) => {
+                const n = { ...e };
+                if (d.neighborhood) delete n.neighborhood;
+                if (d.area) delete n.area;
+                return n;
+              });
+              // برگرداندن و اصلاح فقط آنچه پیش‌نویس پر کرده را عوض می‌کند؛ چیزی که کاربر دستی نوشته می‌ماند.
+              return prev ? prev.replace(d) : applyDraft(setF, withDraft, d, ['description']);
+            }}
+          />
+          <Section legend={`۱. عکس و ویدیوی ملک${listing ? '' : ' (اختیاری)'}`}>
+            {/* فایل ثبت‌شده عکس‌های خودش را دارد؛ افزودن، مرتب کردن و حذف مثل صفحهٔ فایل همان لحظه ذخیره می‌شود. */}
+            {listing ? <PhotoGallery listing={listing} bare /> : <PhotoPick files={photos} onChange={setPhotos} />}
+          </Section>
           <Section legend={`${no(1)}. این ملک برای چیست؟`}>
             <div className="dealpick">
               {DEALS.map((d) => (
@@ -406,12 +414,12 @@ export function ListingForm({ listing, title, submitLabel, cancelTo, showStatus,
             </div>
             <div className="rw" style={{ gap: 12, flexWrap: 'wrap' }}>
               <span className="sb sm" style={{ color: 'var(--ink2)' }}>نوع ملک</span>
-              <Segmented<PropertyKind> label="نوع ملک" value={f.kind} onChange={set('kind')} options={KINDS} />
+              <Segmented<PropertyKind> className="seg-fill" label="نوع ملک" value={f.kind} onChange={set('kind')} options={KINDS} />
             </div>
             {showStatus && (
               <div className="rw" style={{ gap: 12, flexWrap: 'wrap' }}>
                 <span className="sb sm" style={{ color: 'var(--ink2)' }}>وضعیت</span>
-                <Segmented<ListingStatus> label="وضعیت فایل" value={f.status} onChange={set('status')} options={statusOptions(f.deal, listing?.status)} />
+                <Segmented<ListingStatus> className="seg-fill" label="وضعیت فایل" value={f.status} onChange={set('status')} options={statusOptions(f.deal, listing?.status)} />
               </div>
             )}
           </Section>
@@ -427,7 +435,7 @@ export function ListingForm({ listing, title, submitLabel, cancelTo, showStatus,
             <div style={grid(120)}>
               <label className="lbl">
                 <span>متراژ<Req /></span>
-                <input className="fld num" inputMode="numeric" value={f.area} onChange={(e) => set('area')(onlyDigits(e.target.value, 6))} aria-required="true" aria-invalid={!!errs.area} aria-describedby={errs.area ? 'err-area' : undefined} />
+                <input className="fld num" inputMode="decimal" value={f.area} onChange={(e) => set('area')(onlyDecimal(e.target.value))} aria-required="true" aria-invalid={!!errs.area} aria-describedby={errs.area ? 'err-area' : undefined} />
                 <FieldError id="err-area" text={errs.area} />
               </label>
               {hasBedrooms(f) && <label className="lbl">خواب<input className="fld num" inputMode="numeric" value={f.bedrooms} onChange={(e) => set('bedrooms')(onlyDigits(e.target.value, 2))} /></label>}

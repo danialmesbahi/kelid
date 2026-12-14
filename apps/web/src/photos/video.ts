@@ -120,7 +120,7 @@ function recorderType(): string | undefined {
  * دوباره ضبط کردن ویدیو با اندازه و حجم کمتر، با همان صدا. مرورگر ابزار فشرده‌سازی مستقیم ندارد؛ پس ویدیو بی‌صدا
  * (صدایش فقط به ضبط می‌رود) یک بار پخش و از روی بوم ضبط می‌شود. به اندازهٔ طول ویدیو طول می‌کشد.
  */
-async function reencode(v: HTMLVideoElement): Promise<Blob> {
+async function reencode(v: HTMLVideoElement, onProgress?: (f: number) => void): Promise<Blob> {
   const type = recorderType();
   if (!type) throw new VideoError('big');
   const { w, h } = sizeFor(v, OUT_SIDE);
@@ -160,9 +160,16 @@ async function reencode(v: HTMLVideoElement): Promise<Blob> {
   rec.ondataavailable = (e) => e.data.size && chunks.push(e.data);
   const stopped = new Promise<void>((r) => (rec.onstop = () => r()));
   let live = true;
+  let shown = 0;
   const draw = () => {
     if (!live) return;
     ctx.drawImage(v, 0, 0, w, h);
+    // پیشرفت ضبط همان جای پخش ویدیوست؛ هر یک درصد یک بار خبر داده می‌شود تا رابط کاربری شلوغ نشود.
+    const f = Number.isFinite(v.duration) && v.duration > 0 ? Math.min(1, v.currentTime / v.duration) : 0;
+    if (onProgress && f - shown >= 0.01) {
+      shown = f;
+      onProgress(f);
+    }
     if ('requestVideoFrameCallback' in v) v.requestVideoFrameCallback(draw);
     else requestAnimationFrame(draw);
   };
@@ -191,8 +198,11 @@ function sniff(b: Uint8Array): 'video/mp4' | 'video/webm' | null {
   return null;
 }
 
-/** ویدیو برای ذخیره: بندانگشتی از یک فریم، و خود ویدیو سبک‌شده اگر لازم بود. */
-export async function prepareVideo(file: File): Promise<NewPhoto> {
+/**
+ * ویدیو برای ذخیره: بندانگشتی از یک فریم، و خود ویدیو سبک‌شده اگر لازم بود.
+ * onProgress کسری از ۰ تا ۱ است؛ کار سنگین (دوباره ضبط کردن) به اندازهٔ طول ویدیو طول می‌کشد و کاربر باید جلو رفتنش را ببیند.
+ */
+export async function prepareVideo(file: File, onProgress?: (f: number) => void): Promise<NewPhoto> {
   if (tooHeavy(file)) throw new VideoError('heavy');
   const url = URL.createObjectURL(file);
   let v: HTMLVideoElement | undefined;
@@ -201,13 +211,14 @@ export async function prepareVideo(file: File): Promise<NewPhoto> {
     if (Number.isFinite(v.duration) && v.duration > VIDEO_MAX_SEC + 1) throw new VideoError('long');
     if (!v.videoWidth || !v.videoHeight) throw new VideoError('read');
     const thumb = await poster(v);
+    onProgress?.(0.05);
     let bytes = file.size <= KEEP_MAX ? new Uint8Array(await file.arrayBuffer()) : null;
     let mime = bytes && sniff(bytes);
     let size = { w: v.videoWidth, h: v.videoHeight };
     // فایل آیفون (MOV) یا ویدیوی بزرگ دوباره ضبط می‌شود تا روی همهٔ دستگاه‌ها پخش شود و زود برسد.
     if (!bytes || !mime || file.type === 'video/quicktime' || /\.mov$/i.test(file.name)) {
       size = sizeFor(v, OUT_SIDE);
-      bytes = new Uint8Array(await (await reencode(v)).arrayBuffer());
+      bytes = new Uint8Array(await (await reencode(v, onProgress && ((f) => onProgress(0.05 + f * 0.93)))).arrayBuffer());
       mime = sniff(bytes);
     }
     if (!mime) throw new VideoError('read');

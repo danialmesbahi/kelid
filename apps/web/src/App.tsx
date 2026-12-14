@@ -5,6 +5,7 @@ import { usePrefs } from './prefs';
 import { Shell } from './layout/Shell';
 import { ScrollMemory } from './layout/ScrollMemory';
 import { useDesktopHistoryKeys } from './layout/useGoBack';
+import { useModalScrollLock } from './layout/useModalScrollLock';
 import { RouteError } from './layout/RouteError';
 import { TodayPage } from './pages/Today';
 import { FilesPage } from './pages/Files';
@@ -15,6 +16,7 @@ import { EditClientPage, NewClientPage } from './pages/ClientForm';
 import { EditListingPage } from './pages/EditListing';
 import { ShowPage } from './pages/Show';
 import { SettingsPage } from './pages/Settings';
+import { MenuPage } from './pages/Menu';
 import { CalendarPage } from './calendar/CalendarPage';
 import { DealsPage } from './deals/DealsPage';
 import { ReportsPage } from './reports/ReportsPage';
@@ -64,6 +66,7 @@ const router = createHashRouter([
               { path: 'calendar', element: <CalendarPage /> },
               { path: 'deals', element: <DealsPage /> },
               { path: 'reports', element: <ReportsPage /> },
+              { path: 'menu', element: <MenuPage /> },
               { path: 'settings', element: <SettingsPage /> },
               { path: 'plans', element: <PlansPage /> },
               { path: 'support', element: <SupportPage /> },
@@ -94,6 +97,7 @@ const router = createHashRouter([
 export function App() {
   const prefs = usePrefs();
   useDesktopHistoryKeys();
+  useModalScrollLock();
   return (
     <PrefsContext.Provider value={prefs}>
       <AuthProvider>
@@ -147,7 +151,7 @@ function Gate({ welcomed }: { welcomed: boolean }) {
   // صفحهٔ ورود بعد از ورود موفق تا پایان انیمیشن کنار رفتنش می‌ماند.
   const [loginOpen, setLoginOpen] = useState(false);
   const [afterLogin, setAfterLogin] = useState(false);
-  const [greet, setGreet] = useState<'back' | 'new' | 'joined' | null>(null);
+  const [greet, setGreet] = useState<'back' | 'hello' | 'new' | 'joined' | null>(null);
   const prefs = usePrefsContext();
   useEffect(() => {
     if (status === 'signedOut') setLoginOpen(true);
@@ -169,7 +173,7 @@ function Gate({ welcomed }: { welcomed: boolean }) {
             // بعد از ورود همیشه صفحهٔ امروز، نه صفحه‌ای که از آن خارج شده بود (مثلاً تنظیمات).
             void router.navigate('/', { replace: true });
             // دفتر تازه آشنایی کامل خودش را دارد؛ کارت خوش‌آمد فقط برای ورود دوباره.
-            setGreet(mode === 'login' ? 'back' : mode === 'join' ? 'joined' : null);
+            setGreet(mode === 'login' ? 'back' : mode === 'existing' ? 'hello' : mode === 'join' ? 'joined' : null);
           }}
         />
       )}

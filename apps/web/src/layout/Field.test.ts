@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { phoneDigits, phoneText } from './Field';
+import { onlyDecimal, phoneDigits, phoneText } from './Field';
 
 describe('phone field', () => {
   it('keeps 11 digits and adds the missing leading zero', () => {
@@ -20,5 +20,22 @@ describe('phone field', () => {
     expect(phoneText('02188776655')).toBe('021 8877 6655');
     expect(phoneText('0912')).toBe('0912');
     expect(phoneText('09123')).toBe('0912 3');
+  });
+});
+
+describe('decimal field', () => {
+  it('accepts Persian digits and every common decimal mark', () => {
+    expect(onlyDecimal('۸۵٫۵')).toBe('85.5');
+    expect(onlyDecimal('85/5')).toBe('85.5');
+    expect(onlyDecimal('85,5')).toBe('85.5');
+    expect(onlyDecimal('85.')).toBe('85.');
+    expect(onlyDecimal('.5')).toBe('0.5');
+  });
+
+  it('keeps one mark, two decimals and drops letters', () => {
+    expect(onlyDecimal('85.5.5')).toBe('85.55');
+    expect(onlyDecimal('85.567')).toBe('85.56');
+    expect(onlyDecimal('۱۲۰ متر')).toBe('120');
+    expect(onlyDecimal('1234567')).toBe('123456');
   });
 });

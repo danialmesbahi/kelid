@@ -38,9 +38,14 @@ export function secondaryPrice(l: Listing): string {
   return 'بدون اجاره';
 }
 
+/** متراژ با رقم فارسی و ممیز فارسی («۸۵٫۵»)؛ اعشار تا دو رقم، صفرِ اضافه نمی‌آید. */
+export function formatArea(n: number): string {
+  return toFaDigits(String(Math.round(n * 100) / 100)).replace('.', '٫');
+}
+
 export function listingTitle(l: Listing): string {
   const kind = l.kind === 'villa' ? 'خانه ویلایی' : l.kind === 'shop' ? 'مغازه' : l.kind === 'office' ? 'دفتر کار' : l.kind === 'land' ? 'زمین' : 'آپارتمان';
-  return `${kind} ${toFaDigits(l.area)} متری`;
+  return `${kind} ${formatArea(l.area)} متری`;
 }
 
 /** «محله، خیابان»؛ خیابان اختیاری است و بدون آن ویرگول آویزان نمی‌ماند. */
@@ -163,7 +168,7 @@ export function pricePerMeter(total: number, area: number): number | undefined {
  * unit: شمارهٔ واحد هم بیاید (فقط برای دفتر؛ صفحهٔ مشتری نشانش نمی‌دهد).
  */
 export function listingFacts(l: Listing, unit = false): Array<[string, string]> {
-  const out: Array<[string, string]> = [['متراژ', `${toFaDigits(l.area)} متر`]];
+  const out: Array<[string, string]> = [['متراژ', `${formatArea(l.area)} متر`]];
   if (hasBedrooms(l)) out.push(['اتاق خواب', bedroomsLabel(l)]);
   const withUnit = unit && hasSpec(l.kind, 'unit') && l.unit !== undefined;
   if (withUnit) out.push(['طبقه و واحد', `${l.floor !== undefined ? `${floorLabel(l)} · ` : ''}واحد ${toFaDigits(l.unit!)}`]);

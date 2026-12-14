@@ -17,7 +17,6 @@ export function AddPage() {
       title="فایل جدید"
       submitLabel="ثبت فایل"
       cancelTo="/files"
-      photoNote
       onSubmit={async (fields, _edited, photos) => {
         const listing = await store.addListing({ ...fields, createdBy: me, cover: (['f', 'g', 'i', 'j'] as const)[Math.floor(Math.random() * 4)]!, photoCount: 0 });
         navigate(`/files/${listing.id}`, { replace: true, viewTransition: true });

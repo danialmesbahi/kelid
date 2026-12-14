@@ -46,10 +46,10 @@ export function ConfirmDialog({ title, text, yes, no = 'انصراف', danger, o
     };
   }, []);
 
-  // فوکوس بین دو دکمه می‌چرخد و به صفحهٔ پشت پنجره نمی‌رود
+  // فوکوس بین دکمه‌ها (و تیکی که در متن باشد) می‌چرخد و به صفحهٔ پشت پنجره نمی‌رود
   const onKeyDown = (e: KeyboardEvent) => {
     if (e.key !== 'Tab' || !boxRef.current) return;
-    const btns = boxRef.current.querySelectorAll<HTMLButtonElement>('button');
+    const btns = boxRef.current.querySelectorAll<HTMLElement>('button, input');
     const first = btns[0];
     const last = btns[btns.length - 1];
     if (e.shiftKey && (document.activeElement === first || document.activeElement === boxRef.current)) {

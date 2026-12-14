@@ -129,8 +129,8 @@ function FeedbackList({ done }: { done: boolean }) {
           </p>
           <div className="ad-meta">
             <span className="xs mute">
-              صفحهٔ <bdi dir="ltr">{f.page || '/'}</bdi> · {PLATFORM[f.platform] ?? f.platform}
-              {f.appVersion && ` · نسخهٔ ${toFaDigits(f.appVersion)}`}
+              صفحه <bdi dir="ltr">{f.page || '/'}</bdi> · {PLATFORM[f.platform] ?? f.platform}
+              {f.appVersion && ` · نسخه ${toFaDigits(f.appVersion)}`}
             </span>
             <span className="sp" />
             <button type="button" className="btn btn-s" onClick={() => void mark(f, !done)}>
@@ -196,8 +196,8 @@ function ErrorList({ done }: { done: boolean }) {
           )}
           <div className="ad-meta">
             <span className="xs mute">
-              صفحهٔ <bdi dir="ltr">{e.page || '/'}</bdi> · {PLATFORM[e.platform] ?? e.platform}
-              {e.appVersion && ` · نسخهٔ ${toFaDigits(e.appVersion)}`} · اولین بار {ago(e.firstSeen)}
+              صفحه <bdi dir="ltr">{e.page || '/'}</bdi> · {PLATFORM[e.platform] ?? e.platform}
+              {e.appVersion && ` · نسخه ${toFaDigits(e.appVersion)}`} · اولین بار {ago(e.firstSeen)}
             </span>
             <span className="sp" />
             <button type="button" className="btn btn-s" onClick={() => void mark(e, !done)}>

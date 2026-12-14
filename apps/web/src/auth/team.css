@@ -50,3 +50,12 @@
   .tm-meter > span { transition: none; }
 }
 .tm-up-ic { background: var(--pri-tint); color: var(--pri-text); }
+
+/* پنجرهٔ دعوت همکار («+» صفحهٔ اشتراک): فرم همان فرم تنظیمات، بی قاب دوم */
+.tm-dlg { width: min(480px, 100%); }
+.tm-dlg .tm-form { align-self: stretch; padding: 0; background: none; border: 0; text-align: start; }
+.tm-dlg .tm-form .tm-grid { grid-template-columns: minmax(0, 1fr); }
+.tm-dlg .tm-form .tm-field { grid-template-columns: minmax(0, 1fr); }
+.tm-dlg .tm-form .tm-hint { grid-column: 1; }
+.tm-dlg .tm-form > .acc-ask { display: flex; justify-content: stretch; }
+.tm-dlg .tm-form > .acc-ask > .btn { flex: 1 1 140px; height: 48px; }

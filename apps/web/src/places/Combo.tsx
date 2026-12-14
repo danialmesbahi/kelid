@@ -1,6 +1,5 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode, type Ref } from 'react';
 import { createPortal } from 'react-dom';
-import { flushSync } from 'react-dom';
 import { Icon } from '@kelid/ui';
 import { PhoneSheet, usePopoverPlace } from '../layout/Select';
 import { usePhone } from '../layout/usePhone';
@@ -144,19 +143,17 @@ export function Combo({ value, onChange, items, label, placeholder, invalid, des
           disabled={disabled}
           value={value}
           placeholder={placeholder}
-          // flushSync: برگه در همان لمس باز شود تا iOS صفحه‌کلید جعبهٔ نوشتن را باز کند
-          onClick={() => (onPhoneOpen ? onPhoneOpen() : flushSync(() => setOpen(true)))}
+          onClick={() => (onPhoneOpen ? onPhoneOpen() : setOpen(true))}
           onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (onPhoneOpen) onPhoneOpen(); else setOpen(true); } }}
         />
         {/* با برگهٔ کامل، دکمهٔ «فهرست» داخل فیلد همان کار را تکرار می‌کند و روی گوشی فقط گیج می‌کند */}
         {tr || chev(open)}
         {open && !disabled && (
-          <PhoneSheet label={label} tall typing onClose={close} action={<button type="button" className="btn btn-p kp-done" onClick={close}>تأیید</button>}>
+          <PhoneSheet label={label} tall onClose={close} action={<button type="button" className="btn btn-p kp-done" onClick={close}>تأیید</button>}>
             <div className="kp-search">
               <Icon name="search" size="s" />
               <input
-                // کاربر خودش فیلد را لمس کرده تا بنویسد، پس اینجا صفحه‌کلید باز شدنش بجاست
-                autoFocus
+                // خودش فوکوس نمی‌گیرد (خواست مالک): اول فهرست دیده شود؛ هر که بخواهد بنویسد جعبه را لمس می‌کند
                 role="combobox"
                 aria-expanded
                 aria-controls={id}

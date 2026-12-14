@@ -2,7 +2,7 @@
   "name": "@kelid/desktop",
   "version": "0.1.0",
   "private": true,
-  "description": "بوملک — نسخهٔ ویندوز",
+  "description": "بوملک — نسخه ویندوز",
   "author": "Boomelk",
   "main": "dist-electron/main.cjs",
   "scripts": {

@@ -17,6 +17,16 @@
 1. نقش‌ها و دیتابیس را با `apps/server/db/init.sql` بسازید، ولی **رمزها را عوض کنید** (رمزهای آن فایل فقط برای توسعه‌اند).
 2. `kelid_owner` جدول‌ها را می‌سازد (migrationها هنگام بالا آمدن سرور خودکار اجرا می‌شوند) و `kelid_app` فقط ردیف می‌خواند و می‌نویسد؛ سرور با نقش superuser بالا نمی‌آید.
 
+### بازیابی دفتر آغازین
+
+اگر پشتیبان سفارشی PostgreSQL دارید، آن را پس از ساخت نقش‌ها و مجوزهای پیش‌فرض، پیش از اولین اجرای سرور، فقط در دیتابیس خالی بازیابی کنید. با نقش مالک به مقصد متصل شوید و نام و میزبان را با مقصد واقعی تطبیق دهید. رمز را در ترمینال هنگام درخواست وارد کنید.
+
+```sh
+pg_restore --exit-on-error --single-transaction --no-owner --no-acl -U kelid_owner -d kelid boomelk.dump
+```
+
+فایل پشتیبان حاوی اطلاعات حساب است. آن را در مخزن یا مسیر عمومی وب قرار ندهید. تاریخ انقضا هنگام انتقال عوض نمی‌شود. مدیر دفتر از «ورود با کد پیامکی» وارد می‌شود و رمز انتخاب می‌کند. برای این کار ارسال پیامک سرور باید فعال باشد.
+
 ## ۳. سرور (`apps/server`)
 ```sh
 npm ci
@@ -41,6 +51,8 @@ VITE_KELID_API_URL=https://api.kelid.ir VITE_KELID_LICENSE_KEY=… npm run build
 VITE_ADMIN_API_URL=https://api.kelid.ir npm run build -w @kelid/admin                              # خروجی: apps/admin/dist
 npm run build -w @kelid/site                                                                       # سایت معرفی kelid.ir، خروجی: apps/site/dist
 ```
+در نسخهٔ انتشار، دادهٔ نمونه وارد نمی‌شود. بدون نشانی API، برنامه فقط روی دستگاه کار می‌کند و حساب دفتر در دسترس نیست. برای iOS نیز هنگام ساخت، `EXPO_PUBLIC_KELID_API_URL` را روی نشانی API بگذارید.
+
 سایت معرفی پیش‌فرض‌هایش را دارد (`VITE_SITE_*` در `.env.example`). پلن‌ها و قیمت‌ها را موقع ساخت و در مرورگر از `GET /plans` سرور (`VITE_SITE_API_URL`) می‌خواند و پنل فروشنده عوضشان می‌کند؛ نصب‌کنندهٔ ویندوز را کنار آن در `download/Boomelk-Setup.exe` بگذارید.
 هر سه پوشه ایستا هستند و nginx همان‌ها را سرو می‌کند. برنامهٔ ویندوز هم با همین دو متغیر ساخته می‌شود (`npm run dist:win`).
 
@@ -52,7 +64,7 @@ location / {
   proxy_set_header Host $host;
   proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
   proxy_set_header X-Forwarded-Proto $scheme;
-  client_max_body_size 8m;          # هم‌اندازهٔ سقف خود سرور برای /sync/push
+  client_max_body_size 41m;         # ویدیوی ۴۰ مگابایتی و بندانگشتی آن؛ خود API سقف هر مسیر را جدا بررسی می‌کند
   proxy_buffering off;              # جریان زندهٔ /sync/events و /admin/events
   proxy_read_timeout 1h;
 }

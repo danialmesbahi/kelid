@@ -1,12 +1,12 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { Link } from 'react-router';
+import { Link, useLocation } from 'react-router';
 import { Icon } from '@kelid/ui';
-import { toFaDigits, type LicenseInfo } from '@kelid/core';
+import { TRIAL_DAYS, toFaDigits, type LicenseInfo } from '@kelid/core';
 import { useAuth, useMember } from '../auth/AuthContext';
 import { useToast } from '../layout/Toasts';
 import { useLicense } from './license';
 import { onBlockedWrite } from './readOnly';
-import { useGoBack } from '../layout/useGoBack';
+import { useCanGoBack, useGoBack } from '../layout/useGoBack';
 import { useCatalog } from './catalog';
 import { daysLeftText, planName, untilText, useLicenseWatch, useLiveLicense } from './useBilling';
 import './billing.css';
@@ -14,7 +14,6 @@ import './billing.css';
 /** چرا ثبت بسته است، به زبان کاربر. */
 function blockedText(l: LicenseInfo, manager: boolean): string {
   if (l.phase === 'suspended') return 'حساب دفتر موقتاً بسته شده است. برای باز شدنش با پشتیبانی بوملک تماس بگیرید.';
-  if (l.phase === 'stale') return 'بوملک چند روز است به اینترنت وصل نشده. برای ثبت و ویرایش، یک بار به اینترنت وصل شوید.';
   return manager
     ? 'اشتراک دفتر تمام شده است. اطلاعات‌تان سر جایش است و دیده می‌شود؛ برای ثبت و ویرایش، اشتراک را تمدید کنید.'
     : 'اشتراک دفتر تمام شده است. اطلاعات‌تان سر جایش است و دیده می‌شود؛ برای ثبت و ویرایش، مدیر دفتر باید تمدید کند.';
@@ -24,12 +23,14 @@ const DISMISS = 'kelid.licenseBar';
 const today = () => new Date().toDateString();
 
 /**
- * بالای همهٔ صفحه‌ها: یادآوری چند روز مانده به پایان (قابل بستن برای امروز)، و بعد از پایان، توضیح فقط‌خواندنی (بسته نمی‌شود).
+ * یادآوری چند روز مانده به پایان فقط در «امروز» (قابل بستن برای امروز)؛ بعد از پایان، توضیح فقط‌خواندنی بالای همهٔ صفحه‌ها (بسته نمی‌شود).
+ * در صفحهٔ اشتراک هیچ‌کدام نیست: کاربر همان‌جا دارد می‌خرد و دکمهٔ «تمدید» آنجا بی‌معناست.
  * همین‌جا هم وقتی ثبت بسته است، هر دقیقه وضعیت از سرور پرسیده می‌شود تا با تمدید بی‌درنگ باز شود.
  */
 export function LicenseBar() {
   const lic = useLicense();
   const { manager } = useMember();
+  const { pathname } = useLocation();
   const [hidden, setHidden] = useState(() => {
     try {
       return localStorage.getItem(DISMISS) === today();
@@ -39,12 +40,12 @@ export function LicenseBar() {
   });
   useLicenseWatch(!!lic?.readOnly);
   useLiveLicense();
-  if (!lic) return null;
+  if (!lic || pathname === '/plans') return null;
 
   if (lic.readOnly) {
     return (
       <div className="lic-bar bad enter" role="status">
-        <Icon name={lic.phase === 'stale' ? 'cloud' : 'lock'} />
+        <Icon name="lock" />
         <span>{blockedText(lic, manager)}</span>
         {manager && lic.phase === 'expired' && (
           <span className="lic-acts">
@@ -56,7 +57,7 @@ export function LicenseBar() {
       </div>
     );
   }
-  if (lic.phase !== 'ending' || hidden) return null;
+  if (lic.phase !== 'ending' || hidden || pathname !== '/') return null;
   return (
     <div className="lic-bar enter" role="status">
       <Icon name="bell" />
@@ -64,12 +65,16 @@ export function LicenseBar() {
         {lic.daysLeft === 1
           ? 'اشتراک دفتر امروز تمام می‌شود.'
           : `${toFaDigits(lic.daysLeft)} روز تا پایان ${lic.trial ? 'دوره آزمایشی' : 'اشتراک دفتر'} مانده است.`}
-        {manager ? ' برای اینکه کار دفتر نخوابد، از همین حالا تمدید کنید.' : ' به مدیر دفتر یادآوری کنید.'}
+        {!manager
+          ? ' به مدیر دفتر یادآوری کنید.'
+          : lic.trial
+            ? ' برای اینکه کار دفتر نخوابد، از همین حالا اشتراک بخرید.'
+            : ' بعد از پایان، از صفحه اشتراک با یک دکمه تمدید کنید.'}
       </span>
       <span className="lic-acts">
         {manager && (
           <Link className="btn btn-p" to="/plans" viewTransition>
-            {lic.trial ? 'خرید اشتراک' : 'تمدید'}
+            {lic.trial ? 'خرید اشتراک' : 'دیدن اشتراک'}
           </Link>
         )}
         <button
@@ -99,13 +104,13 @@ export function PlanLine() {
   if (!lic) return null;
   const tone = lic.readOnly ? 'bad' : lic.phase === 'ending' ? 'warn' : '';
   // نوار: سهم روزهای مانده از یک دورهٔ معمول (آزمایشی ۱۴ روز، بقیه یک ماه).
-  const fill = Math.max(lic.readOnly ? 100 : 4, Math.min(100, (lic.daysLeft / (lic.trial ? 14 : 30)) * 100));
+  const fill = Math.max(lic.readOnly ? 100 : 4, Math.min(100, (lic.daysLeft / (lic.trial ? TRIAL_DAYS : 30)) * 100));
   return (
     <>
       <span className="rw sm" style={{ justifyContent: 'space-between', gap: 8 }}>
         <span className="b">{lic.trial ? 'دوره آزمایشی' : `پلن ${planName(lic.plan)}`}</span>
         <span className="xs num" style={{ color: tone ? `var(--${tone === 'bad' ? 'bad' : 'warn'})` : 'var(--mute)' }}>
-          {lic.phase === 'suspended' ? 'معلق' : lic.phase === 'stale' ? 'نیاز به اینترنت' : daysLeftText(lic)}
+          {lic.phase === 'suspended' ? 'معلق' : daysLeftText(lic)}
         </span>
       </span>
       <span className="bar">
@@ -125,11 +130,7 @@ export function ReadOnlyToast({ go }: { go: (to: string) => void }) {
       if (!lic) return;
       const renew = manager && lic.phase === 'expired';
       const text =
-        lic.phase === 'stale'
-          ? 'ذخیره نشد؛ یک بار به اینترنت وصل شوید'
-          : lic.phase === 'suspended'
-            ? 'ذخیره نشد؛ حساب دفتر معلق است'
-            : 'ذخیره نشد؛ اشتراک دفتر تمام شده است';
+        lic.phase === 'suspended' ? 'ذخیره نشد؛ حساب دفتر معلق است' : 'ذخیره نشد؛ اشتراک دفتر تمام شده است';
       toast(text, renew ? { label: 'تمدید', run: () => go('/plans') } : undefined);
     });
     return () => onBlockedWrite(null);
@@ -142,6 +143,7 @@ export function WriteGate({ children }: { children: ReactNode }) {
   const lic = useLicense();
   const { manager } = useMember();
   const goBack = useGoBack();
+  const canBack = useCanGoBack();
   const { status } = useAuth();
   if (status !== 'signedIn' || !lic?.readOnly) return children;
   return (
@@ -151,7 +153,7 @@ export function WriteGate({ children }: { children: ReactNode }) {
           <Icon name="lock" size="l" />
         </span>
         <h1 className="t2">
-          {lic.phase === 'stale' ? 'اول به اینترنت وصل شوید' : lic.phase === 'suspended' ? 'حساب دفتر معلق است' : 'اشتراک دفتر تمام شده است'}
+          {lic.phase === 'suspended' ? 'حساب دفتر معلق است' : 'اشتراک دفتر تمام شده است'}
         </h1>
         <p className="mute">{blockedText(lic, manager)}</p>
         {lic.phase === 'expired' && <p className="xs mute">پایان اشتراک: {untilText(lic.expiresAt)}</p>}
@@ -162,7 +164,7 @@ export function WriteGate({ children }: { children: ReactNode }) {
             </Link>
           )}
           <button type="button" className="btn btn-s btn-lg" onClick={() => goBack('/')}>
-            برگشت
+            {canBack ? 'برگشت' : 'رفتن به امروز'}
           </button>
         </div>
       </section>

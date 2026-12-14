@@ -108,13 +108,12 @@ export function ReportsPage() {
     <div className="rp-page">
       <div className="hd rp-hd">
         <div className="col" style={{ gap: 4 }}>
-          <span className="eb">گزارش دفتر</span>
-          <h1 className="t1">کارنامهٔ دفتر</h1>
+          <h1 className="t1">گزارش‌ها</h1>
           <span className="mute sm">از {dayLabel(r.from)} تا امروز</span>
         </div>
         <span className="sp" />
         <div className="rp-tools">
-          <Segmented<ReportPeriod> label="بازهٔ گزارش" value={period} onChange={setPeriod} options={PERIODS} />
+          <Segmented<ReportPeriod> label="بازه گزارش" value={period} onChange={setPeriod} options={PERIODS} />
           <button type="button" className="btn btn-s rp-print" onClick={() => window.print()} aria-label="چاپ گزارش">
             <Icon name="print" size="s" />
             <span className="rp-print-l">چاپ</span>
@@ -125,7 +124,7 @@ export function ReportsPage() {
       <div className="bd enter rp-bd">
         <div className="rp-kpis stagger">
           <Kpi label="درآمد" value={r.income ? formatToman(r.income) : '—'} delta={<Delta now={r.income} before={r.prev.income} vs={vs} money />} gold />
-          <Kpi label="معاملهٔ تمام‌شده" value={toFaDigits(r.closed)} delta={<Delta now={r.closed} before={r.prev.closed} vs={vs} />} />
+          <Kpi label="معامله تمام‌شده" value={toFaDigits(r.closed)} delta={<Delta now={r.closed} before={r.prev.closed} vs={vs} />} />
           <Kpi label="فایل تازه" value={toFaDigits(r.newListings)} delta={<Delta now={r.newListings} before={r.prev.newListings} vs={vs} />} />
           <Kpi label="مشتری تازه" value={toFaDigits(r.newClients)} delta={<Delta now={r.newClients} before={r.prev.newClients} vs={vs} />} />
           <Kpi label="بازدید" value={toFaDigits(r.visits)} delta={<Delta now={r.visits} before={r.prev.visits} vs={vs} />} />
@@ -196,7 +195,7 @@ export function ReportsPage() {
                 <ul className="rp-facts">
                   <li><span className="sp">میانگین متراژ</span><b className="num">{r.averages.area === null ? '—' : `${toFaDigits(r.averages.area)} متر`}</b></li>
                   {r.averages.salePerMeter !== null && <li><span className="sp">میانگین قیمت هر متر (فروش)</span><b className="num">{formatToman(r.averages.salePerMeter)}</b></li>}
-                  {r.averages.rent !== null && <li><span className="sp">میانگین اجارهٔ ماهانه</span><b className="num">{formatToman(r.averages.rent)}</b></li>}
+                  {r.averages.rent !== null && <li><span className="sp">میانگین اجاره ماهانه</span><b className="num">{formatToman(r.averages.rent)}</b></li>}
                   <li><span className="sp">فایل بی‌عکس</span><b className={`num${r.health.noPhoto ? ' rp-warn' : ''}`}>{toFaDigits(r.health.noPhoto)}</b></li>
                   <li><span className="sp">یک ماه بی‌تغییر (شاید باید با مالک تماس بگیرید)</span><b className={`num${r.health.stale ? ' rp-warn' : ''}`}>{toFaDigits(r.health.stale)}</b></li>
                 </ul>
@@ -365,7 +364,7 @@ function MonthChart({ r, period }: { r: OfficeReport; period: ReportPeriod }) {
         <ol className={`rp-bars${total ? '' : ' ghost'}`} style={{ '--n': r.months.length } as CSSProperties} aria-hidden={!total}>
           {r.months.map((m, i) => (
             <li key={`${m.label}${i}`} className={`rp-bar${i === r.months.length - 1 ? ' now' : ''}`} style={{ '--v': m[metric] / top } as CSSProperties}>
-              <span className="rp-bar-v num">{m[metric] ? <><span className="rp-s">{fmt(m[metric], true)}</span><span className="rp-f">{fmt(m[metric])}</span></> : '—'}</span>
+              <span className="rp-bar-v num">{m[metric] ? <><span className="rp-s">{fmt(m[metric], true)}</span><span className="rp-f">{fmt(m[metric])}</span></> : toFaDigits(0)}</span>
               <span className="rp-bar-col" aria-hidden><span /></span>
               <span className="rp-bar-l">{m.label}</span>
               <span className="rp-bar-n xs mute num">{metric === 'income' && m.closed ? `${toFaDigits(m.closed)} معامله` : ''}</span>

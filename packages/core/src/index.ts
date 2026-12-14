@@ -17,3 +17,4 @@ export * from './plans';
 export * from './voice';
 export * from './sheet';
 export * from './reports';
+export * from './share';

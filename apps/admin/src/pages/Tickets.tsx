@@ -49,7 +49,7 @@ export function Tickets() {
         <div className="col" style={{ gap: 4 }}>
           <span className="eb">پنل فروشنده</span>
           <h1 className="t1">پشتیبانی</h1>
-          <span className="mute sm ad-sub">تیکت‌هایی که دفترها از داخل برنامه زده‌اند. پاسخ شما همان لحظه در برنامهٔ کاربر نشان می‌خورد.</span>
+          <span className="mute sm ad-sub">تیکت‌هایی که دفترها از داخل برنامه زده‌اند. پاسخ شما همان لحظه در برنامه کاربر نشان می‌خورد.</span>
         </div>
       </header>
       <div className="bd">
@@ -156,7 +156,7 @@ export function TicketPage() {
   const back = (
     <Link to="/tickets" viewTransition className="ad-back sm">
       <Icon name="chr" size="s" />
-      همهٔ تیکت‌ها
+      همه تیکت‌ها
     </Link>
   );
 
@@ -195,8 +195,8 @@ export function TicketPage() {
               {t.user.name}، <Phone value={t.user.phone} />
             </span>
             <span>
-              صفحهٔ <bdi dir="ltr">{t.page || '/'}</bdi> · {PLATFORM[t.platform] ?? t.platform}
-              {t.appVersion && ` · نسخهٔ ${toFaDigits(t.appVersion)}`}
+              صفحه <bdi dir="ltr">{t.page || '/'}</bdi> · {PLATFORM[t.platform] ?? t.platform}
+              {t.appVersion && ` · نسخه ${toFaDigits(t.appVersion)}`}
             </span>
           </span>
         </div>

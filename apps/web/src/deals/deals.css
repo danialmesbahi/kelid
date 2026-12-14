@@ -12,11 +12,11 @@
 .dl-act { display: flex; flex-direction: column; align-items: flex-end; gap: 12px; }
 
 /* ── ستون‌ها ── */
-/* ستون‌ها تا پایین صفحه می‌آیند تا زیر تخته جای خالی نماند و همهٔ ستون‌ها جای رها کردن کارت باشند */
 /* هیچ‌وقت اسکرول افقی ندارد؛ زیر ۱۲۴۰ به جای تخته زبانهٔ مرحله می‌آید (useTablet) */
-.dl-board { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; padding: 6px 24px 24px; align-items: start; }
+/* ستون‌ها هم‌قدِ پرترین ستون‌اند (نه تا ته صفحه) تا پایینِ گردشان همیشه پیدا باشد؛ بیشتر از صفحه که شد، داخل خودش اسکرول می‌خورد. */
+.dl-board { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; padding: 6px 24px 24px; align-items: stretch; }
 .dl-col {
-  display: flex; flex-direction: column; gap: 10px; height: max(380px, calc(100dvh - 300px)); padding: 10px; border: 1px solid var(--line); border-radius: 22px; background: var(--paper2);
+  display: flex; flex-direction: column; gap: 10px; min-height: 260px; max-height: max(320px, calc(100dvh - var(--dl-top, 300px) - 36px)); padding: 10px; border: 1px solid var(--line); border-radius: 22px; background: var(--paper2);
   transition: background-color var(--t-med) ease, box-shadow var(--t-med) ease, border-color var(--t-med) ease;
 }
 .dl-col.done { background: linear-gradient(to bottom, color-mix(in srgb, var(--brass) 9%, var(--paper2)), var(--paper2) 60%); }
@@ -44,7 +44,6 @@
 /* راهنمای کشیدن: کارت چند بار به سمت ستون بعد (چپ) تکان می‌خورد و برمی‌گردد، تا اولین کشیدن.
    دامنه کم است تا کارت (با حلقهٔ دورش) در حاشیهٔ ۱۰ پیکسلی ستون بماند و از کادر بیرون نزند. */
 .dl-hint { display: flex; align-items: center; gap: 8px; margin: 0 24px 8px; padding: 6px 8px 6px 14px; border-radius: 12px; background: var(--pri-tint); color: var(--pri-text); font-weight: 600; }
-.dl-hint + .dl-board .dl-col { height: max(380px, calc(100dvh - 352px)); }
 .dl-hint .ib { width: 32px; height: 32px; color: inherit; }
 @keyframes dl-nudge {
   0%, 30%, 100% { transform: none; }
@@ -127,8 +126,11 @@
 /* کارت تمام‌شده چک‌لیست لازم ندارد؛ جایش مهر می‌خورد */
 .dl-card.is-done .dl-card-ft { display: none; }
 
-.dl-lost { padding: 0 28px 28px; display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
-.dl-lost > .lnk { border: 0; background: none; padding: 6px 0; }
+.dl-sum { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; }
+.dl-lost { height: 26px; padding: 0 10px 0 6px; gap: 2px; border: 0; font-size: 12.5px; cursor: pointer; }
+.dl-lost:hover { background: var(--line2); color: var(--ink); }
+/* روی گوشی کوچک می‌ماند تا سربرگ بلند نشود؛ جای لمس با ::before به ۴۴ پیکسل می‌رسد */
+@media (pointer: coarse) { button.tag.dl-lost { height: 30px; position: relative; } .dl-lost::before { content: ''; position: absolute; inset: -7px -2px; } }
 
 /* ── همهٔ معامله‌ها: جستجو و فیلتر ── */
 .dl-all { width: min(760px, 100%); height: min(780px, calc(100dvh - 80px)); }
@@ -157,6 +159,12 @@
 .dl-tabs button .num { min-width: 20px; height: 20px; padding: 0 5px; border-radius: 99px; background: var(--sunk); font-size: 12.5px; display: grid; place-items: center; }
 .dl-tabs button[aria-selected="true"] { background: var(--ink); border-color: transparent; color: var(--paper); }
 .dl-tabs button[aria-selected="true"] .num { background: rgba(255, 255, 255, .18); }
+/* گوشی باریک (۳۲۰ پیکسل): «تمام شد» و شمارش از خانهٔ خودش بیرون می‌زد */
+@media (max-width: 360px) {
+  .dl-tabs { gap: 4px; }
+  .dl-tabs button { gap: 3px; padding: 0 2px; font-size: 12.5px; }
+  .dl-tabs button .num { min-width: 17px; height: 17px; padding: 0 4px; font-size: 11.5px; }
+}
 
 /* ── تبلت: زبانهٔ مرحله (شماره، نام و تعداد در یک خط)، کارت‌ها در شبکه؛ لمسی است و کشیدن ندارد ── */
 .dl-tab .dl-tabs { gap: 10px; padding: 6px 0 0; }
@@ -172,8 +180,8 @@
 .dl-tab .dl-card { cursor: pointer; }
 
 /* ── پروندهٔ معامله ── */
-/* پنجرهٔ وسط صفحه به جای پنل کناری؛ پایینش جا می‌ماند تا پیام «برگرداندن» روی دکمه‌های پایین نیفتد. */
-.dl-ov { align-items: center; padding: 32px 24px 88px; }
+/* پنجرهٔ وسط صفحه به جای پنل کناری؛ اعلان‌ها وقتی پنجره باز است بالای صفحه می‌آیند (motion.css)، پس پایین جا نمی‌خواهد. */
+.dl-ov { align-items: center; padding: 40px 24px 32px; }
 .dl-panel {
   display: flex; flex-direction: column; width: min(560px, 100%); max-height: 100%;
   border-radius: 24px; background: var(--paper); box-shadow: var(--sh-lg), 0 0 0 1px var(--line); animation: kl-dl-in 320ms var(--ease-out) both;
@@ -208,8 +216,45 @@
 .dl-st.past .dl-st-dot { background: var(--pri); border-color: var(--pri); color: var(--pri-ink); }
 .dl-st.on .dl-st-dot { border-color: var(--pri); color: var(--pri-text); box-shadow: 0 0 0 5px var(--pri-tint); }
 .dl-st:last-child.on .dl-st-dot { background: var(--brass); border-color: var(--brass); color: #FFFFFF; box-shadow: 0 0 0 5px color-mix(in srgb, var(--brass) 22%, transparent); }
+/* پوستهٔ تیره: برنجی روشن‌تر است و رقم سفید رویش خوانا نبود */
+.app.dark .dl-st:last-child.on .dl-st-dot { color: var(--pri-ink); }
 .dl-st-l { font-size: 13px; font-weight: 600; color: var(--mute); }
 .dl-st.on .dl-st-l { color: var(--ink); font-weight: 800; }
+/* رفتن به مرحلهٔ تازه: خط از مرحلهٔ قبل تا این‌جا پر می‌شود، دایره می‌پرد و حلقه‌ای از آن باز می‌شود */
+.dl-st.wiping::before { background: var(--line2); transition: none; }
+.dl-st-wipe { position: absolute; top: 18px; left: 50%; width: 100%; height: 2px; background: var(--pri); transform-origin: right; animation: kl-dl-wipe 420ms var(--ease-out) both; }
+@keyframes kl-dl-wipe { from { transform: scaleX(0); } }
+.dl-st-dot.pop { animation: kl-dl-pop 560ms var(--ease-spring) backwards; }
+.dl-st-dot.pop.late { animation-delay: 300ms; }
+.dl-st-dot.pop::after { content: ""; position: absolute; inset: -2px; border-radius: 50%; border: 2px solid var(--pri); opacity: 0; animation: kl-dl-ring 900ms ease-out both; animation-delay: inherit; pointer-events: none; }
+.dl-st:last-child .dl-st-dot.pop::after { border-color: var(--brass); }
+@keyframes kl-dl-pop { 0% { transform: scale(.7); } 60% { transform: scale(1.18); } 100% { transform: scale(1); } }
+@keyframes kl-dl-ring { 0% { opacity: .7; transform: scale(1); } 100% { opacity: 0; transform: scale(2); } }
+.dl-st.on .dl-st-l { transition: color var(--t-med) ease; }
+/* خط «الان در مرحلهٔ …» زیر مرحله‌ها؛ با هر تغییر دوباره ظاهر می‌شود */
+.dl-st-now { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px; align-self: center; text-align: center; margin-top: -6px; padding: 6px 14px; border-radius: 99px; background: var(--pri-tint); color: var(--pri-text); }
+.dl-st-now b { font-weight: 800; }
+.dl-st-now.done { background: color-mix(in srgb, var(--brass) 14%, var(--paper)); color: var(--brass-text); }
+.dl-st-now.lost { background: var(--warn-tint); color: var(--warn); }
+.dl-undo { margin-inline-start: 4px; padding: 2px 10px; min-height: 28px; border: 0; border-radius: 99px; background: var(--paper); color: var(--ink); font: inherit; font-weight: 700; box-shadow: 0 0 0 1px var(--line2); cursor: pointer; }
+.dl-undo:hover { background: var(--sunk); }
+.dl-st-now.fresh { animation: kl-dl-now 520ms var(--ease-spring) 200ms backwards; }
+@keyframes kl-dl-now { from { opacity: 0; transform: translateY(-6px) scale(.96); } }
+/* نوشتهٔ دکمهٔ «رفتن به …» هم عوض شدنش دیده می‌شود */
+.dl-ft-l { display: inline-flex; align-items: center; gap: inherit; }
+.dl-ft-l.fresh { animation: kl-dl-ft 380ms var(--ease-out) 150ms backwards; }
+@keyframes kl-dl-ft { from { opacity: 0; transform: translateX(10px); } }
+/* کارتی که در پنجره مرحله‌اش عوض شد، در ستون تازه یک لحظه می‌درخشد */
+.dl-card.dl-flash { animation: kl-dl-flash 1600ms ease-out; }
+@keyframes kl-dl-flash { 0%, 35% { box-shadow: 0 0 0 3px var(--pri-text), 0 12px 28px -14px var(--pri); } 100% { box-shadow: 0 0 0 0 transparent; } }
+
+/* دکمه‌های پایین پنجره: معنی هر کدام از رنگ و آیکونش پیداست */
+.dl-close { height: 40px; padding: 0 14px 0 12px; gap: 6px; font-size: 14px; flex: none; }
+.dl-ft-lost, .dl-ft-del { gap: 6px; background: transparent; }
+.dl-ft-lost { color: var(--warn) !important; border-color: color-mix(in srgb, var(--warn) 45%, transparent); }
+.dl-ft-lost:hover { background: var(--warn-tint); }
+.dl-ft-del { color: var(--bad) !important; border-color: color-mix(in srgb, var(--bad) 40%, transparent); }
+.dl-ft-del:hover { background: var(--bad-tint); }
 
 .dl-grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; }
 .dl-money { position: relative; display: block; }
@@ -251,9 +296,9 @@
   .dl-stats { order: 2; width: 100%; }
   .dl-stat { flex: 1; min-width: 0; padding: 10px 14px; }
   .dl-stat .num { font-size: 19px; }
-  .dl-new { order: 1; align-self: center; height: 40px; padding: 0 14px; font-size: 14.5px; }
+  /* هم‌ردیف تیتر، نه وسط ستون؛ با آمدن «سر نگرفته» زیر شمارش جابه‌جا نمی‌شود */
+  .dl-new { order: 1; align-self: flex-start; margin-top: 20px; height: 44px; padding: 0 16px; font-size: 15px; }
   .dl-card { cursor: pointer; }
-  .dl-lost { padding: 0 16px 24px; }
   .dl-all { height: calc(100dvh - max(24px, env(safe-area-inset-top))); }
   .dl-all-tools { grid-template-columns: 1fr 1fr; padding: 12px 16px; }
   .dl-all-tools > .dl-search { grid-column: 1 / -1; }
@@ -261,9 +306,30 @@
   .dl-ov { padding: 0; align-items: stretch; }
   .dl-panel, .dl-panel.wide { width: 100%; height: 100dvh; max-height: none; border-radius: 0; animation: kl-sheet-up 340ms var(--ease-out) both; padding-bottom: env(safe-area-inset-bottom); }
   .dl-panel.wide .dl-p-cols { grid-template-columns: minmax(0, 1fr); }
+  /* پنجرهٔ تمام‌صفحه: سرتیتر زیر نوار وضعیت گوشی (PWA لبه‌به‌لبه) نرود */
+  .dl-p-hd { padding-top: max(14px, env(safe-area-inset-top)); }
   .dl-p-bd { padding: 16px 16px 24px; }
-  .dl-p-ft > .btn { height: 48px; }
-  .dl-p-ft > .btn-p { flex: 1 1 100%; order: -1; }
+  /* گوشی: دکمهٔ اصلی تمام‌عرض بالا، «سر نگرفت» و «حذف پرونده» زیرش هم‌اندازه و نیم‌به‌نیم */
+  .dl-p-ft { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; padding: 12px 16px; }
+  .dl-p-ft > .btn { height: 48px; width: 100%; min-width: 0; padding: 0 12px; }
+  .dl-p-ft > .btn-p { grid-column: 1 / -1; order: -1; }
+  .dl-p-ft > .dl-ft-del:first-child { grid-column: 1 / -1; }
   .dl-p-ft > .sp { display: none; }
   .dl-matches { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* پنجره‌های معامله داخل #root هستند که با اندازهٔ نوشته zoom می‌خورد؛ بی‌تقسیم، با «خیلی درشت» دکمه‌های پایین از صفحه بیرون می‌افتاد */
+@media (max-width: 767px) {
+  .vd.dl-all { height: calc(100dvh / var(--zoom, 1) - max(24px, env(safe-area-inset-top))); }
+  .dl-ov > .dl-panel { height: calc(100dvh / var(--zoom, 1)); }
+}
+
+/* ته پرونده (فقط گوشی): «سر نگرفت» و «حذف» آرام و جدا از دکمهٔ اصلی پایین */
+.dl-p-end { display: none; }
+@media (max-width: 767px) {
+  .dl-p-end { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line); }
+  .dl-p-end > .btn { height: 44px; padding: 0 12px; border-color: transparent; }
+  .dl-p-ft > .dl-ft-lost, .dl-p-ft > .dl-ft-del { display: none; }
+  .dl-p-ft:not(:has(> .btn-p)) { display: none; }
+  .dl-p-ft { grid-template-columns: minmax(0, 1fr); }
 }

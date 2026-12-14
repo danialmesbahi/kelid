@@ -9,7 +9,7 @@ const SHOW_MS = 5200;
  * لحظهٔ خوش‌آمد بعد از ورود یا ثبت‌نام: یک کارت کوتاه بالای صفحهٔ امروز، با همان شب و پلاک صحنهٔ ورود.
  * خودش کنار می‌رود (با نگه داشتن نشانگر روی آن صبر می‌کند)؛ Esc یا ضربدر هم می‌بندد. هیچ انیمیشن بی‌پایانی ندارد.
  */
-export function Greeting({ kind, name, office, onClose, onStart }: { kind: 'back' | 'new' | 'joined'; name: string; office: string; onClose: () => void; onStart: () => void }) {
+export function Greeting({ kind, name, office, onClose, onStart }: { kind: 'back' | 'hello' | 'new' | 'joined'; name: string; office: string; onClose: () => void; onStart: () => void }) {
   const [leaving, setLeaving] = useState(false);
   const [paused, setPaused] = useState(false);
   const left = useRef(SHOW_MS);

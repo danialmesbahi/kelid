@@ -120,7 +120,7 @@ a.card:hover, button.card:hover { box-shadow: var(--sh-lg); border-color: var(--
 .toasts > .toast { grid-area: 1 / 1; }
 .toast {
   pointer-events: auto; display: flex; align-items: center; gap: 12px; min-width: 300px; max-width: 420px;
-  padding: 8px 14px 8px 8px; border-radius: 14px; background: var(--deep); color: var(--deep-ink); box-shadow: var(--sh-lg);
+  padding: 8px 14px 8px 8px; border-radius: 14px; background: var(--toast); border: 1px solid var(--toast-line); color: var(--deep-ink); box-shadow: var(--sh-toast);
   animation: kl-toast-in 360ms var(--ease-spring) both;
 }
 .toast.out { animation: kl-toast-out 220ms ease both; }
@@ -130,11 +130,17 @@ a.card:hover, button.card:hover { box-shadow: var(--sh-lg); border-color: var(--
 .toast .toast-x:hover { opacity: 1; }
 @keyframes kl-toast-in { from { opacity: 0; transform: translateY(16px) scale(.96); } }
 @keyframes kl-toast-out { to { opacity: 0; transform: translateY(8px) scale(.98); } }
+/* وقتی پنجره‌ای باز است، دکمه‌های اصلی‌اش پایین‌اند؛ اعلان می‌رود بالای صفحه تا هیچ‌وقت رویشان نیفتد. */
+body:has([aria-modal="true"]) .toasts { top: 20px; bottom: auto; left: 50%; transform: translateX(-50%); }
+body:has([aria-modal="true"]) .toast { animation-name: kl-toast-in-top; }
+body:has([aria-modal="true"]) .toast.out { animation-name: kl-toast-out-top; }
+@keyframes kl-toast-in-top { from { opacity: 0; transform: translateY(-16px) scale(.96); } }
+@keyframes kl-toast-out-top { to { opacity: 0; transform: translateY(-8px) scale(.98); } }
 
 /* ── تیک و پسندیدن ──────────────────────────────────── */
-.checkbox { transition: background-color 180ms ease, border-color 180ms ease, transform 180ms var(--ease-spring); }
-.checkbox:active { transform: scale(.85); }
-.checkbox svg path { stroke-dasharray: 24; stroke-dashoffset: 0; animation: kl-draw 260ms var(--ease-out) both; }
+.cbx-box { transition: background-color 180ms ease, border-color 180ms ease, transform 180ms var(--ease-spring); }
+.cbx input:active + .cbx-box { transform: scale(.85); }
+.cbx input:checked + .cbx-box svg path { stroke-dasharray: 24; stroke-dashoffset: 0; animation: kl-draw 260ms var(--ease-out) both; }
 @keyframes kl-draw { from { stroke-dashoffset: 24; } }
 .pop-in { animation: kl-pop 420ms var(--ease-spring) both; }
 @keyframes kl-pop { 0% { transform: scale(.6); } 60% { transform: scale(1.15); } }

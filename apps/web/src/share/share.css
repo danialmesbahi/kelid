@@ -1,0 +1,34 @@
+/* پنجرهٔ ارسال فایل برای مشتری: پیش‌نمایش کارت تصویری یا متن، همان چیزی که فرستاده می‌شود. */
+.sh .sh-pic {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  aspect-ratio: 1080 / 1370;
+  max-height: min(56dvh, 560px);
+  margin-inline: auto;
+  width: 100%;
+  border-radius: 16px;
+  background: var(--sunk);
+  overflow: hidden;
+}
+.sh .sh-pic img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.sh .sh-text {
+  margin: 0;
+  max-height: min(56dvh, 520px);
+  overflow-y: auto;
+  padding: 16px 18px;
+  border-radius: 16px;
+  background: var(--sunk);
+  border: 1px solid var(--line);
+  color: var(--ink);
+  font: inherit;
+  font-size: 15px;
+  line-height: 1.9;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

@@ -54,11 +54,11 @@ export const JalaliPicker = memo(function JalaliPicker({ value, onChange, label 
   };
 
   return (
-    <div className="col" style={{ gap: 8, padding: 12, border: '1px solid var(--line)', borderRadius: 14 }}>
+    <div className="col jp" style={{ gap: 8, border: '1px solid var(--line)', borderRadius: 14 }}>
       <div className="rw" style={{ gap: 6 }}>
-        <button type="button" className="ib ghost" aria-label="ماه قبل" onClick={() => showMonth(addJalaliMonths(month, -1))} style={{ width: 36, height: 36 }}><Icon name="chr" size="s" /></button>
+        <button type="button" className="ib ghost jp-nav" aria-label="ماه قبل" onClick={() => showMonth(addJalaliMonths(month, -1))}><Icon name="chr" size="s" /></button>
         <span className="sp b" style={{ textAlign: 'center' }} aria-live="polite">{JALALI_MONTHS[m - 1]} {toFaDigits(y)}</span>
-        <button type="button" className="ib ghost" aria-label="ماه بعد" onClick={() => showMonth(addJalaliMonths(month, 1))} style={{ width: 36, height: 36 }}><Icon name="chl" size="s" /></button>
+        <button type="button" className="ib ghost jp-nav" aria-label="ماه بعد" onClick={() => showMonth(addJalaliMonths(month, 1))}><Icon name="chl" size="s" /></button>
       </div>
       <div ref={gridRef} role="group" aria-label={label} onKeyDown={onKeyDown} style={{ display: 'grid', gridTemplateColumns: 'repeat(7, minmax(0, 1fr))', gap: 2 }}>
         {WEEKDAYS_SHORT.map((w) => <span key={w} className="xs faint" style={{ textAlign: 'center', padding: '2px 0' }} aria-hidden="true">{w}</span>)}
@@ -74,9 +74,9 @@ export const JalaliPicker = memo(function JalaliPicker({ value, onChange, label 
               data-day={k}
               tabIndex={k === cursor || (!days.includes(cursor) && k === first) ? 0 : -1}
               onClick={() => { setCursor(k); onChange(k); }}
-              className="num"
+              className="num jp-day"
               style={{
-                height: 36, borderRadius: 10, border: 0, fontSize: 14,
+                borderRadius: 10, border: 0, fontSize: 14,
                 background: on ? 'var(--pri)' : 'transparent', color: on ? 'var(--pri-ink)' : k < today ? 'var(--faint)' : 'var(--ink)',
                 fontWeight: k === today || on ? 700 : 500, boxShadow: k === today && !on ? 'inset 0 0 0 1.5px var(--pri-text)' : 'none',
               }}

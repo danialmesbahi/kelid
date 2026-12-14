@@ -55,6 +55,8 @@ export function ScrollMemory() {
     if (prev.pathname === location.pathname) {
       // زدن دوباره روی تبی که باز است = برگشت به بالای همان صفحه
       if (prev.search === location.search) window.scrollTo({ top: 0, behavior: 'smooth' });
+      // گوشی/آیپد عمودی: باز شدن پروفایل مشتری جای فهرست را می‌گیرد، پس از بالا شروع شود (برگشت، جای فهرست را برمی‌گرداند)
+      else if (matchMedia('(max-width: 1024px)').matches && new URLSearchParams(location.search).get('c') && !new URLSearchParams(prev.search).get('c')) scrollToY(0);
       return;
     }
     // از جزئیات (مثل ‎/files/12) به همان فهرستی که از آن آمده بودیم

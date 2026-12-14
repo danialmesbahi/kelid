@@ -32,7 +32,7 @@ export function Payments() {
         <div className="col" style={{ gap: 4 }}>
           <span className="eb">پنل فروشنده</span>
           <h1 className="t1">پرداخت‌ها</h1>
-          <span className="mute sm ad-sub">پرداخت‌های درگاه از همهٔ دفترها؛ تمدیدهای دستی در سابقهٔ هر دفتر است.</span>
+          <span className="mute sm ad-sub">پرداخت‌های درگاه از همه دفترها؛ تمدیدهای دستی در سابقه هر دفتر است.</span>
         </div>
       </header>
       <div className="bd">
@@ -101,7 +101,7 @@ export function Payments() {
                   </span>
                   <span className="col">
                     <span className="sm">{dateText(p.paidAt ?? p.createdAt)}</span>
-                    <span className="xs mute num">{p.refId ? `کد پیگیری ${toFaDigits(p.refId)}` : p.gateway === 'dev' ? 'درگاه آزمایشی' : 'بی کد پیگیری'}</span>
+                    <span className="xs mute num">{p.refId ? `کد پیگیری ${toFaDigits(p.refId)}` : p.gateway === 'dev' ? 'درگاه آزمایشی' : p.gateway === 'credit' ? 'با اعتبار پلن قبلی' : 'بی کد پیگیری'}</span>
                   </span>
                 </Link>
               ))}

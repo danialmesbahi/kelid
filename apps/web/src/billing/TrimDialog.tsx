@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { createPortal } from 'react-dom';
-import { Icon } from '@kelid/ui';
+import { CheckBox, Icon } from '@kelid/ui';
 import { toFaDigits, type Plan } from '@kelid/core';
 import type { Team } from '../auth/api';
 import { useAuth } from '../auth/AuthContext';
@@ -121,7 +121,7 @@ export function TrimDialog({ plan, onClose, onDone }: { plan: Plan; onClose: () 
           {!team && !failed && <span className="sm mute">در حال آوردن فهرست همکاران…</span>}
           {people.map((p) => (
             <label key={p.key} className="chk tr-row">
-              <input type="checkbox" checked={picked.has(p.key)} disabled={busy} onChange={(e) => toggle(p.key, e.target.checked)} />
+              <CheckBox checked={picked.has(p.key)} disabled={busy} onChange={(v) => toggle(p.key, v)} />
               <span className="col" style={{ gap: 0, minWidth: 0, flex: 1 }}>
                 <span className="tr-name">{p.name || formatPhone(p.phone)}</span>
                 <span className="xs mute">{p.invite ? 'دعوت‌شده، هنوز نیامده' : formatPhone(p.phone)}</span>

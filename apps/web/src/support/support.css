@@ -267,3 +267,6 @@
     flex: 1;
   }
 }
+
+/* خطای پایین فرم تیکت جملهٔ کامل است؛ در گوشی باریک بشکند نه اینکه از برگه بیرون بزند */
+.tag.tk-err { height: auto; min-height: 28px; padding-block: 5px; white-space: normal; line-height: 1.7; text-align: start; flex: 1 1 100%; border-radius: 12px; }
