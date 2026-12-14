@@ -1,4 +1,6 @@
+import { useSyncExternalStore } from 'react';
 import { useColorScheme } from 'react-native';
+import { getItem, setItem } from 'expo-secure-store';
 import type { DealType } from '@kelid/core';
 
 // همان توکن‌های packages/ui/src/kelid.css؛ هر تغییری آنجا اینجا هم بیاید.
@@ -29,6 +31,7 @@ const light = {
   deep: '#121412',
   deepInk: '#FFFFFF',
   deepMute: '#B4B9B5',
+  deepLine: '#2C302D',
   sale: '#0E4D3F',
   rent: '#8A5F1A',
   full: '#2F4A72',
@@ -62,6 +65,7 @@ const dark: Colors = {
   deep: '#1E2420',
   deepInk: '#ECEDE9',
   deepMute: '#A3A9A4',
+  deepLine: '#323833',
   sale: '#1C6A55',
   rent: '#9C6C22',
   full: '#3B5B8A',
@@ -69,6 +73,7 @@ const dark: Colors = {
 
 /** وزن‌های وزیرمتن جدا بار می‌شوند؛ iOS از فونت متغیر وزن درست را برنمی‌دارد. */
 export const font = {
+  light: 'Vazirmatn-Light',
   regular: 'Vazirmatn',
   medium: 'Vazirmatn-Medium',
   semibold: 'Vazirmatn-SemiBold',
@@ -77,8 +82,49 @@ export const font = {
 
 export const radius = { s: 10, m: 14, l: 20 } as const;
 
+export type ThemePref = 'light' | 'dark' | 'auto';
+export type TextSize = 0 | 1 | 2;
+/** نام کاربر، نام و شهر دفتر بی‌حساب (فقط همین گوشی)؛ با حساب از سرور می‌آیند */
+type Prefs = { theme: ThemePref; textSize: TextSize; userName: string; officeName: string; city: string };
+
+// پوسته و اندازهٔ نوشته (تنظیمات ← برنامه)؛ روی همین گوشی می‌ماند، مثل حافظهٔ مرورگر در وب
+const PREFS_KEY = 'kelid.prefs';
+function readPrefs(): Prefs {
+  try {
+    const p = JSON.parse(getItem(PREFS_KEY) ?? '{}') as Partial<Prefs>;
+    return { theme: p.theme ?? 'auto', textSize: p.textSize ?? 0, userName: p.userName ?? '', officeName: p.officeName ?? '', city: p.city ?? '' };
+  } catch {
+    return { theme: 'auto', textSize: 0, userName: '', officeName: '', city: '' };
+  }
+}
+let prefs: Prefs = readPrefs();
+const listeners = new Set<() => void>();
+const subscribe = (fn: () => void) => {
+  listeners.add(fn);
+  return () => listeners.delete(fn);
+};
+
+export function usePrefs(): Prefs {
+  return useSyncExternalStore(subscribe, () => prefs);
+}
+
+export function setPrefs(p: Partial<Prefs>) {
+  prefs = { ...prefs, ...p };
+  try {
+    setItem(PREFS_KEY, JSON.stringify(prefs));
+  } catch {
+    /* ذخیره نشد؛ فقط تا بسته شدن برنامه */
+  }
+  listeners.forEach((fn) => fn());
+}
+
+/** ضریب اندازهٔ نوشته؛ همان --zoom وب */
+export const TEXT_ZOOM: Record<TextSize, number> = { 0: 1, 1: 1.12, 2: 1.25 };
+
 export function useColors(): Colors {
-  return useColorScheme() === 'dark' ? dark : light;
+  const system = useColorScheme();
+  const { theme } = usePrefs();
+  return (theme === 'auto' ? system : theme) === 'dark' ? dark : light;
 }
 
 /** رنگ پلاک؛ تنها رمز رنگی برنامه. */
