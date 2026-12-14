@@ -4,16 +4,18 @@ import { openBrowserAsync } from 'expo-web-browser';
 import {
   DEFAULT_CATALOG,
   bestTerm,
-  formatJalaliDay,
+  formatDate,
+  formatGrouped,
   formatToman,
   forSale,
   perMonthOf,
-  priceOf,
+  isDowngrade,
+  isEarlyRenewal,
+  quoteOf,
   seatsFor,
-  tehranDayKey,
   toFaDigits,
-  type Plan,
 } from '@kelid/core';
+import { ApiError } from '@kelid/core/client';
 import { useAuth } from '../../src/auth/AuthContext';
 import { authApi, errorText } from '../../src/auth/api';
 import { useRemote } from '../../src/auth/useRemote';
@@ -45,40 +47,57 @@ export default function Plans() {
 /** اشتراک با سرور: وضعیت فعلی، انتخاب پلن و مدت، پرداخت در مرورگر و برگشت. */
 function PlansLive() {
   const c = useColors();
-  const { withToken } = useAuth();
+  const { withToken, session } = useAuth();
   const { data: b, error, reload } = useRemote(useCallback((t: string) => authApi.billing(t), []));
-  const [planId, setPlanId] = useState<string>();
+  const [pick, setPick] = useState<{ id: string; seats: number }>();
   const [termId, setTermId] = useState<string>();
-  const [want, setWant] = useState<number>();
   const [busy, setBusy] = useState(false);
 
   if (error)
     return (
       <Screen stack title="اشتراک">
         <Empty text={error} />
+        <Button title="تلاش دوباره" onPress={() => void reload()} />
       </Screen>
     );
   if (!b) return <View style={{ flex: 1, backgroundColor: c.bg }} />;
 
   const sale = forSale({ plans: b.plans, terms: b.terms ?? DEFAULT_CATALOG.terms });
   const current = b.plans.find((p) => p.id === b.plan);
-  const fits = (p: Plan) => (p.extra?.max ?? p.seats) >= b.used;
-  const plan = sale.plans.find((p) => p.id === (planId ?? b.plan)) ?? sale.plans.find(fits);
-  const term = sale.terms.find((t) => t.id === termId) ?? bestTerm(sale.terms);
-  const seats = plan ? seatsFor(plan, Math.max(b.used, want ?? (plan.id === b.plan ? b.seats : 0))) : 0;
-  const amount = plan && term ? priceOf(plan, term, seats) : 0;
-  const ends = formatJalaliDay(tehranDayKey(new Date(b.expiresAt)));
-  const left = Math.ceil((Date.parse(b.expiresAt) - Date.now()) / 86_400_000);
+  const now = Date.now();
+  const ends = formatDate(new Date(b.expiresAt));
+  const left = Math.ceil((Date.parse(b.expiresAt) - now) / 86_400_000);
+  const active = !b.trial && left > 0;
+  const locked = active ? b.period : null;
+  const term = locked
+    ? sale.terms.find((t) => t.id === locked)
+    : sale.terms.find((t) => t.id === termId) ?? bestTerm(sale.terms);
+  const choices = sale.plans.map((p) => {
+    // افزایش نفرات پلن فعلی ارتقاست؛ همان تعداد تا پایان دوره تمدید نمی‌شود.
+    const mine = p.id === b.plan;
+    const min = Math.max(p.seats, b.used, active && mine ? b.seats + 1 : 0);
+    const requested = pick?.id === p.id ? pick.seats : undefined;
+    const seats = seatsFor(p, Math.max(min, requested ?? (mine ? b.seats : 0)));
+    const ok = seats >= b.used && !isDowngrade(b, current, p, now, seats) && !isEarlyRenewal(b, p, now, seats);
+    return { plan: p, seats, min, ok };
+  });
+  const selected = choices.find((p) => p.ok && p.plan.id === (pick?.id ?? b.plan)) ?? choices.find((p) => p.ok);
+  const plan = selected?.plan;
+  const seats = selected?.seats ?? 0;
+  const quote = plan && term ? quoteOf(b, plan, term, now, b.dayValue ?? 0, seats) : undefined;
+  const canPay = !!quote && quote.price > 0 && (b.canPay || quote.amount === 0);
 
   const pay = async () => {
-    if (!plan || !term) return;
+    if (!plan || !term || !quote || !canPay || busy) return;
     setBusy(true);
     try {
-      const r = await withToken((t) => authApi.checkout(t, plan.id, term.id, plan.extra ? seats : undefined));
-      await openBrowserAsync(r.payUrl);
+      const r = await withToken((t) => authApi.checkout(t, plan.id, term.id, quote.amount, plan.extra ? seats : undefined));
+      if (r.payUrl) await openBrowserAsync(r.payUrl);
+      else Alert.alert('پلن تازه با اعتبار اشتراک قبلی فعال شد', undefined, [{ text: 'باشه' }]);
       await reload();
     } catch (e) {
-      Alert.alert('پرداخت شروع نشد', errorText(e));
+      Alert.alert('خرید انجام نشد', errorText(e), [{ text: 'باشه' }]);
+      if (e instanceof ApiError && e.code !== 'offline') await reload();
     } finally {
       setBusy(false);
     }
@@ -93,18 +112,26 @@ function PlansLive() {
         <T color={c.mute}>{`اعتبار تا ${ends} · ${toFaDigits(b.used)} از ${toFaDigits(b.seats)} نفر`}</T>
       </Card>
 
-      {!b.canPay ? (
-        <Empty text="پرداخت آنلاین هنوز روشن نیست. برای تمدید با پشتیبانی بوملک تماس بگیرید." />
+      {b.suspended ? (
+        <Empty text="اشتراک دفتر معلق است. با پشتیبانی بوملک تماس بگیرید." />
+      ) : session?.user.role === 'agent' ? (
+        <Empty text="خرید اشتراک با مدیر دفتر است." />
+      ) : !term || !selected ? (
+        <Empty text={active ? 'در حال حاضر امکان ارتقا ندارید. پس از پایان اشتراک می‌توانید آن را تمدید کنید.' : 'پلن مناسبی برای خرید در دسترس نیست.'} />
       ) : (
         <>
           <View>
             <SectionTitle>مدت</SectionTitle>
-            <Segmented<string>
-              value={term?.id ?? ''}
-              onChange={setTermId}
-              options={sale.terms.map((t) => ({ value: t.id, label: t.off || t.gift ? `${t.name} ✦` : t.name }))}
-            />
-            {term && (term.off > 0 || term.gift > 0) && (
+            {locked ? (
+              <T>{`${term.name} · ارتقا با مدت اشتراک فعلی انجام می‌شود.`}</T>
+            ) : (
+              <Segmented<string>
+                value={term.id}
+                onChange={setTermId}
+                options={sale.terms.map((t) => ({ value: t.id, label: t.off || t.gift ? `${t.name} ✦` : t.name }))}
+              />
+            )}
+            {(term.off > 0 || term.gift > 0) && (
               <T size={13} color={c.brassText} style={{ marginTop: 6 }}>
                 {[term.off ? `${toFaDigits(term.off)}٪ تخفیف` : '', term.gift ? `${toFaDigits(term.gift)} ماه هدیه` : ''].filter(Boolean).join(' و ')}
               </T>
@@ -114,14 +141,13 @@ function PlansLive() {
           <View>
             <SectionTitle>پلن</SectionTitle>
             <View style={{ gap: 8 }}>
-              {sale.plans.map((p) => {
+              {choices.map(({ plan: p, ok, seats: count }) => {
                 const on = p.id === plan?.id;
-                const ok = fits(p);
                 return (
                   <Pressable
                     key={p.id}
                     disabled={!ok}
-                    onPress={() => (setPlanId(p.id), setWant(undefined))}
+                    onPress={() => setPick({ id: p.id, seats: count })}
                     accessibilityRole="radio"
                     accessibilityState={{ selected: on, disabled: !ok }}
                     style={{
@@ -140,10 +166,10 @@ function PlansLive() {
                         {p.name}
                         {p.id === b.plan ? ' · پلن فعلی' : ''}
                       </T>
-                      {term && <T w="semibold">{`${formatToman(perMonthOf(p, term, seatsFor(p, b.used)), true)} در ماه`}</T>}
+                      <T w="semibold">{`${formatToman(perMonthOf(p, term, count), true)} در ماه`}</T>
                     </View>
                     <T size={13} color={c.mute}>
-                      {ok ? p.blurb : `دفتر شما ${toFaDigits(b.used)} نفر است؛ این پلن جا ندارد.`}
+                      {ok ? p.blurb : count < b.used ? `دفتر شما ${toFaDigits(b.used)} نفر است؛ این پلن جا ندارد.` : 'پس از پایان اشتراک قابل انتخاب است.'}
                     </T>
                   </Pressable>
                 );
@@ -157,30 +183,41 @@ function PlansLive() {
               <Button
                 kind="ghost"
                 title="−"
-                onPress={() => setWant(seatsFor(plan, Math.max(b.used, seats - 1)))}
-                disabled={seats <= Math.max(b.used, plan.seats)}
+                onPress={() => setPick({ id: plan.id, seats: seats - 1 })}
+                disabled={seats <= selected.min}
               />
               <T w="bold" size={17}>
                 {toFaDigits(seats)}
               </T>
-              <Button kind="ghost" title="+" onPress={() => setWant(seatsFor(plan, seats + 1))} disabled={seats >= plan.extra.max} />
+              <Button kind="ghost" title="+" onPress={() => setPick({ id: plan.id, seats: seats + 1 })} disabled={seats >= plan.extra.max} />
             </Card>
           )}
 
-          {plan && term && (
+          {plan && quote && (
             <Card style={{ padding: 16, gap: 12 }}>
               <View style={{ flexDirection: 'row', alignItems: 'center' }}>
                 <T style={{ flex: 1 }} color={c.ink2}>
                   {`پلن ${plan.name}${plan.extra ? ` برای ${toFaDigits(seats)} نفر` : ''}، ${term.name}`}
                 </T>
                 <T w="bold" size={18}>
-                  {formatToman(amount)}
+                  {`${formatGrouped(quote.amount)} تومان`}
                 </T>
               </View>
-              <Button title={busy ? 'در حال رفتن به درگاه…' : 'پرداخت'} icon="card" onPress={() => void pay()} disabled={busy} />
-              <T size={12.5} color={c.mute}>
-                پرداخت در درگاه بانکی باز می‌شود. بعد از پرداخت صفحه را ببندید تا اشتراک اینجا تازه شود.
-              </T>
+              {quote.credit > 0 && (
+                <T size={13} color={c.ink2}>
+                  {`اعتبار ${toFaDigits(quote.daysLeft)} روز باقی‌مانده ${formatGrouped(quote.credit)} تومان است. پلن تازه تا ${formatDate(new Date(quote.until))} اعتبار دارد.`}
+                </T>
+              )}
+              {canPay ? (
+                <>
+                  <Button title={busy ? 'در حال ثبت…' : quote.amount ? 'پرداخت' : 'فعال‌سازی با اعتبار'} icon="card" onPress={() => void pay()} disabled={busy} />
+                  <T size={12.5} color={c.mute}>
+                    {quote.amount ? 'بعد از پرداخت، صفحهٔ بانک را ببندید تا اشتراک اینجا تازه شود.' : 'پرداختی لازم نیست. اعتبار اضافه به روزهای اشتراک تبدیل می‌شود.'}
+                  </T>
+                </>
+              ) : (
+                <T color={c.mute}>پرداخت آنلاین در دسترس نیست. با پشتیبانی بوملک تماس بگیرید.</T>
+              )}
             </Card>
           )}
         </>
@@ -195,7 +232,7 @@ function PlansLive() {
                 <View style={{ flex: 1 }}>
                   <T size={14}>{[p.planName, p.termName].filter(Boolean).join(' · ') || 'خرید اشتراک'}</T>
                   <T size={12.5} color={c.mute}>
-                    {formatJalaliDay(tehranDayKey(new Date(p.paidAt ?? p.createdAt)))}
+                    {formatDate(new Date(p.paidAt ?? p.createdAt))}
                   </T>
                 </View>
                 <T w="semibold" color={p.status === 'paid' ? c.ink : c.faint}>

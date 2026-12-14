@@ -83,6 +83,9 @@ export interface Receipt {
 export interface Billing {
   plan: PlanId;
   trial: boolean;
+  suspended?: boolean;
+  period?: Period | null;
+  dayValue?: number;
   expiresAt: string;
   seats: number;
   used: number;
@@ -141,8 +144,8 @@ export const authApi = {
     call<void>('POST', `/team/members/${encodeURIComponent(id)}`, p, token),
   removeMember: (token: string, id: string) => call<void>('DELETE', `/team/members/${encodeURIComponent(id)}`, undefined, token),
   billing: (token: string) => call<Billing>('GET', '/billing', undefined, token),
-  checkout: (token: string, plan: PlanId, period: Period, seats?: number) =>
-    call<{ id: string; payUrl: string }>('POST', '/billing/checkout', { plan, period, ...(seats ? { seats } : {}) }, token),
+  checkout: (token: string, plan: PlanId, period: Period, amount: number, seats?: number) =>
+    call<{ id: string; payUrl: string }>('POST', '/billing/checkout', { plan, period, amount, seats }, token),
 };
 
 /** متن خطاهای سرور برای کاربر (همان متن‌های وب). */
@@ -160,6 +163,13 @@ export function errorText(e: unknown): string {
     last_manager: 'دفتر دست‌کم یک مدیر لازم دارد.',
     self: 'این کار روی حساب خودتان نمی‌شود.',
     no_gateway: 'درگاه پرداخت هنوز روشن نیست.',
+    price_changed: 'مبلغ تغییر کرده است. مبلغ تازه را بررسی کنید و دوباره ادامه دهید.',
+    not_for_sale: 'این پلن یا مدت دیگر برای فروش نیست.',
+    too_small: 'ظرفیت این پلن برای تعداد همکاران دفتر کافی نیست.',
+    downgrade: 'تا پایان اشتراک فقط می‌توانید پلن را ارتقا دهید.',
+    renew_early: 'تمدید پس از پایان اشتراک امکان‌پذیر است.',
+    term_locked: 'برای ارتقا باید مدت اشتراک فعلی را انتخاب کنید.',
+    suspended: 'اشتراک دفتر معلق است. با پشتیبانی بوملک تماس بگیرید.',
     gateway: 'درگاه پرداخت جواب نداد. کمی بعد دوباره امتحان کنید.',
     too_many: 'چند بار پشت سر هم امتحان شد. کمی صبر کنید.',
   };
