@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { Link, useLocation } from 'react-router';
 import { Icon } from '@kelid/ui';
-import { toFaDigits, type LicenseInfo } from '@kelid/core';
+import { TRIAL_DAYS, toFaDigits, type LicenseInfo } from '@kelid/core';
 import { useAuth, useMember } from '../auth/AuthContext';
 import { useToast } from '../layout/Toasts';
 import { useLicense } from './license';
@@ -104,7 +104,7 @@ export function PlanLine() {
   if (!lic) return null;
   const tone = lic.readOnly ? 'bad' : lic.phase === 'ending' ? 'warn' : '';
   // نوار: سهم روزهای مانده از یک دورهٔ معمول (آزمایشی ۱۴ روز، بقیه یک ماه).
-  const fill = Math.max(lic.readOnly ? 100 : 4, Math.min(100, (lic.daysLeft / (lic.trial ? 14 : 30)) * 100));
+  const fill = Math.max(lic.readOnly ? 100 : 4, Math.min(100, (lic.daysLeft / (lic.trial ? TRIAL_DAYS : 30)) * 100));
   return (
     <>
       <span className="rw sm" style={{ justifyContent: 'space-between', gap: 8 }}>

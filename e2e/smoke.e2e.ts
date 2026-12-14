@@ -1,12 +1,19 @@
 import { expect, test } from '@playwright/test';
 
+test('a fresh installation has no example files or clients', async ({ page }) => {
+  await page.goto('/#/files');
+  await expect(page.getByText('هنوز فایلی ثبت نشده')).toBeVisible();
+  await page.goto('/#/clients');
+  await expect(page.getByText('هنوز مشتری‌ای ثبت نشده')).toBeVisible();
+});
+
 /** مسیر اصلی یک مشاور: ثبت فایل ← پیدا کردن با Ctrl+K ← بعد از تازه کردن صفحه هنوز هست. */
 test('add a file, find it with Ctrl+K, and keep it after reload', async ({ page }) => {
   await page.goto('/');
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
   await expect(page.getByText('ذخیره روی همین مرورگر')).toBeVisible();
 
-  await page.getByRole('link', { name: 'فایل جدید' }).click();
+  await page.getByRole('link', { name: 'ثبت اولین فایل' }).click();
   await page.getByLabel('محله').fill('الهیه');
   await page.getByLabel('خیابان').fill('فرشته');
   await page.getByLabel('متراژ').fill('۱۸۵');

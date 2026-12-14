@@ -1,5 +1,6 @@
 import { randomUUID, type KeyObject } from 'node:crypto';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
+import { TRIAL_DAYS, TRIAL_PLAN } from '@kelid/core/plans';
 import { transaction as tx, withOffice, type Db, type Pool } from '../db';
 import { hashPassword, passwordOk, verifyPassword, PASSWORD_MAX } from './password';
 import { normalizePhone } from './phone';
@@ -213,13 +214,18 @@ export async function authRoutes(app: FastifyInstance, { pool, sms, jwtSecret, d
         if (old && !old.removed) return startSession(db, old.id, old.office_id, body.deviceName, true);
         const officeId = randomUUID();
         await db.query("select set_config('kelid.office_id', $1, true)", [officeId]);
-        // دورهٔ آزمایشی با پلنی که در ثبت‌نام انتخاب کرد؛ پلن ناموجود یا پنهان (فهرست کهنه روی دستگاه) = همان پیش‌فرض دفترها.
-        const picked = body.plan
-          ? (await db.query<{ id: string; seats: number }>('select id, seats from plans where id = $1 and not hidden and deleted_at is null', [body.plan])).rows[0]
-          : undefined;
-        const city = body.city?.trim() || null;
-        if (picked) await db.query('insert into offices (id, name, city, plan, seats) values ($1, $2, $3, $4, $5)', [officeId, officeName, city, picked.id, picked.seats]);
-        else await db.query('insert into offices (id, name, city) values ($1, $2, $3)', [officeId, officeName, city]);
+        // مثل فرم ثبت‌نام، فقط از پلن‌های در دسترس انتخاب می‌کنیم؛ ظرفیت پیش‌فرض هم ممکن است عوض شده باشد.
+        const picked = (await db.query<{ id: string; seats: number }>(
+          `select id, seats from plans where not hidden and deleted_at is null
+             order by case when id = $1 then 0 when id = $2 then 1 else 2 end, sort, created_at limit 1`,
+          [body.plan, TRIAL_PLAN],
+        )).rows[0];
+        if (!picked) throw new Error('پلن فعالی برای ثبت‌نام وجود ندارد');
+        await db.query(
+          `insert into offices (id, name, city, plan, seats, expires_at)
+             values ($1, $2, $3, $4, $5, now() + $6 * interval '24 hours')`,
+          [officeId, officeName, body.city?.trim() || null, picked.id, picked.seats, TRIAL_DAYS],
+        );
         const userId = await placeUser(db, old?.id ?? null, { officeId, phone, name, hash, role: 'manager', seeOwnerPhones: true });
         // دفتر خودش را ساخت: دعوت‌های دیگر یعنی «نه، ممنون».
         await db.query('delete from invites where phone = $1', [phone]);

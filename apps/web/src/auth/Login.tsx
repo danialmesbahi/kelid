@@ -17,7 +17,7 @@ import { keepCatalog, useCatalog } from '../billing/catalog';
 import '../welcome/welcome.css';
 import './login.css';
 
-/** existing: از ثبت‌نام آمد ولی شماره از قبل حساب داشت؛ ورود است ولی «خوش برگشتید» نمی‌گوید. */
+/** existing: ورود به حساب موجود از ثبت‌نام یا تعیین اولین رمز، با خوش‌آمد ساده. */
 export type AuthMode = 'login' | 'signup' | 'join' | 'existing';
 /** password: شماره و رمز (راه اصلی). code: ورود با کد پیامکی یا فراموشی رمز. signup: دفتر تازه. */
 type Flow = 'password' | 'code' | 'signup';
@@ -333,14 +333,15 @@ export function Login({ onDone }: { onDone: (mode: AuthMode) => void }) {
   /** رمز تازه بعد از ورود با کد؛ «بعداً» هم همان ورود است، بی‌رمز. */
   const saveNewPassword = async (skip = false) => {
     if (!api || !pending || busy) return;
-    if (skip) return void finish(pending, 'login');
+    const mode = pending.user.hasPassword === false ? 'existing' : 'login';
+    if (skip) return void finish(pending, mode);
     if (password.length < MIN_PASSWORD) return passwordMissing(true), passRef.current?.focus();
     setBusy(true);
     setError('');
     try {
       await api.setPassword(pending.accessToken, password);
       toast('رمز تازه ذخیره شد؛ دفعه بعد با همین رمز وارد شوید');
-      await finish({ ...pending, user: { ...pending.user, hasPassword: true } }, 'login');
+      await finish({ ...pending, user: { ...pending.user, hasPassword: true } }, mode);
     } catch (e) {
       fail(e);
     } finally {

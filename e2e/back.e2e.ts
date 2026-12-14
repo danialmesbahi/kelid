@@ -6,11 +6,11 @@ test('back and close return to the exact previous page', async ({ page }) => {
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
 
   // برگشت از فرم فایل جدید = «امروز»، نه «فایل‌ها»
-  await page.getByRole('link', { name: 'فایل جدید' }).click();
+  await page.getByRole('link', { name: 'ثبت اولین فایل' }).click();
   await page.getByRole('button', { name: 'برگشت' }).click();
   await expect(page).toHaveURL(/:4173\/(#\/)?$/);
 
-  await page.getByRole('link', { name: 'فایل جدید' }).click();
+  await page.getByRole('link', { name: 'ثبت اولین فایل' }).click();
   await page.getByLabel('محله').fill('الهیه');
   await page.getByLabel('متراژ').fill('۱۲۰');
   await page.getByRole('button', { name: 'ثبت فایل' }).click();
