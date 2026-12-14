@@ -16,8 +16,8 @@ export function getSyncTarget(): SyncTarget | null {
 export function openStore(): Promise<KelidStore> {
   opening ??= (async () => {
     const driver = await openDriver();
-    // بدون سرور، مثل وب، بار اول دادهٔ نمونه ریخته می‌شود تا برنامه خالی نباشد؛ با حساب بوملک فقط دادهٔ واقعی دفتر.
-    const sql = await SqlStore.open(driver, API_URL ? undefined : seed);
+    // دادهٔ نمونه فقط برای توسعهٔ بدون سرور است.
+    const sql = await SqlStore.open(driver, __DEV__ && !API_URL ? seed : undefined);
     const cached = new CachedStore(sql);
     syncTarget = {
       store: sql,

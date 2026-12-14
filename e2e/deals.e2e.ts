@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test';
 /** قراردادها: شروع معامله از پروندهٔ فایل، رفتن به مرحلهٔ بعد، و ماندن بعد از تازه کردن صفحه. */
 test('start a deal from a file and move it along', async ({ page }) => {
   await page.goto('/#/files');
-  await page.getByRole('link', { name: 'فایل جدید' }).click();
+  await page.getByRole('link', { name: 'ثبت اولین فایل' }).click();
   await page.getByLabel('محله').fill('دروس');
   await page.getByLabel('خیابان').fill('ناطق نوری');
   await page.getByLabel('متراژ').fill('۱۴۰');

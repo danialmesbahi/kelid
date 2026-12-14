@@ -24,11 +24,12 @@ export function getSyncTarget(): SyncTarget | null {
  * هم‌زمان با بالا آمدن React آماده شوند، نه بعد از آن.
  */
 export function openStore(): Promise<{ store: KelidStore; storage: StorageInfo }> {
+  // حتی اگر نشانی سرور هنگام ساخت تنظیم نشده باشد، نسخهٔ انتشار از دفتر خالی شروع می‌کند.
+  const sample = import.meta.env.DEV && !API_URL ? seed : undefined;
   opening ??= (async () => {
     try {
       const { driver, persistent, where } = await openDriver();
-      // با حساب بوملک فقط دادهٔ واقعی دفتر؛ نمونه‌ها مال حالت بی‌سرور (فقط همین دستگاه) است.
-      const sql = await SqlStore.open(driver, API_URL ? undefined : seed);
+      const sql = await SqlStore.open(driver, sample);
       const cached = new CachedStore(sql);
       // حافظهٔ موقت (مرورگر بی‌OPFS، یا تب دوم) هم همگام می‌شود: داده از سرور دفتر می‌آید و تغییرها همان لحظه می‌روند.
       // وگرنه کاربرِ واردشده دفتری خالی می‌دید و هر چه ثبت می‌کرد با بستن صفحه گم می‌شد.
@@ -44,7 +45,7 @@ export function openStore(): Promise<{ store: KelidStore; storage: StorageInfo }
     } catch (err) {
       console.error(err);
       // آخرین راه: برنامه با دادهٔ موقت باز شود تا کاربر قفل نشود.
-      return { store: new CachedStore(new MemoryStore(API_URL ? { listings: [], clients: [], visits: [], todos: [], deals: [] } : seed)), storage: { persistent: false, where: 'memory' as const } };
+      return { store: new CachedStore(new MemoryStore(sample ?? { listings: [], clients: [], visits: [], todos: [], deals: [] })), storage: { persistent: false, where: 'memory' as const } };
     }
   })();
   return opening;

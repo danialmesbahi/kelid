@@ -9,7 +9,7 @@ import { assertSafeRole, createPool, withOffice, type Pool, type Queryable } fro
 import { migrate, migrations } from './migrations';
 import { DEV_LICENSE_SEED, licenseKey, publicKeyOf, verifyLicense } from './billing/license';
 import { DevGateway } from './billing/gateway';
-import { DEFAULT_CATALOG, decodeLicense, priceOf, termDays } from '@kelid/core/plans';
+import { DEFAULT_CATALOG, TRIAL_DAYS, decodeLicense, licenseInfo, priceOf, termDays } from '@kelid/core/plans';
 import { hashPassword } from './auth/password';
 import { newTotpSecret, totpAt, totpStep } from './admin/totp';
 import { withVendor } from './db';
@@ -165,6 +165,22 @@ describe.skipIf(!appUrl || !ownerUrl)('database (PostgreSQL)', () => {
       const old = await signUp(a, freshPhone(), { plan: 'nosuch' });
       expect(await sub(old.office.id)).toMatchObject({ plan: 'office', seats: 5, trial: true });
       await a.close();
+    });
+
+    it('uses the live trial seats and never assigns a hidden plan', async () => {
+      const a = newApp();
+      try {
+        await withVendor(app, (db) => db.query("update plans set seats = 7 where id = 'office'"));
+        const current = await signUp(a, freshPhone());
+        const subscription = (id: string) => withOffice(app, id, async (db) => (await db.query('select plan, seats from offices')).rows[0]);
+        expect(await subscription(current.office.id)).toEqual({ plan: 'office', seats: 7 });
+        await withVendor(app, (db) => db.query("update plans set hidden = true where id = 'office'"));
+        const fallback = await signUp(a, freshPhone(), { plan: 'office' });
+        expect(await subscription(fallback.office.id)).toEqual({ plan: 'solo', seats: 1 });
+      } finally {
+        await withVendor(app, (db) => db.query("update plans set seats = $1, hidden = false where id = 'office'", [planById('office')!.seats]));
+        await a.close();
+      }
     });
 
     it('signs up a new office, then logs the same phone straight in', async () => {
@@ -960,6 +976,29 @@ describe.skipIf(!appUrl || !ownerUrl)('database (PostgreSQL)', () => {
       expect(b.plans.map((p: { id: string }) => p.id)).toEqual(['solo', 'office', 'pro']);
       expect(verifyLicense(pub, b.license)).toBe(true);
       expect((await post(a, '/auth/refresh', { refreshToken: s.refreshToken })).json().license).toBeTruthy();
+      await a.close();
+    });
+
+    it('grants exactly 14 days on pro and keeps the same expiry on subsequent logins', async () => {
+      const a = billApp();
+      const phone = freshPhone();
+      const s = await signUp(a, phone, { plan: 'pro' });
+      const b = (await get(a, '/billing', s.accessToken)).json();
+      const created = await withOffice(app, s.office.id, async (db) => (await db.query('select created_at from offices')).rows[0].created_at);
+      expect(TRIAL_DAYS).toBe(14);
+      expect(Date.parse(b.expiresAt) - created.getTime()).toBe(14 * DAY);
+      expect(b).toMatchObject({ plan: 'pro', seats: 10, trial: true, used: 1, payments: [] });
+      expect((await get(a, '/sync/pull', s.accessToken)).json().entities).toEqual([]);
+      expect(verifyLicense(pub, s.license)).toBe(true);
+      const lic = decodeLicense(s.license)!.payload;
+      const end = lic.exp * 1000;
+      expect(end).toBe(Math.floor(Date.parse(b.expiresAt) / 1000) * 1000);
+      expect(licenseInfo(lic, end - 14 * DAY)).toMatchObject({ phase: 'trial', daysLeft: 14, readOnly: false });
+      expect(licenseInfo(lic, end - 1)).toMatchObject({ phase: 'ending', daysLeft: 1, readOnly: false });
+      expect(licenseInfo(lic, end)).toMatchObject({ phase: 'expired', daysLeft: 0, readOnly: true });
+      const again = (await post(a, '/auth/login', { phone, password: 'parsa-1404', deviceName: 'گوشی' })).json();
+      expect(again.office.id).toBe(s.office.id);
+      expect((await get(a, '/billing', again.accessToken)).json().expiresAt).toBe(b.expiresAt);
       await a.close();
     });
 

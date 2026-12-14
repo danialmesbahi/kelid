@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router';
 import { Icon, type IconName } from '@kelid/ui';
-import { formatDate, formatGrouped, termDays, toFaDigits, type LicenseInfo, type Plan, type Term } from '@kelid/core';
+import { formatDate, formatGrouped, toFaDigits, type LicenseInfo, type Plan, type Term } from '@kelid/core';
 import type { Billing } from '../auth/api';
 import { getCatalog } from './catalog';
 import { ReceiptsDialog } from './Receipts';
@@ -46,14 +46,16 @@ export function MySubscription(p: Props) {
   const now = Date.now();
   const end = Date.parse(p.expiresAt);
   const last = p.billing?.payments[0];
-  const lastTerm = getCatalog().terms.find((t) => t.id === last?.period);
-  const start = last?.paidAt ? Date.parse(last.paidAt) : end - (lastTerm ? termDays(lastTerm) : 365) * DAY;
+  // اشتراک دستی رسید ندارد؛ تاریخ شروع را از روی تاریخ پایان نمی‌شود حدس زد.
+  const receipt = last?.plan === p.mine.id && last.expiresAt && Date.parse(last.expiresAt) === end ? last : null;
+  const lastTerm = getCatalog().terms.find((t) => t.id === receipt?.period);
+  const start = receipt?.paidAt ? Date.parse(receipt.paidAt) : null;
   const daysLeft = p.lic?.daysLeft ?? Math.max(0, Math.ceil((end - now) / DAY));
-  const total = Math.max(DAY, end - start);
-  const left = Math.min(1, Math.max(0, (end - now) / total));
+  const total = start === null ? 0 : Math.max(DAY, end - start);
+  const left = total ? Math.min(1, Math.max(0, (end - now) / total)) : 0;
   const elapsed = 1 - left;
   const totalDays = Math.round(total / DAY);
-  const usedDays = Math.min(totalDays, Math.max(0, Math.floor((now - start) / DAY)));
+  const usedDays = start === null ? null : Math.min(totalDays, Math.max(0, Math.floor((now - start) / DAY)));
   const phase = p.lic?.phase ?? (daysLeft > 0 ? 'active' : 'expired');
   const tag = phaseTag[phase];
   const tone = phase === 'expired' || phase === 'suspended' ? 'bad' : phase === 'ending' ? 'warn' : '';
@@ -70,7 +72,7 @@ export function MySubscription(p: Props) {
         <div className="ms-ring" role="img" aria-label={daysLeft > 0 ? `${toFaDigits(daysLeft)} روز از اشتراک مانده` : 'اشتراک تمام شده'}>
           <svg viewBox="0 0 120 120" aria-hidden="true">
             <circle className="ms-ring-track" cx="60" cy="60" r="52" />
-            <circle className="ms-ring-fill" cx="60" cy="60" r="52" strokeDasharray={RING} strokeDashoffset={RING * (1 - left)} />
+            {start !== null && <circle className="ms-ring-fill" cx="60" cy="60" r="52" strokeDasharray={RING} strokeDashoffset={RING * (1 - left)} />}
           </svg>
           <span className="ms-ring-in">
             <b className="num">{toFaDigits(daysLeft)}</b>
@@ -85,24 +87,28 @@ export function MySubscription(p: Props) {
           </span>
           <span className="mute">
             {p.mineSeats > 1 ? `تا ${toFaDigits(p.mineSeats)} نفر` : 'یک نفر'}
-            {last && (last.termName ?? lastTerm?.name) ? `، اشتراک ${last.termName ?? lastTerm?.name}` : ''}
+            {receipt && (receipt.termName ?? lastTerm?.name) ? `، اشتراک ${receipt.termName ?? lastTerm?.name}` : ''}
           </span>
-          {daysLeft > 0 && (
+          {daysLeft > 0 && usedDays !== null && (
             <span className="xs mute">
               {toFaDigits(usedDays)} روز گذشته از {toFaDigits(totalDays)} روز
             </span>
           )}
 
           <div className="ms-line">
-            <span className="ms-track" aria-hidden="true">
-              <span className="ms-done" style={{ width: `${elapsed * 100}%` }} />
-              <span className="ms-now" style={{ insetInlineStart: `${elapsed * 100}%` }} />
-            </span>
-            <span className="ms-dates">
-              <span>
-                <span className="xs mute">شروع</span>
-                <b className="sm">{formatDate(new Date(start))}</b>
+            {start !== null && (
+              <span className="ms-track" aria-hidden="true">
+                <span className="ms-done" style={{ width: `${elapsed * 100}%` }} />
+                <span className="ms-now" style={{ insetInlineStart: `${elapsed * 100}%` }} />
               </span>
+            )}
+            <span className="ms-dates">
+              {start !== null && (
+                <span>
+                  <span className="xs mute">شروع</span>
+                  <b className="sm">{formatDate(new Date(start))}</b>
+                </span>
+              )}
               <span className="ms-end">
                 <span className="xs mute">{daysLeft > 0 ? 'پایان اعتبار' : 'تمام شد در'}</span>
                 <b className="sm">{formatDate(new Date(end))}</b>
@@ -130,8 +136,8 @@ export function MySubscription(p: Props) {
           <span className="ms-stat-ic" aria-hidden="true">
             <Icon name="receipt" size="s" />
           </span>
-          <span className="xs mute">آخرین پرداخت</span>
-          <b>{last ? `${formatGrouped(last.amount)} تومان` : 'ثبت شده توسط پشتیبانی'}</b>
+          <span className="xs mute">{last ? 'آخرین پرداخت' : 'پرداخت اینترنتی'}</span>
+          <b>{last ? `${formatGrouped(last.amount)} تومان` : p.billing ? 'بدون پرداخت' : 'نامشخص'}</b>
           {last?.paidAt && <span className="xs mute">{formatDate(new Date(last.paidAt))}</span>}
         </div>
         <button type="button" className="card ms-stat ms-link" onClick={() => setReceipts(true)}>
