@@ -1,4 +1,5 @@
-import { useState, type FormEvent } from 'react';
+import { useWrite } from '../layout/useWrite';
+import { useRef, useState, type FormEvent } from 'react';
 import { Link, useViewTransitionState } from 'react-router';
 import { CheckBox, Cover, Icon, Plaque } from '@kelid/ui';
 import { formatArea, headlinePrice, listingTitle, listingPlace, formatLongDate, formatTime, toFaDigits, type Client, type Listing, type Todo, type Visit } from '@kelid/core';
@@ -27,6 +28,8 @@ function greeting(d: Date): string {
 export function TodayPage() {
   const store = useStore();
   const toast = useToast();
+  const write = useWrite();
+  const saving = useRef(false);
   const [confirm, confirmDialog] = useConfirm();
   const [dialog, setDialog] = useState<{ visit?: Visit } | null>(null);
   const [newTodo, setNewTodo] = useState('');
@@ -38,7 +41,7 @@ export function TodayPage() {
   const who = callName(usePrefsContext().userName);
   const phone = usePhone();
 
-  if (!data) return <PageSkeleton aside />;
+  if (!data) return <PageSkeleton kind="today" />;
   const { visits, todos, listings, clients } = data;
   const byId = new Map(listings.map((l) => [l.id, l] as const));
   const nextVisit = visits.find((v) => !v.done && v.endsAt > now.toISOString());
@@ -51,8 +54,11 @@ export function TodayPage() {
     e.preventDefault();
     const title = newTodo.trim();
     if (!title) return;
-    await store.addTodo({ title });
-    setNewTodo('');
+    if (saving.current) return;
+    saving.current = true;
+    const saved = await write(() => store.addTodo({ title }));
+    saving.current = false;
+    if (saved) setNewTodo((current) => current === newTodo ? '' : current);
   };
 
   return (
@@ -109,7 +115,9 @@ export function TodayPage() {
             {todos.map((t) => (
               <div key={t.id} className="row hov" style={{ alignItems: 'flex-start', padding: '10px 6px', borderTop: '1px solid var(--line)', borderRadius: 0 }}>
                 <span style={{ marginTop: 2 }}>
-                  <CheckBox checked={t.done} label={`انجام شد: ${t.title}`} onChange={(v) => { void store.setTodoDone(t.id, v); if (v) toast('آفرین؛ یک کار کمتر', { label: 'برگرداندن', run: () => void store.setTodoDone(t.id, false) }); }} />
+                  <CheckBox checked={t.done} label={`انجام شد: ${t.title}`} onChange={async (v) => {
+                    if (await write(() => store.setTodoDone(t.id, v)) && v) toast('آفرین؛ یک کار کمتر', { label: 'برگرداندن', run: () => void write(() => store.setTodoDone(t.id, false)) });
+                  }} />
                 </span>
                 <span className="col" style={{ flex: 1, minWidth: 0, opacity: t.done ? 0.55 : 1, transition: 'opacity .25s ease' }}>
                   <span className="sb" style={{ textDecoration: t.done ? 'line-through' : 'none' }}>{t.title}</span>
@@ -122,8 +130,8 @@ export function TodayPage() {
                   style={{ width: 36, height: 36 }}
                   onClick={async () => {
                     if (!(await confirm({ title: 'این کار حذف شود؟', text: t.title, yes: 'بله، حذف شود', danger: true }))) return;
-                    await store.deleteTodo(t.id);
-                    toast('کار حذف شد', { label: 'برگرداندن', run: () => void store.restoreTodo(t.id) });
+                    if (!(await write(() => store.deleteTodo(t.id)))) return;
+                    toast('کار حذف شد', { label: 'برگرداندن', run: () => void write(() => store.restoreTodo(t.id)) });
                   }}
                 >
                   <Icon name="x" size="s" />
@@ -258,6 +266,8 @@ function PhoneVisit({ v, listing, client, onEdit, faded }: { v: Visit; listing?:
 function PhoneTodos({ todos }: { todos: Todo[] }) {
   const store = useStore();
   const toast = useToast();
+  const write = useWrite();
+  const saving = useRef(false);
   const [confirm, confirmDialog] = useConfirm();
   const [showDone, setShowDone] = useState(false);
   const [adding, setAdding] = useState(false);
@@ -269,12 +279,17 @@ function PhoneTodos({ todos }: { todos: Todo[] }) {
     e.preventDefault();
     const title = text.trim();
     if (!title) return setAdding(false);
-    await store.addTodo({ title });
-    setText('');
+    if (saving.current) return;
+    saving.current = true;
+    const saved = await write(() => store.addTodo({ title }));
+    saving.current = false;
+    if (saved) setText((current) => current === text ? '' : current);
   };
   const row = (t: Todo) => (
     <div key={t.id} className={`tp-todo${t.done ? ' done' : ''}`}>
-      <CheckBox checked={t.done} label={`انجام شد: ${t.title}`} onChange={(v) => { void store.setTodoDone(t.id, v); if (v) toast('آفرین؛ یک کار کمتر', { label: 'برگرداندن', run: () => void store.setTodoDone(t.id, false) }); }} />
+      <CheckBox checked={t.done} label={`انجام شد: ${t.title}`} onChange={async (v) => {
+                    if (await write(() => store.setTodoDone(t.id, v)) && v) toast('آفرین؛ یک کار کمتر', { label: 'برگرداندن', run: () => void write(() => store.setTodoDone(t.id, false)) });
+                  }} />
       <span className="tp-todo-t">
         <span>{t.title}</span>
         {t.detail && !t.done && <span className="xs mute">{t.detail}</span>}
@@ -285,8 +300,8 @@ function PhoneTodos({ todos }: { todos: Todo[] }) {
         aria-label={`حذف کار: ${t.title}`}
         onClick={async () => {
           if (!(await confirm({ title: 'این کار حذف شود؟', text: t.title, yes: 'بله، حذف شود', danger: true }))) return;
-          await store.deleteTodo(t.id);
-          toast('کار حذف شد', { label: 'برگرداندن', run: () => void store.restoreTodo(t.id) });
+          if (!(await write(() => store.deleteTodo(t.id)))) return;
+          toast('کار حذف شد', { label: 'برگرداندن', run: () => void write(() => store.restoreTodo(t.id)) });
         }}
       >
         <Icon name="x" size="s" />

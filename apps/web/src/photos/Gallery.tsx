@@ -1,3 +1,5 @@
+import { useWrite } from '../layout/useWrite';
+import { SectionSkeleton } from '../layout/PageSkeleton';
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type DragEvent } from 'react';
 import { Cover, Icon } from '@kelid/ui';
 import { toFaDigits, type Listing, type PhotoThumb } from '@kelid/core';
@@ -128,6 +130,7 @@ function PhotoGrid({ listing, photos, loaded, small, touch, onOpen, onPick }: { 
   const thumbs = useCoverThumbs();
   const first = photos[0];
 
+  if (!loaded && !coverUrl(thumbs, listing.id)) return <SectionSkeleton kind="block" />;
   if (!first) {
     // هنوز عکسی نیست: یک نوار جمع‌وجور هم‌راستای بقیهٔ صفحه؛ ماکت کوچک نوع ملک کنار دعوت به افزودن عکس.
     // تا فهرست عکس‌ها برسد، کاور کوچکِ آماده نشان داده می‌شود تا عکسِ در حال پرواز جای خالی نبیند.
@@ -272,6 +275,7 @@ export function FullPhotoLayer({ photoId }: { photoId: string | undefined }) {
 function PhotoManager({ listing, photos }: { listing: Listing; photos: PhotoThumb[] }) {
   const store = useStore();
   const toast = useToast();
+  const write = useWrite();
   const [confirm, confirmDialog] = useConfirm();
   const [dragId, setDragId] = useState<string | null>(null);
   const ids = photos.map((p) => p.id);
@@ -279,7 +283,7 @@ function PhotoManager({ listing, photos }: { listing: Listing; photos: PhotoThum
   const moveTo = (id: string, to: number) => {
     const next = ids.filter((x) => x !== id);
     next.splice(Math.max(0, Math.min(next.length, to)), 0, id);
-    void store.reorderPhotos(listing.id, next);
+    void write(() => store.reorderPhotos(listing.id, next));
   };
 
   return (
@@ -316,9 +320,9 @@ function PhotoManager({ listing, photos }: { listing: Listing; photos: PhotoThum
               style={{ position: 'absolute', top: 6, left: 6, width: 32, height: 32, borderRadius: 9, border: 0, background: 'rgba(18,20,18,.62)', color: '#FFFFFF' }}
               onClick={async () => {
                 if (!(await confirm({ title: `این ${kindName(p)} حذف شود؟`, yes: 'بله، حذف شود', danger: true }))) return;
-                await store.deletePhoto(p.id);
+                if (!(await write(() => store.deletePhoto(p.id)))) return;
                 forgetPhotoUrls(p.id);
-                toast(`${kindName(p)} حذف شد`, { label: 'برگرداندن', run: () => void store.restorePhoto(p.id) });
+                toast(`${kindName(p)} حذف شد`, { label: 'برگرداندن', run: () => void write(() => store.restorePhoto(p.id)) });
               }}
             >
               <Icon name="x" size="s" />

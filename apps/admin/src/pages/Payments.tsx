@@ -1,10 +1,11 @@
 import { useRef } from 'react';
 import { Link, useSearchParams } from 'react-router';
-import { Icon, Skeleton } from '@kelid/ui';
+import { Icon } from '@kelid/ui';
 import { formatGrouped, toFaDigits } from '@kelid/core';
 import type { PaymentStatus } from '../api';
 import { useFlash } from '../live';
-import { dateText, errorText, Filter, payTag, toListTop, useEnter, useLoad, useNames, useSlow } from '../ui';
+import { LoadState } from '../Loading';
+import { dateText, Filter, payTag, toListTop, useEnter, useLoad, useNames } from '../ui';
 
 const FILTERS: Array<{ value: PaymentStatus | ''; label: string }> = [
   { value: '', label: 'همه' },
@@ -18,10 +19,9 @@ const FILTERS: Array<{ value: PaymentStatus | ''; label: string }> = [
 export function Payments() {
   const [params, setParams] = useSearchParams();
   const tools = useRef<HTMLDivElement>(null);
-  const status = (params.get('s') ?? '') as PaymentStatus | '';
+  const status = FILTERS.find((f) => f.value === params.get('s'))?.value ?? '';
   const list = useLoad(`payments:${status}`, (a, t) => a.payments(t, status || null), undefined, true);
   const enter = useEnter(`payments:${status}`);
-  const slow = useSlow(!list.data && list.pending);
   const flash = useFlash();
   const names = useNames();
   const paid = list.data?.filter((p) => p.status === 'paid') ?? [];
@@ -30,7 +30,7 @@ export function Payments() {
     <>
       <header className="hd">
         <div className="col" style={{ gap: 4 }}>
-          <span className="eb">پنل فروشنده</span>
+          <span className="eb">امور مالی</span>
           <h1 className="t1">پرداخت‌ها</h1>
           <span className="mute sm ad-sub">پرداخت‌های درگاه از همه دفترها؛ تمدیدهای دستی در سابقه هر دفتر است.</span>
         </div>
@@ -43,42 +43,22 @@ export function Payments() {
             value={status}
             onChange={(v) => (toListTop(tools.current), setParams((p) => (v ? p.set('s', v) : p.delete('s'), p), { replace: true, preventScrollReset: true }))}
           />
-          {list.data && paid.length > 0 && (
+          {!list.stale && list.data && paid.length > 0 && (
             <span className="sm mute">
               {toFaDigits(paid.length)} پرداخت موفق، جمعاً <span className="b num">{formatGrouped(paid.reduce((s, p) => s + p.amount, 0))}</span> تومان
             </span>
           )}
         </div>
 
-        {list.error && !list.data ? (
-          <div className="card ad-empty">
-            <Icon name="warn" size="l" />
-            <span>{errorText(list.error)}</span>
-            <button type="button" className="btn btn-s" onClick={list.reload}>
-              دوباره امتحان کنید
-            </button>
-          </div>
-        ) : !list.data ? (
-          slow && (
-            <div className="card ad-table" aria-hidden="true">
-              {[0, 1, 2, 3].map((i) => (
-                <div key={i} className="ad-row ad-prow skel-row">
-                  <Skeleton w="60%" h={18} />
-                  <Skeleton w="70%" h={16} />
-                  <Skeleton w="60%" h={16} />
-                  <Skeleton w={70} h={26} r={99} />
-                  <Skeleton w="60%" h={16} />
-                </div>
-              ))}
-            </div>
-          )
+        {!list.data ? (
+          <LoadState load={list} kind="payments" />
         ) : list.data.length === 0 ? (
           <div className="card ad-empty">
             <Icon name="receipt" size="l" />
             <span>{status ? 'پرداختی با این وضعیت نیست.' : 'هنوز پرداختی انجام نشده است.'}</span>
           </div>
         ) : (
-          <div className={`card ad-table${list.stale ? ' ad-stale' : ''}`}>
+          <div className={`card ad-table${list.stale ? ' ad-stale' : ''}`} aria-busy={list.pending} inert={list.stale}>
             <div className="ad-row ad-prow ad-head" aria-hidden="true">
               <span>دفتر</span>
               <span>پلن</span>
@@ -101,7 +81,7 @@ export function Payments() {
                   </span>
                   <span className="col">
                     <span className="sm">{dateText(p.paidAt ?? p.createdAt)}</span>
-                    <span className="xs mute num">{p.refId ? `کد پیگیری ${toFaDigits(p.refId)}` : p.gateway === 'dev' ? 'درگاه آزمایشی' : p.gateway === 'credit' ? 'با اعتبار پلن قبلی' : 'بی کد پیگیری'}</span>
+                    <span className="xs mute num">{p.refId ? `کد پیگیری ${toFaDigits(p.refId)}` : p.gateway === 'dev' ? 'درگاه آزمایشی' : p.gateway === 'discount' ? 'با کد تخفیف ۱۰۰٪' : p.gateway === 'credit' ? 'با اعتبار پلن قبلی' : 'بی کد پیگیری'}</span>
                   </span>
                 </Link>
               ))}

@@ -6,7 +6,7 @@ import {
   type Client, type Deal, type DealStage, type Listing,
   listingPlace,
 } from '@kelid/core';
-import { useQuery, useSlow } from '../data';
+import { useQuery } from '../data';
 import { dealsQuery } from '../queries';
 import { PageSkeleton } from '../layout/PageSkeleton';
 import { canGoBack } from '../layout/useGoBack';
@@ -28,7 +28,6 @@ const HINT_KEY = 'kelid.dealDragHint';
 
 export function DealsPage() {
   const data = useQuery(dealsQuery.key, dealsQuery.fn);
-  const slow = useSlow(!data);
   const phone = usePhone();
   // تبلت: کشیدن کارت با انگشت کار نمی‌کند و چهار ستون جا نمی‌شود؛ زبانهٔ مرحله و شبکهٔ کارت‌ها
   const tablet = useTablet();
@@ -65,7 +64,7 @@ export function DealsPage() {
     }, { replace: !opening, state: opening ? { dl: true } : location.state });
   };
 
-  if (!data) return slow ? <PageSkeleton /> : null;
+  if (!data) return <PageSkeleton kind="deals" />;
 
   const listings = new Map(data.listings.map((l) => [l.id, l]));
   const clients = new Map(data.clients.map((c) => [c.id, c]));
@@ -78,8 +77,8 @@ export function DealsPage() {
   const coming = inProgress.reduce((s, d) => s + dealCommission(d), 0);
 
   const onMove = async (d: Deal, stage: DealStage) => {
-    await move(d, listings.get(d.listingId), stage);
-    if (stage === 'done') setStamped(d.id);
+    const moved = await move(d, listings.get(d.listingId), stage);
+    if (moved && stage === 'done') setStamped(d.id);
   };
 
   // از پنجره: بی‌اعلان (پنجره خودش نشان می‌دهد)، و مهر و درخشش تا بسته شدن پنجره صبر می‌کنند وگرنه پشتش دیده نمی‌شوند.

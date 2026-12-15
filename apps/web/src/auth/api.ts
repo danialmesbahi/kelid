@@ -46,7 +46,7 @@ export interface Receipt {
   termName?: string;
   /** نفرات خریده‌شده؛ سرور قدیمی ندارد. */
   seats?: number;
-  /** تومان؛ صفر یعنی همه‌اش از اعتبار پلن قبلی بود. */
+  /** تومان؛ صفر یعنی خرید با کد کامل یا اعتبار پلن قبلی انجام شد. */
   amount: number;
   /** ارزش روزهای استفاده‌نشدهٔ پلن قبلی که از قیمت کم شد (تومان)؛ سرور قدیمی ندارد. */
   credit?: number;
@@ -126,7 +126,7 @@ export type ApiErrorCode =
   | 'forbidden' | 'no_seat' | 'member' | 'last_manager' | 'self' | 'not_alone'
   | 'subscription' | 'too_small' | 'no_gateway' | 'gateway'
   // پلن ارزان‌تر وسط دوره؛ مبلغ از وقتی کاربر دید عوض شده (برنامه دوباره می‌خواند).
-  | 'downgrade' | 'price_changed' | 'renew_early' | 'term_locked'
+  | 'code_limit' | 'code_pending' | 'not_for_sale' | 'downgrade' | 'price_changed' | 'renew_early' | 'term_locked'
   // پر کردن فرم با صدا: سرور سرویس هوش مصنوعی ندارد، سرویس جواب نداد، یا صدا خراب بود.
   | 'no_ai' | 'ai_failed' | 'bad_audio' | 'bad_text'
   // لینک آگهی دیوار یا شیپور: لینک درست نیست، یا سایت آگهی جواب نداد.
@@ -269,7 +269,8 @@ export interface AuthApi {
    */
   /** theme: پوستهٔ فعلی برنامه تا صفحهٔ برگشت از درگاه هم همان باشد. */
   /** amount: مبلغی که کاربر دیده؛ سرور اگر حساب خودش فرق کند price_changed می‌دهد. payUrl خالی: اعتبار کافی بود و پرداخت همان لحظه انجام شد. */
-  checkout(accessToken: string, plan: PlanId, period: Period, seats?: number, back?: string, theme?: 'light' | 'dark', amount?: number): Promise<{ id: string; payUrl: string }>;
+  discount(accessToken: string, plan: PlanId, code: string): Promise<{ discount: number; until: string; shared?: boolean }>;
+  checkout(accessToken: string, plan: PlanId, period: Period, seats?: number, back?: string, theme?: 'light' | 'dark', amount?: number, code?: string): Promise<{ id: string; payUrl: string }>;
   /** وضعیت یک پرداخت؛ بعد از پرداخت مجوز تازه هم دارد. */
   payment(accessToken: string, id: string): Promise<Receipt & { license: string | null }>;
   /** صحبت ضبط‌شده → متن و فیلدهای فرم (صدا base64؛ hints نام محله‌های دفتر برای املای درست). */
@@ -288,7 +289,7 @@ export interface VoiceFill<F extends VoiceForm = VoiceForm> {
 const CODES: readonly string[] = [
   'bad_phone', 'bad_code', 'bad_name', 'bad_password', 'wrong', 'expired', 'too_many', 'sms_failed', 'unauthorized', 'not_found', 'bad_photo',
   'forbidden', 'no_seat', 'member', 'last_manager', 'self', 'not_alone',
-  'subscription', 'too_small', 'no_gateway', 'gateway', 'downgrade', 'price_changed', 'renew_early', 'term_locked', 'device_limit', 'no_ai', 'ai_failed', 'bad_audio', 'bad_text', 'bad_link', 'link_failed', 'not_property', 'closed', 'bad_file', 'too_big', 'quota',
+  'subscription', 'too_small', 'no_gateway', 'gateway', 'code_limit', 'code_pending', 'not_for_sale', 'downgrade', 'price_changed', 'renew_early', 'term_locked', 'device_limit', 'no_ai', 'ai_failed', 'bad_audio', 'bad_text', 'bad_link', 'link_failed', 'not_property', 'closed', 'bad_file', 'too_big', 'quota',
 ];
 
 /** یک درخواست به سرور بوملک؛ قطع اینترنت ApiError('offline') و 401 ApiError('unauthorized') می‌شود. */
@@ -371,8 +372,9 @@ export function httpApi(base: string): AuthApi {
     updateMember: (token, id, p) => call('POST', `/team/members/${encodeURIComponent(id)}`, p, token),
     removeMember: (token, id) => call('DELETE', `/team/members/${encodeURIComponent(id)}`, undefined, token),
     billing: (token) => call('GET', '/billing', undefined, token),
-    checkout: (token, plan, period, seats, back, theme, amount) =>
-      call('POST', '/billing/checkout', { plan, period, ...(seats ? { seats } : {}), ...(back ? { back } : {}), ...(theme ? { theme } : {}), ...(amount !== undefined ? { amount } : {}) }, token),
+    discount: (token, plan, code) => call('POST', '/billing/discount', { plan, code }, token),
+    checkout: (token, plan, period, seats, back, theme, amount, code) =>
+      call('POST', '/billing/checkout', { plan, period, ...(code ? { code } : {}), ...(seats ? { seats } : {}), ...(back ? { back } : {}), ...(theme ? { theme } : {}), ...(amount !== undefined ? { amount } : {}) }, token),
     payment: (token, id) => call('GET', `/billing/payments/${encodeURIComponent(id)}`, undefined, token),
     // دو گام هوش مصنوعی (گفتار به متن، متن به فیلد) روی اینترنت کند بیشتر از ۱۲ ثانیه طول می‌کشد.
     voiceFill: async (token, v) => {
@@ -396,6 +398,29 @@ export function httpApi(base: string): AuthApi {
  * کد همیشه ۱۲۳۴۵۶ است؛ شمارهٔ ۰۹۱۲۰۰۰۰۰۰۰ با رمز ۱۲۳۴۵۶۷۸ از قبل حساب دارد و هر شماره‌ای که ثبت‌نام کند در همین مرورگر به یاد می‌ماند.
  */
 export function demoApi(): AuthApi {
+  let catalog = DEFAULT_CATALOG;
+  const loadPlans = async () => {
+    if (DEMO_CATALOG_URL) {
+      const c = await request<Catalog>(DEMO_CATALOG_URL, 'GET', '/plans');
+      if (!c.plans?.length || !c.terms?.length) throw new ApiError('offline');
+      catalog = c;
+    }
+    return structuredClone(catalog);
+  };
+  const verifyCode = async (phone: string, plan: string, code: string) => {
+    if (!DEMO_CATALOG_URL) throw new ApiError('bad_code');
+    const rule = await request<{ discount: number; until: string; shared?: boolean; campaign?: string; perPhone?: number | null }>(
+      DEMO_CATALOG_URL, 'POST', '/billing/discount', { plan, code },
+    );
+    const key = rule.campaign ? 'kelid.demo.code.' + phone + '.' + rule.campaign : undefined;
+    if (key && rule.perPhone != null) {
+      const used = Number(localStorage.getItem(key) ?? 0);
+      if (used >= rule.perPhone) throw new ApiError('code_limit');
+      const held = [...pending.values()].filter((p) => p.key === key && !p.receipt && Date.now() - p.at < 30 * 60_000).length;
+      if (used + held >= rule.perPhone) throw new ApiError('code_pending');
+    }
+    return { discount: rule.discount, until: rule.until, shared: rule.shared, key };
+  };
   const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
   let tries = 0;
   let pwdFails = 0;
@@ -508,7 +533,7 @@ export function demoApi(): AuthApi {
   const subOf = (office: string): DemoSub => {
     const known = subs()[office];
     if (known) return known;
-    const days = office === 'o1' ? 5 : office === 'o09120000001' ? -3 : TRIAL_DAYS;
+    const days = office === 'o1' ? 5 : office === 'o09120000001' ? -3 : catalog.trialDays ?? TRIAL_DAYS;
     const sub: DemoSub = { plan: 'office', trial: office !== 'o09120000001', expiresAt: new Date(Date.now() + days * DAY).toISOString(), seats: 5, payments: [] };
     saveSub(office, sub);
     return sub;
@@ -526,13 +551,13 @@ export function demoApi(): AuthApi {
     const iat = Math.floor(Date.now() / 1000);
     return `${encodeLicense({ v: 1, off: office, plan: s.plan, seats: s.seats, trial: s.trial, exp: Math.floor(Date.parse(s.expiresAt) / 1000), iat, chk: iat + 14 * 86_400 })}.demo`;
   };
-  const demoPlan = (id: string) => DEFAULT_CATALOG.plans.find((x) => x.id === id) ?? DEFAULT_CATALOG.plans[1]!;
-  const pending = new Map<string, { office: string; plan: PlanId; period: Period; seats: number; amount: number; credit: number; days: number; at: number; receipt?: Receipt }>();
+  const demoPlan = (id: string) => catalog.plans.find((x) => x.id === id) ?? catalog.plans[0]!;
+  const pending = new Map<string, { office: string; plan: Plan; period: Term; seats: number; amount: number; credit: number; days: number; at: number; key?: string; receipt?: Receipt }>();
   // نرخ روزانهٔ اشتراک پیش‌نمایش: آخرین خرید همان پلن، وگرنه ارزان‌ترین مدت فهرست.
   const demoDayValue = (s: DemoSub) => {
     if (s.trial) return 0;
     const last = s.payments.find((x) => x.plan === s.plan && x.status === 'paid');
-    const t = DEFAULT_CATALOG.terms.find((x) => x.id === last?.period) ?? bestTerm(DEFAULT_CATALOG.terms)!;
+    const t = catalog.terms.find((x) => x.id === last?.period) ?? bestTerm(catalog.terms)!;
     return last ? (last.amount + (last.credit ?? 0)) / termDays(t) : priceOf(demoPlan(s.plan), t, s.seats) / termDays(t);
   };
   const demoPeriod = (s: DemoSub) => (s.trial ? null : (s.payments.find((x) => x.plan === s.plan && x.status === 'paid')?.period ?? null));
@@ -586,7 +611,7 @@ export function demoApi(): AuthApi {
       if (password.length < 8) throw new ApiError('bad_password');
       remember(verified, { name, office: officeName, city, password });
       const p = demoPlan(plan ?? 'office');
-      saveSub(officeOf(verified), { plan: p.id, trial: true, expiresAt: new Date(Date.now() + TRIAL_DAYS * DAY).toISOString(), seats: p.seats, payments: [] });
+      saveSub(officeOf(verified), { plan: p.id, trial: true, expiresAt: new Date(Date.now() + (catalog.trialDays ?? TRIAL_DAYS) * DAY).toISOString(), seats: p.seats, payments: [] });
       return session(verified);
     },
     async setPassword(token, password, current) {
@@ -689,21 +714,30 @@ export function demoApi(): AuthApi {
     },
     async plans() {
       await wait(200);
-      return structuredClone(DEFAULT_CATALOG);
+      return loadPlans();
     },
     async billing(token) {
       await wait(300);
       const { phone, office } = userOf(token);
+      const available = await loadPlans();
       const s = subOf(office);
       const t = teamOf(phone);
-      return { ...s, used: t.members.length + t.invites.length, devices: devices.length, ...structuredClone(DEFAULT_CATALOG), canPay: true, dayValue: demoDayValue(s), period: demoPeriod(s), payments: s.payments, license: demoLicense(office) };
+      return { ...s, used: t.members.length + t.invites.length, devices: devices.length, ...available, canPay: true, dayValue: demoDayValue(s), period: demoPeriod(s), payments: s.payments, license: demoLicense(office) };
     },
-    async checkout(token, plan, period, seats, _back, _theme, amount) {
+    async discount(token, plan, code) {
+      if (!userOf(token).manager) throw new ApiError('forbidden');
+      return verifyCode(phoneOf(token), plan, code);
+    },
+    async checkout(token, plan, period, seats, _back, _theme, amount, code) {
       await wait(500);
       const { phone, office, manager } = userOf(token);
       if (!manager) throw new ApiError('forbidden');
       const t = teamOf(phone);
-      const p = demoPlan(plan);
+      const available = await loadPlans();
+      const p = available.plans.find((item) => item.id === plan);
+      const term = available.terms.find((item) => item.id === period);
+      if (!p || !term) throw new ApiError('not_for_sale');
+      const discount = code ? await verifyCode(phone, plan, code) : null;
       const n = seatsFor(p, seats);
       if (n < t.members.length + t.invites.length) throw new ApiError('too_small');
       const s = subOf(office);
@@ -711,11 +745,12 @@ export function demoApi(): AuthApi {
       if (isEarlyRenewal(s, p, Date.now(), n)) throw new ApiError('renew_early');
       const locked = Date.parse(s.expiresAt) > Date.now() ? demoPeriod(s) : null;
       if (locked && locked !== period) throw new ApiError('term_locked');
-      const q = quoteOf(s, p, DEFAULT_CATALOG.terms.find((x) => x.id === period)!, Date.now(), demoDayValue(s), n);
+      const q = quoteOf(s, p, term, Date.now(), demoDayValue(s), n, discount?.discount);
       if (amount !== undefined && amount !== q.amount) throw new ApiError('price_changed');
       const id = `pay-${Date.now()}`;
-      // اعتبار کافی: بی درگاه، همان لحظه.
-      pending.set(id, { office, plan, period, seats: n, amount: q.amount, credit: q.credit, days: q.days, at: q.amount ? Date.now() : 0 });
+      // خرید رایگان رسید بانکی نمی‌خواهد.
+      const key = discount && q.price < priceOf(p, term, n) ? discount.key : undefined;
+      pending.set(id, { office, key, plan: p, period: term, seats: n, amount: q.amount, credit: q.credit, days: q.days, at: Date.now() });
       return { id, payUrl: '' };
     },
     async payment(token, id) {
@@ -723,18 +758,18 @@ export function demoApi(): AuthApi {
       const { office } = userOf(token);
       const p = pending.get(id);
       if (!p || p.office !== office) throw new ApiError('not_found');
-      const plan = demoPlan(p.plan);
-      const term = DEFAULT_CATALOG.terms.find((x) => x.id === p.period)!;
+      const { plan, period: term } = p;
       const names = { planName: plan.name, termName: term.name };
       // پیش‌نمایش: «پرداخت» دو ثانیه و نیم بعد خودش انجام می‌شود.
-      if (!p.receipt && Date.now() - p.at > 2500) {
+      if (!p.receipt && (!p.amount || Date.now() - p.at > 2500)) {
+        if (p.key) localStorage.setItem(p.key, String(Number(localStorage.getItem(p.key) ?? 0) + 1));
         const s = subOf(office);
         const until = new Date(expiryAfter(s.expiresAt, p.credit, p.days, Date.now())).toISOString();
-        p.receipt = { id, plan: plan.id, period: p.period, ...names, seats: p.seats, amount: p.amount, credit: p.credit, status: 'paid', refId: String(Math.floor(1e8 + Math.random() * 9e8)), card: '6037-99**-****-1234', createdAt: new Date(p.at).toISOString(), paidAt: new Date().toISOString(), expiresAt: until };
+        p.receipt = { id, plan: plan.id, period: term.id, ...names, seats: p.seats, amount: p.amount, credit: p.credit, status: 'paid', refId: p.amount ? String(Math.floor(1e8 + Math.random() * 9e8)) : null, card: p.amount ? '6037-99**-****-1234' : null, createdAt: new Date(p.at).toISOString(), paidAt: new Date().toISOString(), expiresAt: until };
         saveSub(office, { plan: plan.id, trial: false, expiresAt: until, seats: p.seats, payments: [p.receipt, ...s.payments] });
       }
       if (p.receipt) return { ...p.receipt, license: demoLicense(office) };
-      return { id, plan: plan.id, period: p.period, ...names, seats: p.seats, amount: p.amount, credit: p.credit, status: 'pending', refId: null, card: null, createdAt: new Date(p.at).toISOString(), paidAt: null, expiresAt: null, license: null };
+      return { id, plan: plan.id, period: term.id, ...names, seats: p.seats, amount: p.amount, credit: p.credit, status: 'pending', refId: null, card: null, createdAt: new Date(p.at).toISOString(), paidAt: null, expiresAt: null, license: null };
     },
     async updateProfile(token, p) {
       await wait(300);
@@ -904,6 +939,7 @@ function demoAnswerLater(id: string) {
   }, 6_000);
 }
 
+export const DEMO_CATALOG_URL = (import.meta.env.VITE_DEMO_CATALOG_URL as string | undefined)?.replace(/\/+$/, '');
 export const API_URL = (import.meta.env.VITE_KELID_API_URL as string | undefined) || null;
 
 export function apiFromEnv(): AuthApi | null {

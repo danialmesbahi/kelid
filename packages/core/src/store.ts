@@ -85,9 +85,9 @@ export interface KelidStore {
   replaceThumbs(items: Array<{ id: string; thumb?: Uint8Array }>): Promise<void>;
   /** همهٔ معامله‌ها (منصرف‌شده‌ها هم)، تازه‌ترین تغییر اول. */
   listDeals(): Promise<Deal[]>;
-  addDeal(input: NewDeal): Promise<Deal>;
+  addDeal(input: NewDeal, listingStatus?: Listing['status']): Promise<Deal>;
   /** رفتن به «تمام شد» زمان بسته شدن را ثبت می‌کند و برگشتن از آن پاکش می‌کند. */
-  updateDeal(id: string, patch: DealPatch): Promise<Deal>;
+  updateDeal(id: string, patch: DealPatch, listingStatus?: Listing['status']): Promise<Deal>;
   /** حذف نرم؛ با restoreDeal برمی‌گردد. */
   archiveDeal(id: string): Promise<void>;
   restoreDeal(id: string): Promise<void>;
@@ -111,7 +111,7 @@ export function normalizePhone(phone: string): string {
 }
 
 /** فیلدهای عوض‌شدهٔ مشتری؛ نیاز (need) یک فیلد حساب می‌شود. */
-export function changedClientFields(cur: Client, next: Client): Partial<NewClient> {
+export function changedClientFields(cur: NewClient, next: NewClient): Partial<NewClient> {
   const out: Record<string, unknown> = {};
   for (const k of ['name', 'phone', 'need', 'temperature', 'waitingForNews', 'notes', 'private'] as const) {
     if (JSON.stringify(cur[k]) !== JSON.stringify(next[k])) out[k] = next[k];
@@ -349,20 +349,30 @@ export class MemoryStore implements KelidStore {
     return this.deals.filter((d) => !d.deleted).map(({ deleted: _d, sample: _s, ...d }) => d).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
   }
 
-  async addDeal(input: NewDeal) {
+  private setDealListingStatus(id: string, status: Listing['status'] | undefined, now: string) {
+    if (!status) return;
+    const i = this.listings.findIndex((l) => l.id === id && !l.deleted);
+    const l = this.listings[i];
+    if (!l) throw new Error('فایل پیدا نشد');
+    if (l.status !== status) this.listings[i] = { ...l, status, updatedAt: now };
+  }
+
+  async addDeal(input: NewDeal, listingStatus?: Listing['status']) {
     const now = new Date().toISOString();
     const d: Deal = { ...input, id: newId(), closedAt: input.stage === 'done' ? now : undefined, createdAt: now, updatedAt: now };
+    this.setDealListingStatus(d.listingId, listingStatus, now);
     this.deals.push(d);
     this.emit();
     return d;
   }
 
-  async updateDeal(id: string, patch: DealPatch) {
+  async updateDeal(id: string, patch: DealPatch, listingStatus?: Listing['status']) {
     const i = this.deals.findIndex((d) => d.id === id && !d.deleted);
     const cur = this.deals[i];
     if (!cur) throw new Error('معامله پیدا نشد');
     const { next, changed } = applyDealPatch(cur, patch, new Date().toISOString());
     if (Object.keys(changed).length === 0) return cur;
+    this.setDealListingStatus(next.listingId, listingStatus, next.updatedAt);
     this.deals[i] = next;
     this.emit();
     return next;

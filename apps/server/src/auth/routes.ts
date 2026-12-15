@@ -145,7 +145,7 @@ export async function authRoutes(app: FastifyInstance, { pool, sms, jwtSecret, d
       await pool.query(`update otp_codes set code_hash = null, last_sent_at = now() - make_interval(secs => $2) where phone = $1`, [phone, RESEND_AFTER]);
       return reply.status(503).send({ error: 'sms_failed' });
     }
-    // پاسخ برای شمارهٔ تازه و قدیمی یکی است تا نشود فهمید چه کسی کاربر کلید است.
+    // پاسخ برای شمارهٔ تازه و قدیمی یکی است تا نشود فهمید چه کسی کاربر بوملک است.
     return { retryAfter: RESEND_AFTER, expiresIn: OTP_TTL, ...(devCodes ? { devCode: code } : {}) };
   });
 
@@ -217,7 +217,7 @@ export async function authRoutes(app: FastifyInstance, { pool, sms, jwtSecret, d
         // مثل فرم ثبت‌نام، فقط از پلن‌های در دسترس انتخاب می‌کنیم؛ ظرفیت پیش‌فرض هم ممکن است عوض شده باشد.
         const picked = (await db.query<{ id: string; seats: number }>(
           `select id, seats from plans where not hidden and deleted_at is null
-             order by case when id = $1 then 0 when id = $2 then 1 else 2 end, sort, created_at limit 1`,
+             order by case when id = $1 then 0 when id = $2 then 1 else 2 end, sort, created_at, id limit 1`,
           [body.plan, TRIAL_PLAN],
         )).rows[0];
         if (!picked) throw new Error('پلن فعالی برای ثبت‌نام وجود ندارد');
@@ -249,7 +249,7 @@ export async function authRoutes(app: FastifyInstance, { pool, sms, jwtSecret, d
     );
     const u = rows[0];
     if (u && u.locked > 0) return limited(reply, u.locked);
-    // شمارهٔ بی‌حساب و رمز اشتباه یک جواب دارند تا نشود فهمید چه کسی کاربر کلید است.
+    // شمارهٔ بی‌حساب و رمز اشتباه یک جواب دارند تا نشود فهمید چه کسی کاربر بوملک است.
     const ok = await verifyPassword(body.password, u?.password_hash ?? null);
     if (!u || !ok) {
       if (u) {
@@ -445,7 +445,7 @@ export async function authRoutes(app: FastifyInstance, { pool, sms, jwtSecret, d
   );
 
   /**
-   * کسی که در کلید دفتر خودش را دارد و دفتر دیگری دعوتش کرده: به آن دفتر می‌رود. فقط اگر در دفتر فعلی‌اش تنهاست؛
+   * کسی که در بوملک دفتر خودش را دارد و دفتر دیگری دعوتش کرده: به آن دفتر می‌رود. فقط اگر در دفتر فعلی‌اش تنهاست؛
    * وگرنه مدیر دفتر فعلی باید اول برش دارد. فقط همین دستگاه با او می‌رود؛ دستگاه‌های دیگرش بیرون می‌افتند (سقف دستگاه دفتر).
    */
   app.post('/auth/invite/accept', { preHandler: requireAuth }, async (req, reply) => {

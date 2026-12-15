@@ -1,6 +1,7 @@
-import { useEffect, useRef, type ReactNode } from 'react';
-import { AccessibilityInfo, Animated, KeyboardAvoidingView, Pressable, ScrollView, View, useWindowDimensions } from 'react-native';
+import type { ReactNode, Ref } from 'react';
+import { Animated, KeyboardAvoidingView, Pressable, ScrollView, View, useWindowDimensions, type ScrollViewInstance } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useMotionValue } from './motion';
 import { Icon, T } from './ui';
 import { useColors } from './theme';
 
@@ -9,6 +10,7 @@ import { useColors } from './theme';
  * مسیرش در Stack ریشه transparentModal است تا صفحهٔ قبلی زیر لایهٔ تیره دیده شود.
  */
 export function DialogSheet({
+  scrollRef,
   title,
   sub,
   onClose,
@@ -17,6 +19,7 @@ export function DialogSheet({
   full,
   children,
 }: {
+  scrollRef?: Ref<ScrollViewInstance>;
   title: string;
   sub?: string;
   onClose: () => void;
@@ -30,16 +33,8 @@ export function DialogSheet({
   const c = useColors();
   const { height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
-  const fade = useRef(new Animated.Value(0)).current;
-  const y = useRef(new Animated.Value(1)).current;
-  useEffect(() => {
-    void AccessibilityInfo.isReduceMotionEnabled().then((reduce) => {
-      Animated.parallel([
-        Animated.timing(fade, { toValue: 1, duration: reduce ? 0 : 180, useNativeDriver: true }),
-        Animated.timing(y, { toValue: 0, duration: reduce ? 0 : 340, useNativeDriver: true }),
-      ]).start();
-    });
-  }, [fade, y]);
+  const fade = useMotionValue(1, 180, 0);
+  const y = useMotionValue(0, 340, 1);
   const tall = height - Math.max(24, insets.top);
   return (
     <View style={{ flex: 1 }}>
@@ -97,6 +92,7 @@ export function DialogSheet({
           </View>
           {tools}
           <ScrollView
+            ref={scrollRef}
             style={full ? { flex: 1 } : undefined}
             contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 16, paddingBottom: 20, gap: 18 }}
             keyboardShouldPersistTaps="handled"

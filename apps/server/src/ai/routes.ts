@@ -21,6 +21,7 @@ const voiceSchema = {
       form: { type: 'string', enum: ['listing', 'client'] },
       audio: { type: 'string', minLength: 100, maxLength: Math.ceil((AUDIO_MAX * 4) / 3) + 4 },
       mime: { type: 'string', enum: VOICE_MIMES },
+      stt: { type: 'string', enum: ['avanegar'] },
       hints: { type: 'array', maxItems: 60, items: { type: 'string', maxLength: 60 } },
       // محله‌ها و زون‌های شهر دفتر (بزرگ‌ترین شهر چند صد نام دارد)؛ فقط قاعده‌ها از آن استفاده می‌کنند.
       places: { type: 'array', maxItems: 1500, items: { type: 'string', maxLength: 60 } },
@@ -56,22 +57,23 @@ const linkSchema = {
 } as const;
 
 /** پر کردن فرم با صدا یا متن. صدا و متن هیچ‌جا ذخیره یا لاگ نمی‌شوند. */
-export async function aiRoutes(app: FastifyInstance, { pool, jwtSecret, voice, fetchImpl = fetch }: { pool: Pool; jwtSecret: string; voice: VoiceAi | null; fetchImpl?: typeof fetch }) {
+export async function aiRoutes(app: FastifyInstance, { pool, jwtSecret, voice, divarApiKey, fetchImpl = fetch }: { pool: Pool; jwtSecret: string; voice: VoiceAi | null; divarApiKey?: string; fetchImpl?: typeof fetch }) {
   const writable = [authGuard(pool, jwtSecret), requireActive(pool)];
   // هر صحبت هزینه دارد؛ ۶۰ بار در ساعت برای یک مشاور پرکار هم کافی است.
   const byUser = new RateLimiter(60, 60 * 60_000);
 
   app.post('/ai/voice', { preHandler: writable, bodyLimit: 6 * 1024 * 1024, schema: voiceSchema }, async (req, reply) => {
-    if (!voice) return reply.status(503).send({ error: 'no_ai' });
+    const b = req.body as { form: 'listing' | 'client'; audio: string; mime: string; hints?: string[]; places?: string[]; stt?: 'avanegar' };
+    const selected = b.stt === 'avanegar' ? voice?.avanegar : voice;
+    if (!selected) return reply.status(503).send({ error: 'no_ai' });
     const wait = byUser.take(req.auth!.sub);
     if (wait) return reply.status(429).header('retry-after', String(wait)).send({ error: 'too_many', retryAfter: wait });
-    const b = req.body as { form: 'listing' | 'client'; audio: string; mime: string; hints?: string[]; places?: string[] };
     const bytes = Buffer.from(b.audio, 'base64');
     if (bytes.length < 1000 || bytes.length > AUDIO_MAX) return reply.status(400).send({ error: 'bad_audio' });
     const hints = [...new Set((b.hints ?? []).map((h) => h.trim()).filter(Boolean))].slice(0, 40);
     const places = [...new Set((b.places ?? []).map((h) => h.trim()).filter(Boolean))];
     try {
-      return await voice.fill(b.form, bytes, b.mime, hints, places);
+      return await selected.fill(b.form, bytes, b.mime, hints, places);
     } catch (e) {
       req.log.error({ err: e }, 'voice fill failed');
       return reply.status(502).send({ error: 'ai_failed' });
@@ -107,7 +109,7 @@ export async function aiRoutes(app: FastifyInstance, { pool, jwtSecret, voice, f
     const places = [...new Set((b.places ?? []).map((h) => h.trim()).filter(Boolean))];
     let ad: { text: string; description: string };
     try {
-      ad = token ? await fetchDivar(token, fetchImpl) : await fetchSheypoor(sheypoor ?? '', jalaliOf(tehranDayKey()).y, fetchImpl);
+      ad = token ? await fetchDivar(token, fetchImpl, divarApiKey) : await fetchSheypoor(sheypoor ?? '', jalaliOf(tehranDayKey()).y, fetchImpl);
     } catch (e) {
       if (e instanceof DivarError && e.code === 'not_found') return reply.status(404).send({ error: 'not_found' });
       if (e instanceof DivarError && e.code === 'not_property') return reply.status(422).send({ error: 'not_property' });

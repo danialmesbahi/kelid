@@ -1,3 +1,4 @@
+import { SectionSkeleton } from '../src/Skeleton';
 import { useMemo, useState, type ReactNode } from 'react';
 import { Pressable, ScrollView, TextInput, View } from 'react-native';
 import { router, type Href } from 'expo-router';
@@ -118,6 +119,7 @@ export default function Search() {
         />
       </View>
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: 4, paddingBottom: 40 }}>
+        {!data && <SectionSkeleton kind="results" />}
         {empty && (
           <T color={c.mute} style={{ textAlign: 'center', padding: 24 }}>
             چیزی پیدا نشد.

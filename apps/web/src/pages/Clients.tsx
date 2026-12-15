@@ -1,3 +1,4 @@
+import { useWrite } from '../layout/useWrite';
 import { memo, useCallback, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { Art, CheckBox, Cover, Icon, Plaque, Segmented } from '@kelid/ui';
@@ -58,6 +59,7 @@ export function ClientsPage() {
   const [picked, setPicked] = useState<Record<string, boolean>>({});
   const store = useStore();
   const toast = useToast();
+  const write = useWrite();
   const [confirm, confirmDialog] = useConfirm();
   const [visitFor, setVisitFor] = useState<string | null>(null);
   const phone = usePhone();
@@ -78,7 +80,7 @@ export function ClientsPage() {
   const scoped = data ? data.clients.filter((c) => inScope(c, scope)) : [];
   const list = scoped.filter((c) => kind === 'all' || (kind === 'buy' ? c.need.deal === 'sale' : c.need.deal !== 'sale'));
   const shown = useProgressive(list.length);
-  if (!data) return <PageSkeleton />;
+  if (!data) return <PageSkeleton kind={narrow && params.has('c') ? 'profile' : 'clients'} />;
 
   // مشتری خواسته‌شده از همهٔ مشتری‌ها پیدا می‌شود، نه از فهرستِ فیلترشده؛ وگرنه دکمهٔ تماس مال کس دیگری می‌شد.
   // روی گوشی بدون انتخاب، پروفایلی نیست؛ اولین ردیف فقط برای نمای کنار هم است.
@@ -88,9 +90,9 @@ export function ClientsPage() {
     if (!cur) return;
     const c = cur;
     if (!(await confirm({ title: `${c.name} حذف شود؟`, text: 'این مشتری از فهرست مشتری‌ها برداشته و بایگانی می‌شود.', yes: 'بله، حذف شود', danger: true }))) return;
-    await store.archiveClient(c.id);
+    if (!(await write(() => store.archiveClient(c.id)))) return;
     setParams({});
-    toast(`${c.name} بایگانی شد`, { label: 'برگرداندن', run: () => { void store.restoreClient(c.id).then(() => setParams({ c: c.id })); } });
+    toast(`${c.name} بایگانی شد`, { label: 'برگرداندن', run: () => { void write(() => store.restoreClient(c.id)).then((ok) => { if (ok) setParams({ c: c.id }); }); } });
   };
   const pk = (listingId: string) => `${cur?.id ?? ''}:${listingId}`;
   const pickedIds = matches.filter((m) => picked[pk(m.listing.id)]).map((m) => m.listing.id);

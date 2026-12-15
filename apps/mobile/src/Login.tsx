@@ -1,8 +1,11 @@
-import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
-import { AccessibilityInfo, Alert, Animated, KeyboardAvoidingView, Pressable, ScrollView, TextInput, View, type TextInputInstance } from 'react-native';
+import { useEffect, useRef, useState, type ReactNode, type Ref } from 'react';
+import { Animated, KeyboardAvoidingView, Pressable, ScrollView, TextInput, View, type TextInputInstance } from 'react-native';
+import { useFieldFocus } from './useFieldFocus';
+import { showMessage } from './messages';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ApiError } from '@kelid/core/client';
 import { toFaDigits } from '@kelid/core';
+import { ProgressFill, useMotionValue } from './motion';
 import { authApi, phoneDigits, type DeviceLimit, type Session } from './auth/api';
 import { useAuth } from './auth/AuthContext';
 import { Logo } from './logo';
@@ -63,18 +66,7 @@ function errorText(e: unknown, step: Step): string {
 
 /** ورود قدم تازه: کمی لغزش از سمت حرکت، مثل kl-wl-fwd وب؛ با «کاهش حرکت» بی‌حرکت. */
 function StepIn({ dir, children }: { dir: 1 | -1; children: ReactNode }) {
-  const v = useRef(new Animated.Value(0)).current;
-  useEffect(() => {
-    let live = true;
-    void AccessibilityInfo.isReduceMotionEnabled().then((reduce) => {
-      if (!live) return;
-      if (reduce) v.setValue(1);
-      else Animated.timing(v, { toValue: 1, duration: 420, useNativeDriver: true }).start();
-    });
-    return () => {
-      live = false;
-    };
-  }, [v]);
+  const v = useMotionValue(1, 420, 0);
   return (
     <Animated.View
       style={{
@@ -102,7 +94,7 @@ function StepBar({ at, total, label }: { at: number; total: number; label: strin
         </T>
       </View>
       <View style={{ height: 8, borderRadius: 99, backgroundColor: c.sunk, borderWidth: 1, borderColor: c.line, overflow: 'hidden' }}>
-        <View style={{ width: `${(n / total) * 100}%`, height: '100%', borderRadius: 99, backgroundColor: c.pri }} />
+        <ProgressFill fraction={n / total} color={c.pri} />
       </View>
     </View>
   );
@@ -161,6 +153,7 @@ function Label({ text, aside }: { text: string; aside?: ReactNode }) {
 }
 
 function PhoneField({
+  inputRef,
   value,
   onChange,
   bad,
@@ -171,6 +164,7 @@ function PhoneField({
   onChange: (v: string) => void;
   bad?: boolean;
   locked?: boolean;
+  inputRef: Ref<TextInputInstance>;
   onSubmit: () => void;
 }) {
   const c = useColors();
@@ -180,6 +174,7 @@ function PhoneField({
       <Label text="شماره موبایل" />
       <Frame icon={locked ? 'check' : 'mobile'} bad={bad} done={locked} focused={focused}>
         <TextInput
+          ref={inputRef}
           value={phoneSpaced(value)}
           onChangeText={(t) => onChange(phoneDigits(t))}
           editable={!locked}
@@ -226,7 +221,7 @@ function PasswordField({
   aside?: ReactNode;
   fresh?: boolean;
   onSubmit: () => void;
-  inputRef?: RefObject<TextInputInstance | null>;
+  inputRef: Ref<TextInputInstance>;
 }) {
   const c = useColors();
   const [focused, setFocused] = useState(false);
@@ -339,7 +334,7 @@ export function Login() {
   const [limit, setLimit] = useState<DeviceLimit | null>(null);
   const [pick, setPick] = useState('');
   const [pending, setPending] = useState<Session | null>(null);
-  const passRef = useRef<TextInputInstance>(null);
+  const { scrollRef, field, focus } = useFieldFocus<'phone' | 'password'>();
   const codeRef = useRef<TextInputInstance>(null);
 
   const left = Math.max(0, Math.ceil((resendAt - now) / 1000));
@@ -362,9 +357,12 @@ export function Login() {
   const reject = (codeName: string, text: string) => {
     setErrCode(codeName);
     setError(text);
+    if (codeName === 'bad_password') focus('password');
+    if (codeName === 'bad_code') codeRef.current?.focus();
   };
   const validPhone = () => {
     if (phone.length === 11 && phone.startsWith('09')) return true;
+    focus('phone');
     if (!phone) reject('bad_phone', 'شماره موبایل را بنویسید.');
     else fail(new ApiError('bad_phone'));
     return false;
@@ -416,7 +414,7 @@ export function Login() {
       if (v.length !== LEN) return reject('bad_code', 'کد شش رقم است.');
       const r = await authApi.verify(phone, v);
       if ('signupToken' in r) {
-        reject('nouser', 'این شماره هنوز در بوملک حساب ندارد. دفترتان را از نسخهٔ وب یا ویندوز بسازید، بعد این‌جا وارد شوید.');
+        reject('nouser', 'این شماره هنوز در بوملک حساب ندارد. دفترتان را از نسخه وب یا ویندوز بسازید، بعد این‌جا وارد شوید.');
         return;
       }
       if (forgot || r.user.hasPassword === false) {
@@ -482,6 +480,7 @@ export function Login() {
   return (
     <KeyboardAvoidingView behavior="padding" style={{ flex: 1, backgroundColor: c.paper }}>
       <ScrollView
+        ref={scrollRef}
         contentContainerStyle={{ flexGrow: 1, paddingTop: Math.max(16, insets.top), paddingHorizontal: 20, paddingBottom: Math.max(16, insets.bottom) }}
         keyboardShouldPersistTaps="handled"
       >
@@ -522,16 +521,17 @@ export function Login() {
                 <T size={15.5} color={c.ink2} style={{ lineHeight: 29, marginBottom: 4 }}>
                   با شماره موبایل و رمز عبورتان وارد شوید.
                 </T>
-                <PhoneField value={phone} onChange={(v) => (setPhone(v), error && setError(''))} bad={phoneBad} onSubmit={() => passRef.current?.focus()} />
+                <PhoneField inputRef={field('phone')} value={phone} onChange={(v) => (setPhone(v), error && setError(''))} bad={phoneBad} onSubmit={() => focus('password')} />
+                {phoneBad && <Message error={error} />}
                 <PasswordField
-                  inputRef={passRef}
+                  inputRef={field('password')}
                   value={password}
                   onChange={(v) => (setPassword(v), error && setError(''))}
                   bad={passBad}
                   onSubmit={() => void login()}
                   aside={<Link text="فراموش کردید؟" onPress={() => switchTo('code', true)} />}
                 />
-                {!!error && <Message error={error} />}
+                {!!error && !phoneBad && <Message error={error} />}
                 <Pressable
                   onPress={() => switchTo('code')}
                   accessibilityRole="button"
@@ -565,9 +565,9 @@ export function Login() {
                   <Link
                     text="ثبت‌نام دفتر تازه"
                     onPress={() =>
-                      Alert.alert(
+                      showMessage(
                         'ثبت‌نام دفتر تازه',
-                        'ساختن دفتر تازه فعلاً از نسخهٔ وب یا ویندوز بوملک است. بعد از ثبت‌نام، با همان شماره و رمز این‌جا وارد شوید.',
+                        'ساختن دفتر تازه فعلاً از نسخه وب یا ویندوز بوملک است. بعد از ثبت‌نام، با همان شماره و رمز این‌جا وارد شوید.',
                       )
                     }
                   />
@@ -585,7 +585,7 @@ export function Login() {
                     ? 'شماره‌تان را بزنید؛ کدی پیامک می‌کنیم و بعد از ورود، همان‌جا رمز تازه می‌گذارید.'
                     : 'شماره موبایلتان را بزنید؛ یک کد کوتاه پیامک می‌کنیم.'}
                 </T>
-                <PhoneField value={phone} onChange={(v) => (setPhone(v), error && setError(''))} bad={phoneBad} onSubmit={() => void sendCode()} />
+                <PhoneField inputRef={field('phone')} value={phone} onChange={(v) => (setPhone(v), error && setError(''))} bad={phoneBad} onSubmit={() => void sendCode()} />
                 <Message error={error}>
                   <Hint icon="shield">اطلاعات دفترتان فقط برای خودتان و همکارانتان دیده می‌شود.</Hint>
                 </Message>
@@ -691,6 +691,7 @@ export function Login() {
                   از این به بعد با شماره و همین رمز، بی‌معطلیِ پیامک وارد می‌شوید.
                 </T>
                 <PasswordField
+                  inputRef={field('password')}
                   label="رمز تازه"
                   fresh
                   value={password}

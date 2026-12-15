@@ -1,4 +1,4 @@
-// انتشار نسخهٔ تازهٔ برنامهٔ ویندوز: بعد از `npm run dist:win`، فهرست latest.yml را با امضای دفتر کلید می‌سازد.
+// انتشار نسخهٔ تازهٔ برنامهٔ ویندوز: بعد از `npm run dist:win`، فهرست latest.yml را با امضای بوملک می‌سازد.
 // استفاده: KELID_UPDATE_PRIVATE_KEY_FILE=... npm run release -w @kelid/desktop -- [--notes build/release-notes.md] [--staging 20]
 // بعد سه فایل release/ را به همان ترتیبی که چاپ می‌شود روی سرور به‌روزرسانی بگذارید (latest.yml آخر از همه).
 import { createHash, createPrivateKey, createPublicKey, sign } from 'node:crypto';

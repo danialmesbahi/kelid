@@ -1,3 +1,4 @@
+import { PageSkeleton, SectionSkeleton } from '../src/Skeleton';
 import { useCallback, useState } from 'react';
 import { Image, Pressable, ScrollView, StatusBar, View, useWindowDimensions } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -5,7 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { dealLabel, headlinePrice, listingFacts, listingTitle, secondaryPrice, toFaDigits, type KelidStore } from '@kelid/core';
 import { useQuery } from '../src/data';
 import { dataUri } from '../src/photos';
-import { Cover, Icon, T } from '../src/ui';
+import { Button, Cover, Icon, T } from '../src/ui';
 import { dealColor, radius, useColors } from '../src/theme';
 
 /**
@@ -30,7 +31,14 @@ export default function ShowScreen() {
   const p = list?.[i];
   const loadPhotos = useCallback((s: KelidStore) => (p ? s.listPhotos(p.id) : Promise.resolve([])), [p]);
   const photos = useQuery(`photos:${p?.id ?? ''}`, loadPhotos);
-  if (!list || !p) return <View style={{ flex: 1, backgroundColor: c.bg }} />;
+  if (!list) return <PageSkeleton kind="detail" fullScreen />;
+  if (!p)
+    return (
+      <View style={{ flex: 1, backgroundColor: c.paper, justifyContent: 'center', alignItems: 'center', gap: 16 }}>
+        <T>فایلی برای نمایش نیست.</T>
+        <Button title="برگشت" onPress={() => router.canGoBack() ? router.back() : router.replace('/files')} />
+      </View>
+    );
   const n = list.length;
   const h = Math.round(width * 0.75);
 
@@ -38,7 +46,9 @@ export default function ShowScreen() {
     <View style={{ flex: 1, backgroundColor: c.bg }}>
       <StatusBar hidden />
       <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + 96 }}>
-        {photos && photos.length > 0 ? (
+        {!photos ? (
+          <View style={{ height: h }}><SectionSkeleton kind="media" height={h} /></View>
+        ) : photos.length > 0 ? (
           <ScrollView key={p.id} horizontal pagingEnabled showsHorizontalScrollIndicator={false}>
             {photos.map((ph) => (
               <Image key={ph.id} source={{ uri: dataUri(ph.mime, ph.thumb) }} style={{ width, height: h, backgroundColor: c.sunk }} />

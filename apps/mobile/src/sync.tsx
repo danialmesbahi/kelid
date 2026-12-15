@@ -1,5 +1,6 @@
 import { useEffect, useRef, useSyncExternalStore } from 'react';
 import { AppState } from 'react-native';
+import { runAction } from './actions';
 import { fetch as expoFetch } from 'expo/fetch';
 import { SyncEngine, httpSyncApi, type SyncEnv, type SyncStatus } from '@kelid/core/client';
 import { API_URL } from './auth/api';
@@ -21,6 +22,12 @@ const appEnv: SyncEnv = {
 };
 
 let engine: SyncEngine | null = null;
+const billingListeners = new Set<() => void>();
+export function onLiveBilling(fn: () => void) {
+  billingListeners.add(fn);
+  return () => void billingListeners.delete(fn);
+}
+
 const listeners = new Set<() => void>();
 const changed = () => listeners.forEach((l) => l());
 let unwatch: (() => void) | null = null;
@@ -29,7 +36,12 @@ function setEngine(next: SyncEngine | null) {
   unwatch?.();
   engine?.stop();
   engine = next;
-  unwatch = next ? next.onStatus(changed) : null;
+  const status = next?.onStatus(changed);
+  const billing = next?.onBilling(() => billingListeners.forEach((listener) => listener()));
+  unwatch = () => {
+    status?.();
+    billing?.();
+  };
   changed();
 }
 
@@ -70,9 +82,9 @@ export function SyncRunner() {
 
   // دادهٔ نمونه مال حالت بی‌حساب است و هرگز فرستاده نمی‌شود.
   useEffect(() => {
-    void store.hasSampleData().then((has) => {
-      if (has) return store.clearSampleData();
-    });
+    void runAction(async () => {
+      if (await store.hasSampleData()) await store.clearSampleData();
+    }, 'پاک‌سازی داده‌های نمونه انجام نشد', 'برنامه را دوباره باز کنید.');
   }, [store]);
   return null;
 }

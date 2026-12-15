@@ -20,6 +20,7 @@ export function ReceiptList({ payments }: { payments: Receipt[] }) {
             </span>
             <span className="xs mute">
               {p.paidAt ? untilText(p.paidAt) : ''}
+              {p.amount === 0 && (p.credit ? '، با اعتبار پلن قبلی' : '، با کد تخفیف ۱۰۰٪')}
               {p.refId ? (
                 <>
                   ، کد پیگیری <span className="pl-ref">{toFaDigits(p.refId)}</span>

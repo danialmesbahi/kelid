@@ -1,3 +1,4 @@
+import { useWrite } from '../layout/useWrite';
 import { useEffect, useRef } from 'react';
 import { DEFAULT_RENT_RATE } from '@kelid/core';
 import { usePrefsContext } from '../App';
@@ -11,6 +12,7 @@ export function SyncRunner() {
   const { session, withToken, api, setNames } = useAuth();
   const { setUserName, setOfficeName, setCity, setRentRate } = usePrefsContext();
   const store = useStore();
+  const write = useWrite();
   const token = useRef(withToken);
   useEffect(() => {
     token.current = withToken;
@@ -35,10 +37,10 @@ export function SyncRunner() {
 
   // دادهٔ نمونه مال حالت بی‌حساب است؛ در حساب دفتر فقط دادهٔ واقعی دیده می‌شود (نمونه‌ها هرگز فرستاده هم نمی‌شوند).
   useEffect(() => {
-    void store.hasSampleData().then((has) => {
-      if (has) return store.clearSampleData();
+    void write(async () => {
+      if (await store.hasSampleData()) await store.clearSampleData();
     });
-  }, [store]);
+  }, [store, write]);
 
   // نام‌ها از سرور؛ مگر ویرایشی از همین دستگاه هنوز در راه باشد.
   const userName = session?.user.name;

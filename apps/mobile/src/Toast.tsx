@@ -1,10 +1,12 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Animated, Pressable, View } from 'react-native';
+import { runAction } from './actions';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useMotionValue } from './motion';
 import { T } from './ui';
 import { radius, useColors } from './theme';
 
-type Action = { label: string; run: () => void | Promise<void> };
+type Action = { label: string; run: () => void | Promise<unknown> };
 type Toast = { id: number; text: string; action?: Action };
 type Show = (text: string, action?: Action) => void;
 
@@ -30,12 +32,11 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 function ToastView({ toast, onDone }: { toast: Toast; onDone: () => void }) {
   const c = useColors();
   const bottom = useSafeAreaInsets().bottom;
-  const fade = useRef(new Animated.Value(0)).current;
+  const fade = useMotionValue(1, 180, 0);
   useEffect(() => {
-    Animated.timing(fade, { toValue: 1, duration: 180, useNativeDriver: true }).start();
     const t = setTimeout(onDone, toast.action ? 6000 : 3000);
     return () => clearTimeout(t);
-  }, [fade, onDone, toast.action]);
+  }, [onDone, toast.action]);
   return (
     <Animated.View
       pointerEvents="box-none"
@@ -66,7 +67,7 @@ function ToastView({ toast, onDone }: { toast: Toast; onDone: () => void }) {
         {toast.action && (
           <Pressable
             onPress={() => {
-              void toast.action?.run();
+              if (toast.action) void runAction(toast.action.run, 'تغییر برگردانده نشد');
               onDone();
             }}
             accessibilityRole="button"

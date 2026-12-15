@@ -1,9 +1,9 @@
 import { expect, test } from '@playwright/test';
 
 test('a fresh installation has no example files or clients', async ({ page }) => {
-  await page.goto('/#/files');
+  await page.goto('/files');
   await expect(page.getByText('هنوز فایلی ثبت نشده')).toBeVisible();
-  await page.goto('/#/clients');
+  await page.goto('/clients');
   await expect(page.getByText('هنوز مشتری‌ای ثبت نشده')).toBeVisible();
 });
 

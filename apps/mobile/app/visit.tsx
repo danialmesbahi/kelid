@@ -1,3 +1,5 @@
+import { SectionSkeleton } from '../src/Skeleton';
+import { useFieldFocus } from '../src/useFieldFocus';
 import { useCallback, useRef, useState } from 'react';
 import { Pressable, TextInput, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -15,12 +17,13 @@ import {
   type Listing,
   type VisitKind,
 } from '@kelid/core';
+import { CheckIndicator } from '../src/motion';
 import { useQuery, useStore } from '../src/data';
 import { DialogSheet, SheetButtons } from '../src/dialog';
 import { Label } from '../src/form';
 import { Picker } from '../src/Picker';
 import { useToast } from '../src/Toast';
-import { CheckBox, Icon, Plaque, Segmented, T } from '../src/ui';
+import { Icon, Plaque, Segmented, T } from '../src/ui';
 import { JalaliPicker, TimePicker } from '../src/when';
 import { font, useColors } from '../src/theme';
 
@@ -66,7 +69,7 @@ export default function VisitScreen() {
   if (!data)
     return (
       <DialogSheet title={p.id ? 'ویرایش قرار' : 'قرار تازه'} onClose={close}>
-        <View style={{ height: 420 }} />
+        <SectionSkeleton kind="form" />
       </DialogSheet>
     );
   return <VisitForm key={data.visit?.id ?? 'new'} data={data} initial={p} onClose={close} />;
@@ -101,6 +104,8 @@ function VisitForm({
   const [listingId, setListingId] = useState(visit?.listingId ?? initial.listingId ?? '');
   const [clientId, setClientId] = useState(visit?.clientId ?? initial.clientId ?? '');
   const [done, setDone] = useState(visit?.done ?? false);
+  const { scrollRef, field, focus } = useFieldFocus<'title'>();
+  const [missingTitle, setMissingTitle] = useState(false);
   const [error, setError] = useState('');
   const [calendarOpen, setCalendarOpen] = useState(false);
   const saving = useRef(false);
@@ -108,6 +113,7 @@ function VisitForm({
   const listing = data.listings.find((l) => l.id === listingId);
   const client = data.clients.find((x) => x.id === clientId);
   const suggested = autoTitle(kind, client, listing);
+  const titleError = missingTitle && !suggested && !title.trim();
   const today = tehranDayKey();
   const quickDays = [
     { k: today, l: 'امروز' },
@@ -118,7 +124,11 @@ function VisitForm({
 
   const submit = async () => {
     const finalTitle = title.trim() || suggested;
-    if (!finalTitle) return setError('یک عنوان کوتاه بنویسید.');
+    if (!finalTitle) {
+      setError('');
+      setMissingTitle(true);
+      return focus('title');
+    }
     if (saving.current) return;
     const startsAt = tehranIso(day, time);
     const input = {
@@ -134,9 +144,9 @@ function VisitForm({
     try {
       if (visit) await store.updateVisit(visit.id, input);
       else await store.addVisit(input);
-    } catch (err) {
+    } catch {
       saving.current = false;
-      setError(err instanceof Error ? err.message : 'ذخیره نشد؛ دوباره تلاش کنید.');
+      setError('ذخیره نشد؛ دوباره تلاش کنید.');
       return;
     }
     const when = day === today ? 'امروز' : day === addDays(today, 1) ? 'فردا' : formatJalaliDay(day);
@@ -178,6 +188,7 @@ function VisitForm({
 
   return (
     <DialogSheet
+      scrollRef={scrollRef}
       title={visit ? 'ویرایش قرار' : 'قرار تازه'}
       onClose={onClose}
       footer={
@@ -199,10 +210,11 @@ function VisitForm({
       <Segmented<VisitKind> dense value={kind} onChange={setKind} options={KINDS} />
 
       <View style={{ gap: 7 }}>
-        <Label text="عنوان" />
+        <Label text="عنوان" req={!suggested} />
         <TextInput
+          ref={field('title')}
           value={title}
-          onChangeText={setTitle}
+          onChangeText={(v) => { setTitle(v); if (v.trim()) setMissingTitle(false); }}
           placeholder={suggested || 'مثلاً پیگیری سند'}
           placeholderTextColor={c.faint}
           accessibilityLabel="عنوان"
@@ -212,7 +224,7 @@ function VisitForm({
             paddingHorizontal: 14,
             borderRadius: 12,
             borderWidth: 1,
-            borderColor: c.line2,
+            borderColor: titleError ? c.bad : c.line2,
             backgroundColor: c.paper,
             color: c.ink,
             fontFamily: font.regular,
@@ -220,6 +232,7 @@ function VisitForm({
             textAlign: 'right',
           }}
         />
+        {titleError && <T size={13} color={c.bad} accessibilityRole="alert">یک عنوان کوتاه بنویسید.</T>}
       </View>
 
       <Picker
@@ -287,8 +300,8 @@ function VisitForm({
       </View>
 
       {visit && (
-        <Pressable onPress={() => setDone(!done)} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-          <CheckBox checked={done} onChange={setDone} label="انجام شد" />
+        <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: done }} onPress={() => setDone(!done)} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+          <CheckIndicator checked={done} />
           <T size={14}>انجام شد</T>
         </Pressable>
       )}

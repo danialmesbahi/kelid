@@ -27,4 +27,10 @@ describe('place suggestions', () => {
     expect(c?.hoods).toContain('بافت قدیم');
     expect(await loadCity('شهری که نیست')).toBeNull();
   });
+
+  it('keeps suggested street and neighborhood names free of the mark over heh', async () => {
+    const city = await loadCity('گراش');
+    expect(city?.hoods).toContain('محله شیخویه');
+    expect(city?.streets.map((s) => s.name)).toContain('بلوار حضرت خدیجه کبری');
+  });
 });

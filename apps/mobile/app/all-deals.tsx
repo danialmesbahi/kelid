@@ -1,3 +1,4 @@
+import { SectionSkeleton } from '../src/Skeleton';
 import { useState } from 'react';
 import { Pressable, TextInput, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -104,7 +105,8 @@ export default function AllDealsScreen() {
   );
 
   return (
-    <DialogSheet title="همه معامله‌ها" sub={`${toFaDigits(found.length)} معامله`} onClose={close} tools={tools} full>
+    <DialogSheet title="همه معامله‌ها" sub={data ? `${toFaDigits(found.length)} معامله` : undefined} onClose={close} tools={tools} full>
+      {!data && <SectionSkeleton kind="results" />}
       <View style={{ marginTop: -12 }}>
         {found.map((d, i) => {
           const l = listings.get(d.listingId);

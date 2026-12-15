@@ -6,6 +6,11 @@ export function toFaDigits(input: string | number): string {
   return String(input).replace(/\d/g, (d) => FA_DIGITS[Number(d)] ?? d);
 }
 
+/** متن نمایشی پلن‌ها و نشانی‌ها گاهی از منبع قدیمی با همزه روی «ه» می‌رسد. */
+export function withoutHehHamza(text: string): string {
+  return text.replace(/[هەہ]\u200c?\u0654|[\u06c0\u06c2]/g, 'ه');
+}
+
 /** ارقام فارسی و عربی را لاتین می‌کند (برای ذخیره و مقایسه). */
 export function toEnDigits(input: string): string {
   return input

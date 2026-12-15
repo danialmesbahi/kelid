@@ -28,6 +28,7 @@ export interface AppOptions {
   billing?: Omit<BillingOptions, 'pool' | 'jwtSecret'>;
   /** پر کردن فرم با صدا؛ null = خاموش (مسیر no_ai می‌دهد). */
   voice?: VoiceAi | null;
+  divarApiKey?: string;
 }
 
 /**
@@ -37,7 +38,7 @@ export interface AppOptions {
  */
 export const TRUSTED_PROXIES = 'loopback, linklocal, uniquelocal';
 
-export function buildApp({ db, logLevel = 'info', trustProxy = false, auth, corsOrigins = [], s3 = null, billing, voice = null }: AppOptions): FastifyInstance {
+export function buildApp({ db, logLevel = 'info', trustProxy = false, auth, corsOrigins = [], s3 = null, billing, voice = null, divarApiKey }: AppOptions): FastifyInstance {
   const app = Fastify({
     trustProxy: trustProxy ? TRUSTED_PROXIES : false,
     bodyLimit: 1_048_576,
@@ -67,7 +68,7 @@ export function buildApp({ db, logLevel = 'info', trustProxy = false, auth, cors
         return reply
           .status(204)
           .header('access-control-allow-methods', 'GET, POST, DELETE')
-          .header('access-control-allow-headers', 'authorization, content-type')
+          .header('access-control-allow-headers', 'authorization, content-type, x-thumb-length, x-video-mime')
           .header('access-control-max-age', '600')
           .send();
       }
@@ -113,7 +114,7 @@ export function buildApp({ db, logLevel = 'info', trustProxy = false, auth, cors
     const supportFiles = new SupportFiles(s3 ? new S3(s3) : null);
     void app.register(adminRoutes, { pool: auth.pool, jwtSecret: auth.jwtSecret, hub, files: supportFiles });
     void app.register(betaRoutes, { pool: auth.pool, jwtSecret: auth.jwtSecret });
-    void app.register(aiRoutes, { pool: auth.pool, jwtSecret: auth.jwtSecret, voice });
+    void app.register(aiRoutes, { pool: auth.pool, jwtSecret: auth.jwtSecret, voice, divarApiKey });
     void app.register(supportRoutes, { pool: auth.pool, jwtSecret: auth.jwtSecret, files: supportFiles });
     void app.register(syncRoutes, { ...auth, hub, photos: new PhotoBlobs(s3 ? new S3(s3) : null) });
   }

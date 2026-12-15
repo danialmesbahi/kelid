@@ -1,5 +1,5 @@
 import { memo } from 'react';
-import { Image, Pressable, View } from 'react-native';
+import { Image, View } from 'react-native';
 import { router } from 'expo-router';
 import {
   dealLabel,
@@ -13,6 +13,7 @@ import {
   toFaDigits,
   type Listing,
 } from '@kelid/core';
+import { Tap } from './motion';
 import { useCoverUri } from './covers';
 import { Cover, Icon, Plaque, T } from './ui';
 import { dealColor, useColors } from './theme';
@@ -26,7 +27,8 @@ export const FileRow = memo(function FileRow({ l, first }: { l: Listing; first?:
   const c = useColors();
   const st = statusLabel[l.status];
   return (
-    <Pressable
+    <Tap
+      pressedScale={0.985}
       onPress={() => open(l)}
       accessibilityRole="button"
       accessibilityLabel={listingTitle(l)}
@@ -62,7 +64,7 @@ export const FileRow = memo(function FileRow({ l, first }: { l: Listing; first?:
           {secondaryPrice(l)}
         </T>
       </View>
-    </Pressable>
+    </Tap>
   );
 });
 
@@ -72,11 +74,12 @@ export const FileCard = memo(function FileCard({ l, go = false }: { l: Listing; 
   const cover = useCoverUri(l.id);
   const st = statusLabel[l.status];
   return (
-    <Pressable
+    <Tap
+      pressedScale={0.985}
       onPress={() => open(l)}
       accessibilityRole="button"
       accessibilityLabel={listingTitle(l)}
-      style={({ pressed }) => ({
+      style={{
         padding: 7,
         borderRadius: 26,
         backgroundColor: c.paper,
@@ -86,8 +89,7 @@ export const FileCard = memo(function FileCard({ l, go = false }: { l: Listing; 
         shadowOpacity: 0.1,
         shadowRadius: 12,
         shadowOffset: { width: 0, height: 8 },
-        transform: [{ scale: pressed ? 0.985 : 1 }],
-      })}
+      }}
     >
       <View style={{ aspectRatio: 5 / 4, borderRadius: 19, overflow: 'hidden', backgroundColor: c.sunk }}>
         {cover ? (
@@ -217,6 +219,6 @@ export const FileCard = memo(function FileCard({ l, go = false }: { l: Listing; 
           )}
         </View>
       </View>
-    </Pressable>
+    </Tap>
   );
 });

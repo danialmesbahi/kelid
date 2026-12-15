@@ -143,6 +143,11 @@ describe('fields by property kind', () => {
     expect(featuresFor('land', ['آسانسور', 'شومینه', 'سند تک‌برگ'])).toEqual(['شومینه', 'سند تک‌برگ']);
     expect(featuresFor('apartment', ['حیاط'], ['حیاط'])).toEqual(['حیاط']);
   });
+  it('keeps the master bedroom option only for residential properties', () => {
+    expect(featuresFor('apartment', ['مستر'])).toEqual(['مستر']);
+    expect(featuresFor('villa', ['مستر'])).toEqual(['مستر']);
+    for (const kind of ['shop', 'office', 'land'] as const) expect(featuresFor(kind, ['مستر'])).toEqual([]);
+  });
   it('shows only the facts the kind has; the unit only for the office', () => {
     const l = { ...apt, floor: 3, floorsTotal: 5, unit: 9, yearBuilt: 1400, bedrooms: 2 };
     expect(listingFacts(l, true).map(([k]) => k)).toEqual(['متراژ', 'اتاق خواب', 'طبقه و واحد', 'سال ساخت']);

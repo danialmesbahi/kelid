@@ -1,13 +1,15 @@
-// مسیریابی با # است (App.tsx)؛ نشانی‌ای مثل ‎/menu‎ که بی # تایپ شود به ریشهٔ دامین برمی‌گردد
-// و مسیرش به بعد از # می‌رود، تا نشانی‌های عجیبی مثل ‎/menu#/‎ دیده نشوند (خواستهٔ مهدی).
-// باید پیش از ساخته شدن روتر اجرا شود؛ برای همین اولین import در main.tsx است.
-// Electron با file:// باز می‌شود و مسیرش فایل index.html است؛ به آن دست نمی‌زنیم.
-if (/^https?:$/.test(location.protocol)) {
-  const { pathname, search, hash } = location;
-  if (pathname !== '/' && pathname !== '/index.html') {
-    const route = hash.length > 2 ? hash : `#${pathname.replace(/\/+$/, '')}`;
-    history.replaceState(history.state, '', `/${search}${route}`);
-  }
+import { cleanPath } from './webRoutes';
+
+export const desktopRoutes = !!window.kelid || location.protocol === 'file:';
+
+function upgradeBookmark() {
+  const path = cleanPath(location);
+  if (path) history.replaceState(history.state, '', path);
 }
 
-export {};
+if (!desktopRoutes) {
+  // پیش از روتر، حتی وقتی روی صفحهٔ اصلی فقط بخش # نشانی عوض می‌شود.
+  upgradeBookmark();
+  window.addEventListener('popstate', upgradeBookmark);
+  if (import.meta.hot) import.meta.hot.dispose(() => window.removeEventListener('popstate', upgradeBookmark));
+}

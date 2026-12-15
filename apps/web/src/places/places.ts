@@ -1,12 +1,13 @@
-import { normalizeForSearch } from '@kelid/core';
+import { normalizeForSearch, withoutHehHamza } from '@kelid/core';
+import cityIndex from './cities.json';
 
 // محله‌ها و خیابان‌های هر شهر از نقشهٔ باز (OpenStreetMap از راه Overture)، ساختهٔ scripts/places/build.py.
 // هر شهر فایل جدای خودش را دارد و فقط وقتی بار می‌شود که لازم است؛ نه به سرور سر می‌زند نه برنامه را سنگین می‌کند.
 
 type RawCity = { n: string; p: string; z: Array<[string, number[]]>; h: string[]; g?: number[][]; s: Array<[string, ...number[]]> };
-type RawIndex = Array<[key: string, name: string, province: string, dup: 0 | 1]>;
+type RawIndex = Array<[key: string, name: string, province: string, dup: 0 | 1, center: [number, number]]>;
 
-export type CityRef = { key: string; name: string; province: string; label: string };
+export type CityRef = { key: string; name: string; province: string; label: string; center: [lng: number, lat: number] };
 export type Zone = { name: string; hoods: number[] };
 export type Street = { name: string; hoods: number[] };
 export type CityPlaces = {
@@ -29,52 +30,64 @@ export type Indexed = { norm: string; bare: string; words: string[] };
 
 const files = import.meta.glob<RawCity>('./data/*.json', { import: 'default' });
 
-let index: Promise<CityRef[]> | null = null;
+// فهرست استان‌ها و شهرها باید پیش از آنکه سرویس‌ورکر صفحهٔ اول را بگیرد هم آفلاین کار کند.
+let index: CityRef[] | undefined;
 
 /** فهرست همهٔ شهرها، پرجمعیت‌ها اول. */
-export function loadCities(): Promise<CityRef[]> {
-  index ??= import('./cities.json').then((m) =>
-    (m.default as unknown as RawIndex).map(([key, name, province, dup]) => ({ key, name, province, label: dup ? `${name} (${province})` : name })),
-  );
+export function loadCities(): CityRef[] {
+  index ??= (cityIndex as unknown as RawIndex).map(([key, name, province, dup, center]) => ({
+    key, name, province, center, label: dup ? `${name} (${province})` : name,
+  }));
   return index;
+}
+
+/** نقشه و پیشنهاد محله، شهرهای هم‌نام را با همان برچسب استان پیدا کنند. */
+export function findCity(all: CityRef[], label: string): CityRef | undefined {
+  // «خرم‌آباد» لرستان و «خرم آباد» مازندران بعد از حذف فاصله‌ها یکسان می‌شوند.
+  const exact = label.trim();
+  const picked = all.find((c) => c.label === exact);
+  if (picked) return picked;
+  const want = normalizeForSearch(label);
+  return all.find((c) => normalizeForSearch(c.label) === want) ?? all.find((c) => normalizeForSearch(c.name) === want);
 }
 
 const cache = new Map<string, Promise<CityPlaces | null>>();
 
 /** دادهٔ یک شهر با همان نامی که دفتر انتخاب کرده؛ شهری که داده ندارد null. */
-export function loadCity(label: string): Promise<CityPlaces | null> {
-  const want = normalizeForSearch(label);
-  if (!want) return Promise.resolve(null);
-  let p = cache.get(want);
+export async function loadCity(label: string): Promise<CityPlaces | null> {
+  if (!label.trim()) return null;
+  const ref = findCity(loadCities(), label);
+  if (!ref) return null;
+  let p = cache.get(ref.key);
   if (!p) {
-    p = loadCities().then(async (all) => {
-      const ref = all.find((c) => normalizeForSearch(c.label) === want) ?? all.find((c) => normalizeForSearch(c.name) === want);
-      const load = ref && files[`./data/${ref.key}.json`];
-      if (!load) return null;
-      const r = await load();
-      const zoneOf = r.h.map(() => -1);
+    const load = files[`./data/${ref.key}.json`];
+    if (!load) return null;
+    p = load().then((r) => {
+      const hoods = r.h.map(withoutHehHamza);
+      const streets = r.s.map(([name, ...hoods]) => ({ name: withoutHehHamza(name), hoods }));
+      const zoneOf = hoods.map(() => -1);
       r.z.forEach(([, hoods], z) => hoods.forEach((h) => (zoneOf[h] = z)));
-      const streetsOf: number[][] = r.h.map(() => []);
-      r.s.forEach(([, ...hoods], i) => hoods.forEach((h) => streetsOf[h]?.push(i)));
+      const streetsOf: number[][] = hoods.map(() => []);
+      streets.forEach((street, i) => street.hoods.forEach((h) => streetsOf[h]?.push(i)));
       return {
         name: r.n,
         province: r.p,
-        zones: r.z.map(([name, hoods]) => ({ name, hoods })),
-        hoods: r.h,
+        zones: r.z.map(([name, hoods]) => ({ name: withoutHehHamza(name), hoods })),
+        hoods,
         hoodAt: r.h.map((_, i) => {
           const [lng, lat] = r.g?.[i] ?? [];
           return lng !== undefined && lat !== undefined ? [lng, lat] : undefined;
         }),
-        streets: r.s.map(([name, ...hoods]) => ({ name, hoods })),
+        streets,
         zoneOf,
         streetsOf,
-        hoodIndex: r.h.map(indexed),
-        streetIndex: r.s.map(([name]) => indexed(name)),
+        hoodIndex: hoods.map(indexed),
+        streetIndex: streets.map(({ name }) => indexed(name)),
       };
     });
     // بار نشد (مثلاً فایل در به‌روزرسانی عوض شد): دفعهٔ بعد دوباره امتحان شود.
-    p.catch(() => cache.delete(want));
-    cache.set(want, p);
+    p.catch(() => cache.delete(ref.key));
+    cache.set(ref.key, p);
   }
   return p;
 }

@@ -1,5 +1,7 @@
+import { SectionSkeleton } from '../src/Skeleton';
 import { useRef, useState } from 'react';
 import { Pressable, ScrollView, TextInput, View, useWindowDimensions } from 'react-native';
+import { showFailure } from '../src/actions';
 import { router, useLocalSearchParams } from 'expo-router';
 import {
   headlinePrice,
@@ -63,20 +65,25 @@ export default function NewDealScreen() {
     const price = l.deal === 'sale' ? l.price.total : l.price.deposit;
     const rent = l.deal === 'rent' ? l.price.monthlyRent : undefined;
     const fee = suggestedCommission(l.deal, price, rent) || undefined;
-    const d = await store.addDeal({
-      listingId: l.id,
-      clientId: clientId || undefined,
-      stage: 'talking',
-      price,
-      rent,
-      commissionBuyer: fee,
-      commissionSeller: fee,
-      checklist: [],
-    });
-    const status = listingStatusFor('talking', l.status);
-    if (status) await store.updateListing(l.id, { status });
+    let deal;
+    try {
+      deal = await store.addDeal({
+        listingId: l.id,
+        clientId: clientId || undefined,
+        stage: 'talking',
+        price,
+        rent,
+        commissionBuyer: fee,
+        commissionSeller: fee,
+        checklist: [],
+      }, listingStatusFor('talking', l.status));
+    } catch (error) {
+      busy.current = false;
+      showFailure(error, 'معامله ثبت نشد');
+      return;
+    }
     toast('معامله شروع شد');
-    router.replace(`/deal/${d.id}`);
+    router.replace(`/deal/${deal.id}`);
   };
 
   const smallBtn = (label: string, onPress: () => void, filled?: boolean) => (
@@ -107,7 +114,7 @@ export default function NewDealScreen() {
       footer={<SheetButtons label="شروع معامله" onSubmit={() => void submit()} onCancel={close} disabled={!ok} />}
     >
       {!data ? (
-        <View style={{ height: 360 }} />
+        <SectionSkeleton kind="form" />
       ) : !l ? (
         <>
           <View style={{ gap: 7 }}>

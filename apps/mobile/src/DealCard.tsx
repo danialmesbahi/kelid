@@ -1,4 +1,4 @@
-import { Image, Pressable, View } from 'react-native';
+import { Image, View } from 'react-native';
 import {
   addDays,
   checklistFor,
@@ -13,6 +13,7 @@ import {
   type Deal,
   type Listing,
 } from '@kelid/core';
+import { ProgressFill, Tap } from './motion';
 import { useCoverUri } from './covers';
 import { STAGE_LABEL } from './deals';
 import { initial } from './people';
@@ -52,11 +53,12 @@ export function DealCard({ d, l, cl, onPress }: { d: Deal; l?: Listing; cl?: Cli
   const isDone = d.stage === 'done';
   const dueText = due ? (dayName(due, today) === formatJalaliDay(due) ? formatJalaliDay(due).split(' ').slice(1).join(' ') : dayName(due, today)) : '';
   return (
-    <Pressable
+    <Tap
+      pressedScale={0.985}
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={`${l ? listingTitle(l) : 'فایل'}، ${cl?.name ?? 'بدون مشتری'}، ${STAGE_LABEL[d.stage]}`}
-      style={({ pressed }) => ({
+      style={{
         gap: 10,
         padding: 10,
         borderRadius: 18,
@@ -68,8 +70,7 @@ export function DealCard({ d, l, cl, onPress }: { d: Deal; l?: Listing; cl?: Cli
         shadowOpacity: 0.1,
         shadowRadius: 11,
         shadowOffset: { width: 0, height: 6 },
-        transform: [{ scale: pressed ? 0.985 : 1 }],
-      })}
+      }}
     >
       <View style={{ flexDirection: 'row', gap: 10 }}>
         <Thumb l={l} size={66} radius={12} />
@@ -111,7 +112,7 @@ export function DealCard({ d, l, cl, onPress }: { d: Deal; l?: Listing; cl?: Cli
       {items.length > 0 && !isDone && (
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
           <View style={{ flex: 1, height: 5, borderRadius: 99, overflow: 'hidden', backgroundColor: c.sunk }}>
-            <View style={{ width: `${pct * 100}%`, height: '100%', borderRadius: 99, backgroundColor: c.pri }} />
+            <ProgressFill fraction={pct} color={c.pri} />
           </View>
           <T size={12.5} color={c.mute}>
             {`${toFaDigits(doneItems)}/${toFaDigits(items.length)}`}
@@ -155,6 +156,6 @@ export function DealCard({ d, l, cl, onPress }: { d: Deal; l?: Listing; cl?: Cli
           </T>
         </View>
       )}
-    </Pressable>
+    </Tap>
   );
 }

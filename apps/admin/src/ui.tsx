@@ -1,10 +1,11 @@
-import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { createContext, useCallback, useContext, useEffect, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
+import { useNavigate } from 'react-router';
 import { Icon } from '@kelid/ui';
-import { DEFAULT_CATALOG, formatDate, formatGrouped, toFaDigits } from '@kelid/core';
+import { DEFAULT_CATALOG, formatDate, formatGrouped, tehranDayKey, toFaDigits } from '@kelid/core';
 import { ApiError, type OfficeStatus, type PaymentStatus } from './api';
 import { useAuth } from './auth';
-import { onLiveChange } from './live';
+import { createQuery } from './query';
 import type { AdminApi } from './api';
 
 export const statusTag: Record<OfficeStatus, { label: string; tone: '' | 'ok' | 'warn' | 'bad' }> = {
@@ -26,11 +27,12 @@ export const dateText = (iso: string) => formatDate(new Date(iso));
 export const toman = (n: number) => `${formatGrouped(n)} تومان`;
 
 /** «۱۲ روز مانده»، «امروز تمام می‌شود»، «۳ روز پیش تمام شد». */
-export function leftText(iso: string): string {
-  const days = Math.ceil((Date.parse(iso) - Date.now()) / 86_400_000);
-  if (days > 1) return `${toFaDigits(days)} روز مانده`;
-  if (days === 1) return 'امروز تمام می‌شود';
-  if (days === 0) return 'امروز تمام شد';
+export function leftText(iso: string, now = new Date()): string {
+  const expiry = new Date(iso);
+  // فردا ممکن است فقط چند دقیقه فاصله داشته باشد.
+  const days = (Date.parse(tehranDayKey(expiry)) - Date.parse(tehranDayKey(now))) / 86_400_000;
+  if (days > 0) return `${toFaDigits(days)} روز مانده`;
+  if (days === 0) return expiry > now ? 'امروز تمام می‌شود' : 'امروز تمام شد';
   return `${toFaDigits(-days)} روز پیش تمام شد`;
 }
 
@@ -65,7 +67,7 @@ export function errorText(e: unknown): string {
     case 'too_small':
       return 'این پلن برای تعداد همکاران این دفتر کوچک است.';
     case 'not_found':
-      return 'این دفتر پیدا نشد.';
+      return 'این مورد پیدا نشد.';
     case 'already':
       return 'وضعیت دفتر همین حالا عوض شده است؛ صفحه به‌روز شد.';
     case 'too_many':
@@ -74,6 +76,12 @@ export function errorText(e: unknown): string {
       return 'این نوع فایل پذیرفته نیست؛ فقط عکس، PDF، Word، Excel یا متن.';
     case 'too_big':
       return 'جمع پیوست‌های هر پیام حداکثر ۵ مگابایت است.';
+    case 'plan_limit':
+      return 'برای فروش پلن تازه، ابتدا یکی از سه پلن فعلی را پنهان کنید.';
+    case 'bad_code':
+      return 'کد خصوصی و درصد آن را بررسی کنید.';
+    case 'bad_discount':
+      return 'درصد تخفیف معتبر نیست.';
     case 'bad_extra':
       return 'سقف نفرات باید بیشتر از نفرات پایه پلن باشد.';
     case 'last':
@@ -96,91 +104,31 @@ export function useSlow(pending: boolean, ms = 120): boolean {
     const t = setTimeout(() => setSlow(true), ms);
     return () => clearTimeout(t);
   }, [pending, ms]);
-  return slow;
+  return pending && slow;
 }
 
-// داده‌ای که یک بار آمده، با برگشتن به همان صفحه بی‌درنگ دیده می‌شود و پشت صحنه تازه می‌شود.
-const cache = new Map<string, unknown>();
-
-/**
- * watch: با خبر زندهٔ کدام دفتر بی‌صدا تازه شود؛ نداده = هر تغییری (فهرست‌ها و آمار)، رشته = فقط همان دفتر.
- * چند خبر پشت هم فقط یک درخواست می‌سازند: تا جواب قبلی نیامده، درخواست تازه نمی‌رود.
- */
-/** keep: تا دادهٔ کلید تازه برسد، دادهٔ قبلی (مثلاً فیلتر قبلی فهرست) سر جایش می‌ماند تا صفحه خالی نشود و نپرد. */
+/** پارامترهای درخواست جزو کلیدند؛ خبر دیررس همیشه فقط همان کلید را تازه می‌کند. */
 export function useLoad<T>(key: string, fn: (api: AdminApi, token: string) => Promise<T>, watch?: string, keep = false) {
-  const { call } = useAuth();
-  // from: دادهٔ data مال کدام کلید است (با keep ممکن است هنوز مال کلید قبلی باشد)
-  const [state, setState] = useState<{ key: string; from: string; data: T | undefined; error: unknown; pending: boolean }>(() => ({
-    key,
-    from: key,
-    data: cache.get(key) as T | undefined,
-    error: null,
-    pending: true,
-  }));
-  const fnRef = useRef(fn);
-  fnRef.current = fn;
-  const seq = useRef(0);
-  const live = useRef({ busy: false, again: false });
-
-  const load = useCallback(() => {
-    const n = ++seq.current;
-    setState((s) =>
-      s.from === key || !cache.has(key) ? { ...s, key, error: null, pending: true } : { key, from: key, data: cache.get(key) as T, error: null, pending: true },
-    );
-    return call((a, t) => fnRef.current(a, t)).then(
-      (data) => {
-        cache.set(key, data);
-        if (n === seq.current) setState({ key, from: key, data, error: null, pending: false });
-      },
-      (error: unknown) => void (n === seq.current && setState((s) => ({ ...s, error, pending: false }))),
-    );
-  }, [key, call]);
-  useEffect(() => void load(), [load]);
-
+  const { call, queries } = useAuth();
+  let query = queries.get(key) as ReturnType<typeof createQuery<T>> | undefined;
+  if (!query) {
+    query = createQuery(() => call(fn), watch);
+    queries.set(key, query);
+  }
+  const state = useSyncExternalStore(query.subscribe, query.snapshot);
+  const slow = useSlow(state.pending && state.data === undefined);
+  // هنگام عوض شدن فیلتر فقط در مکث کوتاه پیش از اسکلت، چیدمان قبلی حفظ می‌شود.
+  const previous = useRef<T>(undefined);
   useEffect(() => {
-    const l = live.current;
-    const quiet = () => {
-      if (l.busy) return void (l.again = true);
-      l.busy = true;
-      const n = ++seq.current;
-      // تازه کردن بی‌صدا: داده‌ای که دیده می‌شود سر جایش می‌ماند تا دادهٔ تازه برسد.
-      void call((a, t) => fnRef.current(a, t))
-        .then(
-          (data) => {
-            cache.set(key, data);
-            if (n === seq.current) setState({ key, from: key, data, error: null, pending: false });
-          },
-          () => {},
-        )
-        .finally(() => {
-          l.busy = false;
-          if (l.again) {
-            l.again = false;
-            quiet();
-          }
-        });
-    };
-    return onLiveChange((ids) => {
-      if (watch === undefined || !ids.length || ids.includes(watch)) quiet();
-    });
-  }, [key, call, watch]);
-
-  const set = useCallback(
-    (data: T) => {
-      cache.set(key, data);
-      setState({ key, from: key, data, error: null, pending: false });
-    },
-    [key],
-  );
-  const own = state.from === key ? state.data : (cache.get(key) as T | undefined);
-  const data = own ?? (keep ? state.data : undefined);
-  const reload = useCallback(() => void load(), [load]);
-  return { data, stale: own === undefined && data !== undefined, error: state.error, pending: state.pending, reload, set };
+    if (state.data !== undefined || state.error) previous.current = state.data;
+  }, [state]);
+  const stale = keep && state.pending && !slow && state.data === undefined && previous.current !== undefined;
+  return { ...state, data: stale ? previous.current : state.data, slow, stale, reload: query.reload, set: query.set };
 }
 
 /** پلن‌ها و مدت‌های خرید از سرور (حذف‌شده‌ها هم، برای نام پرداخت‌های قدیمی)؛ تا برسد، نام‌ها از فهرست پیش‌فرض. */
 export function useCatalog() {
-  return useLoad('catalog', (a, t) => a.catalog(t), 'catalog', true);
+  return useLoad('catalog', (a, t) => a.catalog(t), 'catalog');
 }
 
 /** نام پلن و مدت برای فهرست‌ها و سابقه. */
@@ -204,9 +152,29 @@ export function toListTop(tools: HTMLElement | null) {
 }
 
 /** حرکت ورود ردیف‌ها فقط برای فهرستی که صفحه با آن باز شد؛ با عوض شدن فیلتر یا جستجو ردیف‌ها دوباره نمی‌پرند. */
-export function useEnter(key: string): string {
-  const [first] = useState(key);
-  return key === first ? 'stagger' : '';
+export function useEnter(key: string, animation = 'stagger'): string {
+  const { seen } = useAuth();
+  const [first, setFirst] = useState(() => seen.has(key) ? null : key);
+  useEffect(() => {
+    seen.add(key);
+    if (key !== first) setFirst(null);
+  }, [seen, first, key]);
+  return key === first ? animation : '';
+}
+
+/** برگشت از جزئیات، جستجو و جای اسکرول فهرست قبلی را نگه می‌دارد. */
+export function BackButton({ fallback }: { fallback: string }) {
+  const navigate = useNavigate();
+  const back = () => {
+    if ((window.history.state?.idx ?? 0) > 0) void navigate(-1);
+    else void navigate(fallback, { replace: true, viewTransition: true });
+  };
+  return (
+    <button type="button" className="btn btn-back ad-back" onClick={back}>
+      <Icon name="back" size="s" />
+      برگشت
+    </button>
+  );
 }
 
 /** صفحهٔ لمسی (گوشی، آیپد): فیلدها خودبه‌خود فوکوس نمی‌گیرند تا صفحه‌کلید ناخواسته باز نشود و صفحه نپرد. */
@@ -221,11 +189,16 @@ function useTrap(ref: RefObject<HTMLDivElement | null>, onClose: () => void) {
     const before = document.activeElement as HTMLElement | null;
     ref.current?.focus({ preventScroll: true });
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') close.current();
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        close.current();
+      }
       if (e.key !== 'Tab' || !ref.current) return;
-      const f = [...ref.current.querySelectorAll<HTMLElement>('button:not(:disabled), input:not(:disabled), textarea, select, a[href]')];
+      const f = [...ref.current.querySelectorAll<HTMLElement>('button, input, textarea, select, a[href]')].filter(
+        (el) => !el.matches(':disabled') && el.getClientRects().length && el.tabIndex >= 0,
+      );
       if (!f.length) return;
-      if (e.shiftKey && document.activeElement === f[0]) {
+      if (e.shiftKey && (document.activeElement === f[0] || document.activeElement === ref.current)) {
         e.preventDefault();
         f[f.length - 1]!.focus();
       } else if (!e.shiftKey && document.activeElement === f[f.length - 1]) {
@@ -273,7 +246,7 @@ export function Dialog({
         onMouseDown={(e) => e.stopPropagation()}
       >
         <div className="ad-dlg-hd">
-          <button type="button" className="ad-back ad-dlg-back" onClick={onClose}>
+          <button type="button" className="btn btn-back ad-dlg-back" onClick={onClose}>
             <Icon name="chr" size="s" />
             برگشت
           </button>
@@ -358,7 +331,7 @@ export function Filter<T extends string>({
           </button>
         ))}
       </div>
-      <button type="button" className={`ad-pill${value !== options[0]?.value ? ' on' : ''}`} aria-haspopup="dialog" onClick={() => setOpen(true)}>
+      <button type="button" className={`ad-pill${value !== options[0]?.value ? ' on' : ''}`} aria-haspopup="dialog" aria-label={`${label}، ${cur?.label}`} aria-expanded={open} onClick={() => setOpen(true)}>
         <span className="ad-pill-k">{label}:</span>
         {cur?.label}
         <Icon name="down" size="s" />

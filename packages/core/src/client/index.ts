@@ -3,3 +3,4 @@ export * from './http';
 export * from './syncApi';
 export * from './syncEngine';
 export * from './syncText';
+export * from './office';

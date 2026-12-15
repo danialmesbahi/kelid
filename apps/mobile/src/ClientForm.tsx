@@ -1,5 +1,8 @@
+import { useFieldFocus } from './useFieldFocus';
 import { useState } from 'react';
-import { Alert, Pressable, Switch, TextInput, View } from 'react-native';
+import { Pressable, Switch, TextInput, View } from 'react-native';
+import { showMessage } from './messages';
+import { showFailure } from './actions';
 import { router } from 'expo-router';
 import {
   normalizeForSearch,
@@ -11,11 +14,13 @@ import {
   type NewClient,
   type PropertyKind,
 } from '@kelid/core';
+import { useClientForm, type ClientFormState as State } from '@kelid/ui/clientForm';
 import type { IconName } from '@kelid/ui/icons';
+import { Tap, Reveal } from './motion';
 import { phoneDigits } from './auth/api';
 import { useQuery } from './data';
 import { FillAssistant } from './fill';
-import { Field, FormPage, MoneyField, OptionCards, Section, amountText, mix, numText, parseAmount, parseNum } from './form';
+import { Field, FormPage, MoneyField, OptionCards, Section, amountText, mix, numText } from './form';
 import { Icon, Segmented, T } from './ui';
 import { dealColor, font, useColors } from './theme';
 
@@ -38,23 +43,6 @@ export const TEMPS: Array<{ value: ClientTemperature; label: string }> = [
   { value: 'warm', label: 'معمولی' },
   { value: 'cold', label: 'فعلاً دست نگه داشته' },
 ];
-
-type State = {
-  name: string;
-  phone: string;
-  deal: DealType;
-  kinds: PropertyKind[];
-  neighborhoods: string[];
-  areaMin: string;
-  areaMax: string;
-  bedroomsMin: string;
-  budget: string;
-  rent: string;
-  temperature: ClientTemperature;
-  waiting: boolean;
-  notes: string;
-  private: boolean;
-};
 
 function toState(c?: Client): State {
   return {
@@ -102,12 +90,13 @@ const NAME_MSG = 'نام مشتری را بنویسید.';
 const PHONE_MSG = 'شماره باید ۱۱ رقم باشد و با ۰ شروع شود؛ مثلاً ۰۹۱۲۳۴۵۶۷۸۹.';
 
 /** فرم ثبت و ویرایش مشتری (ClientForm وب روی گوشی): همان بخش‌های شماره‌دار و دکمهٔ ثبتِ پایین. */
-export function ClientForm({ client, onSubmit }: { client?: Client; onSubmit: (c: NewClient) => Promise<void> }) {
+export function ClientForm({ client, onSubmit }: { client?: Client; onSubmit: (c: NewClient, edited: Partial<NewClient>) => Promise<void> }) {
   const c = useColors();
-  const [f, setF] = useState<State>(() => toState(client));
+  const { f, setF, submission, dirty } = useClientForm(client, toState);
   const [beforeFill, setBeforeFill] = useState<State | null>(null);
   const [hood, setHood] = useState('');
   const [saving, setSaving] = useState(false);
+  const { scrollRef, field, focus } = useFieldFocus<'name' | 'phone'>();
   const [nameErr, setNameErr] = useState(false);
   const [phoneErr, setPhoneErr] = useState(false);
   const known = useQuery('client-form', async (s) => ({
@@ -136,38 +125,22 @@ export function ClientForm({ client, onSubmit }: { client?: Client; onSubmit: (c
     const badPhone = !phoneOk(f.phone);
     setNameErr(badName);
     setPhoneErr(badPhone);
-    if (badName || badPhone) return Alert.alert(badName ? NAME_MSG : 'شماره درست نیست.', badName ? '' : PHONE_MSG);
+    if (badName) return focus('name');
+    if (badPhone) return focus('phone');
     const hoods = hood.trim() ? [...f.neighborhoods, hood.trim()] : f.neighborhoods;
     setSaving(true);
     try {
-      await onSubmit({
-        name: f.name.trim(),
-        phone: normalizePhone(f.phone),
-        temperature: f.temperature,
-        waitingForNews: f.waiting,
-        notes: f.notes.trim() || undefined,
-        private: f.private,
-        need: {
-          deal: f.deal,
-          kinds: f.kinds,
-          neighborhoods: hoods,
-          areaMin: parseNum(f.areaMin),
-          areaMax: parseNum(f.areaMax),
-          bedroomsMin: parseNum(f.bedroomsMin),
-          budgetMax: parseAmount(f.budget),
-          rentMax: f.deal === 'rent' ? parseAmount(f.rent) : undefined,
-        },
-      });
-    } catch (err) {
-      console.error(err);
+      const { input, edited } = submission(hoods);
+      await onSubmit(input, edited);
+    } catch (error) {
       setSaving(false);
-      Alert.alert('ذخیره نشد', 'دوباره امتحان کنید.');
+      showFailure(error, 'ذخیره نشد');
     }
   };
   const back = () => (router.canGoBack() ? router.back() : router.navigate('/clients'));
   const leave = () => {
-    if (JSON.stringify(f) === JSON.stringify(toState(client)) && !hood.trim()) return back();
-    Alert.alert('تغییرات ذخیره نشده', 'اگر بیرون بروید، آنچه نوشته‌اید پاک می‌شود.', [
+    if (!dirty && !hood.trim()) return back();
+    showMessage('تغییرات ذخیره نشده', 'اگر بیرون بروید، آنچه نوشته‌اید پاک می‌شود.', [
       { text: 'ماندن', style: 'cancel' },
       { text: 'بیرون رفتن', style: 'destructive', onPress: back },
     ]);
@@ -180,6 +153,7 @@ export function ClientForm({ client, onSubmit }: { client?: Client; onSubmit: (c
 
   return (
     <FormPage
+      scrollRef={scrollRef}
       title={client ? `ویرایش ${client.name}` : 'مشتری جدید'}
       onBack={leave}
       submitLabel={client ? 'ذخیره تغییرات' : 'ثبت مشتری'}
@@ -193,6 +167,7 @@ export function ClientForm({ client, onSubmit }: { client?: Client; onSubmit: (c
             setBeforeFill((b) => b ?? f);
             setF((x) => withDraft(x, d));
             if (d.name) setNameErr(false);
+            if (d.phone && phoneOk(d.phone)) setPhoneErr(false);
           }}
           onUndo={() => {
             if (beforeFill) setF(beforeFill);
@@ -203,6 +178,7 @@ export function ClientForm({ client, onSubmit }: { client?: Client; onSubmit: (c
 
       <Section legend="۱. چه کسی است؟">
         <Field
+          inputRef={field('name')}
           label="نام"
           req
           value={f.name}
@@ -214,6 +190,7 @@ export function ClientForm({ client, onSubmit }: { client?: Client; onSubmit: (c
           error={nameErr ? NAME_MSG : undefined}
         />
         <Field
+          inputRef={field('phone')}
           label="شماره تماس"
           value={f.phone}
           onChange={(v) => {
@@ -264,7 +241,7 @@ export function ClientForm({ client, onSubmit }: { client?: Client; onSubmit: (c
             const on = f.kinds.includes(k.value);
             return (
               <View key={k.value} style={{ width: '33.33%', paddingHorizontal: 4 }}>
-                <Pressable
+                <Tap
                   onPress={() => set('kinds')(on ? f.kinds.filter((x) => x !== k.value) : [...f.kinds, k.value])}
                   accessibilityRole="checkbox"
                   accessibilityState={{ checked: on }}
@@ -282,7 +259,8 @@ export function ClientForm({ client, onSubmit }: { client?: Client; onSubmit: (c
                   }}
                 >
                   {on && (
-                    <View
+                    <Reveal
+                      pop
                       style={{
                         position: 'absolute',
                         top: 6,
@@ -296,7 +274,7 @@ export function ClientForm({ client, onSubmit }: { client?: Client; onSubmit: (c
                       }}
                     >
                       <Icon name="check" size={12} color={c.priInk} thick />
-                    </View>
+                    </Reveal>
                   )}
                   <View
                     style={{ width: 44, height: 44, borderRadius: 13, backgroundColor: on ? c.pri : c.sunk, alignItems: 'center', justifyContent: 'center' }}
@@ -306,7 +284,7 @@ export function ClientForm({ client, onSubmit }: { client?: Client; onSubmit: (c
                   <T size={14} w={on ? 'semibold' : 'regular'}>
                     {k.label}
                   </T>
-                </Pressable>
+                </Tap>
               </View>
             );
           })}

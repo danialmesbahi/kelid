@@ -27,6 +27,7 @@ export interface Config {
   billing: BillingConfig;
   /** پر کردن فرم با صدا (آوانگار، اوپن‌ای‌آی یا سازگارش، جمینای، یا آوانگار با پشتیبان جمینای)؛ null = خاموش. */
   ai: AiConfig | null;
+  divarApiKey?: string;
 }
 
 export interface BillingConfig {
@@ -40,6 +41,8 @@ export interface BillingConfig {
 
 const levels = ['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'] as const;
 type LogLevel = (typeof levels)[number];
+
+export const AVANEGAR_ENDPOINT = 'https://partai.gw.isahab.ir/avanegar/v2/avanegar/request';
 
 export class ConfigError extends Error {}
 
@@ -81,7 +84,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   }
 
   const corsOrigins = (env.CORS_ORIGINS ?? '').split(',').map((o) => o.trim()).filter(Boolean);
-  if (corsOrigins.some((o) => o !== 'null' && !/^[a-z][a-z0-9+.-]*:\/\/[^/\s]+$/i.test(o))) problems.push('CORS_ORIGINS باید فهرست مبدأهای کامل باشد (مثلاً https://app.kelid.ir)، نه *');
+  if (corsOrigins.some((o) => o !== 'null' && !/^[a-z][a-z0-9+.-]*:\/\/[^/\s]+$/i.test(o))) problems.push('CORS_ORIGINS باید فهرست مبدأهای کامل باشد (مثلاً https://app.boomelk.example)، نه *');
 
   // نیمه‌تنظیم خطرناک‌تر از تنظیم‌نکردن است: عکس‌ها بی‌صدا جای اشتباه می‌روند.
   const s3Vars = ['S3_ENDPOINT', 'S3_BUCKET', 'S3_ACCESS_KEY_ID', 'S3_SECRET_ACCESS_KEY'] as const;
@@ -134,7 +137,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   }
   const stt = env.STT_PROVIDER || 'ai';
   if (stt === 'avanegar') {
-    const url = env.AVANEGAR_URL || 'https://partai.gw.isahab.ir/avanegar/v2/avanegar/request';
+    const url = env.AVANEGAR_URL || AVANEGAR_ENDPOINT;
     if (!env.AVANEGAR_TOKEN) problems.push('STT_PROVIDER=avanegar به AVANEGAR_TOKEN نیاز دارد');
     else if (!isWebUrl(url, production)) problems.push('AVANEGAR_URL آدرس درستی نیست');
     else if (!ai) ai = { provider: 'avanegar', stt: { provider: 'avanegar', token: env.AVANEGAR_TOKEN, url } };
@@ -144,7 +147,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   } else if (stt !== 'ai') problems.push('STT_PROVIDER باید ai یا avanegar باشد');
 
   if (problems.length) throw new ConfigError(`تنظیمات سرور ناقص است:\n- ${problems.join('\n- ')}`);
-  return { port, host: env.HOST || '127.0.0.1', workers, databaseUrl, migrationDatabaseUrl, logLevel, trustProxy: trust === 'true', jwtSecret, sms, corsOrigins, s3, billing: { licenseSeed, gateway, publicUrl }, ai };
+  return { port, host: env.HOST || '127.0.0.1', workers, databaseUrl, migrationDatabaseUrl, logLevel, trustProxy: trust === 'true', jwtSecret, sms, corsOrigins, s3, billing: { licenseSeed, gateway, publicUrl }, ai, divarApiKey: env.DIVAR_API_KEY?.trim() || undefined };
 }
 
 function isWebUrl(url: string, httpsOnly: boolean): boolean {

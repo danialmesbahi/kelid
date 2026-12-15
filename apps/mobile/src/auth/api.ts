@@ -111,6 +111,10 @@ export interface FillResult<F extends VoiceForm> {
 }
 
 export const authApi = {
+  voiceFill: async <F extends VoiceForm>(token: string, v: { form: F; audio: string; hints: string[] }): Promise<FillResult<F>> => {
+    const r = await call<FillResult<F>>('POST', '/ai/voice', { ...v, mime: 'audio/wav', stt: 'avanegar' }, token, 90_000);
+    return { transcript: r.transcript, fields: cleanVoiceDraft(v.form, r.fields) };
+  },
   // متن یا لینک آگهی به فیلدهای فرم؛ پاسخ دوباره پاک‌سازی می‌شود تا فرم مقدار عجیب نگیرد (مثل وب).
   textFill: async <F extends VoiceForm>(token: string, v: { form: F; text: string; hints: string[] }): Promise<FillResult<F>> => {
     const r = await call<FillResult<F>>('POST', '/ai/text', v, token, 60_000);
@@ -155,7 +159,7 @@ export function errorText(e: unknown): string {
     offline: 'به سرور بوملک وصل نشد. اینترنت را بررسی کنید.',
     bad_password: 'رمز باید دست‌کم ۸ نویسه باشد.',
     wrong: 'رمز فعلی درست نیست.',
-    bad_phone: 'شمارهٔ موبایل درست نیست.',
+    bad_phone: 'شماره موبایل درست نیست.',
     bad_name: 'نام را بنویسید.',
     forbidden: 'این کار فقط از دست مدیر دفتر برمی‌آید.',
     no_seat: 'جای خالی در اشتراک نمانده. اول اشتراک را بزرگ‌تر کنید.',

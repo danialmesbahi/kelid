@@ -1,8 +1,9 @@
-import { useEffect, useRef, type ReactNode } from 'react';
-import { Animated, Modal, Pressable, ScrollView, View, AccessibilityInfo } from 'react-native';
-import { router, useCanGoBack, usePathname, type Href } from 'expo-router';
+import type { ReactNode } from 'react';
+import { Animated, Modal, Pressable, ScrollView, View } from 'react-native';
+import { router, Stack, useCanGoBack, usePathname, type Href } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { iconPaths, type IconName } from '@kelid/ui/icons';
+import { useMotionValue } from './motion';
 import { DefaultAvatar, NewFileIcon } from './art';
 import { Icon, T } from './ui';
 import { useColors } from './theme';
@@ -10,16 +11,22 @@ import { useColors } from './theme';
 // قاب نسخهٔ گوشی وب (apps/web/src/layout/Shell.tsx و app.css زیر ۷۶۷px)، مثل اپ بانک بلو:
 // نوار بالا با تصویر حساب و دکمه‌های کوچک، نوار پایین با پنج زبانه و «بخش‌ها» وسطش.
 
-export const TABS: Array<{ to: Href; path: string; icon: IconName; label: string }> = [
-  { to: '/', path: '/', icon: 'today', label: 'امروز' },
-  { to: '/files', path: '/files', icon: 'files', label: 'فایل‌ها' },
-  { to: '/menu', path: '/menu', icon: 'grid', label: 'بخش‌ها' },
-  { to: '/clients', path: '/clients', icon: 'users', label: 'مشتری‌ها' },
-  { to: '/settings', path: '/settings', icon: 'set', label: 'تنظیمات' },
-];
+export const TABS = [
+  { name: 'index', path: '/', icon: 'today', label: 'امروز', sf: { default: 'house', selected: 'house.fill' } },
+  { name: 'files', path: '/files', icon: 'files', label: 'فایل‌ها', sf: { default: 'folder', selected: 'folder.fill' } },
+  { name: '(menu)', path: '/menu', icon: 'grid', label: 'بخش‌ها', sf: { default: 'square.grid.2x2', selected: 'square.grid.2x2.fill' } },
+  { name: 'clients', path: '/clients', icon: 'users', label: 'مشتری‌ها', sf: { default: 'person.2', selected: 'person.2.fill' } },
+  { name: '(settings)', path: '/settings', icon: 'set', label: 'تنظیمات', sf: { default: 'gearshape', selected: 'gearshape.fill' } },
+] as const;
 
 /** بخش‌های اصلی؛ «برگشت» فقط بعد از رفتن به صفحهٔ تازه می‌آید (مثل وب). */
-const SECTIONS = new Set(['/', '/files', '/clients', '/menu', '/calendar', '/deals', '/reports', '/settings', '/plans']);
+const SECTIONS = new Set<string>(TABS.map((tab) => tab.path));
+
+/** صفحه‌های فرعی هر زبانه در همان زبانه باز می‌شوند تا سابقهٔ برگشت آن حفظ شود. */
+export function TabStack() {
+  const c = useColors();
+  return <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: c.paper } }} />;
+}
 
 /** گزینهٔ فعال نسخهٔ توپُر آیکونش را نشان می‌دهد، اگر داشته باشد. */
 function filled(icon: IconName): IconName {
@@ -34,10 +41,8 @@ export function TabBar() {
   const bottom = useSafeAreaInsets().bottom;
   const path = usePathname();
   // زبانهٔ روشن: تنظیمات خودش زبانه است؛ بقیهٔ بخش‌های بیرون از نوار زیر «بخش‌ها»
-  const own = TABS.filter((t) => (t.path === '/' ? path === '/' : path.startsWith(t.path))).pop()?.path;
-  const tab = own ?? '/menu';
-  // فرم‌های تمام‌صفحه نوار پایین ندارند؛ دکمهٔ ثبت جایش است
-  if (path === '/add' || path === '/clients/new' || /\/edit$/.test(path)) return null;
+  const own = TABS.find((t) => t.path === path || path.startsWith(`${t.path}/`))?.path;
+  const tab = path.startsWith('/account/') ? '/settings' : own ?? '/menu';
   return (
     <View
       accessibilityRole="tablist"
@@ -57,7 +62,7 @@ export function TabBar() {
         return (
           <Pressable
             key={t.path}
-            onPress={() => router.navigate(t.to)}
+            onPress={() => router.navigate(t.path)}
             accessibilityRole="tab"
             accessibilityState={{ selected: on }}
             accessibilityLabel={t.label}
@@ -140,17 +145,8 @@ export function Sheet({
   const c = useColors();
   const insets = useSafeAreaInsets();
   const bottom = insets.bottom;
-  const y = useRef(new Animated.Value(1)).current;
-  const fade = useRef(new Animated.Value(0)).current;
-  useEffect(() => {
-    void AccessibilityInfo.isReduceMotionEnabled().then((reduce) => {
-      const d = reduce ? 0 : 260;
-      Animated.parallel([
-        Animated.timing(y, { toValue: 0, duration: d, useNativeDriver: true }),
-        Animated.timing(fade, { toValue: 1, duration: d, useNativeDriver: true }),
-      ]).start();
-    });
-  }, [y, fade]);
+  const y = useMotionValue(0, 260, 1);
+  const fade = useMotionValue(1, 180, 0);
   return (
     <Modal transparent visible animationType="none" onRequestClose={onClose} statusBarTranslucent>
       <Animated.View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.38)', opacity: fade }}>

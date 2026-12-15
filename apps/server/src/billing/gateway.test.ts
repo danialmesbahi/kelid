@@ -22,7 +22,7 @@ describe('zarinpal', () => {
     const r = await g.request({
       amount: 4_900_000,
       description: 'اشتراک',
-      callbackUrl: 'https://api.kelid.ir/billing/callback?o=x&p=y',
+      callbackUrl: 'https://api.boomelk.example/billing/callback?o=x&p=y',
       mobile: '09120000000',
     });
     expect(r.payUrl).toBe('https://sandbox.zarinpal.com/pg/StartPay/A0000000000000000000000000000123456789');

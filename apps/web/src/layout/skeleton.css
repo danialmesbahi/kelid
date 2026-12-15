@@ -1,0 +1,74 @@
+.sk-stack,
+.sk-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 18px;
+}
+.sk-text {
+  gap: 10px;
+}
+.sk-row,
+.sk-filters {
+  gap: 12px;
+}
+.sk-row {
+  padding-block: 8px;
+}
+.sk-card,
+.sk-results {
+  padding: 16px;
+}
+.sk-grid,
+.sk-split,
+.sk-month {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.sk-split {
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  align-items: start;
+}
+.sk-month {
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+}
+.sk-stats {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.sk-plans {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.sk-chart {
+  display: flex;
+  align-items: flex-end;
+  gap: 2%;
+  height: 190px;
+}
+.sk-media {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+@media (max-width: 1024px) {
+  .sk-list > .sk-card {
+    display: none;
+  }
+  .sk-list {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .sk-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 767px) {
+  .sk-split,
+  .sk-fields,
+  .sk-plans {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .sk-card {
+    padding: 12px;
+  }
+}

@@ -1,10 +1,11 @@
 import { useRef } from 'react';
 import { Link, useSearchParams } from 'react-router';
-import { Icon, Skeleton } from '@kelid/ui';
+import { Icon } from '@kelid/ui';
 import { toFaDigits } from '@kelid/core';
 import type { ClientError, Feedback, FeedbackKind } from '../api';
 import { useAuth } from '../auth';
-import { ago, errorText, Phone, toListTop, useEnter, useLoad, useSlow, useToast } from '../ui';
+import { LoadState } from '../Loading';
+import { ago, errorText, Phone, toListTop, useEnter, useLoad, useToast } from '../ui';
 
 type Tab = 'feedback' | 'errors';
 
@@ -31,7 +32,7 @@ export function Beta() {
     <>
       <header className="hd">
         <div className="col" style={{ gap: 4 }}>
-          <span className="eb">پنل فروشنده</span>
+          <span className="eb">گزارش‌های بتا</span>
           <h1 className="t1">نظرها و خطاها</h1>
           <span className="mute sm ad-sub">آنچه دفترها از داخل برنامه فرستاده‌اند و خطاهایی که روی دستگاه‌هایشان پیش آمده؛ تکرارهای یک خطا یک ردیف‌اند.</span>
         </div>
@@ -70,46 +71,32 @@ function Empty({ icon, text }: { icon: 'msg' | 'check' | 'warn'; text: string })
   );
 }
 
-function Loading() {
-  return (
-    <div className="card" aria-hidden="true">
-      {[0, 1, 2].map((i) => (
-        <div key={i} className="ad-fb">
-          <Skeleton w="30%" h={16} />
-          <Skeleton w="90%" h={18} />
-          <Skeleton w="50%" h={14} />
-        </div>
-      ))}
-    </div>
-  );
-}
-
 function FeedbackList({ done }: { done: boolean }) {
   const { call } = useAuth();
   const toast = useToast();
   const list = useLoad(`feedback:${done ? 'done' : 'open'}`, (a, t) => a.feedback(t, done ? 'done' : 'open'), undefined, true);
   const enter = useEnter(`feedback:${done}`);
-  const slow = useSlow(!list.data && list.pending);
 
   // رسیدگی‌شده زدن برگشت‌پذیر است: همان لحظه از فهرست می‌رود و «برگرداندن» دارد.
   const mark = async (f: Feedback, to: boolean) => {
-    list.set((list.data ?? []).filter((x) => x.id !== f.id));
+    const before = list.data ?? [];
+    list.set(before.filter((x) => x.id !== f.id));
     try {
       await call((a, t) => a.markFeedback(t, f.office.id, f.id, to));
-      toast(to ? 'رسیدگی‌شده شد.' : 'دوباره باز شد.', {
+      toast(to ? 'نظر بررسی شد.' : 'دوباره باز شد.', {
         action: { label: 'برگرداندن', run: () => void call((a, t) => a.markFeedback(t, f.office.id, f.id, !to)).then(list.reload, list.reload) },
       });
     } catch (e) {
       toast(errorText(e), { bad: true });
+      list.set(before);
       list.reload();
     }
   };
 
-  if (list.error && !list.data) return <Empty icon="warn" text={errorText(list.error)} />;
-  if (!list.data) return slow ? <Loading /> : null;
+  if (!list.data) return <LoadState load={list} kind="feedback" />;
   if (!list.data.length) return <Empty icon={done ? 'msg' : 'check'} text={done ? 'هنوز نظری رسیدگی نشده است.' : 'نظر تازه‌ای نیست.'} />;
   return (
-    <div className={`card ${enter}${list.stale ? ' ad-stale' : ''}`}>
+    <div className={`card ${enter}${list.stale ? ' ad-stale' : ''}`} aria-busy={list.pending} inert={list.stale}>
       {list.data.map((f) => (
         <article key={f.id} className="ad-fb">
           <div className="ad-meta">
@@ -149,26 +136,26 @@ function ErrorList({ done }: { done: boolean }) {
   const toast = useToast();
   const list = useLoad(`errors:${done ? 'resolved' : 'open'}`, (a, t) => a.errors(t, done ? 'resolved' : 'open'), undefined, true);
   const enter = useEnter(`errors:${done}`);
-  const slow = useSlow(!list.data && list.pending);
 
   const mark = async (e: ClientError, to: boolean) => {
-    list.set((list.data ?? []).filter((x) => x.fingerprint !== e.fingerprint));
+    const before = list.data ?? [];
+    list.set(before.filter((x) => x.fingerprint !== e.fingerprint));
     try {
       await call((a, t) => a.resolveError(t, e.fingerprint, to));
-      toast(to ? 'حل‌شده زده شد؛ اگر دوباره پیش بیاید خودش باز می‌شود.' : 'دوباره باز شد.', {
+      toast(to ? 'خطا حل شد. اگر دوباره رخ بدهد، به فهرست باز برمی‌گردد.' : 'دوباره باز شد.', {
         action: { label: 'برگرداندن', run: () => void call((a, t) => a.resolveError(t, e.fingerprint, !to)).then(list.reload, list.reload) },
       });
     } catch (err) {
       toast(errorText(err), { bad: true });
+      list.set(before);
       list.reload();
     }
   };
 
-  if (list.error && !list.data) return <Empty icon="warn" text={errorText(list.error)} />;
-  if (!list.data) return slow ? <Loading /> : null;
-  if (!list.data.length) return <Empty icon="check" text={done ? 'هنوز خطایی حل‌شده زده نشده است.' : 'خطای بازی نیست.'} />;
+  if (!list.data) return <LoadState load={list} kind="errors" />;
+  if (!list.data.length) return <Empty icon="check" text={done ? 'هنوز خطایی حل نشده است.' : 'خطایی در انتظار بررسی نیست.'} />;
   return (
-    <div className={`card ${enter}${list.stale ? ' ad-stale' : ''}`}>
+    <div className={`card ${enter}${list.stale ? ' ad-stale' : ''}`} aria-busy={list.pending} inert={list.stale}>
       {list.data.map((e) => (
         <article key={e.fingerprint} className="ad-fb">
           <div className="ad-meta">

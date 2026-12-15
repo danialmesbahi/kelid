@@ -1,5 +1,8 @@
+import { PageSkeleton } from '../../src/Skeleton';
 import { useState, type ReactNode } from 'react';
-import { Alert, KeyboardAvoidingView, Pressable, ScrollView, TextInput, View } from 'react-native';
+import { Animated, KeyboardAvoidingView, Pressable, ScrollView, TextInput, View } from 'react-native';
+import { showMessage } from '../../src/messages';
+import { runAction } from '../../src/actions';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle } from 'react-native-svg';
@@ -23,15 +26,19 @@ import {
   type NewDeal,
 } from '@kelid/core';
 import type { IconName } from '@kelid/ui/icons';
+import { CheckIndicator, Tap, useMotionValue } from '../../src/motion';
 import { useQuery, useStore } from '../../src/data';
 import { Thumb } from '../../src/DealCard';
 import { STAGE_LABEL, useMoveDeal } from '../../src/deals';
 import { Label, amountText, mix, parseAmount } from '../../src/form';
 import { Picker } from '../../src/Picker';
 import { useToast } from '../../src/Toast';
-import { CheckBox, Icon, Plaque, T } from '../../src/ui';
+import { Icon, Plaque, T } from '../../src/ui';
 import { JalaliPicker } from '../../src/when';
 import { font, useColors } from '../../src/theme';
+
+const RingProgress = Animated.createAnimatedComponent(Circle);
+const circumference = 2 * Math.PI * 21.5;
 
 type Data = { deals: Deal[]; listings: Listing[]; clients: Client[] };
 const load = async (s: KelidStore): Promise<Data> => {
@@ -45,7 +52,7 @@ export default function DealScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const data = useQuery('deals', load);
   const d = data?.deals.find((x) => x.id === id);
-  if (!data) return <View style={{ flex: 1, backgroundColor: c.paper }} />;
+  if (!data) return <PageSkeleton kind="deal" />;
   if (!d)
     return (
       <View style={{ flex: 1, backgroundColor: c.paper, alignItems: 'center', justifyContent: 'center', padding: 24, gap: 16 }}>
@@ -110,7 +117,7 @@ function DealPanel({ d, l, clients }: { d: Deal; l?: Listing; clients: Client[] 
   const insets = useSafeAreaInsets();
   const [notes, setNotes] = useState(d.notes ?? '');
   const [picker, setPicker] = useState(false);
-  const [undo, setUndo] = useState<{ run: () => void; to: DealStage } | null>(null);
+  const [undo, setUndo] = useState<{ run: () => Promise<boolean>; to: DealStage } | null>(null);
   const today = tehranDayKey();
   const items = l ? checklistFor(l.deal) : [];
   const doneCount = items.filter((i) => d.checklist.includes(i.id)).length;
@@ -119,16 +126,17 @@ function DealPanel({ d, l, clients }: { d: Deal; l?: Listing; clients: Client[] 
   const stageIdx = DEAL_STAGES.findIndex((s) => s.id === d.stage);
   const cur = DEAL_STAGES[stageIdx];
   const ring = items.length ? doneCount / items.length : 0;
+  const progress = useMotionValue(ring, 300, ring, false);
   const close = () => router.back();
 
-  const save = (patch: Partial<NewDeal>) => void store.updateDeal(d.id, patch).catch(() => Alert.alert('ذخیره نشد', 'دوباره امتحان کنید.'));
+  const save = (patch: Partial<NewDeal>) => void store.updateDeal(d.id, patch).catch(() => showMessage('ذخیره نشد', 'دوباره امتحان کنید.'));
   const move = (stage: DealStage) => {
     const from = d.stage;
     void moveDeal(d, l, stage, { quiet: true }).then((run) => run && setUndo({ run, to: from }));
   };
   const toggle = (id: string, on: boolean) => save({ checklist: on ? [...d.checklist, id] : d.checklist.filter((x) => x !== id) });
   const remove = () =>
-    Alert.alert(
+    showMessage(
       'پرونده این معامله حذف شود؟',
       `${l ? `پرونده معامله ${listingTitle(l)} پاک می‌شود و در سابقه و گزارش‌ها نمی‌آید.` : 'پرونده این معامله پاک می‌شود.'} اگر فقط معامله انجام نشده، «معامله سر نگرفت» را بزنید.`,
       [
@@ -137,9 +145,9 @@ function DealPanel({ d, l, clients }: { d: Deal; l?: Listing; clients: Client[] 
           text: 'بله، حذف شود',
           style: 'destructive',
           onPress: async () => {
-            await store.archiveDeal(d.id);
+            if (!(await runAction(() => store.archiveDeal(d.id), 'معامله حذف نشد'))) return;
             close();
-            toast('معامله حذف شد', { label: 'برگرداندن', run: () => void store.restoreDeal(d.id) });
+            toast('معامله حذف شد', { label: 'برگرداندن', run: () => store.restoreDeal(d.id) });
           },
         },
       ],
@@ -152,9 +160,8 @@ function DealPanel({ d, l, clients }: { d: Deal; l?: Listing; clients: Client[] 
   );
   const undoBtn = undo && (
     <Pressable
-      onPress={() => {
-        undo.run();
-        setUndo(null);
+      onPress={async () => {
+        if (await undo.run()) setUndo(null);
       }}
       accessibilityRole="button"
       style={{
@@ -322,7 +329,7 @@ function DealPanel({ d, l, clients }: { d: Deal; l?: Listing; clients: Client[] 
             const dotBg = past ? c.pri : on && last ? c.brass : c.paper;
             const dotLine = past || on ? (on && last ? c.brass : c.pri) : c.line2;
             return (
-              <Pressable
+              <Tap
                 key={s.id}
                 onPress={() => move(s.id)}
                 accessibilityRole="button"
@@ -330,34 +337,36 @@ function DealPanel({ d, l, clients }: { d: Deal; l?: Listing; clients: Client[] 
                 accessibilityLabel={s.label}
                 style={{ flex: 1, alignItems: 'center', gap: 7, paddingVertical: 2 }}
               >
-                {i > 0 && (
-                  <View style={{ position: 'absolute', top: 19, end: '50%', width: '100%', height: 2, backgroundColor: past || on ? c.pri : c.line2 }} />
-                )}
-                <View
-                  style={{
-                    width: 36,
-                    height: 36,
-                    borderRadius: 18,
-                    borderWidth: 2,
-                    borderColor: dotLine,
-                    backgroundColor: dotBg,
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    boxShadow: on ? `0 0 0 5px ${last ? mix(c.brass, c.paper, 0.22) : c.priTint}` : undefined,
-                  }}
-                >
-                  {past ? (
-                    <Icon name="check" size={16} thick color={c.priInk} />
-                  ) : (
-                    <T size={14} w="bold" color={on ? (last ? c.priInk : c.priText) : c.mute}>
-                      {toFaDigits(i + 1)}
-                    </T>
-                  )}
+                {/* هر خط فقط تا لبهٔ دایرهٔ خودش می‌رسد تا روی عدد مرحلهٔ کناری نیفتد. */}
+                <View style={{ flexDirection: 'row', alignItems: 'center', alignSelf: 'stretch' }}>
+                  <View style={{ flex: 1, height: 2, backgroundColor: i === 0 ? 'transparent' : past || on ? c.pri : c.line2 }} />
+                  <View
+                    style={{
+                      width: 36,
+                      height: 36,
+                      borderRadius: 18,
+                      borderWidth: 2,
+                      borderColor: dotLine,
+                      backgroundColor: dotBg,
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      boxShadow: on ? `0 0 0 5px ${last ? mix(c.brass, c.paper, 0.22) : c.priTint}` : undefined,
+                    }}
+                  >
+                    {past ? (
+                      <Icon name="check" size={16} thick color={c.priInk} />
+                    ) : (
+                      <T size={14} w="bold" color={on ? (last ? c.priInk : c.priText) : c.mute}>
+                        {toFaDigits(i + 1)}
+                      </T>
+                    )}
+                  </View>
+                  <View style={{ flex: 1, height: 2, backgroundColor: last ? 'transparent' : past ? c.pri : c.line2 }} />
                 </View>
                 <T size={13} w={on ? 'bold' : 'semibold'} color={on ? c.ink : c.mute}>
                   {s.label}
                 </T>
-              </Pressable>
+              </Tap>
             );
           })}
         </View>
@@ -365,7 +374,7 @@ function DealPanel({ d, l, clients }: { d: Deal; l?: Listing; clients: Client[] 
           pill(
             'check',
             <>
-              {'الان در مرحلهٔ '}
+              {'الان در مرحله '}
               <T size={12.5} w="bold" color={d.stage === 'done' ? c.brassText : c.priText}>{`«${cur.label}»`}</T>
               {` · ${cur.hint}`}
             </>,
@@ -499,18 +508,17 @@ function DealPanel({ d, l, clients }: { d: Deal; l?: Listing; clients: Client[] 
               <View style={{ width: 48, height: 48, alignItems: 'center', justifyContent: 'center' }}>
                 <Svg width={48} height={48} style={{ position: 'absolute' }}>
                   <Circle cx={24} cy={24} r={21.5} stroke={c.sunk} strokeWidth={5} fill={c.paper} />
-                  {ring > 0 && (
-                    <Circle
-                      cx={24}
-                      cy={24}
-                      r={21.5}
-                      stroke={c.pri}
-                      strokeWidth={5}
-                      fill="none"
-                      strokeDasharray={`${ring * 2 * Math.PI * 21.5} ${2 * Math.PI * 21.5}`}
-                      transform="rotate(-90 24 24)"
-                    />
-                  )}
+                  <RingProgress
+                    cx={24}
+                    cy={24}
+                    r={21.5}
+                    stroke={c.pri}
+                    strokeWidth={5}
+                    fill="none"
+                    strokeDasharray={[circumference, circumference]}
+                    strokeDashoffset={progress.interpolate({ inputRange: [0, 1], outputRange: [circumference, 0] })}
+                    transform="rotate(-90 24 24)"
+                  />
                 </Svg>
                 <T size={11.5} w="bold">{`${toFaDigits(Math.round(ring * 100))}٪`}</T>
               </View>
@@ -526,6 +534,9 @@ function DealPanel({ d, l, clients }: { d: Deal; l?: Listing; clients: Client[] 
               return (
                 <Pressable
                   key={it.id}
+                  accessibilityRole="checkbox"
+                  accessibilityState={{ checked: on }}
+                  accessibilityLabel={it.label}
                   onPress={() => toggle(it.id, !on)}
                   style={({ pressed }) => ({
                     flexDirection: 'row',
@@ -537,7 +548,7 @@ function DealPanel({ d, l, clients }: { d: Deal; l?: Listing; clients: Client[] 
                     backgroundColor: pressed ? c.sunk : 'transparent',
                   })}
                 >
-                  <CheckBox checked={on} onChange={(v) => toggle(it.id, v)} label={it.label} />
+                  <CheckIndicator checked={on} />
                   <T size={14} color={on ? c.mute : c.ink} style={on ? { textDecorationLine: 'line-through', textDecorationColor: c.line2 } : undefined}>
                     {it.label}
                   </T>

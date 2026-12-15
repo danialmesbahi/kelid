@@ -1,8 +1,13 @@
+import { PageSkeleton } from '../../../../src/Skeleton';
 import { useCallback, useState, type ReactNode } from 'react';
-import { Alert, Linking, Pressable, ScrollView, View } from 'react-native';
+import { Pressable, ScrollView, View } from 'react-native';
+import { showMessage } from '../../../../src/messages';
+import { callPhone, runAction, sendSms } from '../../../../src/actions';
+import { SafeAreaView } from 'react-native-screens/experimental';
 import { router, useCanGoBack, useLocalSearchParams } from 'expo-router';
 import { bestMatches, describeMatch, listingTitle, toFaDigits, type KelidStore, type Listing } from '@kelid/core';
 import type { IconName } from '@kelid/ui/icons';
+import { Reveal } from '../../../../src/motion';
 import { useQuery, useStore } from '../../../../src/data';
 import { areaText, budgetText, initial, needDeal, needSummary } from '../../../../src/people';
 import { BackButton } from '../../../../src/shell';
@@ -26,7 +31,7 @@ export default function ClientDetail() {
     [id],
   );
   const data = useQuery(`client-detail:${id}`, load);
-  if (!data) return <View style={{ flex: 1, backgroundColor: c.paper }} />;
+  if (!data) return <PageSkeleton kind="profile" />;
   const cur = data.cl;
   if (!cur)
     return (
@@ -37,15 +42,15 @@ export default function ClientDetail() {
   const matches = bestMatches(data.listings, cur.need).slice(0, 5);
   const pickedIds = matches.filter((m) => picked[m.listing.id]).map((m) => m.listing.id);
   const remove = () =>
-    Alert.alert(`${cur.name} حذف شود؟`, 'این مشتری از فهرست مشتری‌ها برداشته و بایگانی می‌شود.', [
+    showMessage(`${cur.name} حذف شود؟`, 'این مشتری از فهرست مشتری‌ها برداشته و بایگانی می‌شود.', [
       { text: 'نه', style: 'cancel' },
       {
         text: 'بله، حذف شود',
         style: 'destructive',
         onPress: async () => {
-          await store.archiveClient(cur.id);
+          if (!(await runAction(() => store.archiveClient(cur.id), 'مشتری بایگانی نشد'))) return;
           router.back();
-          toast(`${cur.name} بایگانی شد`, { label: 'برگرداندن', run: () => void store.restoreClient(cur.id) });
+          toast(`${cur.name} بایگانی شد`, { label: 'برگرداندن', run: () => store.restoreClient(cur.id) });
         },
       },
     ]);
@@ -89,7 +94,11 @@ export default function ClientDetail() {
 
   return (
     <View style={{ flex: 1 }}>
-      <ScrollView style={{ flex: 1, backgroundColor: c.paper }} contentContainerStyle={{ paddingBottom: pickedIds.length ? 110 : 36 }}>
+      <ScrollView
+        contentInsetAdjustmentBehavior="automatic"
+        style={{ flex: 1, backgroundColor: c.paper }}
+        contentContainerStyle={{ paddingBottom: pickedIds.length ? 110 : 36 }}
+      >
         <View style={{ paddingHorizontal: 30, paddingTop: 24, gap: 24 }}>
           {/* مثل پروندهٔ فایل: برگشت با ویرایش و حذف در یک ردیف؛ تماس و پیامک کنار نام می‌مانند */}
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
@@ -129,8 +138,8 @@ export default function ClientDetail() {
                 {needSummary(cur)}
               </T>
             </View>
-            {!!cur.phone && <IconBtn icon="phone" label={`تماس با ${cur.name}`} onPress={() => void Linking.openURL(`tel:${cur.phone}`)} />}
-            {!!cur.phone && <IconBtn icon="msg" label={`پیامک به ${cur.name}`} onPress={() => void Linking.openURL(`sms:${cur.phone}`)} />}
+            {!!cur.phone && <IconBtn icon="phone" label={`تماس با ${cur.name}`} onPress={() => void callPhone(cur.phone)} />}
+            {!!cur.phone && <IconBtn icon="msg" label={`پیامک به ${cur.name}`} onPress={() => void sendSms(cur.phone)} />}
             {/* بازدید کار خود مشتری است، کنار تماس و پیامک؛ نه سرِ فهرست فایل‌ها */}
             <Pressable
               onPress={() => router.push({ pathname: '/visit', params: { clientId: cur.id, ...(pickedIds[0] ? { listingId: pickedIds[0] } : {}) } })}
@@ -200,7 +209,11 @@ export default function ClientDetail() {
         </View>
       </ScrollView>
       {/* وقتی فایلی تیک خورده، «نمایش» پایین صفحه می‌چسبد تا دنبالش نگردند (cl-showbar.on وب) */}
-      {pickedIds.length > 0 && <View style={{ position: 'absolute', left: 30, right: 30, bottom: 12 }}>{showBar}</View>}
+      {pickedIds.length > 0 && (
+        <SafeAreaView edges={{ bottom: true }} pointerEvents="box-none" style={{ position: 'absolute', left: 30, right: 30, bottom: 12 }}>
+          <Reveal>{showBar}</Reveal>
+        </SafeAreaView>
+      )}
     </View>
   );
 }
