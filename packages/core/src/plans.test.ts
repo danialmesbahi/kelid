@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bestTerm, DEFAULT_CATALOG, decodeLicense, encodeLicense, forSale, licenseInfo, isDowngrade, isEarlyRenewal, monthlyOf, priceOf, quoteOf, dayValueOf, seatsFor, termDays, type LicensePayload } from './plans';
+import { effectiveSaving, giftText, withDiscount, activePlan, withGlobalDiscount, bestTerm, DEFAULT_CATALOG, decodeLicense, encodeLicense, forSale, licenseInfo, isDowngrade, isEarlyRenewal, monthlyOf, priceOf, quoteOf, dayValueOf, seatsFor, termDays, type LicensePayload } from './plans';
 
 const DAY = 86_400_000;
 const now = Date.parse('2026-10-08T12:00:00Z');
@@ -11,6 +11,57 @@ const solo = plan('solo');
 const [month, half, year] = [term('month'), term('half'), term('year')];
 
 describe('plans', () => {
+  it('falls back to the other public discount at expiry, including in a cached catalog', () => {
+    const early = new Date(now + DAY).toISOString();
+    const late = new Date(now + 2 * DAY).toISOString();
+    const plan = { ...solo, discount: 12, discountUntil: late };
+    const global = withGlobalDiscount(plan, { off: 20, until: early }, now);
+    expect(global.discount).toBe(20);
+    expect(activePlan(global, now + DAY)).toEqual(plan);
+    expect(activePlan(global, now + 2 * DAY)).toEqual(solo);
+    const local = withGlobalDiscount({ ...solo, discount: 25, discountUntil: early }, { off: 12, until: late }, now);
+    expect(local.discount).toBe(25);
+    expect(activePlan(local, now + DAY)).toEqual(plan);
+    expect(withGlobalDiscount(plan, { off: 12, until: early }, now)).toEqual(plan);
+    expect(withGlobalDiscount(plan, { off: 25, until: early }, now + DAY)).toEqual(plan);
+  });
+
+  it('chooses a single percentage and grants exact extra days without charging for them', () => {
+    const t = { ...month, months: 3, off: 10, giftDays: 7 };
+    const publicPlan = { ...solo, discount: 15 };
+    expect(priceOf(publicPlan, t)).toBe(5_100_000);
+    expect(priceOf(withDiscount(publicPlan, 5), t)).toBe(5_100_000);
+    expect(priceOf(withDiscount(publicPlan, 20), t)).toBe(4_800_000);
+    expect(priceOf({ ...solo, discount: 5 }, t)).toBe(5_400_000);
+    expect(termDays(t)).toBe(98);
+    expect(giftText({ ...t, gift: 1 })).toBe('۱ ماه و ۷ روز هدیه');
+    expect(effectiveSaving(publicPlan, t)).toBe(21);
+    expect(quoteOf({ plan: 'office', trial: true, expiresAt: new Date(now).toISOString() }, publicPlan, t, now, 0)).toMatchObject({ days: 98, amount: 5_100_000, until: now + 98 * DAY });
+  });
+
+  it('covers extra seats with a full code and keeps unused paid days on upgrade', () => {
+    const cur = { plan: 'office', trial: false, seats: 5, expiresAt: new Date(now + 5 * DAY).toISOString() };
+    const t = { ...month, giftDays: 7 };
+    expect(quoteOf(cur, pro, t, now, 160_000, 14, 100)).toMatchObject({
+      price: 0, credit: 0, amount: 0, days: 37, until: now + 42 * DAY,
+    });
+    expect(priceOf(withDiscount(office, 1), month)).toBe(4_950_000);
+    expect(priceOf(withDiscount(office, 99), month)).toBe(50_000);
+    expect(effectiveSaving(withDiscount(office, 99), { ...month, giftDays: 60 })).toBe(99);
+  });
+
+  it('applies the code once and converts surplus credit at the price before the code', () => {
+    const cur = { plan: 'office', trial: false, seats: 5, expiresAt: new Date(now + 20 * DAY).toISOString() };
+    const q = quoteOf(cur, pro, month, now, 160_000, 10, 99);
+    expect(q).toMatchObject({ price: 99_000, credit: 3_200_000, amount: 0, days: 39, until: now + 39 * DAY });
+  });
+
+  it('keeps small customized prices payable after discounts', () => {
+    const promo = { ...month, off: 10 };
+    expect(priceOf({ ...solo, monthly: 1000 }, promo)).toBe(900);
+    expect(priceOf({ ...solo, monthly: 30000 }, promo)).toBe(27000);
+  });
+
   it('discounts longer terms and adds their gift months', () => {
     expect(priceOf(office, month)).toBe(office.monthly);
     expect(priceOf(office, half)).toBe(26_950_000);

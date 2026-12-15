@@ -5,7 +5,7 @@ import { DEV_LICENSE_SEED } from './billing/license';
 const url = 'postgres://kelid_app:secret@localhost:5432/kelid';
 const base = { DATABASE_URL: url, JWT_SECRET: 'j'.repeat(40) };
 // بقیهٔ چیزهایی که production لازم دارد، تا هر تست فقط یک مشکل را بسنجد.
-const prodBilling = { LICENSE_PRIVATE_KEY: 'k'.repeat(43), PUBLIC_URL: 'https://api.kelid.ir' };
+const prodBilling = { LICENSE_PRIVATE_KEY: 'k'.repeat(43), PUBLIC_URL: 'https://api.boomelk.example' };
 
 describe('loadConfig', () => {
   it('fills safe defaults', () => {
@@ -121,7 +121,7 @@ describe('loadConfig', () => {
   });
 
   it('accepts explicit CORS origins only', () => {
-    expect(loadConfig({ ...base, CORS_ORIGINS: 'https://app.kelid.ir, null' }).corsOrigins).toEqual(['https://app.kelid.ir', 'null']);
+    expect(loadConfig({ ...base, CORS_ORIGINS: 'https://app.boomelk.example, null' }).corsOrigins).toEqual(['https://app.boomelk.example', 'null']);
     expect(() => loadConfig({ ...base, CORS_ORIGINS: '*' })).toThrow(/CORS_ORIGINS/);
     expect(() => loadConfig({ ...base, CORS_ORIGINS: 'https://a.ir/path' })).toThrow(/CORS_ORIGINS/);
   });
@@ -129,11 +129,11 @@ describe('loadConfig', () => {
   it('keeps billing safe in production', () => {
     const prod = { ...base, ...prodBilling, NODE_ENV: 'production', SMS_PROVIDER: 'kavenegar', KAVENEGAR_API_KEY: 'k', KAVENEGAR_TEMPLATE: 't' };
     // بدون درگاه: پرداخت خاموش، مجوز روشن.
-    expect(loadConfig(prod).billing).toEqual({ licenseSeed: 'k'.repeat(43), gateway: null, publicUrl: 'https://api.kelid.ir' });
+    expect(loadConfig(prod).billing).toEqual({ licenseSeed: 'k'.repeat(43), gateway: null, publicUrl: 'https://api.boomelk.example' });
     expect(() => loadConfig({ ...prod, LICENSE_PRIVATE_KEY: undefined })).toThrow(/LICENSE_PRIVATE_KEY/);
     expect(() => loadConfig({ ...prod, LICENSE_PRIVATE_KEY: DEV_LICENSE_SEED })).toThrow(/LICENSE_PRIVATE_KEY/);
     expect(() => loadConfig({ ...prod, PAYMENT_GATEWAY: 'dev' })).toThrow(/PAYMENT_GATEWAY/);
-    expect(() => loadConfig({ ...prod, PUBLIC_URL: 'http://api.kelid.ir' })).toThrow(/PUBLIC_URL/);
+    expect(() => loadConfig({ ...prod, PUBLIC_URL: 'http://api.boomelk.example' })).toThrow(/PUBLIC_URL/);
     expect(() => loadConfig({ ...prod, PAYMENT_GATEWAY: 'zarinpal', ZARINPAL_MERCHANT_ID: 'x' })).toThrow(/ZARINPAL_MERCHANT_ID/);
     const zp = loadConfig({ ...prod, PAYMENT_GATEWAY: 'zarinpal', ZARINPAL_MERCHANT_ID: '1344b5d4-0048-11e8-94db-005056a205be' });
     expect(zp.billing.gateway).toEqual({ provider: 'zarinpal', merchantId: '1344b5d4-0048-11e8-94db-005056a205be', sandbox: false });

@@ -1,5 +1,8 @@
+import { PageSkeleton } from '../../../../src/Skeleton';
 import { useCallback, useState } from 'react';
-import { Alert, Linking, Pressable, ScrollView, View } from 'react-native';
+import { Pressable, ScrollView, View } from 'react-native';
+import { showMessage } from '../../../../src/messages';
+import { callPhone, runAction } from '../../../../src/actions';
 import { router, useLocalSearchParams } from 'expo-router';
 import {
   dealLabel,
@@ -14,7 +17,7 @@ import {
   type ListingStatus,
 } from '@kelid/core';
 import type { IconName } from '@kelid/ui/icons';
-import { useAuth } from '../../../../src/auth/AuthContext';
+import { canSeeOwnerPhone, useAuth } from '../../../../src/auth/AuthContext';
 import { BackButton } from '../../../../src/shell';
 import { useQuery, useStore } from '../../../../src/data';
 import { statusOptions } from '../../../../src/ListingForm';
@@ -34,10 +37,10 @@ export default function FileDetail() {
   const toast = useToast();
   const { session } = useAuth();
   // بدون حساب (فقط همین گوشی) یا مدیر/کسی که اجازه دارد، شمارهٔ مالک را می‌بیند
-  const ownerPhones = !session || session.user.role === 'manager' || session.user.seeOwnerPhones !== false;
+  const ownerPhones = canSeeOwnerPhone(session);
   const [showPhone, setShowPhone] = useState(false);
 
-  if (!data) return <View style={{ flex: 1, backgroundColor: c.paper }} />;
+  if (!data) return <PageSkeleton kind="detail" />;
   const l = data.l;
   if (!l)
     return (
@@ -51,28 +54,32 @@ export default function FileDetail() {
     .filter((x) => x.m.score >= 60)
     .sort((a, b) => b.m.score - a.m.score);
   const remove = () =>
-    Alert.alert('این فایل حذف شود؟', `فایل ${listingTitle(l)} از فهرست فایل‌ها برداشته و بایگانی می‌شود.`, [
+    showMessage('این فایل حذف شود؟', `فایل ${listingTitle(l)} از فهرست فایل‌ها برداشته و بایگانی می‌شود.`, [
       { text: 'نه', style: 'cancel' },
       {
         text: 'بله، حذف شود',
         style: 'destructive',
         onPress: async () => {
-          await store.archiveListing(l.id);
+          if (!(await runAction(() => store.archiveListing(l.id), 'فایل بایگانی نشد'))) return;
           router.back();
-          toast(`فایل ${listingTitle(l)} بایگانی شد`, { label: 'برگرداندن', run: () => void store.restoreListing(l.id) });
+          toast(`فایل ${listingTitle(l)} بایگانی شد`, { label: 'برگرداندن', run: () => store.restoreListing(l.id) });
         },
       },
     ]);
   const setStatus = async (status: ListingStatus) => {
     const prev = l.status;
     if (status === prev) return;
-    await store.updateListing(l.id, { status });
+    if (!(await runAction(() => store.updateListing(l.id, { status }), 'وضعیت فایل تغییر نکرد'))) return;
     const label = statusOptions(l.deal, status).find((o) => o.value === status)?.label ?? '';
-    toast(`وضعیت فایل: ${label}`, { label: 'برگرداندن', run: () => void store.updateListing(l.id, { status: prev }) });
+    toast(`وضعیت فایل: ${label}`, { label: 'برگرداندن', run: () => store.updateListing(l.id, { status: prev }) });
   };
 
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: c.paper }} contentContainerStyle={{ paddingTop: 22, paddingHorizontal: 16, paddingBottom: 32, gap: 22 }}>
+    <ScrollView
+      contentInsetAdjustmentBehavior="automatic"
+      style={{ flex: 1, backgroundColor: c.paper }}
+      contentContainerStyle={{ paddingTop: 22, paddingHorizontal: 16, paddingBottom: 32, gap: 22 }}
+    >
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
         <BackButton to="/files" />
         <View style={{ flex: 1 }} />
@@ -244,10 +251,10 @@ export default function FileDetail() {
           <T w="bold" size={18} color={c.deepInk}>
             {l.owner.name}
           </T>
-          {l.owner.phone ? (
+          {ownerPhones && l.owner.phone ? (
             <View style={{ flexDirection: 'row', gap: 8 }}>
               <Pressable
-                onPress={() => void Linking.openURL(`tel:${l.owner.phone}`)}
+                onPress={() => void callPhone(l.owner.phone)}
                 accessibilityRole="button"
                 style={{
                   flex: 1,

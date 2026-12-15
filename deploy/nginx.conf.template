@@ -1,0 +1,97 @@
+# این فایل در بخش http قرار می‌گیرد. گواهی باید هر چهار نام را پوشش بدهد.
+server {
+    listen 80;
+    server_name @DOMAIN@ app.@DOMAIN@ admin.@DOMAIN@ api.@DOMAIN@;
+    location /.well-known/acme-challenge/ { root /var/www/html; }
+    location / { return 308 https://$host$request_uri; }
+}
+
+server {
+    listen 443 ssl;
+    server_name api.@DOMAIN@;
+    add_header Strict-Transport-Security "max-age=31536000" always;
+    add_header X-Content-Type-Options nosniff always;
+    ssl_certificate /etc/letsencrypt/live/@DOMAIN@/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/@DOMAIN@/privkey.pem;
+    access_log off;
+    client_max_body_size 8m;
+    proxy_http_version 1.1;
+    proxy_set_header Connection "";
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-For $remote_addr;
+    proxy_set_header X-Forwarded-Proto https;
+    proxy_buffering off;
+    proxy_read_timeout 1h;
+    proxy_request_buffering off;
+    location / { proxy_pass http://127.0.0.1:3000; }
+    # ویدیو ۴۰ مگابایت به‌اضافهٔ بندانگشتی است.
+    location ^~ /sync/videos/ {
+        client_max_body_size 42m;
+        proxy_pass http://127.0.0.1:3000;
+    }
+}
+
+server {
+    listen 443 ssl;
+    server_name app.@DOMAIN@;
+    ssl_certificate /etc/letsencrypt/live/@DOMAIN@/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/@DOMAIN@/privkey.pem;
+    root /srv/boomelk/current/web;
+    # مسیر فایل و شناسهٔ برگشت پرداخت در گزارش درخواست‌ها ذخیره نشود.
+    access_log off;
+    add_header Strict-Transport-Security "max-age=31536000" always;
+    add_header X-Content-Type-Options nosniff always;
+    add_header Referrer-Policy no-referrer always;
+    add_header Content-Security-Policy "default-src 'self'; script-src 'self' 'wasm-unsafe-eval' @WEB_HASH@; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; media-src 'self' blob:; font-src 'self'; connect-src 'self' https://api.@DOMAIN@ https://tiles.openfreemap.org; worker-src 'self' blob:; manifest-src 'self'; frame-ancestors 'none'; base-uri 'self'" always;
+    location = /index.html { expires -1; }
+    location = /sw.js { expires -1; }
+    location /assets/ { expires 1y; }
+    location ~ /\. { return 404; }
+    # هماهنگ با webPath در apps/web/src/webRoutes.ts
+    location ~ "^/(?:(?:files(?:/[\w-]+(?:/edit)?)?|clients(?:/new|/[\w-]+/edit)?|support(?:/[\w-]+)?|add|import|calendar|deals|reports|menu|settings|plans|show)/?)?$" {
+        try_files /index.html =404;
+        expires -1;
+    }
+    location / { try_files $uri =404; }
+}
+
+server {
+    listen 443 ssl;
+    server_name admin.@DOMAIN@;
+    ssl_certificate /etc/letsencrypt/live/@DOMAIN@/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/@DOMAIN@/privkey.pem;
+    root /srv/boomelk/current/admin;
+    # شناسهٔ دفتر یا تیکت در گزارش درخواست‌ها ذخیره نشود.
+    access_log off;
+    add_header Strict-Transport-Security "max-age=31536000" always;
+    add_header X-Content-Type-Options nosniff always;
+    add_header Referrer-Policy no-referrer always;
+    add_header Content-Security-Policy "default-src 'self'; script-src 'self' @ADMIN_HASH@; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; media-src 'self' blob:; connect-src 'self' https://api.@DOMAIN@; frame-ancestors 'none'; base-uri 'self'" always;
+    location = /index.html { expires -1; }
+    location ~ /\. { return 404; }
+    # هماهنگ با adminPath در apps/admin/src/adminRoutes.ts
+    location ~ "^/(?:(?:offices/[\w-]+|payments|plans|tickets(?:/[\w-]+/[\w-]+)?|beta)/?)?$" {
+        try_files /index.html =404;
+        expires -1;
+    }
+    location / { try_files $uri =404; }
+}
+
+server {
+    listen 443 ssl;
+    server_name @DOMAIN@;
+    ssl_certificate /etc/letsencrypt/live/@DOMAIN@/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/@DOMAIN@/privkey.pem;
+    root /srv/boomelk/current/site;
+    error_page 404 /404.html;
+    location = /404.html { internal; }
+    location ~ /\. { deny all; }
+    # هماهنگ با sitePath در apps/site/src/siteRoutes.ts
+    location ~ "^/(?:(?:ai|how|features|offline|download|download-phone|pricing|faq)/?)?$" {
+        try_files /index.html =404;
+    }
+    add_header Strict-Transport-Security "max-age=31536000" always;
+    add_header X-Content-Type-Options nosniff always;
+    add_header Referrer-Policy no-referrer always;
+    add_header X-Frame-Options DENY always;
+}

@@ -8,11 +8,18 @@
     "icon": "../web/public/icons/icon-512.png",
     "userInterfaceStyle": "automatic",
     "backgroundColor": "#EFEEEA",
+    "android": {
+      "package": "ir.kelid.mobile",
+      "versionCode": 1,
+      "allowBackup": false,
+      "blockedPermissions": ["android.permission.RECORD_AUDIO", "android.permission.SYSTEM_ALERT_WINDOW"]
+    },
     "ios": {
       "bundleIdentifier": "ir.kelid.mobile",
       "supportsTablet": true,
       "infoPlist": {
-        "CFBundleDevelopmentRegion": "fa"
+        "CFBundleDevelopmentRegion": "fa",
+        "LSApplicationQueriesSchemes": ["tel", "sms"]
       }
     },
     "extra": {
@@ -24,6 +31,15 @@
       "expo-sqlite",
       "expo-localization",
       "expo-font",
+      [
+        "expo-audio",
+        {
+          "microphonePermission": "بوملک برای پر کردن فرم، صدای شما را ضبط می‌کند و برای تبدیل به متن به آوانگار می‌فرستد.",
+          "recordAudioAndroid": false,
+          "enableBackgroundPlayback": false,
+          "enableBackgroundRecording": false
+        }
+      ],
       [
         "expo-image-picker",
         {

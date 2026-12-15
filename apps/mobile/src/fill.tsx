@@ -1,15 +1,22 @@
-import { useRef, useState } from 'react';
-import { ActivityIndicator, Pressable, TextInput, View, type TextInputInstance } from 'react-native';
+import { SectionSkeleton } from './Skeleton';
+import { useState } from 'react';
+import { Keyboard, Linking, Platform, Pressable, TextInput, View } from 'react-native';
+import { VOICE_MAX_SECONDS } from '@kelid/core/voice';
+import { showMessage } from './messages';
+import { useVoiceRecorder } from './useVoiceRecorder';
 import { dealLabel, formatArea, formatToman, toFaDigits, type ClientDraft, type ListingDraft, type VoiceDraft, type VoiceForm } from '@kelid/core';
 import { mergeDrafts, ruleDraft } from '@kelid/core/voiceRules';
 import { jalaliOf, tehranDayKey } from '@kelid/core/jalali';
-import { ApiError } from '@kelid/core/client';
+import { ApiError, apiRequest } from '@kelid/core/client';
 import { authApi } from './auth/api';
 import { useAuth } from './auth/AuthContext';
 import { useQuery } from './data';
 import { Icon, T } from './ui';
 import { font, useColors } from './theme';
 
+// در شبیه‌ساز بدون حساب، فقط سرور توسعهٔ روی همین مک کلید آوانگار را دارد.
+const previewPort = __DEV__ ? process.env.EXPO_PUBLIC_KELID_MAC_VOICE_PORT : undefined;
+const previewRoot = previewPort && /^\d{4,5}$/.test(previewPort) ? `http://127.0.0.1:${previewPort}` : null;
 const TEXT_MAX = 4000;
 const PHONE_CHIPS = 6;
 const AD_LINK = /https?:\/\/(?:www\.)?(?:divar\.ir|sheypoor\.com)\/v\/\S+/i;
@@ -78,17 +85,18 @@ function errorText(e: unknown): string {
     if (e.code === 'not_found') return 'این آگهی پیدا نشد؛ شاید حذف یا منقضی شده باشد.';
     if (e.code === 'bad_link') return 'این لینک آگهی دیوار یا شیپور نیست؛ لینک خود آگهی را از دکمه «اشتراک‌گذاری» کپی کنید.';
     if (e.code === 'not_property') return 'این آگهی درباره ملک نیست؛ فقط لینک آگهی‌های بخش «املاک» دیوار و شیپور خوانده می‌شود.';
-    if (e.code === 'link_failed')
-      return 'سایت آگهی جواب نداد. اگر فیلترشکن (VPN) روشن است خاموشش کنید و دوباره بزنید؛ یا متن آگهی را کپی کنید و اینجا بچسبانید.';
+    if (e.code === 'link_failed') return 'دریافت آگهی ممکن نشد. دوباره امتحان کنید یا متن آگهی را اینجا بچسبانید.';
+    if (e.code === 'no_ai' || e.code === 'ai_failed') return 'آوانگار نتوانست صدا را به متن تبدیل کند. دوباره امتحان کنید.';
+    if (e.code === 'bad_audio') return 'صدا درست ضبط نشد. دوباره بگویید.';
   }
   return 'پردازش نشد؛ دوباره امتحان کنید.';
 }
 
-type Phase = { s: 'idle' } | { s: 'work'; via: 'text' | 'link' } | { s: 'done'; chips: string[] } | { s: 'error'; text: string };
+type Phase = { s: 'idle' } | { s: 'work'; via: 'text' | 'link' | 'voice' } | { s: 'done'; chips: string[] } | { s: 'error'; text: string };
 
 /**
  * دستیار پر کردن فرم (VoiceFill وب روی گوشی): لینک آگهی دیوار/شیپور، یا متن آزاد که فرم را پر می‌کند.
- * «با صدا بگویید» همان میکروفون صفحه‌کلید آیفون است که فارسی را خوب می‌نویسد؛ متن نوشته‌شده همین‌جا خوانده می‌شود.
+ * گفتار از آوانگار می‌آید. متن نوشته‌شده بدون سرور هم پردازش می‌شود.
  */
 export function FillAssistant<F extends VoiceForm>({
   form,
@@ -111,9 +119,11 @@ export function FillAssistant<F extends VoiceForm>({
   const [readUrl, setReadUrl] = useState('');
   const [filled, setFilled] = useState(false);
   const [allChips, setAllChips] = useState(false);
-  const [micTip, setMicTip] = useState(false);
-  const box = useRef<TextInputInstance>(null);
-  const busy = phase.s === 'work';
+  const mic = useVoiceRecorder();
+  const preview = status === 'off' && Platform.OS === 'ios' ? previewRoot : null;
+  const canRecord = Platform.OS === 'ios' && (status === 'signedIn' || !!preview);
+  const recording = mic.seconds !== null;
+  const busy = phase.s === 'work' || recording || mic.preparing;
 
   const apply = (fields: VoiceDraft<F>) => {
     const chips = draftChips(form, fields);
@@ -161,13 +171,51 @@ export function FillAssistant<F extends VoiceForm>({
     }
   };
 
+  const sendVoice = async (audio: string) => {
+    setPhase({ s: 'work', via: 'voice' });
+    try {
+      const r: { transcript: string; fields?: VoiceDraft<F> } = preview
+        ? await apiRequest<{ transcript: string }>(preview, 'POST', '/voice', { audio }, undefined, 90_000)
+        : await withToken((tok) => authApi.voiceFill(tok, { form, audio, hints: hoods ?? [] }));
+      const said = r.transcript.trim();
+      if (!said) return setPhase({ s: 'error', text: 'چیزی شنیده نشد. دوباره بگویید.' });
+      const combined = [text.trim(), said].filter(Boolean).join('\n').slice(0, TEXT_MAX);
+      setText(combined);
+      if (r.fields && !text.trim()) apply(r.fields);
+      else await fillFrom(combined);
+    } catch (e) {
+      setPhase({ s: 'error', text: errorText(e) });
+    }
+  };
+
+  const speak = () => {
+    if (busy) return;
+    if (!canRecord) {
+      showMessage('ضبط صدا در دسترس نیست', 'برای استفاده از آوانگار، برنامه باید به سرور بوملک متصل باشد.');
+      return;
+    }
+    Keyboard.dismiss();
+    setPhase({ s: 'idle' });
+    void mic.start(
+      (audio) => void sendVoice(audio),
+      (message, denied) => {
+        if (denied) {
+          showMessage('دسترسی میکروفون', message, [
+            { text: 'فعلاً نه', style: 'cancel' },
+            { text: 'تنظیمات', onPress: () => Linking.openSettings() },
+          ]);
+        } else setPhase({ s: 'error', text: message });
+      },
+    );
+  };
+
   const readLink = () => {
     const url = link.trim();
     if (!url || url === readUrl || busy) return;
     void fillFromLink(url, '');
   };
 
-  const btn = (kind: 'p' | 's', icon: 'spark' | 'mic' | 'download', title: string, onPress: () => void, disabled: boolean, flex = 1) => (
+  const btn = (kind: 'p' | 's', icon: 'spark' | 'mic' | 'download' | 'x' | 'check', title: string, onPress: () => void, disabled: boolean, flex = 1) => (
     <Pressable
       onPress={onPress}
       disabled={disabled}
@@ -187,11 +235,7 @@ export function FillAssistant<F extends VoiceForm>({
         opacity: disabled ? 0.45 : pressed ? 0.92 : 1,
       })}
     >
-      {busy && ((icon === 'spark' && phase.s === 'work' && phase.via === 'text') || (icon === 'download' && phase.s === 'work' && phase.via === 'link')) ? (
-        <ActivityIndicator size="small" color={kind === 'p' ? c.priInk : c.ink} />
-      ) : (
-        <Icon name={icon} size={16} color={kind === 'p' ? c.priInk : c.ink} />
-      )}
+      <Icon name={icon} size={16} color={kind === 'p' ? c.priInk : c.ink} />
       <T w="semibold" color={kind === 'p' ? c.priInk : c.ink}>
         {title}
       </T>
@@ -224,6 +268,7 @@ export function FillAssistant<F extends VoiceForm>({
             </T>
             <TextInput
               value={link}
+              editable={!busy}
               onChangeText={setLink}
               onSubmitEditing={readLink}
               placeholder="لینک آگهی را اینجا بچسبانید"
@@ -243,7 +288,7 @@ export function FillAssistant<F extends VoiceForm>({
               0,
             )}
             <T size={13} color={c.mute}>
-              مشخصات، قیمت و توضیحات آگهی خودکار در فرم می‌نشینند. فیلترشکن (VPN) باید خاموش باشد.
+              بعد از خواندن آگهی، مشخصات و قیمت را در فرم بررسی کنید.
             </T>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginVertical: 2 }}>
               <View style={{ flex: 1, height: 1, backgroundColor: c.line }} />
@@ -258,7 +303,6 @@ export function FillAssistant<F extends VoiceForm>({
           </>
         )}
         <TextInput
-          ref={box}
           value={text}
           onChangeText={(v) => {
             setText(v);
@@ -279,35 +323,32 @@ export function FillAssistant<F extends VoiceForm>({
             { minHeight: 96, maxHeight: 220, paddingHorizontal: 14, paddingVertical: 10, lineHeight: 28, textAlign: 'right', textAlignVertical: 'top' },
           ]}
         />
-        <View style={{ flexDirection: 'row', gap: 8 }}>
-          {btn(
-            's',
-            'mic',
-            'با صدا بگویید',
-            () => {
-              setMicTip(true);
-              box.current?.focus();
-            },
-            busy,
-          )}
-          {btn(
-            'p',
-            'spark',
-            phase.s === 'work' && phase.via === 'text' ? 'در حال خواندن متن…' : filled ? 'اصلاح فرم' : 'پر کردن فرم',
-            () => void fillFrom(text),
-            !text.trim() || busy,
-          )}
-        </View>
-        <T size={13} color={micTip ? c.priText : c.mute}>
-          {micTip
-            ? 'روی دکمهٔ میکروفون صفحه‌کلید آیفون بزنید و بگویید؛ بعد «پر کردن فرم» را بزنید.'
-            : linkOn
-              ? 'متن آگهی دیوار یا پیام واتساپ را هم می‌توانید اینجا بچسبانید.'
-              : form === 'listing'
-                ? 'هر چه باید عوض شود را بنویسید یا بگویید؛ بقیهٔ فایل دست نمی‌خورد.'
-                : 'پیام واتساپ مشتری را هم می‌توانید اینجا بچسبانید.'}
+        {recording ? (
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            {btn('s', 'x', 'لغو', () => void mic.finish('discard'), false)}
+            {btn('p', 'check', 'پایان و ارسال', () => void mic.finish('send'), false)}
+          </View>
+        ) : (
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            {btn('s', 'mic', phase.s === 'work' && phase.via === 'voice' ? 'تبدیل صدا…' : mic.preparing ? 'آماده‌سازی…' : 'با صدا بگویید', speak, busy)}
+            {btn(
+              'p',
+              'spark',
+              phase.s === 'work' && phase.via === 'text' ? 'در حال خواندن متن…' : filled ? 'اصلاح فرم' : 'پر کردن فرم',
+              () => void fillFrom(text),
+              !text.trim() || busy,
+            )}
+          </View>
+        )}
+        <T size={13} color={recording ? c.bad : c.mute} accessibilityLiveRegion="polite">
+          {recording
+            ? `در حال ضبط، ${fa(mic.seconds ?? 0)} از ${fa(VOICE_MAX_SECONDS)} ثانیه. با پایان ضبط، صدا به آوانگار ارسال می‌شود.`
+            : phase.s === 'work' && phase.via === 'voice'
+              ? 'آوانگار در حال تبدیل گفتار به متن است…'
+              : 'برای پر کردن فرم با صدا، «با صدا بگویید» را بزنید. صدا در آوانگار پردازش می‌شود.'}
         </T>
       </View>
+      {phase.s === 'work' && <SectionSkeleton kind="chips" />}
       {(phase.s === 'done' || phase.s === 'error') && (
         <View style={{ gap: 10, padding: 16, paddingTop: 14, borderTopWidth: 1, borderTopColor: c.line, alignItems: 'flex-start' }}>
           {chips.length > 0 ? (

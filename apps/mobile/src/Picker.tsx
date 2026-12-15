@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { Pressable, TextInput, View } from 'react-native';
 import { normalizeForSearch, toFaDigits } from '@kelid/core';
+import { Turn } from './motion';
 import { Label } from './form';
 import { Sheet } from './shell';
 import { Icon, T } from './ui';
@@ -63,10 +64,9 @@ export function PickTrigger({
           backgroundColor: c.sunk,
           alignItems: 'center',
           justifyContent: 'center',
-          transform: [{ rotate: open ? '180deg' : '0deg' }],
         }}
       >
-        <Icon name="down" size={16} color={c.ink2} />
+        <Turn open={open}><Icon name="down" size={16} color={c.ink2} /></Turn>
       </View>
     </Pressable>
   );

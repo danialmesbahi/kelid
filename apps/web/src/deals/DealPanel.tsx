@@ -1,3 +1,4 @@
+import { useWrite } from '../layout/useWrite';
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
 import { Link } from 'react-router';
@@ -52,6 +53,7 @@ export function DealPanel({ d, l, clients, onMove, onClose }: {
 }) {
   const store = useStore();
   const toast = useToast();
+  const write = useWrite();
   const [confirm, confirmDialog] = useConfirm();
   const thumbs = useCoverThumbs();
   const [notes, setNotes] = useState(d.notes ?? '');
@@ -88,7 +90,7 @@ export function DealPanel({ d, l, clients, onMove, onClose }: {
     return () => prev?.focus();
   }, []);
 
-  const save = (patch: Partial<NewDeal>) => void store.updateDeal(d.id, patch);
+  const save = (patch: Partial<NewDeal>) => void write(() => store.updateDeal(d.id, patch));
   // مبلغ و یادداشت با blur ذخیره می‌شوند؛ قبل از بستن، فیلد فعال را blur می‌کنیم تا نوشته‌ها با Esc یا کلیک بیرون گم نشوند.
   const close = useCallback(() => {
     if (ref.current?.contains(document.activeElement)) (document.activeElement as HTMLElement).blur();
@@ -124,9 +126,9 @@ export function DealPanel({ d, l, clients, onMove, onClose }: {
             yes: 'بله، حذف شود',
             danger: true,
           }))) return;
-          await store.archiveDeal(d.id);
+          if (!(await write(() => store.archiveDeal(d.id)))) return;
           onClose();
-          toast('معامله حذف شد', { label: 'برگرداندن', run: () => void store.restoreDeal(d.id) });
+          toast('معامله حذف شد', { label: 'برگرداندن', run: () => void write(() => store.restoreDeal(d.id)) });
         }}
       >
         <Icon name="trash" size="s" />
@@ -177,7 +179,7 @@ export function DealPanel({ d, l, clients, onMove, onClose }: {
           {cur && (
             <p key={bump} className={`dl-st-now xs${bump ? ' fresh' : ''}${d.stage === 'done' ? ' done' : ''}`} role="status">
               <Icon name="check" size="s" thick />
-              <span>الان در مرحلهٔ <b>«{cur.label}»</b> · {cur.hint}</span>
+              <span>الان در مرحله <b>«{cur.label}»</b> · {cur.hint}</span>
               {undoBtn}
             </p>
           )}

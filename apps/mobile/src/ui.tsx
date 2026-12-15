@@ -1,8 +1,9 @@
 import type { ReactNode } from 'react';
-import { Image, Pressable, StyleSheet, Text, View, type StyleProp, type TextProps, type TextStyle, type ViewStyle } from 'react-native';
+import { Image, StyleSheet, Text, View, type StyleProp, type TextProps, type TextStyle, type ViewStyle } from 'react-native';
 import { SvgXml } from 'react-native-svg';
 import { iconPaths, type IconName } from '@kelid/ui/icons';
 import { formatPlaque, type DealType, type PropertyKind } from '@kelid/core';
+import { Tap, CheckIndicator, Selection } from './motion';
 import { TEXT_ZOOM, dealColor, font, radius, useColors, usePrefs } from './theme';
 import coverApartment from '../../../packages/ui/src/art/covers/cover-apartment-640.webp';
 import coverVilla from '../../../packages/ui/src/art/covers/cover-villa-640.webp';
@@ -84,14 +85,15 @@ export function Card({ children, style, onPress, label }: { children: ReactNode;
   const base = [s.card, { backgroundColor: c.paper, borderColor: c.line }, style];
   if (!onPress) return <View style={base}>{children}</View>;
   return (
-    <Pressable
+    <Tap
+      pressedScale={0.985}
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={label}
-      style={({ pressed }) => [base, pressed && { opacity: 0.85, transform: [{ scale: 0.99 }] }]}
+      style={({ pressed }) => [base, pressed && { opacity: 0.85 }]}
     >
       {children}
-    </Pressable>
+    </Tap>
   );
 }
 
@@ -112,7 +114,7 @@ export function Button({
   const pri = kind === 'pri';
   const fg = pri ? c.priInk : c.ink;
   return (
-    <Pressable
+    <Tap
       onPress={onPress}
       disabled={disabled}
       accessibilityRole="button"
@@ -125,7 +127,7 @@ export function Button({
       <T w="semibold" color={fg}>
         {title}
       </T>
-    </Pressable>
+    </Tap>
   );
 }
 
@@ -160,7 +162,7 @@ export function Segmented<V extends string>({
       {options.map((o) => {
         const on = o.value === value;
         return (
-          <Pressable
+          <Tap
             key={o.value}
             onPress={() => onChange(o.value)}
             accessibilityRole="tab"
@@ -172,9 +174,10 @@ export function Segmented<V extends string>({
               small && { flexGrow: 0, flexShrink: 0, flexBasis: 'auto', height: 32, paddingHorizontal: 12 },
               fit && { flexGrow: 0, flexShrink: 0, flexBasis: 'auto', flexDirection: 'row', gap: 6 },
               stack && { flexDirection: 'column', gap: 4, height: undefined, minHeight: 58, paddingVertical: 7, paddingHorizontal: 4 },
-              on && { backgroundColor: c.paper, borderColor: c.line, shadowOpacity: 0.08 },
+              on && { shadowOpacity: 0.08 },
             ]}
           >
+            <Selection active={on} />
             {o.icon && <Icon name={o.icon} size={o.iconSize ?? 16} color={on ? c.ink : c.ink2} />}
             <T
               size={small || stack ? 13.5 : 14.5}
@@ -185,7 +188,7 @@ export function Segmented<V extends string>({
             >
               {o.label}
             </T>
-          </Pressable>
+          </Tap>
         );
       })}
     </View>
@@ -261,26 +264,15 @@ const s = StyleSheet.create({
 
 /** چک‌باکس گرد‌گوشه (CheckBox وب). */
 export function CheckBox({ checked, onChange, label }: { checked: boolean; onChange: (v: boolean) => void; label: string }) {
-  const c = useColors();
   return (
-    <Pressable
+    <Tap
       onPress={() => onChange(!checked)}
       accessibilityRole="checkbox"
       accessibilityState={{ checked }}
       accessibilityLabel={label}
       hitSlop={10}
-      style={{
-        width: 24,
-        height: 24,
-        borderRadius: 7,
-        borderWidth: 1.5,
-        borderColor: checked ? c.pri : c.line2,
-        backgroundColor: checked ? c.pri : c.paper,
-        alignItems: 'center',
-        justifyContent: 'center',
-      }}
     >
-      {checked && <Icon name="check" size={16} color={c.priInk} thick />}
-    </Pressable>
+      <CheckIndicator checked={checked} />
+    </Tap>
   );
 }

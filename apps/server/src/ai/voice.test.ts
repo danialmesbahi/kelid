@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { AvanegarVoice, FallbackVoice, GeminiVoice, OpenAiVoice, avanegarTranscribe, geminiSchema, voicePrompt } from './voice';
 
 const cfg = { provider: 'openai' as const, apiKey: 'sk-test', baseUrl: 'https://ai.example/v1', transcribeModel: 'stt', extractModel: 'llm' };
@@ -96,8 +96,34 @@ describe('voice form filling', () => {
     const impl = (async () =>
       new Response(JSON.stringify({ meta: { code: 'AIError' }, data: { additionalInfo: { statusCode: 400, additionalInfo: { aiStatusCode: '2400', aiMessage: 'Empty Audio file.' } } } }), { status: 400 })) as unknown as typeof fetch;
     expect(await avanegarTranscribe({ provider: 'avanegar', token: 't', url: 'https://stt.example' }, Buffer.alloc(2000), 'audio/wav', [], impl)).toBe('');
-    const down = (async () => new Response('{}', { status: 503 })) as unknown as typeof fetch;
-    await expect(avanegarTranscribe({ provider: 'avanegar', token: 't', url: 'https://stt.example' }, Buffer.alloc(2000), 'audio/wav', [], down)).rejects.toThrow('503');
+    const down = async () => Response.json({ transcript: 'private' }, { status: 503 });
+    await expect(avanegarTranscribe({ provider: 'avanegar', token: 't', url: 'https://stt.example' }, Buffer.alloc(2000), 'audio/wav', [], down)).rejects.toThrow(/^ai avanegar 503$/);
+  });
+
+  it('keeps an explicit Avanegar request on Avanegar even when a second provider exists', async () => {
+    const stt = { provider: 'avanegar' as const, token: 'token', url: 'https://stt.example/avanegar' };
+    const call = vi.fn<typeof fetch>().mockResolvedValue(Response.json({}, { status: 503 }));
+    const alternate = vi.fn<typeof fetch>();
+    const service = new FallbackVoice(new AvanegarVoice({ provider: 'avanegar', stt }, call), new OpenAiVoice(cfg, alternate));
+    await expect(service.avanegar!.fill('client', Buffer.alloc(2048), 'audio/wav', [])).rejects.toThrow('ai avanegar 503');
+    expect(call).toHaveBeenCalledOnce();
+    expect(alternate).not.toHaveBeenCalled();
+    expect(new OpenAiVoice(cfg).avanegar).toBeUndefined();
+    expect(new OpenAiVoice({ ...cfg, stt }).avanegar).toBeInstanceOf(AvanegarVoice);
+  });
+
+  it('only retries a connection timeout before uploading speech', async () => {
+    const config = { provider: 'avanegar' as const, token: 'token', url: 'https://stt.example/avanegar' };
+    const timeout = new TypeError('fetch failed', { cause: { code: 'UND_ERR_CONNECT_TIMEOUT' } });
+    const call = vi.fn<typeof fetch>().mockRejectedValueOnce(timeout).mockResolvedValueOnce(Response.json({ aiResponse: { result: { text: 'تهران' } } }));
+    expect(await avanegarTranscribe(config, Buffer.alloc(2000), 'audio/wav', [], call)).toBe('تهران');
+    expect(call).toHaveBeenCalledTimes(2);
+    const dropped = vi.fn<typeof fetch>().mockRejectedValue(new TypeError('lost response', { cause: { code: 'UND_ERR_SOCKET' } }));
+    await expect(avanegarTranscribe(config, Buffer.alloc(2000), 'audio/wav', [], dropped)).rejects.toThrow('lost response');
+    expect(dropped).toHaveBeenCalledOnce();
+    const malformed = vi.fn<typeof fetch>().mockResolvedValue(Response.json({}));
+    await expect(avanegarTranscribe(config, Buffer.alloc(2000), 'audio/wav', [], malformed)).rejects.toThrow('invalid response');
+    expect(malformed).toHaveBeenCalledOnce();
   });
 
   it('fills the form with Avanegar alone, using the app rules', async () => {

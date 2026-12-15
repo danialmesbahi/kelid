@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { NavLink, Outlet, ScrollRestoration, useLocation } from 'react-router';
+import { Link, Outlet, ScrollRestoration, useLocation } from 'react-router';
 import { Icon, Logo, type IconName } from '@kelid/ui';
 import { toFaDigits } from '@kelid/core';
 import { DEMO } from './api';
@@ -16,10 +16,13 @@ const themeName = { light: 'روشن', dark: 'تیره', auto: 'هماهنگ ب�
 export function Shell() {
   const { admin, signOut } = useAuth();
   const [theme, setTheme] = useTheme();
+  // نام یا شمارهٔ جستجوشده فقط در حافظهٔ همین ورود بماند.
+  const officeSearch = useState('');
   const [leaving, setLeaving] = useState(false);
   const live = useLiveState();
   // صفحهٔ یک دفتر هم زیر «دفترها» است
-  const inOffice = useLocation().pathname.startsWith('/offices/');
+  const { pathname } = useLocation();
+  const section = pathname.startsWith('/offices/') ? '/' : '/' + pathname.split('/')[1];
   useLiveConnection();
   // نظرها و خطاهای باز، زنده؛ همان آماری که صفحهٔ دفترها دارد (یک درخواست مشترک در حافظه).
   const stats = useLoad('stats', (a, t) => a.stats(t)).data;
@@ -32,6 +35,7 @@ export function Shell() {
     { to: '/tickets', icon: 'msg', label: 'پشتیبانی', short: 'پشتیبانی', count: tickets, badge: `${toFaDigits(tickets)} تیکت منتظر پاسخ` },
     { to: '/beta', icon: 'warn', label: 'نظرها و خطاها', short: 'نظر و خطا', count: open, badge: `${toFaDigits(open)} مورد باز` },
   ];
+  const active = nav.findIndex((item) => item.to === section);
   const themeBtn = (
     <button
       type="button"
@@ -62,34 +66,33 @@ export function Shell() {
         <div className="brand">
           <Logo size={36} />
           <span className="col" style={{ lineHeight: 1.35 }}>
-            <span className="b sm">پنل فروشنده</span>
+            <span className="b sm">پنل بوملک</span>
             {status}
           </span>
         </div>
-        <nav className="col ad-nav" style={{ gap: 4 }}>
+        <nav aria-label="بخش‌های پنل" className="col ad-nav navwrap" style={{ gap: 2 }}>
+          <span className="nav-indicator" aria-hidden="true" style={{ transform: `translateY(${active * 46}px)` }} />
           {nav.map((n) => (
-            <NavLink
+            <Link
               key={n.to}
               to={n.to}
-              end={n.to === '/'}
+              aria-current={section === n.to ? 'page' : undefined}
               title={n.label}
-              className={({ isActive }) => (isActive || (n.to === '/' && inOffice) ? 'nav on' : 'nav')}
+              aria-label={n.badge && n.count > 0 ? `${n.label}، ${n.badge}` : n.label}
+              className={section === n.to ? 'nav on' : 'nav'}
             >
-              <Icon name={n.icon} />
+              <Icon name={n.icon === 'files' && section === n.to ? 'filesOn' : n.icon} thick={section === n.to} />
               <span className="ad-nl">{n.label}</span>
               {n.count > 0 && (
                 <span className="badge num" aria-label={n.badge}>
                   {toFaDigits(n.count)}
                 </span>
               )}
-            </NavLink>
+            </Link>
           ))}
         </nav>
         <span className="sp" />
-        <div className="ad-me">
-          <span className="av" aria-hidden="true">
-            {admin?.name.trim()[0] ?? '؟'}
-          </span>
+        <div className="soft ad-me">
           <span className="col sp" style={{ minWidth: 0, lineHeight: 1.4 }}>
             <span className="b sm ad-ell">{admin?.name}</span>
             <span className="xs mute">{admin && <Phone value={admin.phone} />}</span>
@@ -103,21 +106,21 @@ export function Shell() {
         <div className="ad-top">
           <Logo size={32} />
           <span className="col sp" style={{ lineHeight: 1.35, minWidth: 0 }}>
-            <span className="b sm">پنل فروشنده</span>
+            <span className="b sm">پنل بوملک</span>
             {status}
           </span>
           {themeBtn}
           {outBtn}
         </div>
-        <Outlet />
+        <Outlet key={pathname} context={officeSearch} />
       </main>
       {/* صفحهٔ تازه از بالا باز می‌شود و «برگشت» همان‌جای قبلی فهرست برمی‌گردد */}
       <ScrollRestoration />
-      <nav className="ad-tabs" aria-label="منوی پنل">
+      <nav className="mtab ad-tabs" aria-label="منوی پنل">
         {nav.map((n) => (
-          <NavLink key={n.to} to={n.to} end={n.to === '/'} className={({ isActive }) => (isActive || (n.to === '/' && inOffice) ? 'tab on' : 'tab')}>
+          <Link key={n.to} to={n.to} aria-current={section === n.to ? 'page' : undefined} className={section === n.to ? 'tab on' : 'tab'}>
             <span className="ad-tab-ic">
-              <Icon name={n.icon} />
+              <Icon name={n.icon === 'files' && section === n.to ? 'filesOn' : n.icon} thick={section === n.to} />
               {n.count > 0 && (
                 <span className="badge num" aria-label={n.badge}>
                   {toFaDigits(n.count)}
@@ -125,7 +128,7 @@ export function Shell() {
               )}
             </span>
             {n.short}
-          </NavLink>
+          </Link>
         ))}
       </nav>
       {leaving && (

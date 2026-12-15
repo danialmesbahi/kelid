@@ -1,3 +1,4 @@
+import { runAction } from './actions';
 import { formatPlaque, type Deal, type DealStage, type Listing, type ListingStatus } from '@kelid/core';
 import { useStore } from './data';
 import { useToast } from './Toast';
@@ -24,14 +25,13 @@ export function listingStatusFor(stage: DealStage, cur: ListingStatus): ListingS
 export function useMoveDeal() {
   const store = useStore();
   const toast = useToast();
-  return async (d: Deal, l: Listing | undefined, stage: DealStage, opts?: { quiet?: boolean }): Promise<(() => void) | undefined> => {
+  return async (d: Deal, l: Listing | undefined, stage: DealStage, opts?: { quiet?: boolean }): Promise<(() => Promise<boolean>) | undefined> => {
     if (d.stage === stage) return undefined;
     const prevStage = d.stage;
     const prevClosedAt = d.closedAt;
     const prevStatus = l?.status;
     const status = l ? listingStatusFor(stage, l.status) : undefined;
-    await store.updateDeal(d.id, { stage });
-    if (l && status) await store.updateListing(l.id, { status });
+    if (!(await runAction(() => store.updateDeal(d.id, { stage }, status), 'مرحله معامله تغییر نکرد'))) return;
     const file = l ? `فایل ${formatPlaque(l.plaque)}` : 'فایل';
     const text =
       stage === 'done'
@@ -39,10 +39,10 @@ export function useMoveDeal() {
         : stage === 'lost'
           ? `معامله سر نگرفت${status === 'active' ? ` · ${file} دوباره موجود است` : ''}`
           : `معامله به «${STAGE_LABEL[stage]}» رفت`;
-    const undo = () => {
-      void store.updateDeal(d.id, { stage: prevStage, closedAt: prevClosedAt });
-      if (l && status && prevStatus) void store.updateListing(l.id, { status: prevStatus });
-    };
+    const undo = () => runAction(
+      () => store.updateDeal(d.id, { stage: prevStage, closedAt: prevClosedAt }, status ? prevStatus : undefined),
+      'مرحله معامله برنگشت',
+    );
     if (!opts?.quiet) toast(text, { label: 'برگرداندن', run: undo });
     return undo;
   };

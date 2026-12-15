@@ -1,12 +1,11 @@
 // خواندن آگهی شیپور از لینکش، مثل دیوار و بی هوش مصنوعی: API عمومی شیپور مشخصات آگهی را مرتب می‌دهد.
 // خروجی همان متن فارسی‌ای است که divarText می‌سازد تا یک راه (قاعده‌ها یا هوش مصنوعی) هر دو را پر کند.
 import { toFaDigits } from '@kelid/core/persian';
-import { DivarError } from './divar';
+import { DivarError, readAd } from './divar';
 
 /** فقط همین میزبان‌ها؛ سرور هیچ آدرس دیگری را به خواست کاربر باز نمی‌کند. */
 const HOSTS = new Set(['sheypoor.com', 'www.sheypoor.com']);
 const API = 'https://www.sheypoor.com/api/v10.0.0/listings/';
-const MAX_BYTES = 2 * 1024 * 1024;
 
 /** «https://www.sheypoor.com/v/فروش-آپارتمان-50-متر-469132551.html» → «469132551»؛ لینک دیگر → null. */
 export function sheypoorId(raw: string): string | null {
@@ -111,16 +110,7 @@ export async function fetchSheypoor(id: string, year: number, fetchImpl: typeof 
   }).catch(() => {
     throw new DivarError('link_failed');
   });
-  if (res.status === 404 || res.status === 410) throw new DivarError('not_found');
-  if (!res.ok) throw new DivarError('link_failed');
-  const raw = await res.text();
-  if (raw.length > MAX_BYTES) throw new DivarError('link_failed');
-  let body: unknown;
-  try {
-    body = JSON.parse(raw);
-  } catch {
-    throw new DivarError('link_failed');
-  }
+  const body = await readAd(res);
   if (!isSheypoorProperty(body)) throw new DivarError('not_property');
   const text = sheypoorText(body, year);
   if (!text) throw new DivarError('not_found');

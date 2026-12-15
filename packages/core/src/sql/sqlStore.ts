@@ -173,6 +173,17 @@ export class SqlStore implements KelidStore, Syncable {
   private hlc = new Hlc('0');
   private constructor(private db: SqlDriver) {}
 
+  // صفِ درایور فقط یک دستور را می‌پوشاند. خواندنِ مقدار قبلی و نوشتنِ نتیجه هم باید پشت سر هم بمانند.
+  private writes = Promise.resolve();
+  private serialize<A extends unknown[], T>(job: (...args: A) => Promise<T>) {
+    return (...args: A): Promise<T> => {
+      const result = this.writes.then(() => job(...args));
+      // شکست یک کار به همان فراخواننده می‌رسد و جلوی کار بعدی را نمی‌گیرد.
+      this.writes = result.then(() => undefined, () => undefined);
+      return result;
+    };
+  }
+
   /** ردیف صف ارسال با زمان منطقی همین لحظه. */
   private outbox(entity: string, id: string, op: 'upsert' | 'delete', payload: unknown): SqlStatement {
     return outboxRow(entity, id, op, payload, this.hlc.now());
@@ -252,7 +263,7 @@ export class SqlStore implements KelidStore, Syncable {
     return r ? rowToListing(r) : undefined;
   }
 
-  async addListing(input: NewListing) {
+  addListing = this.serialize(async (input: NewListing) => {
     const now = nowIso();
     const [m] = await this.db.all<{ p: number | null }>('SELECT MAX(plaque) AS p FROM listings');
     const listing: Listing = { ...input, id: newId(), plaque: (m?.p ?? 0) + 1, createdAt: now, updatedAt: now };
@@ -262,9 +273,9 @@ export class SqlStore implements KelidStore, Syncable {
     ]);
     this.emit();
     return listing;
-  }
+  });
 
-  async addListings(inputs: NewListing[]) {
+  addListings = this.serialize(async (inputs: NewListing[]) => {
     if (!inputs.length) return [];
     const now = nowIso();
     const [m] = await this.db.all<{ p: number | null }>('SELECT MAX(plaque) AS p FROM listings');
@@ -274,9 +285,9 @@ export class SqlStore implements KelidStore, Syncable {
     await this.db.transaction(made.flatMap((l) => [{ sql: `INSERT INTO listings (${LISTING_COLS}) VALUES (${LISTING_PH})`, params: listingValues(l) }, this.outbox('listing', l.id, 'upsert', l)]));
     this.emit();
     return made;
-  }
+  });
 
-  async updateListing(id: string, patch: Partial<NewListing>) {
+  updateListing = this.serialize(async (id: string, patch: Partial<NewListing>) => {
     const cur = await this.getListing(id);
     if (!cur) throw new Error('فایل پیدا نشد');
     const merged = applyListingPatch(cur, patch);
@@ -289,23 +300,23 @@ export class SqlStore implements KelidStore, Syncable {
     ]);
     this.emit();
     return next;
-  }
+  });
 
-  async archiveListing(id: string) {
+  archiveListing = this.serialize(async (id: string) => {
     await this.db.transaction([
       { sql: 'UPDATE listings SET deleted = 1, updated_at = ? WHERE id = ?', params: [nowIso(), id] },
       this.outbox('listing', id, 'delete', {}),
     ]);
     this.emit();
-  }
+  });
 
-  async restoreListing(id: string) {
+  restoreListing = this.serialize(async (id: string) => {
     await this.db.transaction([
       { sql: 'UPDATE listings SET deleted = 0, updated_at = ? WHERE id = ?', params: [nowIso(), id] },
       this.outbox('listing', id, 'upsert', { deleted: false }),
     ]);
     this.emit();
-  }
+  });
 
   async listClients() {
     const rows = await this.db.all<Row>('SELECT * FROM clients WHERE deleted = 0 ORDER BY waiting DESC, last_contact_at DESC');
@@ -317,7 +328,7 @@ export class SqlStore implements KelidStore, Syncable {
     return r ? rowToClient(r) : undefined;
   }
 
-  async addClient(input: NewClient) {
+  addClient = this.serialize(async (input: NewClient) => {
     const now = nowIso();
     const c: Client = { ...input, id: newId(), lastContactAt: now, createdAt: now };
     await this.db.transaction([
@@ -329,9 +340,9 @@ export class SqlStore implements KelidStore, Syncable {
     ]);
     this.emit();
     return c;
-  }
+  });
 
-  async updateClient(id: string, patch: Partial<NewClient>) {
+  updateClient = this.serialize(async (id: string, patch: Partial<NewClient>) => {
     const cur = await this.getClient(id);
     if (!cur) throw new Error('مشتری پیدا نشد');
     const next: Client = { ...cur, ...patch, id: cur.id, createdBy: cur.createdBy, createdAt: cur.createdAt };
@@ -346,23 +357,23 @@ export class SqlStore implements KelidStore, Syncable {
     ]);
     this.emit();
     return next;
-  }
+  });
 
-  async archiveClient(id: string) {
+  archiveClient = this.serialize(async (id: string) => {
     await this.db.transaction([
       { sql: 'UPDATE clients SET deleted = 1, updated_at = ? WHERE id = ?', params: [nowIso(), id] },
       this.outbox('client', id, 'delete', {}),
     ]);
     this.emit();
-  }
+  });
 
-  async restoreClient(id: string) {
+  restoreClient = this.serialize(async (id: string) => {
     await this.db.transaction([
       { sql: 'UPDATE clients SET deleted = 0, updated_at = ? WHERE id = ?', params: [nowIso(), id] },
       this.outbox('client', id, 'upsert', { deleted: false }),
     ]);
     this.emit();
-  }
+  });
 
   async listVisits(fromIso: string, toIso: string) {
     const rows = await this.db.all<Row>('SELECT * FROM visits WHERE deleted = 0 AND starts_at >= ? AND starts_at < ? ORDER BY starts_at', [fromIso, toIso]);
@@ -374,7 +385,7 @@ export class SqlStore implements KelidStore, Syncable {
     return r ? rowToVisit(r) : undefined;
   }
 
-  async addVisit(input: NewVisit) {
+  addVisit = this.serialize(async (input: NewVisit) => {
     const v: Visit = { ...input, id: newId() };
     await this.db.transaction([
       { sql: 'INSERT INTO visits (id, kind, title, starts_at, ends_at, listing_id, client_id, done, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)', params: [v.id, v.kind, v.title, v.startsAt, v.endsAt, v.listingId ?? null, v.clientId ?? null, v.done ? 1 : 0, nowIso()] },
@@ -382,9 +393,9 @@ export class SqlStore implements KelidStore, Syncable {
     ]);
     this.emit();
     return v;
-  }
+  });
 
-  async updateVisit(id: string, patch: Partial<NewVisit>) {
+  updateVisit = this.serialize(async (id: string, patch: Partial<NewVisit>) => {
     const cur = await this.getVisit(id);
     if (!cur) throw new Error('قرار پیدا نشد');
     const next: Visit = { ...cur, ...patch, id: cur.id };
@@ -396,14 +407,14 @@ export class SqlStore implements KelidStore, Syncable {
     ]);
     this.emit();
     return next;
-  }
+  });
 
   async listTodos() {
     const rows = await this.db.all<Row>('SELECT * FROM todos WHERE deleted = 0 ORDER BY position');
     return rows.map((r): Todo => ({ id: s(r.id), title: s(r.title), detail: s(r.detail), action: (opt(r.action) || undefined) as Todo['action'], done: b(r.done) }));
   }
 
-  async addTodo(input: NewTodo) {
+  addTodo = this.serialize(async (input: NewTodo) => {
     const [m] = await this.db.all<{ p: number | null }>('SELECT MAX(position) AS p FROM todos');
     const t: Todo = { id: newId(), title: input.title, detail: input.detail ?? '', action: input.action, done: false };
     await this.db.transaction([
@@ -413,44 +424,44 @@ export class SqlStore implements KelidStore, Syncable {
     ]);
     this.emit();
     return t;
-  }
+  });
 
-  async deleteTodo(id: string) {
+  deleteTodo = this.serialize(async (id: string) => {
     await this.db.transaction([
       { sql: 'UPDATE todos SET deleted = 1, updated_at = ? WHERE id = ?', params: [nowIso(), id] },
       this.outbox('todo', id, 'delete', {}),
     ]);
     this.emit();
-  }
+  });
 
-  async restoreTodo(id: string) {
+  restoreTodo = this.serialize(async (id: string) => {
     await this.db.transaction([
       { sql: 'UPDATE todos SET deleted = 0, updated_at = ? WHERE id = ?', params: [nowIso(), id] },
       this.outbox('todo', id, 'upsert', { deleted: false }),
     ]);
     this.emit();
-  }
+  });
 
-  async setTodoDone(id: string, done: boolean) {
+  setTodoDone = this.serialize(async (id: string, done: boolean) => {
     await this.db.transaction([
       { sql: 'UPDATE todos SET done = ?, updated_at = ? WHERE id = ?', params: [done ? 1 : 0, nowIso(), id] },
       this.outbox('todo', id, 'upsert', { done }),
     ]);
     this.emit();
-  }
+  });
 
   async hasSampleData() {
     const [r] = await this.db.all<{ c: number }>('SELECT COUNT(*) AS c FROM listings WHERE sample = 1 AND deleted = 0');
     return (r?.c ?? 0) > 0;
   }
 
-  async clearSampleData() {
+  clearSampleData = this.serialize(async () => {
     await this.db.transaction([
       { sql: 'DELETE FROM photos WHERE listing_id IN (SELECT id FROM listings WHERE sample = 1)' },
       ...['listings', 'clients', 'visits', 'todos', 'deals'].map((t) => ({ sql: `DELETE FROM ${t} WHERE sample = 1` })),
     ]);
     this.emit();
-  }
+  });
 
   async listPhotos(listingId: string) {
     const rows = await this.db.all<Row>('SELECT id, listing_id, ord, mime, w, h, created_at, thumb FROM photos WHERE listing_id = ? AND deleted = 0 AND blob_state <> 2 ORDER BY ord, created_at, id', [listingId]);
@@ -476,7 +487,7 @@ export class SqlStore implements KelidStore, Syncable {
     return out;
   }
 
-  async addPhotos(listingId: string, photos: NewPhoto[]) {
+  addPhotos = this.serialize(async (listingId: string, photos: NewPhoto[]) => {
     const now = nowIso();
     // عکس‌های حذف‌شده هم حساب می‌شوند تا اگر برگردانده شدند، ترتیبشان با عکس تازه یکی نشود.
     const [m] = await this.db.all<{ o: number | null }>('SELECT MAX(ord) AS o FROM photos WHERE listing_id = ?', [listingId]);
@@ -493,9 +504,9 @@ export class SqlStore implements KelidStore, Syncable {
     await this.db.transaction(st);
     this.emit();
     return added;
-  }
+  });
 
-  async reorderPhotos(listingId: string, ids: string[]) {
+  reorderPhotos = this.serialize(async (listingId: string, ids: string[]) => {
     const now = nowIso();
     await this.db.transaction(
       ids.flatMap((id, ord) => [
@@ -504,9 +515,9 @@ export class SqlStore implements KelidStore, Syncable {
       ]),
     );
     this.emit();
-  }
+  });
 
-  async deletePhoto(id: string) {
+  deletePhoto = this.serialize(async (id: string) => {
     const [r] = await this.db.all<Row>('SELECT listing_id FROM photos WHERE id = ?', [id]);
     if (!r) return;
     await this.db.transaction([
@@ -515,9 +526,9 @@ export class SqlStore implements KelidStore, Syncable {
       photoCount(s(r.listing_id)),
     ]);
     this.emit();
-  }
+  });
 
-  async restorePhoto(id: string) {
+  restorePhoto = this.serialize(async (id: string) => {
     const [r] = await this.db.all<Row>('SELECT listing_id, ord FROM photos WHERE id = ?', [id]);
     if (!r) return;
     const listingId = s(r.listing_id);
@@ -534,25 +545,38 @@ export class SqlStore implements KelidStore, Syncable {
       photoCount(listingId),
     ]);
     this.emit();
-  }
+  });
 
   async listDeals() {
     const rows = await this.db.all<Row>('SELECT * FROM deals WHERE deleted = 0 ORDER BY updated_at DESC');
     return rows.map(rowToDeal);
   }
 
-  async addDeal(input: NewDeal) {
+  // تغییر وضعیت فایل و هر دو ردیف همگام‌سازی در همان تراکنش معامله ثبت می‌شوند.
+  private async dealListingStatus(id: string, status: Listing['status'] | undefined, now: string): Promise<SqlStatement[]> {
+    if (!status) return [];
+    const [l] = await this.db.all<Row>('SELECT status FROM listings WHERE id = ? AND deleted = 0', [id]);
+    if (!l) throw new Error('فایل پیدا نشد');
+    if (l.status === status) return [];
+    return [
+      { sql: 'UPDATE listings SET status = ?, updated_at = ? WHERE id = ?', params: [status, now, id] },
+      this.outbox('listing', id, 'upsert', { status }),
+    ];
+  }
+
+  addDeal = this.serialize(async (input: NewDeal, listingStatus?: Listing['status']) => {
     const now = nowIso();
     const d: Deal = { ...input, id: newId(), closedAt: input.stage === 'done' ? now : undefined, createdAt: now, updatedAt: now };
     await this.db.transaction([
       { sql: `INSERT INTO deals (${DEAL_COLS}) VALUES (${DEAL_COLS.split(',').map(() => '?').join(', ')})`, params: dealValues(d) },
       this.outbox('deal', d.id, 'upsert', d),
+      ...await this.dealListingStatus(d.listingId, listingStatus, now),
     ]);
     this.emit();
     return d;
-  }
+  });
 
-  async updateDeal(id: string, patch: DealPatch) {
+  updateDeal = this.serialize(async (id: string, patch: DealPatch, listingStatus?: Listing['status']) => {
     const [r] = await this.db.all<Row>('SELECT * FROM deals WHERE id = ? AND deleted = 0', [id]);
     if (!r) throw new Error('معامله پیدا نشد');
     const cur = rowToDeal(r);
@@ -563,26 +587,27 @@ export class SqlStore implements KelidStore, Syncable {
     await this.db.transaction([
       { sql: `UPDATE deals SET ${set.map((c) => `${c} = ?`).join(', ')} WHERE id = ?`, params: [...vals, id] },
       this.outbox('deal', id, 'upsert', changed),
+      ...await this.dealListingStatus(next.listingId, listingStatus, next.updatedAt),
     ]);
     this.emit();
     return next;
-  }
+  });
 
-  async archiveDeal(id: string) {
+  archiveDeal = this.serialize(async (id: string) => {
     await this.db.transaction([
       { sql: 'UPDATE deals SET deleted = 1, updated_at = ? WHERE id = ?', params: [nowIso(), id] },
       this.outbox('deal', id, 'delete', {}),
     ]);
     this.emit();
-  }
+  });
 
-  async restoreDeal(id: string) {
+  restoreDeal = this.serialize(async (id: string) => {
     await this.db.transaction([
       { sql: 'UPDATE deals SET deleted = 0, updated_at = ? WHERE id = ?', params: [nowIso(), id] },
       this.outbox('deal', id, 'upsert', { deleted: false }),
     ]);
     this.emit();
-  }
+  });
 
   // ── همگام‌سازی (موتورش در apps/web/src/sync) ──
 
@@ -592,9 +617,9 @@ export class SqlStore implements KelidStore, Syncable {
     return { office: rows.find((r) => r.key === 'sync_office')?.value ?? null, cursor: rows.find((r) => r.key === 'sync_cursor')?.value ?? '0', pending: Number(c?.n ?? 0) };
   }
 
-  async bindOffice(officeId: string) {
+  bindOffice = this.serialize(async (officeId: string) => {
     await this.db.transaction([{ sql: "INSERT OR IGNORE INTO meta (key, value) VALUES ('sync_office', ?)", params: [officeId] }]);
-  }
+  });
 
   async pendingChanges(limit: number) {
     const rows = await this.db.all<Row>('SELECT seq, entity, entity_id, op, payload, hlc, created_at FROM outbox ORDER BY seq LIMIT ?', [limit]);
@@ -630,7 +655,7 @@ export class SqlStore implements KelidStore, Syncable {
     return { changes, lastSeq: Number(last.seq) };
   }
 
-  async ackChanges(upToSeq: number) {
+  ackChanges = this.serialize(async (upToSeq: number) => {
     await this.db.transaction([
       // ساعت منطقی با پاک شدن صف گم نشود
       {
@@ -639,13 +664,13 @@ export class SqlStore implements KelidStore, Syncable {
       },
       { sql: 'DELETE FROM outbox WHERE seq <= ?', params: [upToSeq] },
     ]);
-  }
+  });
 
   notifyChanged() {
     this.emit();
   }
 
-  async applyRemote(entities: IncomingEntity[], cursor: string, hlc: string | null, opts: { quiet?: boolean } = {}) {
+  applyRemote = this.serialize(async (entities: IncomingEntity[], cursor: string, hlc: string | null, opts: { quiet?: boolean } = {}) => {
     const st: SqlStatement[] = [];
     const byKind = new Map<string, string[]>();
     for (const e of entities) byKind.set(e.kind, [...(byKind.get(e.kind) ?? []), e.id]);
@@ -704,7 +729,7 @@ export class SqlStore implements KelidStore, Syncable {
     await this.db.transaction(st);
     this.hlc.receive(hlc);
     if (!opts.quiet) this.emit();
-  }
+  });
 
   async photosWithOldThumb(limit: number) {
     // فقط عکس‌هایی که بایت کاملشان اینجاست (۰ و ۱)؛ بقیه بعد از رسیدن عکس کامل نوبت می‌گیرند.
@@ -713,7 +738,7 @@ export class SqlStore implements KelidStore, Syncable {
     return rows.map((r) => ({ id: s(r.id), mime: s(r.mime), bytes: blob(r.bytes) }));
   }
 
-  async replaceThumbs(items: Array<{ id: string; thumb?: Uint8Array }>) {
+  replaceThumbs = this.serialize(async (items: Array<{ id: string; thumb?: Uint8Array }>) => {
     if (!items.length) return;
     // outbox ندارد: بندانگشتی از روی عکس کامل ساخته می‌شود و هر دستگاه خودش می‌سازد، مثل savePhotoThumb.
     await this.db.transaction(
@@ -722,6 +747,14 @@ export class SqlStore implements KelidStore, Syncable {
       ),
     );
     this.emit();
+  });
+
+  /** هنگام خروج، برای هشدار کافی است وجود فایل را بدانیم؛ ویدیوی کامل وارد حافظه نشود. */
+  async hasPendingUploads() {
+    const rows = await this.db.all<Row>(
+      'SELECT 1 FROM photos p LEFT JOIN listings l ON l.id = p.listing_id WHERE p.blob_state = 0 AND COALESCE(l.sample, 0) = 0 LIMIT 1',
+    );
+    return rows.length > 0;
   }
 
   async photosToUpload(limit: number): Promise<PhotoBlob[]> {
@@ -733,10 +766,10 @@ export class SqlStore implements KelidStore, Syncable {
     return rows.map((r) => ({ id: s(r.id), mime: s(r.mime), bytes: blob(r.bytes), thumb: blob(r.thumb) }));
   }
 
-  async markPhotosUploaded(ids: string[]) {
+  markPhotosUploaded = this.serialize(async (ids: string[]) => {
     if (!ids.length) return;
     await this.db.transaction([{ sql: `UPDATE photos SET blob_state = 1 WHERE blob_state = 0 AND id IN (${ids.map(() => '?').join(',')})`, params: ids }]);
-  }
+  });
 
   async photosToDownload(limit: number) {
     // عکسِ فایلی که روی این دستگاه نیست پرسیده نمی‌شود؛ وگرنه عکسِ بی‌صاحب هر دور دوباره از سرور خواسته می‌شد.
@@ -747,14 +780,14 @@ export class SqlStore implements KelidStore, Syncable {
     return rows.map((r) => r.id);
   }
 
-  async savePhotoThumb(id: string, thumb: Uint8Array) {
+  savePhotoThumb = this.serialize(async (id: string, thumb: Uint8Array) => {
     const [r] = await this.db.all<Row>('SELECT listing_id FROM photos WHERE id = ? AND blob_state = 2', [id]);
     if (!r) return;
     await this.db.transaction([
       { sql: 'UPDATE photos SET thumb = ?, blob_state = 3 WHERE id = ? AND blob_state = 2', params: [thumb, id] },
       photoCount(s(r.listing_id)),
     ]);
-  }
+  });
 
   async fullPhotosToDownload(limit: number) {
     const rows = await this.db.all<{ id: string }>(
@@ -764,21 +797,28 @@ export class SqlStore implements KelidStore, Syncable {
     return rows.map((r) => r.id);
   }
 
-  async savePhotoFull(id: string, mime: string, bytes: Uint8Array) {
+  savePhotoFull = this.serialize(async (id: string, mime: string, bytes: Uint8Array) => {
     // شمار عکس‌ها عوض نمی‌شود (بندانگشتی از قبل شمرده شده)؛ فقط بایت کامل جای خالی را پر می‌کند.
     await this.db.transaction([{ sql: 'UPDATE photos SET mime = ?, bytes = ?, blob_state = 1 WHERE id = ? AND blob_state = 3', params: [mime, bytes, id] }]);
-  }
+  });
 
-  async resetLocalData() {
+  resetLocalData = this.serialize(async (onlyIfSyncedOffice?: string) => {
+    // درست پیش از تعویض دفتر، داخل صف نوشتن هم دوباره بررسی می‌شود.
+    if (onlyIfSyncedOffice !== undefined) {
+      const info = await this.syncInfo();
+      if (info.office !== onlyIfSyncedOffice || info.pending || (await this.hasPendingUploads())) {
+        throw new Error('تعویض دفتر انجام نشد');
+      }
+    }
     await this.db.transaction([
       ...['photos', 'listings', 'clients', 'visits', 'todos', 'deals', 'outbox'].map((t) => ({ sql: `DELETE FROM ${t}` })),
       // شناسهٔ دستگاه و ساعت منطقی می‌مانند؛ فقط پیوند با دفتر قبلی و نشانگر دریافت.
-      { sql: "DELETE FROM meta WHERE key IN ('sync_office', 'sync_cursor')" },
+      { sql: "DELETE FROM meta WHERE key IN ('sync_office', 'sync_cursor', 'owner_phones')" },
     ]);
     this.emit();
-  }
+  });
 
-  async setOwnerPhoneAccess(visible: boolean) {
+  setOwnerPhoneAccess = this.serialize(async (visible: boolean) => {
     const [r] = await this.db.all<{ value: string }>("SELECT value FROM meta WHERE key = 'owner_phones'");
     const was = r?.value;
     if (visible) {
@@ -799,7 +839,7 @@ export class SqlStore implements KelidStore, Syncable {
     ]);
     this.emit();
     return false;
-  }
+  });
 
   /** ردیف محلی از وضعیت سرور؛ همان ستون‌ها و همان متن جستجو که نوشتن‌های عادی می‌سازند. */
   private remoteRow(kind: Exclude<SyncKind, 'photo'>, id: string, row: Row | undefined, f: Record<string, unknown>, deleted: number, plaque: unknown): SqlStatement[] {

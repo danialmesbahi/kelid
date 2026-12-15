@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { usePrefsContext } from '../App';
 import { useAuth, useMember } from '../auth/AuthContext';
 import { flushProfile, queueProfile } from '../auth/profile';
-import { loadCities, loadCity, type CityPlaces, type CityRef } from './places';
+import { loadCity, type CityPlaces } from './places';
 
 /** دادهٔ شهر؛ تا بار شود undefined، شهری که داده ندارد null. */
 export function useCityPlaces(city: string): CityPlaces | null | undefined {
@@ -18,18 +18,6 @@ export function useCityPlaces(city: string): CityPlaces | null | undefined {
     };
   }, [city]);
   return got?.city === city ? got.data : undefined;
-}
-
-export function useCities(): CityRef[] | undefined {
-  const [all, setAll] = useState<CityRef[]>();
-  useEffect(() => {
-    let live = true;
-    void loadCities().then((c) => live && setAll(c));
-    return () => {
-      live = false;
-    };
-  }, []);
-  return all;
 }
 
 /** شهر دفتر؛ عوض کردنش با حساب بوملک روی سرور هم می‌رود تا همکاران همان پیشنهادها را ببینند (فقط مدیر). */

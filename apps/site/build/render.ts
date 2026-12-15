@@ -1,8 +1,7 @@
 // تکه‌های HTML که موقع ساخت تولید می‌شوند تا صفحه بی هیچ جاوااسکریپتی کامل به مرورگر و گوگل برسد.
-import { bestTerm, perMonthOf, TRIAL_DAYS, type Catalog } from '../../../packages/core/src/plans';
-import { toFaDigits } from '../../../packages/core/src/persian';
+import type { Catalog } from '../../../packages/core/src/plans';
 import { icon } from './icon';
-import { catalogStamp, pricingHtml } from './pricing';
+import { catalogOffers, catalogStamp, pricingHtml } from './pricing';
 
 export { icon };
 
@@ -85,13 +84,11 @@ export function skyline(): string {
 }
 
 /** بخش قیمت؛ مرورگر اگر فهرست سرور فرق داشت با src/live.ts از نو می‌سازدش. */
-export function pricing(c: Catalog, api: string): string {
-  return `<div id="pricing-live" class="pricing-live" data-v="${catalogStamp(c, TRIAL_DAYS)}"${api ? ` data-api="${api}"` : ''}>
-${pricingHtml(c, TRIAL_DAYS)}
+export function pricing(c: Catalog & { trialDays: number }, api: string): string {
+  return `<div id="pricing-live" class="pricing-live" data-v="${catalogStamp(c, c.trialDays)}"${api ? ` data-api="${api}"` : ''}>
+${pricingHtml(c, c.trialDays)}
 </div>`;
 }
-
-export const trialDays = toFaDigits(TRIAL_DAYS);
 
 export interface Faq {
   q: string;
@@ -110,27 +107,27 @@ export const faqs: Faq[] = [
   },
   {
     q: 'محله‌ها و خیابان‌های کدام شهرها در بوملک هست؟',
-    a: 'محله‌ها و خیابان‌های ۱٬۰۱۰ شهر ایران، از تهران و مشهد و اصفهان تا شهرهای کوچک، همراه با منطقه‌بندی شهر در بوملک هست. هنگام ثبت فایل، دو حرف از نام محله کافی است تا پیشنهاد شود و خیابان‌های همان محله جلو بیاید؛ این پیشنهادها بدون اینترنت هم کار می‌کنند.',
+    a: 'بوملک اطلاعات محله‌ها و خیابان‌های ۱٬۰۱۰ شهر ایران را دارد. دو حرف از نام محله را بنویسید و محله را انتخاب کنید تا خیابان‌های همان محله اول نمایش داده شوند. اگر اطلاعات شهر قبلاً روی دستگاه ذخیره شده باشد، پیشنهادها بدون اینترنت هم کار می‌کنند.',
   },
   {
     q: 'بدون اینترنت هم کار می‌کند؟',
-    a: 'بله. اطلاعات دفتر روی خود دستگاه ذخیره می‌شود و همه کارها بدون اینترنت انجام می‌شوند. هر وقت وصل شدید، تغییرات خودکار با دستگاه‌های همکاران هماهنگ می‌شود.',
+    a: 'بله. بعد از ورود و ذخیره اطلاعات دفتر روی دستگاه، می‌توانید بدون اینترنت فایل ثبت کنید، در فهرست مشتری‌ها بگردید و بازدید بگذارید. ورود به حساب و ثبت صوتی به اینترنت نیاز دارند. وقتی دوباره وصل شوید، تغییرات خودکار همگام می‌شوند.',
   },
   {
     q: 'روی مک و گوشی هم کار می‌کند؟',
-    a: 'بله. بوملک روی ویندوز، مک، آیفون، اندروید و در مرورگر کار می‌کند. روی گوشی، نسخه وب را در Safari یا Chrome باز کنید و «افزودن به صفحه اصلی» را بزنید تا مثل یک برنامه نصب شود.',
+    a: 'بله. بوملک روی ویندوز، مک، اندروید و در مرورگر کار می‌کند. روی آیفون می‌توانید نسخه PWA را با Safari به صفحه اصلی اضافه کنید. برای دیدن راهنما در بخش دانلود، «نصب نسخه PWA» را بزنید.',
   },
   {
-    q: 'اطلاعات دفتر و شماره مالک‌ها امن است؟',
-    a: 'اطلاعات روی دستگاه رمزگذاری‌شده نگه داشته می‌شود و فقط دفتر خودتان به آن دسترسی دارد. مدیر دفتر تعیین می‌کند کدام همکار شماره مالک‌ها را ببیند.',
+    q: 'اطلاعات دفتر کجا ذخیره می‌شود و چه کسی شماره مالک را می‌بیند؟',
+    a: 'نسخه وب اطلاعات آفلاین را در همان مرورگر ذخیره می‌کند. در برنامه دسکتاپ، پایگاه داده دفتر روی رایانه رمزگذاری می‌شود. مدیر دفتر تعیین می‌کند کدام همکار شماره مالک را ببیند.',
   },
   {
     q: 'چند نفر از همکاران می‌توانند با هم کار کنند؟',
-    a: 'بسته به پلن، از یک نفر تا ده همکار، و بیشتر با هزینه هر نفر. مدیر دفتر همکاران را با شماره موبایل دعوت می‌کند و هر کس روی دستگاه خودش کار می‌کند.',
+    a: 'تعداد همکاران به پلن شما بستگی دارد. اگر پلن امکان افزودن نفر داشته باشد، هزینه هر نفر را با انتخاب دوره پرداخت در بخش قیمت‌ها می‌بینید. مدیر دفتر همکاران را با شماره موبایل دعوت می‌کند.',
   },
   {
     q: 'دوره رایگان چطور است؟',
-    a: `هر دفتر تازه ${trialDays} روز همه امکانات بوملک را رایگان دارد و کارت بانکی لازم نیست. بعد از آن یکی از پلن‌ها را از داخل برنامه و با درگاه پرداخت امن خریداری می‌کنید.`,
+    a: `هر دفتر تازه {{trial}} روز همه امکانات بوملک را رایگان دارد و کارت بانکی لازم نیست. بعد از آن یکی از پلن‌ها را از داخل برنامه و با درگاه پرداخت امن خریداری می‌کنید.`,
   },
   {
     q: 'اگر اشتراکم تمام شود، اطلاعاتم پاک می‌شود؟',
@@ -144,7 +141,7 @@ export const faqs: Faq[] = [
 
 export function faqHtml(): string {
   // name یکسان: با باز شدن یک پرسش بقیه خودشان بسته می‌شوند، بی جاوااسکریپت.
-  return faqs.map((x, i) => `<details class="qa" name="faq"${i === 0 ? ' open' : ''}><summary><h3>${x.q}</h3>${icon('down', 'qa-i')}</summary><p>${x.a}</p></details>`).join('\n');
+  return faqs.map((x, i) => `<details class="qa" name="faq"${i === 0 ? ' open' : ''}><summary><h3>${x.q}</h3>${icon('down', 'qa-i')}</summary><p>${x.a.replace('{{trial}}', '<span data-trial>{{trial}}</span>')}</p></details>`).join('\n');
 }
 
 /** مدت فیلم هوش مصنوعی (public/ai) به شکل ISO 8601؛ با هر رندر تازه به‌روز شود. */
@@ -152,8 +149,6 @@ const AI_FILM_DURATION = 'PT22S';
 
 /** داده‌های ساخت‌یافته برای گوگل: سازمان، سایت، نرم‌افزار با قیمت‌ها، و پرسش‌ها. */
 export function jsonLd(c: SiteConfig, cat: Catalog): string {
-  const best = bestTerm(cat.terms);
-  const prices = cat.plans.flatMap((p) => [(best ? perMonthOf(p, best) : p.monthly) * 10, p.monthly * 10]); // درگاه و schema.org ریال می‌خواهند
   const data = {
     '@context': 'https://schema.org',
     '@graph': [
@@ -163,25 +158,25 @@ export function jsonLd(c: SiteConfig, cat: Catalog): string {
         '@type': 'SoftwareApplication',
         name: 'بوملک',
         alternateName: 'نرم‌افزار املاک بوملک',
-        description: 'اولین نرم‌افزار املاک با هوش مصنوعی در ایران، برای مشاوران و دفترهای املاک: پر کردن فرم فایل و مشتری با صدا، پیشنهاد هوشمند محله و خیابان، پیدا کردن مشتری جور، بازدیدها و قراردادها؛ روی ویندوز، مک، وب و گوشی، حتی بدون اینترنت.',
+        description: 'نرم‌افزار املاک بوملک برای مدیریت فایل، مشتری، بازدید و قرارداد. دسترسی آفلاین به فایل‌های ذخیره‌شده، پیشنهاد محله و خیابان و ثبت صوتی با هوش مصنوعی هنگام اتصال به اینترنت.',
         featureList: [
           'پر کردن فرم فایل و مشتری با صدا و هوش مصنوعی',
           'پیشنهاد هوشمند محله و خیابان در ۱٬۰۱۰ شهر ایران',
           'پیدا کردن خودکار مشتری جور برای هر فایل',
           'تقویم شمسی بازدید و یادآوری',
           'ثبت قرارداد و کمیسیون',
-          'کار کامل بدون اینترنت با همگام‌سازی خودکار',
+          'دسترسی آفلاین به فایل‌های ذخیره‌شده و همگام‌سازی خودکار بعد از اتصال',
         ],
         keywords: 'نرم افزار املاک, نرم افزار املاک هوش مصنوعی, هوش مصنوعی املاک, هوش مصنوعی مشاور املاک, نرم افزار مشاور املاک, پر کردن فرم با صدا, نرم افزار فایلینگ املاک',
         applicationCategory: 'BusinessApplication',
         applicationSubCategory: 'نرم‌افزار املاک',
-        operatingSystem: 'Windows 10, Windows 11, macOS, Android, iOS, Web',
+        operatingSystem: 'Windows 10, Windows 11, macOS, Android, iOS (PWA), Web',
         inLanguage: 'fa-IR',
         url: `${c.site}/`,
-        downloadUrl: new URL(c.windows, `${c.site}/`).href,
+        downloadUrl: c.windows ? new URL(c.windows, `${c.site}/`).href : undefined,
         image: `${c.site}/og.png`,
         publisher: { '@id': `${c.site}/#org` },
-        offers: { '@type': 'AggregateOffer', priceCurrency: 'IRR', lowPrice: Math.min(...prices), highPrice: Math.max(...prices), offerCount: cat.plans.length },
+        offers: catalogOffers(cat),
       },
       {
         '@type': 'VideoObject',
@@ -301,7 +296,7 @@ export function cities(): string {
 
 /** خیابان بارانی رشت با پنجره‌های روشن، در قاب کنار متن بخش «اینترنت قطع شد؟»؛ متن روی تصویر نمی‌رود تا خوانا بماند. */
 export function offlineArt(): string {
-  return `<figure class="off-art" aria-hidden="true">${art('city-rasht', [480, 800, 1200], '(min-width: 920px) 560px, 92vw')}<span class="off-badge">${icon('cloud')}<span><b>اینترنت قطع است</b><small>همه‌چیز روی همین دستگاه ذخیره شد</small></span></span></figure>`;
+  return `<figure class="off-art" aria-hidden="true">${art('city-rasht', [480, 800, 1200], '(min-width: 920px) 560px, 92vw')}<span class="off-badge">${icon('cloud')}<span><b>اینترنت قطع است</b><small>تغییرات روی همین دستگاه ذخیره شد</small></span></span></figure>`;
 }
 
 /** دفتری که شب چراغش روشن است، زیر جملهٔ «امشب که چراغ دفتر را خاموش می‌کنید». */

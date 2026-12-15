@@ -1,6 +1,8 @@
 import '../src/polyfills';
-import type { ReactElement } from 'react';
-import { I18nManager, Platform, View } from 'react-native';
+import { PageSkeleton } from '../src/Skeleton';
+import { useState, type ReactElement } from 'react';
+import { I18nManager, Platform, Pressable, Text, View } from 'react-native';
+import { showMessage } from '../src/messages';
 import { reloadAppAsync } from 'expo';
 import { useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
@@ -11,6 +13,8 @@ import vazirRegular from 'vazirmatn/fonts/ttf/Vazirmatn-Regular.ttf';
 import vazirMedium from 'vazirmatn/fonts/ttf/Vazirmatn-Medium.ttf';
 import vazirSemiBold from 'vazirmatn/fonts/ttf/Vazirmatn-SemiBold.ttf';
 import vazirBold from 'vazirmatn/fonts/ttf/Vazirmatn-Bold.ttf';
+import { MessageHost } from '../src/MessageHost';
+import { MotionProvider } from '../src/motion';
 import { StoreProvider } from '../src/data';
 import { AuthProvider, useAuth } from '../src/auth/AuthContext';
 import { Login } from '../src/Login';
@@ -24,12 +28,23 @@ if (Platform.OS === 'web') document.documentElement.dir = 'rtl';
 else if (!I18nManager.isRTL) {
   I18nManager.allowRTL(true);
   I18nManager.forceRTL(true);
-  void reloadAppAsync('rtl');
+  void reloadAppAsync('rtl').catch(() => showMessage('تنظیم جهت نوشته‌ها', 'برنامه را ببندید و دوباره باز کنید.', [{ text: 'باشه' }]));
 }
 
 export default function RootLayout() {
+  const [attempt, setAttempt] = useState(0);
+  return (
+    <SafeAreaProvider>
+      <MotionProvider>
+        <AppWithFonts key={attempt} retry={() => setAttempt((n) => n + 1)} />
+      </MotionProvider>
+    </SafeAreaProvider>
+  );
+}
+
+function AppWithFonts({ retry }: { retry: () => void }) {
   const c = useColors();
-  const [fontsReady] = useFonts({
+  const [fontsReady, fontError] = useFonts({
     [font.light]: vazirLight,
     [font.regular]: vazirRegular,
     [font.medium]: vazirMedium,
@@ -37,28 +52,40 @@ export default function RootLayout() {
     [font.bold]: vazirBold,
   });
 
-  const splash = <View style={{ flex: 1, backgroundColor: c.bg }} />;
+  const splash = <PageSkeleton kind="today" fullScreen />;
+  if (fontError) {
+    // اینجا خودِ قلم هنوز در دسترس نیست.
+    return (
+      <View style={{ flex: 1, backgroundColor: c.bg, justifyContent: 'center', alignItems: 'center' }}>
+        <Text style={{ color: c.ink }}>بارگذاری قلم برنامه انجام نشد.</Text>
+        <Pressable accessibilityRole="button" onPress={retry} style={{ padding: 16 }}>
+          <Text style={{ color: c.priText }}>تلاش دوباره</Text>
+        </Pressable>
+      </View>
+    );
+  }
   if (!fontsReady) return splash;
   return (
-    <SafeAreaProvider>
+    <>
       <StatusBar style="auto" />
       <AuthProvider>
         <ToastProvider>
           <Gate splash={splash} />
         </ToastProvider>
       </AuthProvider>
-    </SafeAreaProvider>
+      <MessageHost />
+    </>
   );
 }
 
 /** با سرور بوملک: تا ورود صفحهٔ ورود؛ بعد برنامه و همگام‌سازی پشت صحنه. بدون سرور مستقیم برنامه. */
 function Gate({ splash }: { splash: ReactElement }) {
   const c = useColors();
-  const { status } = useAuth();
+  const { status, session } = useAuth();
   if (status === 'loading') return splash;
   if (status === 'signedOut') return <Login />;
   return (
-    <StoreProvider fallback={splash}>
+    <StoreProvider key={session?.office.id} fallback={splash}>
       {status === 'signedIn' && <SyncRunner />}
       <Stack
         screenOptions={{
@@ -71,6 +98,11 @@ function Gate({ splash }: { splash: ReactElement }) {
         }}
       >
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+        {/* فرم‌ها بالای زبانه‌ها باز می‌شوند تا نوار ذخیره همیشه در دسترس باشد. */}
+        <Stack.Screen name="(forms)/add" options={{ headerShown: false, gestureEnabled: false }} />
+        <Stack.Screen name="(forms)/files/[id]/edit" options={{ headerShown: false, gestureEnabled: false }} />
+        <Stack.Screen name="(forms)/clients/new" options={{ headerShown: false, gestureEnabled: false }} />
+        <Stack.Screen name="(forms)/clients/[id]/edit" options={{ headerShown: false, gestureEnabled: false }} />
         <Stack.Screen name="show" options={{ headerShown: false, presentation: 'fullScreenModal' }} />
         <Stack.Screen name="visit" options={{ headerShown: false, presentation: 'transparentModal', animation: 'none', contentStyle: { backgroundColor: 'transparent' } }} />
         <Stack.Screen name="share" options={{ headerShown: false, presentation: 'transparentModal', animation: 'none', contentStyle: { backgroundColor: 'transparent' } }} />

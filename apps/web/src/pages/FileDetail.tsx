@@ -1,3 +1,4 @@
+import { useWrite } from '../layout/useWrite';
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { Icon, Plaque, Segmented } from '@kelid/ui';
@@ -5,7 +6,7 @@ import { listingFacts, listingPlace, dealLabel, formatToman, fullDepositOf, head
 import { usePrefsContext } from '../App';
 import { useMember } from '../auth/AuthContext';
 import { useQuery, useStore } from '../data';
-import { PageSkeleton } from '../layout/PageSkeleton';
+import { PageSkeleton, SectionSkeleton } from '../layout/PageSkeleton';
 import { useToast } from '../layout/Toasts';
 import { useConfirm } from '../layout/ConfirmDialog';
 import { CallLink } from '../layout/CallLink';
@@ -30,13 +31,14 @@ export function FileDetailPage() {
   const [shareOpen, setShareOpen] = useState(false);
   const store = useStore();
   const toast = useToast();
+  const write = useWrite();
   const [confirm, confirmDialog] = useConfirm();
   const goBack = useGoBack();
   const phone = usePhone();
   const { officeName, city: officeCity } = usePrefsContext();
   const data = useQuery(`file:${id}`, async (s) => ({ l: await s.getListing(id), clients: await s.listClients() }), () => cachedListing(id));
 
-  if (!data) return <PageSkeleton aside />;
+  if (!data) return <PageSkeleton kind="detail" />;
   const l = data.l;
   if (!l) {
     return (
@@ -65,9 +67,9 @@ export function FileDetailPage() {
           aria-label="حذف فایل"
           onClick={async () => {
             if (!(await confirm({ title: 'این فایل حذف شود؟', text: `فایل ${listingTitle(l)} از فهرست فایل‌ها برداشته و بایگانی می‌شود.`, yes: 'بله، حذف شود', danger: true }))) return;
-            await store.archiveListing(l.id);
+            if (!(await write(() => store.archiveListing(l.id)))) return;
             goBack('/files');
-            toast(`فایل ${listingTitle(l)} بایگانی شد`, { label: 'برگرداندن', run: () => void store.restoreListing(l.id) });
+            toast(`فایل ${listingTitle(l)} بایگانی شد`, { label: 'برگرداندن', run: () => void write(() => store.restoreListing(l.id)) });
           }}
         >
           <Icon name="trash" />
@@ -103,9 +105,9 @@ export function FileDetailPage() {
           onChange={async (status) => {
             const prev = l.status;
             if (status === prev) return;
-            await store.updateListing(l.id, { status });
+            if (!(await write(() => store.updateListing(l.id, { status })))) return;
             const label = statusOptions(l.deal, status).find((o) => o.value === status)?.label ?? '';
-            toast(`وضعیت فایل: ${label}`, { label: 'برگرداندن', run: () => void store.updateListing(l.id, { status: prev }) });
+            toast(`وضعیت فایل: ${label}`, { label: 'برگرداندن', run: () => void write(() => store.updateListing(l.id, { status: prev })) });
           }}
         />
         </span>
@@ -273,6 +275,6 @@ function ConvertCalc({ l, rate }: { l: Listing; rate: number }) {
 function StartDeal({ listingId, onClose }: { listingId: string; onClose: () => void }) {
   const data = useQuery(dealsQuery.key, dealsQuery.fn);
   const navigate = useNavigate();
-  if (!data) return null;
+  if (!data) return <SectionSkeleton kind="block" />;
   return <NewDealDialog data={data} listingId={listingId} onClose={onClose} onCreated={(id) => navigate(`/deals?d=${id}`, { viewTransition: true })} />;
 }

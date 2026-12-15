@@ -1,10 +1,11 @@
 import { type FormEvent, useRef, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router';
-import { AttachPicker, FileChips, Icon, readFiles, Skeleton } from '@kelid/ui';
+import { AttachPicker, FileChips, Icon, readFiles } from '@kelid/ui';
 import { toFaDigits } from '@kelid/core';
 import type { AdminApi, TicketDetail, TicketStatus, TicketTopic } from '../api';
 import { useAuth } from '../auth';
-import { ago, errorText, Phone, toListTop, useEnter, useLoad, useSlow, useToast } from '../ui';
+import { DetailLoading, LoadState } from '../Loading';
+import { ago, BackButton, errorText, Phone, toListTop, useEnter, useLoad, useToast } from '../ui';
 
 const TOPIC: Record<TicketTopic, { label: string; tone: '' | 'ok' | 'warn' }> = {
   problem: { label: 'مشکل', tone: 'warn' },
@@ -41,15 +42,14 @@ export function Tickets() {
   const stats = useLoad('stats', (a, t) => a.stats(t));
   const list = useLoad(`tickets:${status}`, (a, t) => a.tickets(t, status), undefined, true);
   const enter = useEnter(`tickets:${status}`);
-  const slow = useSlow(!list.data && list.pending);
 
   return (
     <>
       <header className="hd">
         <div className="col" style={{ gap: 4 }}>
-          <span className="eb">پنل فروشنده</span>
+          <span className="eb">ارتباط با دفترها</span>
           <h1 className="t1">پشتیبانی</h1>
-          <span className="mute sm ad-sub">تیکت‌هایی که دفترها از داخل برنامه زده‌اند. پاسخ شما همان لحظه در برنامه کاربر نشان می‌خورد.</span>
+          <span className="mute sm ad-sub">پیام‌های دفترها به ترتیب زمان انتظار نمایش داده می‌شوند. کاربر پاسخ را در برنامه می‌بیند.</span>
         </div>
       </header>
       <div className="bd">
@@ -72,24 +72,12 @@ export function Tickets() {
             ))}
           </div>
         </div>
-        {list.error && !list.data ? (
-          <Empty icon="warn" text={errorText(list.error)} />
-        ) : !list.data ? (
-          slow && (
-            <div className="card" aria-hidden="true">
-              {[0, 1, 2].map((i) => (
-                <div key={i} className="ad-fb">
-                  <Skeleton w="30%" h={16} />
-                  <Skeleton w="70%" h={18} />
-                  <Skeleton w="50%" h={14} />
-                </div>
-              ))}
-            </div>
-          )
+        {!list.data ? (
+          <LoadState load={list} kind="tickets" />
         ) : !list.data.length ? (
           <Empty icon={status === 'open' ? 'check' : 'msg'} text={status === 'open' ? 'تیکتی منتظر پاسخ نیست.' : 'تیکتی در این بخش نیست.'} />
         ) : (
-          <div className={`card ${enter}${list.stale ? ' ad-stale' : ''}`}>
+          <div className={`card ${enter}${list.stale ? ' ad-stale' : ''}`} aria-busy={list.pending} inert={list.stale}>
             {list.data.map((t) => (
               <Link key={`${t.office.id}/${t.id}`} to={`/tickets/${t.office.id}/${t.id}`} viewTransition className="ad-fb ad-tk-row">
                 <div className="ad-meta">
@@ -123,7 +111,7 @@ export function TicketPage() {
   const { call } = useAuth();
   const toast = useToast();
   const detail = useLoad(`ticket:${office}/${id}`, (a, t) => a.ticket(t, office, id), office);
-  const slow = useSlow(!detail.data && detail.pending);
+  const enter = useEnter(`ticket:${office}/${id}`, 'enter');
   const [draft, setDraft] = useState('');
   const [files, setFiles] = useState<File[]>([]);
   const [busy, setBusy] = useState(false);
@@ -146,33 +134,15 @@ export function TicketPage() {
     e?.preventDefault();
     const body = draft.trim();
     if (!body || busy) return;
-    const attached = await readFiles(files);
-    if (await run((a, t) => a.replyTicket(t, office, id, body, attached), 'پاسخ فرستاده شد.')) {
+    if (await run(async (a, t) => a.replyTicket(t, office, id, body, await readFiles(files)), 'پاسخ فرستاده شد.')) {
       setDraft('');
       setFiles([]);
     }
   };
 
-  const back = (
-    <Link to="/tickets" viewTransition className="ad-back sm">
-      <Icon name="chr" size="s" />
-      همه تیکت‌ها
-    </Link>
-  );
+  const back = <BackButton fallback="/tickets" />;
 
-  if (!detail.data) {
-    return (
-      <>
-        <header className="hd">
-          <div className="col" style={{ gap: 6 }}>
-            {back}
-            {slow && <Skeleton w={260} h={34} />}
-          </div>
-        </header>
-        <div className="bd">{detail.error ? <Empty icon="warn" text={errorText(detail.error)} /> : null}</div>
-      </>
-    );
-  }
+  if (!detail.data) return <DetailLoading load={detail} kind="ticket" back={back} />;
 
   const { ticket: t, messages } = detail.data;
   return (
@@ -203,7 +173,7 @@ export function TicketPage() {
         {t.status === 'closed' ? (
           <button
             type="button"
-            className="btn btn-g"
+            className="btn btn-s"
             disabled={busy}
             onClick={() => void run((a, tk) => a.setTicketStatus(tk, office, id, 'open'), 'تیکت دوباره باز شد.')}
           >
@@ -213,7 +183,7 @@ export function TicketPage() {
         ) : (
           <button
             type="button"
-            className="btn btn-g"
+            className="btn btn-s"
             disabled={busy}
             onClick={() => void run((a, tk) => a.setTicketStatus(tk, office, id, 'closed'), 'تیکت بسته شد.')}
           >
@@ -222,7 +192,7 @@ export function TicketPage() {
           </button>
         )}
       </header>
-      <div className="bd" style={{ maxWidth: 860 }}>
+      <div className={`bd ${enter}`} style={{ maxWidth: 860 }}>
         <ol className="ad-thread" aria-label="پیام‌ها">
           {messages.map((m) => (
             <li key={m.id} className={m.from === 'support' ? 'ad-msg us' : 'ad-msg'}>
@@ -235,19 +205,24 @@ export function TicketPage() {
             </li>
           ))}
         </ol>
-        <form className="card ad-reply" onSubmit={(e) => void send(e)}>
+        <form className="card ad-reply" aria-busy={busy} onSubmit={(e) => void send(e)}>
           <textarea
             className="fld"
             rows={4}
             maxLength={4000}
+            readOnly={busy}
             aria-label="پاسخ به کاربر"
             placeholder="پاسخ به کاربر… (Ctrl+Enter می‌فرستد)"
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
-            onKeyDown={(e) => e.key === 'Enter' && (e.ctrlKey || e.metaKey) && void send()}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) void send(e);
+            }}
             style={{ lineHeight: 1.9, resize: 'vertical' }}
           />
-          <AttachPicker files={files} onChange={setFiles} onError={(text) => toast(text, { bad: true })} />
+          <div inert={busy}>
+            <AttachPicker files={files} onChange={setFiles} onError={(text) => toast(text, { bad: true })} />
+          </div>
           <div className="rw ad-reply-ft">
             <span className="xs mute sp">کاربر پاسخ را در بخش «پشتیبانی» برنامه می‌بیند و کنارش نشان می‌خورد.</span>
             <button type="submit" className="btn btn-p" disabled={busy || !draft.trim()}>

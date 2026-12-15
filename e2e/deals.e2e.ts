@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 
 /** قراردادها: شروع معامله از پروندهٔ فایل، رفتن به مرحلهٔ بعد، و ماندن بعد از تازه کردن صفحه. */
 test('start a deal from a file and move it along', async ({ page }) => {
-  await page.goto('/#/files');
+  await page.goto('/files');
   await page.getByRole('link', { name: 'ثبت اولین فایل' }).click();
   await page.getByLabel('محله').fill('دروس');
   await page.getByLabel('خیابان').fill('ناطق نوری');
@@ -21,7 +21,7 @@ test('start a deal from a file and move it along', async ({ page }) => {
   await panel.getByRole('button', { name: /رفتن به «بیعانه»/ }).click();
   // تغییر مرحله در خود پنجره دیده می‌شود (نه با اعلان) و «برگرداندن» همان‌جاست
   await expect(panel.getByRole('navigation', { name: 'مرحله معامله' }).getByRole('button', { name: /بیعانه/ })).toHaveAttribute('aria-current', 'step');
-  await expect(panel.getByText('الان در مرحلهٔ «بیعانه»')).toBeVisible();
+  await expect(panel.getByText('الان در مرحله «بیعانه»')).toBeVisible();
   await expect(panel.getByRole('button', { name: 'برگرداندن به «مذاکره»' })).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(panel).toBeHidden();

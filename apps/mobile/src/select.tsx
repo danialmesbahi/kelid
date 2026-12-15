@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { Pressable, View } from 'react-native';
+import { Tap, Turn, Selection } from './motion';
 import { Sheet } from './shell';
 import { Icon, T } from './ui';
 import { useColors } from './theme';
@@ -52,7 +53,7 @@ export function PillSelect<V extends string>({
         <T size={14} w="semibold" color={on ? c.priText : c.ink}>
           {cur?.label}
         </T>
-        <Icon name="down" size={18} color={on ? c.priText : c.ink} />
+        <Turn open={open}><Icon name="down" size={18} color={on ? c.priText : c.ink} /></Turn>
       </Pressable>
       {open && (
         <Sheet title={label} onClose={() => setOpen(false)}>
@@ -119,7 +120,7 @@ export function IconSwitch<V extends string>({
       {options.map((o) => {
         const on = o.value === value;
         return (
-          <Pressable
+          <Tap
             key={o.value}
             onPress={() => onChange(o.value)}
             accessibilityRole="tab"
@@ -131,13 +132,13 @@ export function IconSwitch<V extends string>({
               borderRadius: 9,
               alignItems: 'center',
               justifyContent: 'center',
-              backgroundColor: on ? c.paper : 'transparent',
-              borderWidth: on ? 1 : 0,
-              borderColor: c.line,
+              borderWidth: 1,
+              borderColor: 'transparent',
             }}
           >
+            <Selection active={on} />
             <Icon name={o.icon} size={16} color={on ? c.ink : c.ink2} />
-          </Pressable>
+          </Tap>
         );
       })}
     </View>

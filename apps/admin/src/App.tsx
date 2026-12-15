@@ -1,4 +1,5 @@
-import { createHashRouter, Navigate, RouterProvider } from 'react-router';
+import './cleanPath';
+import { createBrowserRouter, Navigate, RouterProvider } from 'react-router';
 import { AuthProvider, useAuth } from './auth';
 import { ToastProvider } from './ui';
 import { Login } from './Login';
@@ -13,10 +14,15 @@ import { TicketPage, Tickets } from './pages/Tickets';
 /** بی ورود فقط صفحهٔ ورود؛ هیچ داده‌ای پیش از آن از سرور خواسته نمی‌شود. */
 function Gate() {
   const { admin } = useAuth();
-  return admin ? <Shell /> : <Login />;
+  if (!admin) return <Login />;
+  return (
+    <ToastProvider>
+      <Shell />
+    </ToastProvider>
+  );
 }
 
-const router = createHashRouter([
+const router = createBrowserRouter([
   {
     element: <Gate />,
     children: [
@@ -35,9 +41,7 @@ const router = createHashRouter([
 export function App() {
   return (
     <AuthProvider>
-      <ToastProvider>
-        <RouterProvider router={router} />
-      </ToastProvider>
+      <RouterProvider router={router} />
     </AuthProvider>
   );
 }

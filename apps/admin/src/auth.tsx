@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { api, ApiError, type Admin, type AdminApi } from './api';
 
 // ورود روی همین دستگاه می‌ماند (localStorage) تا بستن و باز کردن برنامهٔ گوشی دوباره رمز نخواهد (خواست مهدی)؛
@@ -14,6 +14,8 @@ interface Stored {
 
 interface AuthValue {
   admin: Admin | null;
+  queries: Map<string, unknown>;
+  seen: Set<string>;
   /** چرا بیرون آمد (زمان ورود تمام شد)، برای پیام صفحهٔ ورود */
   reason: string | null;
   signIn: (phone: string, password: string, code: string) => Promise<void>;
@@ -35,6 +37,8 @@ function read(): Stored | null {
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Stored | null>(read);
+  const current = useRef(session);
+  current.current = session;
   const [reason, setReason] = useState<string | null>(null);
 
   const signOut = useCallback((why?: string) => {
@@ -73,14 +77,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       try {
         return await fn(api, session.token);
       } catch (e) {
-        if (e instanceof ApiError && e.code === 'unauthorized') signOut('ورود شما دیگر معتبر نیست؛ دوباره وارد شوید.');
+        if (current.current === session && e instanceof ApiError && e.code === 'unauthorized') signOut('ورود شما دیگر معتبر نیست؛ دوباره وارد شوید.');
         throw e;
       }
     },
     [session, signOut],
   );
 
-  const value = useMemo<AuthValue>(() => ({ admin: session?.admin ?? null, reason, signIn, signOut, call }), [session, reason, signIn, signOut, call]);
+  // دادهٔ دفترها و نتیجهٔ درخواست‌های دیررس بین دو ورود مشترک نیست.
+  const value = useMemo<AuthValue>(
+    () => ({ queries: new Map(), seen: new Set(), admin: session?.admin ?? null, reason, signIn, signOut, call }),
+    [session, reason, signIn, signOut, call],
+  );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 

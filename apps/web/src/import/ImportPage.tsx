@@ -1,3 +1,5 @@
+import { useWrite } from '../layout/useWrite';
+import { SectionSkeleton } from '../layout/PageSkeleton';
 import { useRef, useState, type DragEvent } from 'react';
 import { useNavigate } from 'react-router';
 import { Icon } from '@kelid/ui';
@@ -34,17 +36,20 @@ export function ImportPage() {
   const store = useStore();
   const navigate = useNavigate();
   const toast = useToast();
+  const write = useWrite();
   const me = useMyId();
   const [sheet, setSheet] = useState<Sheet | null>(null);
   const [error, setError] = useState('');
   const [over, setOver] = useState(false);
+  const [reading, setReading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [allSkipped, setAllSkipped] = useState(false);
   const [showCols, setShowCols] = useState(false);
   const input = useRef<HTMLInputElement>(null);
 
   const open = async (file: File | undefined) => {
-    if (!file) return;
+    if (!file || saving || reading) return;
+    setReading(true);
     setError('');
     try {
       const table = (await readTable(file)).filter((r, i) => i === 0 || r.some((c) => c.trim()));
@@ -55,6 +60,8 @@ export function ImportPage() {
       setShowCols(false);
     } catch (e) {
       setError(e instanceof Error && e.message === 'xls' ? 'این فایل اکسل قدیمی (xls) است. در اکسل «Save As» بزنید و نوع xlsx را انتخاب کنید.' : 'این فایل خوانده نشد. فایل اکسل (xlsx) یا CSV انتخاب کنید.');
+    } finally {
+      setReading(false);
     }
   };
 
@@ -80,7 +87,7 @@ export function ImportPage() {
       navigate('/files', { replace: true, viewTransition: true });
       toast(`${toFaDigits(made.length)} فایل از جدول وارد شد`, {
         label: 'برگرداندن',
-        run: () => void Promise.all(made.map((l) => store.archiveListing(l.id))).then(() => toast('فایل‌های واردشده برداشته شدند')),
+        run: () => void write(() => Promise.all(made.map((l) => store.archiveListing(l.id)))).then((ok) => { if (ok) toast('فایل‌های واردشده برداشته شدند'); }),
       });
     } catch {
       setSaving(false);
@@ -118,7 +125,7 @@ export function ImportPage() {
           onDrop={drop}
         >
           <input ref={input} type="file" hidden accept=".xlsx,.csv,.xls,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" onChange={(e) => { void open(e.target.files?.[0]); e.target.value = ''; }} />
-          {!sheet ? (
+          {reading ? <SectionSkeleton kind="results" /> : !sheet ? (
             <>
               <div className="col im-hero">
                 <span className="im-ic" aria-hidden="true"><Icon name="doc" size="l" /></span>
@@ -219,7 +226,7 @@ export function ImportPage() {
           )}
         </div>
 
-        {sheet && (
+        {sheet && !reading && (
           <footer className="lf-foot">
             <div className="lf-foot-in">
               <span className="xs mute lf-kbd">بعد از ثبت هم هر فایل را می‌توانید جدا ویرایش کنید.</span>

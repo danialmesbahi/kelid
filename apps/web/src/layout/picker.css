@@ -1,4 +1,4 @@
-/* فهرست کشویی و انتخاب ساعت اختصاصی کلید؛ جای <select> و فیلد ساعت مرورگر. */
+/* فهرست کشویی و انتخاب ساعت اختصاصی بوملک؛ جای <select> و فیلد ساعت مرورگر. */
 .kp-trigger {
   display: flex; align-items: center; gap: 10px; text-align: right; cursor: pointer;
   transition: border-color var(--t-fast) ease, box-shadow var(--t-fast) ease, background-color var(--t-fast) ease;

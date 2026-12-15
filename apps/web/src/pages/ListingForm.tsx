@@ -1,3 +1,4 @@
+import { writeError } from '../layout/useWrite';
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { useBlocker } from 'react-router';
 import { FormExit } from '../layout/BackButton';
@@ -352,7 +353,7 @@ export function ListingForm({ listing, title, submitLabel, cancelTo, showStatus,
       await onSubmit(fields, editedFields(start, fields), photos);
     } catch (err) {
       saving.current = false;
-      setError(err instanceof Error ? err.message : 'ذخیره نشد؛ دوباره امتحان کنید.');
+      setError(writeError(err));
     }
   };
 

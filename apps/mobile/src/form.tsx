@@ -1,8 +1,9 @@
-import type { ReactNode } from 'react';
-import { KeyboardAvoidingView, Pressable, ScrollView, Switch, TextInput, View, type KeyboardTypeOptions } from 'react-native';
+import type { ReactNode, Ref } from 'react';
+import { KeyboardAvoidingView, ScrollView, Switch, TextInput, View, type KeyboardTypeOptions, type TextInputInstance, type ScrollViewInstance } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { formatToman, toEnDigits } from '@kelid/core';
 import type { IconName } from '@kelid/ui/icons';
+import { CheckIndicator, Reveal, Tap } from './motion';
 import { BackButton } from './shell';
 import { Icon, T } from './ui';
 import { font, useColors } from './theme';
@@ -54,6 +55,7 @@ export function Label({ text, req, tag }: { text: string; req?: boolean; tag?: s
 }
 
 export function Field({
+  inputRef,
   label,
   value,
   onChange,
@@ -68,6 +70,7 @@ export function Field({
   big,
   readOnly,
 }: {
+  inputRef?: Ref<TextInputInstance>;
   tag?: string;
   big?: boolean;
   readOnly?: boolean;
@@ -87,6 +90,8 @@ export function Field({
     <View style={{ flex: 1, gap: 7 }}>
       <Label text={label} req={req} tag={tag} />
       <TextInput
+        ref={inputRef}
+        accessibilityHint={error}
         value={value}
         editable={!readOnly}
         onChangeText={onChange}
@@ -114,7 +119,7 @@ export function Field({
         }}
       />
       {!!(error || note) && (
-        <T size={13} color={error ? c.bad : c.mute}>
+        <T size={13} accessibilityRole={error ? "alert" : undefined} accessibilityLiveRegion="polite" w={error ? "medium" : "regular"} color={error ? c.bad : c.mute}>
           {error ?? note}
         </T>
       )}
@@ -168,7 +173,7 @@ export function Section({ legend, children, boxed }: { legend: string; children:
 export function CheckRow({ label, value, onChange, style }: { label: string; value: boolean; onChange: (v: boolean) => void; style?: object }) {
   const c = useColors();
   return (
-    <Pressable
+    <Tap
       onPress={() => onChange(!value)}
       accessibilityRole="checkbox"
       accessibilityState={{ checked: value }}
@@ -178,22 +183,9 @@ export function CheckRow({ label, value, onChange, style }: { label: string; val
         style,
       ]}
     >
-      <View
-        style={{
-          width: 22,
-          height: 22,
-          borderRadius: 7,
-          borderWidth: 1.5,
-          borderColor: value ? c.pri : c.line2,
-          backgroundColor: value ? c.pri : c.paper,
-          alignItems: 'center',
-          justifyContent: 'center',
-        }}
-      >
-        {value && <Icon name="check" size={14} color={c.priInk} thick />}
-      </View>
+      <CheckIndicator checked={value} size={22} />
       <T style={{ flexShrink: 1 }}>{label}</T>
-    </Pressable>
+    </Tap>
   );
 }
 
@@ -228,7 +220,7 @@ export function OptionCards<V extends string | boolean>({
       {options.map((o) => {
         const on = o.value === value;
         return (
-          <Pressable
+          <Tap
             key={String(o.value)}
             onPress={() => onChange(o.value)}
             accessibilityRole="button"
@@ -267,13 +259,14 @@ export function OptionCards<V extends string | boolean>({
               </T>
             </View>
             {on && (
-              <View
+              <Reveal
+                pop
                 style={{ width: 24, height: 24, borderRadius: 12, backgroundColor: o.color, alignItems: 'center', justifyContent: 'center', marginLeft: 2 }}
               >
                 <Icon name="check" size={14} color="#FFFFFF" thick />
-              </View>
+              </Reveal>
             )}
-          </Pressable>
+          </Tap>
         );
       })}
     </View>
@@ -299,7 +292,7 @@ export function Chips<V extends string>({
       {options.map((o) => {
         const on = value.includes(o.value);
         return (
-          <Pressable
+          <Tap
             key={o.value}
             onPress={() => onToggle(o.value)}
             accessibilityRole="checkbox"
@@ -316,11 +309,11 @@ export function Chips<V extends string>({
               borderColor: on ? c.selLine : c.line,
             }}
           >
-            {on && <Icon name="check" size={14} color={c.priText} />}
+            {on && <Reveal pop><Icon name="check" size={14} color={c.priText} /></Reveal>}
             <T size={14} w={on ? 'semibold' : 'regular'} color={on ? c.priText : c.ink2}>
               {o.label}
             </T>
-          </Pressable>
+          </Tap>
         );
       })}
     </View>
@@ -362,6 +355,7 @@ export function Group({ title, children }: { title: string; children: ReactNode 
  * و دکمهٔ ثبت پهن که همیشه پایین و زیر دست است.
  */
 export function FormPage({
+  scrollRef,
   title,
   onBack,
   submitLabel,
@@ -371,6 +365,7 @@ export function FormPage({
 }: {
   title: string;
   onBack: () => void;
+  scrollRef?: Ref<ScrollViewInstance>;
   submitLabel: string;
   saving: boolean;
   onSave: () => void;
@@ -402,6 +397,7 @@ export function FormPage({
       </View>
       <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
         <ScrollView
+          ref={scrollRef}
           contentContainerStyle={{ paddingTop: 28, paddingHorizontal: 20, paddingBottom: 40, gap: 36 }}
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode="on-drag"
@@ -418,7 +414,7 @@ export function FormPage({
             backgroundColor: c.paper,
           }}
         >
-          <Pressable
+          <Tap
             onPress={onSave}
             disabled={saving}
             accessibilityRole="button"
@@ -437,7 +433,7 @@ export function FormPage({
             <T w="semibold" size={16} color={c.priInk}>
               {saving ? 'در حال ذخیره…' : submitLabel}
             </T>
-          </Pressable>
+          </Tap>
         </View>
       </KeyboardAvoidingView>
     </View>

@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode, type RefObject } from 'react';
 import { Icon, Logo } from '@kelid/ui';
-import { PlanArt } from '../billing/PlanArt';
-import { forSale, formatDate, formatToman, toEnDigits, toFaDigits, TRIAL_DAYS, TRIAL_PLAN, type Plan, type PlanId } from '@kelid/core';
+import { PlanArt, watchCatalog } from '@kelid/ui';
+import { perMonthOf, forSale, formatDate, formatGrouped, toEnDigits, toFaDigits, TRIAL_DAYS, TRIAL_PLAN, type Plan, type PlanId } from '@kelid/core';
 import { usePrefsContext } from '../App';
 import { useStore } from '../data';
 import { useToast } from '../layout/Toasts';
@@ -110,6 +110,7 @@ export function Login({ onDone }: { onDone: (mode: AuthMode) => void }) {
   // پلنی که دورهٔ رایگان دفتر تازه با آن شروع می‌شود.
   const [plan, setPlan] = useState<PlanId>(TRIAL_PLAN);
   const catalog = useCatalog();
+  const trialDays = catalog.trialDays ?? TRIAL_DAYS;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   // کدام فیلد قرمز شود: رمز اشتباه نباید شماره را هم اشتباه نشان دهد.
@@ -137,9 +138,10 @@ export function Login({ onDone }: { onDone: (mode: AuthMode) => void }) {
   // ثبت‌نام: فهرست تازهٔ پلن‌ها و قیمت‌ها از سرور؛ بی‌اینترنت همان که روی دستگاه مانده (یا پیش‌فرض).
   const wantsPlans = flow === 'signup' || step === 'nouser' || step === 'join';
   useEffect(() => {
-    if (wantsPlans && api) api.plans().then(keepCatalog, () => {});
+    if (!wantsPlans || !api) return;
+    return watchCatalog(() => api.plans(), keepCatalog);
   }, [wantsPlans, api]);
-  const plans = forSale(catalog).plans;
+  const { plans, terms } = forSale(catalog);
   const chosen: Plan | undefined = plans.find((p) => p.id === plan) ?? plans.find((p) => p.id === TRIAL_PLAN) ?? plans[0];
 
   // هر قدم تازه، فیلد اصلی‌اش فوکوس می‌گیرد؛ روی گوشی نه، تا صفحه‌کلید بی‌خواسته باز نشود و صفحه را جابه‌جا نکند.
@@ -550,48 +552,48 @@ export function Login({ onDone }: { onDone: (mode: AuthMode) => void }) {
               {/* اول پرسش قدم، بعد دورهٔ رایگان به‌عنوان اطمینان؛ خط زمانش نشان می‌دهد پلن انتخابی از امروز تا کی رایگان است */}
               <section className="lg-trial" aria-labelledby="lg-trial-t">
                 <div className="lg-trial-head">
-                  <span className="lg-trial-n" aria-hidden="true">{toFaDigits(TRIAL_DAYS)}</span>
+                  <span className="lg-trial-n" aria-hidden="true">{toFaDigits(trialDays)}</span>
                   <span className="lg-trial-copy">
                     <b id="lg-trial-t">
-                      <span className="visually-hidden">{toFaDigits(TRIAL_DAYS)} </span>روز استفاده رایگان
+                      <span className="visually-hidden">{toFaDigits(trialDays)} </span>روز استفاده رایگان
                     </b>
-                    <span><span className="lg-trial-dup">{toFaDigits(TRIAL_DAYS)} روز اول رایگان؛ </span><span className="lg-trial-nb">بدون نیاز به ثبت کارت بانکی.</span></span>
+                    <span><span className="lg-trial-dup">{toFaDigits(trialDays)} روز اول رایگان؛ </span><span className="lg-trial-nb">بدون نیاز به ثبت کارت بانکی.</span></span>
                   </span>
                 </div>
                 <ol className="lg-trial-line" aria-label="دوره رایگان">
                   <li>
                     <b>امروز</b>
-                    <span>شروع با پلن «{chosen?.name ?? 'دفتر'}»</span>
+                    <span>شروع با پلن «{toFaDigits(chosen?.name ?? 'دفتر')}»</span>
                   </li>
                   <li>
-                    <b>{formatDate(new Date(Date.now() + TRIAL_DAYS * 86_400_000))}</b>
+                    <b>{formatDate(new Date(Date.now() + trialDays * 86_400_000))}</b>
                     <span>پایان دوره رایگان</span>
                   </li>
                 </ol>
               </section>
               <p className="lg-plan-cap" aria-hidden="true">
                 <span>پلن</span>
-                <span>قیمت ماهانه، بعد از دوره رایگان</span>
+                <span>شروع قیمت ماهانه</span>
               </p>
               <div className="lg-devs lg-plans" role="radiogroup" aria-label="پلن دفتر؛ قیمت‌ها ماهانه و برای بعد از دوره رایگان‌اند">
                 {plans.map((p) => (
                   <label key={p.id} className={`lg-dev lg-plan${chosen?.id === p.id ? ' on' : ''}`}>
                     <input type="radio" name="lg-plan" value={p.id} checked={chosen?.id === p.id} onChange={() => setPlan(p.id)} />
                     <span className="lg-plan-art" aria-hidden="true">
-                      <PlanArt seats={p.seats} />
+                      <PlanArt plan={p} />
                     </span>
                     <span className="lg-dev-t">
                       <b>
-                        {p.name}
-                        {p.badge && <span className="tag ok lg-plan-badge">{p.badge}</span>}
+                        {toFaDigits(p.name)}
+                        {p.badge && <span className="tag ok lg-plan-badge">{toFaDigits(p.badge)}</span>}
                       </b>
                       <span className="xs mute">
                         {seatsText(p)}
-                        <span className="lg-plan-blurb"> · {p.blurb}</span>
+                        {p.blurb && <span className="lg-plan-blurb"> · {toFaDigits(p.blurb)}</span>}
                       </span>
                     </span>
                     <span className="lg-plan-price">
-                      <b>{toFaDigits(formatToman(p.monthly))}</b>
+                      <b>{formatGrouped(Math.min(...terms.map((t) => perMonthOf(p, t))))}</b>
                       <span className="xs mute">تومان در ماه</span>
                     </span>
                   </label>

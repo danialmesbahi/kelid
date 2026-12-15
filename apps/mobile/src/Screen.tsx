@@ -1,5 +1,5 @@
-import type { ReactNode } from 'react';
-import { ScrollView, View, type StyleProp, type ViewStyle } from 'react-native';
+import type { ReactNode, Ref } from 'react';
+import { ScrollView, View, type StyleProp, type ViewStyle, type ScrollViewInstance } from 'react-native';
 import { PageBack, PageHead } from './shell';
 import { useColors } from './theme';
 
@@ -8,6 +8,7 @@ import { useColors } from './theme';
  * `flush`: محتوا تا لبه می‌آید (فهرست‌های تمام‌عرض وب)؛ وگرنه ۱۶ فاصله از کنار.
  */
 export function Screen({
+  scrollRef,
   title,
   eyebrow,
   sub,
@@ -20,6 +21,7 @@ export function Screen({
 }: {
   /** فاصلهٔ سطرهای سرصفحه (dl-hd وب ۴ است) */
   headGap?: number;
+  scrollRef?: Ref<ScrollViewInstance>;
   title: string;
   eyebrow?: string;
   sub?: ReactNode;
@@ -33,7 +35,14 @@ export function Screen({
 }) {
   const c = useColors();
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: c.paper }} contentContainerStyle={{ paddingBottom: 32 }} keyboardShouldPersistTaps="handled">
+    <ScrollView
+      ref={scrollRef}
+      automaticallyAdjustKeyboardInsets={!!scrollRef}
+      contentInsetAdjustmentBehavior="automatic"
+      style={{ flex: 1, backgroundColor: c.paper }}
+      contentContainerStyle={{ paddingBottom: 32 }}
+      keyboardShouldPersistTaps="handled"
+    >
       <PageBack />
       <PageHead eyebrow={eyebrow} title={title} sub={sub} action={action} gap={headGap} />
       <View style={[{ paddingHorizontal: flush ? 0 : 16, gap }, contentStyle]}>{children}</View>

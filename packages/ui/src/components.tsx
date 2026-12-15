@@ -86,8 +86,3 @@ export function CheckBox({ checked, onChange, disabled, label, size }: { checked
     </span>
   );
 }
-
-/** آیکون هر پلن از تعداد نفراتش؛ ثبت‌نام، صفحهٔ اشتراک و پنل فروشنده همه همین را نشان می‌دهند. */
-export function planIcon(seats: number): IconName {
-  return seats <= 1 ? 'user' : seats <= 5 ? 'users' : 'kindOffice';
-}

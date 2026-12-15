@@ -1,3 +1,4 @@
+import { SectionSkeleton } from './PageSkeleton';
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import { Icon, Kbd, Plaque, type IconName } from '@kelid/ui';
@@ -74,7 +75,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
 
   const onKeyDown = (e: KeyboardEvent) => {
     if (e.key === 'Escape') onClose();
-    else if (e.key === 'ArrowDown') { e.preventDefault(); setActive((a) => Math.min(items.length - 1, a + 1)); }
+    else if (e.key === 'ArrowDown' && items.length) { e.preventDefault(); setActive((a) => Math.min(items.length - 1, a + 1)); }
     else if (e.key === 'ArrowUp') { e.preventDefault(); setActive((a) => Math.max(0, a - 1)); }
     else if (e.key === 'Enter') go(active);
   };
@@ -82,7 +83,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
   let lastGroup = '';
   const results = (
     <>
-      {items.length === 0 && <div className="mute" style={{ padding: 24, textAlign: 'center' }}>چیزی پیدا نشد.</div>}
+      {!data ? <SectionSkeleton kind="results" /> : items.length === 0 && <div className="mute" style={{ padding: 24, textAlign: 'center' }}>چیزی پیدا نشد.</div>}
       {items.map((it, i) => {
         const header = it.group !== lastGroup ? <span className="xs sb faint" style={{ display: 'block', padding: '10px 12px 4px' }}>{it.group}</span> : null;
         lastGroup = it.group;

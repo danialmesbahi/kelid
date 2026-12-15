@@ -1,44 +1,55 @@
+import { Platform, View } from 'react-native';
 import { Tabs } from 'expo-router';
-import { TabBar, TopBar } from '../../src/shell';
-import { useColors } from '../../src/theme';
+import { NativeTabs } from 'expo-router/native-tabs';
+import { TABS, TabBar, TopBar } from '../../src/shell';
+import { font, useColors, usePrefs } from '../../src/theme';
 
-// همهٔ صفحه‌ها زیر نوار بالا و بالای نوار پایین‌اند، مثل نسخهٔ گوشی وب؛ نوار پایین خودش پنج زبانه دارد.
-const HIDDEN = [
-  'add',
-  'files/[id]/index',
-  'files/[id]/edit',
-  'clients/new',
-  'clients/[id]/index',
-  'clients/[id]/edit',
-  'deals/index',
-  'reports',
-  'settings',
-  'plans',
-  'account/password',
-  'account/devices',
-  'account/team',
-];
-
-// فرم‌ها تمام‌صفحه‌اند (مثل وب): سرِ خودشان و دکمهٔ ثبت پایین، بی نوار بالا و پایین
-const FORMS = new Set(['add', 'files/[id]/edit', 'clients/new', 'clients/[id]/edit']);
+// در چیدمان عمودی، نوشتهٔ فارسی کمی پایین‌تر از نماد قرار می‌گیرد.
+const label = { tabBarItemTitleFontFamily: font.semibold, tabBarItemTitleFontSize: 11 };
+const stackedLabel = { ...label, tabBarItemTitlePositionAdjustment: { horizontal: 0, vertical: 3 } };
+const inline = { normal: label, selected: label, focused: label };
+const appearance = {
+  stacked: { normal: stackedLabel, selected: stackedLabel, focused: stackedLabel },
+  inline,
+  compactInline: inline,
+};
+const tabProps = { ios: { standardAppearance: appearance, scrollEdgeAppearance: appearance } };
 
 export default function TabsLayout() {
   const c = useColors();
+  const { theme } = usePrefs();
+
+  if (Platform.OS !== 'ios') {
+    return (
+      <Tabs
+        backBehavior="history"
+        tabBar={() => <TabBar />}
+        screenOptions={{ header: () => <TopBar />, sceneStyle: { backgroundColor: c.paper }, animation: 'none' }}
+      >
+        {TABS.map((tab) => (
+          <Tabs.Screen key={tab.name} name={tab.name} />
+        ))}
+      </Tabs>
+    );
+  }
+
   return (
-    <Tabs
-      backBehavior="history"
-      tabBar={() => <TabBar />}
-      screenOptions={{ header: () => <TopBar />, sceneStyle: { backgroundColor: c.paper }, animation: 'none' }}
-    >
-      <Tabs.Screen name="index" />
-      <Tabs.Screen name="files" />
-      <Tabs.Screen name="clients" />
-      <Tabs.Screen name="calendar" />
-      <Tabs.Screen name="menu" />
-      {/* href: null در این نسخهٔ expo-router صفحه را کلاً غیرقابل رفتن می‌کند */}
-      {HIDDEN.map((name) => (
-        <Tabs.Screen key={name} name={name} options={FORMS.has(name) ? { headerShown: false } : undefined} />
-      ))}
-    </Tabs>
+    <View style={{ flex: 1, backgroundColor: c.paper }}>
+      <TopBar />
+      <NativeTabs
+        backBehavior="history"
+        tintColor={c.priText}
+        minimizeBehavior="never"
+        sidebarAdaptable={false}
+        unstable_nativeProps={{ direction: 'rtl', colorScheme: theme === 'auto' ? 'inherit' : theme }}
+      >
+        {TABS.map((tab) => (
+          <NativeTabs.Trigger key={tab.name} name={tab.name} unstable_nativeProps={tabProps}>
+            <NativeTabs.Trigger.Icon sf={tab.sf} />
+            <NativeTabs.Trigger.Label>{tab.label}</NativeTabs.Trigger.Label>
+          </NativeTabs.Trigger>
+        ))}
+      </NativeTabs>
+    </View>
   );
 }

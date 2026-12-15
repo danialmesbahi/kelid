@@ -19,10 +19,31 @@ export default defineConfig({
     storageState: { cookies: [], origins: [{ origin: 'http://localhost:4173', localStorage: [{ name: 'kelid.welcomed', value: 'true' }] }] },
   },
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
-  webServer: {
-    command: 'npm run build -w @kelid/web && npm run preview -w @kelid/web -- --port 4173 --strictPort',
-    url: 'http://localhost:4173',
-    reuseExistingServer: !process.env.CI,
-    timeout: 180_000,
-  },
+  webServer: [
+    {
+      command: 'npm run build -w @kelid/web && npm run preview -w @kelid/web -- --port 4173 --strictPort',
+      url: 'http://localhost:4173',
+      reuseExistingServer: !process.env.CI,
+      timeout: 180_000,
+    },
+    {
+      // پنل با دادهٔ نمونه روی پورتی جدا از پنل واقعی اجرا می‌شود.
+      command: 'npm run dev -w @kelid/admin -- --port 5275',
+      env: { VITE_ADMIN_API_URL: 'demo' },
+      url: 'http://localhost:5275',
+      reuseExistingServer: false,
+    },
+    {
+      command: 'npm run dev -w @kelid/site -- --port 5276',
+      env: { VITE_SITE_API_URL: 'http://localhost:5275/__demo' },
+      url: 'http://localhost:5276',
+      reuseExistingServer: false,
+    },
+    {
+      command: 'npm run dev -w @kelid/web -- --port 5277',
+      env: { VITE_KELID_API_URL: 'demo', VITE_DEMO_CATALOG_URL: 'http://localhost:5275/__demo' },
+      url: 'http://localhost:5277',
+      reuseExistingServer: false,
+    },
+  ],
 });

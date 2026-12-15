@@ -19,6 +19,10 @@ describe('beta reports', () => {
     expect(currentPage()).toBe('/files/:id/edit');
     expect(currentPage('#/calendar?day=1405-07-17')).toBe('/calendar');
     expect(currentPage('')).toBe('/');
+    expect(currentPage('/files/private/edit?f=data')).toBe('/files/:id/edit');
+    expect(currentPage('/clients/new')).toBe('/clients/new');
+    expect(currentPage('/support/private#detail')).toBe('/support/:id');
+    expect(currentPage('/unknown/private')).toBe('/');
   });
 
   it('counts a repeated error once and skips network and extension noise', () => {

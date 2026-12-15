@@ -1,5 +1,8 @@
+import { SectionSkeleton } from './Skeleton';
 import { useCallback, useRef, useState } from 'react';
-import { Alert, Image, Modal, Pressable, ScrollView, View, useWindowDimensions, type ScrollViewInstance } from 'react-native';
+import { Image, Modal, Pressable, ScrollView, View, useWindowDimensions, type ScrollViewInstance } from 'react-native';
+import { showMessage } from './messages';
+import { showFailure } from './actions';
 import { launchCameraAsync, launchImageLibraryAsync, requestCameraPermissionsAsync } from 'expo-image-picker';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -48,7 +51,7 @@ export async function pickPhotos(from: 'camera' | 'library'): Promise<NewPhoto[]
   if (from === 'camera') {
     const p = await requestCameraPermissionsAsync();
     if (!p.granted) {
-      Alert.alert('دسترسی دوربین', 'از تنظیمات آیفون اجازهٔ دوربین را به بوملک بدهید.');
+      showMessage('دسترسی دوربین', 'از تنظیمات آیفون اجازه دوربین را به بوملک بدهید.');
       return [];
     }
   }
@@ -83,9 +86,8 @@ export function ListingPhotos({ listingId, kind, bare }: { listingId: string; ki
         await store.addPhotos(listingId, list);
         toast(`${toFaDigits(list.length)} عکس اضافه شد`);
       }
-    } catch (e) {
-      console.error(e);
-      Alert.alert('عکس اضافه نشد', 'دوباره امتحان کنید.');
+    } catch (error) {
+      showFailure(error, 'عکس اضافه نشد');
     } finally {
       setBusy(false);
     }
@@ -131,6 +133,7 @@ export function ListingPhotos({ listingId, kind, bare }: { listingId: string; ki
         {/* بی‌عکس، خود کارت خالی دکمهٔ افزودن است؛ دکمهٔ دوم تکراری بود (مثل وب) */}
         {photos?.length !== 0 && btn('up', busy ? 'در حال افزودن…' : 'افزودن عکس یا ویدیو', 'library')}
       </View>
+      {!photos && <SectionSkeleton kind="media" />}
       {photos && photos.length === 0 && (
         <Pressable
           onPress={() => void add('library')}
@@ -268,9 +271,8 @@ export function PhotoPick({ photos, onChange }: { photos: NewPhoto[]; onChange: 
     try {
       const list = await pickPhotos(from);
       if (list.length) onChange([...photos, ...list].slice(0, 30));
-    } catch (e) {
-      console.error(e);
-      Alert.alert('عکس اضافه نشد', 'دوباره امتحان کنید.');
+    } catch (error) {
+      showFailure(error, 'عکس اضافه نشد');
     } finally {
       setBusy(false);
     }
@@ -300,6 +302,7 @@ export function PhotoPick({ photos, onChange }: { photos: NewPhoto[]; onChange: 
   );
   return (
     <View style={{ gap: 12 }}>
+      {busy && <SectionSkeleton kind="block" />}
       {photos.length > 0 && (
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
           {photos.map((p, i) => (
@@ -365,7 +368,7 @@ export function PhotoPick({ photos, onChange }: { photos: NewPhoto[]; onChange: 
         <T size={14} color={c.mute} style={{ textAlign: 'center', lineHeight: 24 }}>
           {photos.length
             ? `${toFaDigits(photos.length)} عکس آماده است؛ عکس اول کاور فایل می‌شود.`
-            : 'عکس‌ها بعد از «ثبت فایل» ذخیره می‌شوند؛ عکس اول کاور فایل می‌شود. بعداً هم از صفحهٔ همین فایل می‌شود اضافه کرد.'}
+            : 'عکس‌ها بعد از «ثبت فایل» ذخیره می‌شوند؛ عکس اول کاور فایل می‌شود. بعداً هم از صفحه همین فایل می‌شود اضافه کرد.'}
         </T>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 8 }}>
           {btn('cam', 'گرفتن عکس', 'camera')}

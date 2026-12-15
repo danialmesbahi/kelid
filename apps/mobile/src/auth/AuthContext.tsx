@@ -28,6 +28,10 @@ async function loadSession(): Promise<SavedSession | null> {
   }
 }
 
+export function canSeeOwnerPhone(session: SavedSession | null) {
+  return !session || session.user.role === 'manager' || session.user.seeOwnerPhones !== false;
+}
+
 const AuthContext = createContext<AuthValue | null>(null);
 
 export function useAuth(): AuthValue {

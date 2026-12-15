@@ -12,6 +12,7 @@
     "dev": "npm run dev -w @kelid/web",
     "dev:desktop": "npm run dev -w @kelid/desktop",
     "dev:server": "npm run dev -w @kelid/server",
+    "launch": "npm run build -w @kelid/server && node scripts/launch.mjs",
     "dev:admin": "npm run dev -w @kelid/admin",
     "dev:site": "npm run dev -w @kelid/site",
     "dev:mobile": "npm run lan -w @kelid/mobile",

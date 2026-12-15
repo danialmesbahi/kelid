@@ -1,6 +1,7 @@
 import { memo, useMemo, useState, type CSSProperties } from 'react';
-import { Icon } from '@kelid/ui';
+import { Icon, Skeleton } from '@kelid/ui';
 import { normalizeForSearch, toFaDigits } from '@kelid/core';
+import { useSlow } from '../data';
 import { FieldError, Req } from '../layout/Field';
 import { Combo, type ComboItem } from './Combo';
 import { useCityPlaces } from './hooks';
@@ -48,13 +49,14 @@ function CityEdit({ city, onCity, onDone }: { city: string; onCity: (v: string) 
 }
 
 function CityHead({ city, data, onEdit }: { city: string; data: CityPlaces | null | undefined; onEdit: () => void }) {
+  const slow = useSlow(data === undefined);
   return (
     <div className="loc-head">
       <span className="loc-pin" aria-hidden="true"><Icon name="pin" /></span>
       <span className="col" style={{ gap: 2, flex: 1, minWidth: 0 }}>
         <span className="b loc-city">{city}</span>
         <span className="xs mute">
-          {data === undefined ? 'در حال آماده کردن پیشنهادها…'
+          {data === undefined ? slow && <Skeleton w="75%" h={12} />
             : data ? <>استان {data.province} · {fa(data.hoods.length)} محله · {fa(data.streets.length)} خیابان و کوچه</>
             : 'برای این شهر هنوز فهرست محله نداریم؛ محله و خیابان را بنویسید.'}
         </span>

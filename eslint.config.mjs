@@ -6,7 +6,7 @@ import globals from 'globals';
 import prettier from 'eslint-config-prettier';
 
 export default tseslint.config(
-  { ignores: ['**/node_modules/**', '**/dist/**', '**/dist-electron/**', '**/release/**', 'test-results/**', 'playwright-report/**'] },
+  { ignores: ['**/node_modules/**', '**/dist/**', '**/dist-electron/**', '**/release/**', '.motion/**', 'test-results/**', 'playwright-report/**'] },
   js.configs.recommended,
   ...tseslint.configs.recommended,
   {
@@ -23,7 +23,7 @@ export default tseslint.config(
   },
   {
     // کد Node: پروسهٔ اصلی Electron، سرور، اسکریپت‌ها، تست‌ها و تنظیمات ابزارها
-    files: ['apps/desktop/**', 'apps/server/**', 'scripts/**', 'e2e/**', '**/*.test.ts', '**/*.config.{ts,mjs,js}', 'packages/core/src/sql/nodeDriver.ts'],
+    files: ['apps/desktop/**', 'apps/server/**', 'scripts/**', 'deploy/**/*.mjs', 'e2e/**', '**/*.test.ts', '**/*.config.{ts,mjs,js}', 'packages/core/src/sql/nodeDriver.ts'],
     languageOptions: { globals: globals.node },
   },
   {

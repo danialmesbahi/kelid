@@ -1,14 +1,4 @@
 /* پنل فروشنده؛ رنگ‌ها، گوشه‌ها و فاصله‌ها فقط از توکن‌های kelid.css. */
-.overlay {
-  position: fixed;
-  inset: 0;
-  background: rgba(10, 11, 10, 0.42);
-  z-index: 50;
-  display: flex;
-  justify-content: center;
-  align-items: flex-start;
-}
-
 /* ستون کناری و محتوا همیشه کنار هم؛ بی nowrap، زیر ۹۰۰ پیکسل محتوا زیر منو می‌افتاد. */
 .ad-shell {
   flex-wrap: nowrap;
@@ -18,20 +8,30 @@
 }
 .ad-shell .side {
   flex: 0 0 248px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   position: sticky;
   top: 0;
   height: 100vh;
   height: 100dvh;
 }
-.ad-nav .nav {
-  position: relative;
-}
-.ad-top,
-.ad-tabs,
-.ad-lbl {
+.ad-top {
   display: none;
 }
-/* فهرستی که هنوز مال فیلتر قبلی است کم‌رنگ می‌شود (بعد از مکثی کوتاه، تا بارگذاری سریع چشمک نزند) */
+.ad-shell .side > :not(.sp) {
+  flex-shrink: 0;
+}
+.ad-shell .t1,
+.ad-card,
+.ad-fb,
+.ad-pc,
+.ad-trow,
+.ad-facts,
+.ad-facts-line,
+.ad-msg,
+.ad-banner {
+  overflow-wrap: anywhere;
+}
 /* لمس: بی چشمک خاکستری مرورگر و بی تأخیر دوبار-زدن برای بزرگ‌نمایی */
 .ad-shell a,
 .ad-shell button,
@@ -46,17 +46,13 @@
   overflow-anchor: none;
 }
 .ad-stale {
-  opacity: 0.55;
-  transition: opacity 0.2s 0.12s;
+  pointer-events: none;
 }
 .ad-me {
   display: flex;
   align-items: center;
   gap: 8px;
   padding: 10px;
-  border-radius: 14px;
-  background: var(--paper);
-  border: 1px solid var(--line);
 }
 .ad-me .ib {
   width: 36px;
@@ -76,26 +72,11 @@
 }
 .ad-live.live i {
   background: var(--ok);
-  box-shadow: 0 0 0 0 color-mix(in srgb, var(--ok) 45%, transparent);
-  animation: ad-pulse 2.4s ease-out infinite;
 }
 .ad-live.offline i {
   background: var(--bad);
 }
-@keyframes ad-pulse {
-  70% {
-    box-shadow: 0 0 0 6px transparent;
-  }
-  100% {
-    box-shadow: 0 0 0 0 transparent;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .ad-live.live i {
-    animation: none;
-  }
-}
-.ad-flash {
+.ad-table .ad-row.ad-flash {
   animation: ad-flash 1.8s ease-out;
 }
 @keyframes ad-flash {
@@ -105,7 +86,7 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .ad-flash {
+  .ad-table .ad-row.ad-flash {
     animation: none;
     background: var(--pri-tint);
   }
@@ -203,30 +184,36 @@
   gap: 2px;
   padding: 14px 16px;
   text-align: start;
-  border-radius: 16px;
   min-width: 0;
 }
-button.ad-stat {
-  cursor: pointer;
-  transition:
-    border-color 0.15s,
-    box-shadow 0.2s var(--ease-out, ease);
-}
-button.ad-stat:hover {
-  border-color: var(--line2);
+.ad-stats-error {
+  align-items: center;
 }
 button.ad-stat.on {
-  border-color: var(--pri);
+  border-color: var(--sel-line);
+  background: var(--sel);
   box-shadow: 0 0 0 1px var(--pri);
 }
+button.ad-stat.on > .sm {
+  color: var(--pri-text);
+  font-weight: 600;
+}
 .ad-stat-n {
+  min-height: 38px;
+  display: flex;
+  align-items: center;
+  max-width: 100%;
+  overflow-wrap: anywhere;
   font-size: 28px;
   font-weight: 700;
   line-height: 1.35;
   font-feature-settings: 'tnum';
 }
-.ad-money {
-  color: var(--deep-ink);
+.ad-money .ad-stat-n {
+  font-size: clamp(20px, 1.65vw, 26px);
+}
+.ad-money .skel {
+  opacity: 0.3;
 }
 .ad-money > .sm,
 .ad-money > .xs {
@@ -249,19 +236,26 @@ button.ad-stat.on {
 .ad-search > .ic {
   position: absolute;
   right: 14px;
-  top: 17px;
+  top: calc(50% - 8px);
   color: var(--mute);
   pointer-events: none;
 }
 .ad-search .fld {
-  height: 46px;
+  height: 44px;
   padding-right: 40px;
   padding-left: 40px;
 }
 .ad-search .kbd {
   position: absolute;
   left: 12px;
-  top: 12px;
+  top: 11px;
+}
+.ad-search .ad-clear {
+  position: absolute;
+  left: 2px;
+  top: calc(50% - 18px);
+  width: 36px;
+  height: 36px;
 }
 .ad-search .fld::-webkit-search-cancel-button {
   display: none;
@@ -273,7 +267,7 @@ button.ad-stat.on {
 }
 .ad-row {
   display: grid;
-  grid-template-columns: minmax(0, 2.2fr) minmax(0, 0.9fr) minmax(0, 1.2fr) minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 2fr) minmax(88px, 0.9fr) minmax(0, 1.1fr) minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 1.2fr);
   align-items: center;
   gap: 14px;
   padding: 12px 18px;
@@ -281,9 +275,9 @@ button.ad-stat.on {
   min-height: 64px;
 }
 .ad-prow {
-  grid-template-columns: minmax(0, 2fr) minmax(0, 1.2fr) minmax(0, 1.1fr) minmax(0, 0.9fr) minmax(0, 1.3fr);
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1.2fr) minmax(0, 1.1fr) minmax(108px, 0.9fr) minmax(0, 1.3fr);
 }
-.stagger > .ad-row:last-child {
+.ad-table .ad-row:last-child {
   border-bottom: 0;
 }
 .ad-head {
@@ -295,8 +289,36 @@ button.ad-stat.on {
   font-weight: 600;
   color: var(--mute);
 }
-.skel-row {
-  min-height: 64px;
+.ad-row > * {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.ad-placeholder .skel {
+  max-width: 100%;
+}
+.col.ad-placeholder {
+  gap: 26px;
+}
+.ad-placeholder .ad-head {
+  min-height: 42px;
+}
+.ad-placeholder .ad-row:not(.ad-head) {
+  min-height: 70px;
+}
+.ad-placeholder .col,
+.ad-sk-title {
+  gap: 8px;
+}
+.ad-placeholder .ad-facts > div {
+  gap: 14px;
+}
+.ad-sk-actions {
+  width: 428px;
+  display: grid;
+  grid-template-columns: 1.2fr 1fr 1.5fr;
+}
+.ad-placeholder .ad-sk-plans {
+  gap: 16px;
 }
 a.ad-row:focus-visible {
   outline-offset: -2px;
@@ -312,25 +334,8 @@ a.ad-row:focus-visible {
 }
 
 /* صفحهٔ دفتر */
-/* «برگشت» شکل دکمه دارد تا روی گوشی هم پیدا شود، نه یک نوشتهٔ کم‌رنگ */
 .ad-back {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
   align-self: flex-start;
-  height: 36px;
-  margin-bottom: 4px;
-  padding-inline: 10px 14px;
-  border-radius: 99px;
-  border: 1px solid var(--line);
-  background: var(--sunk);
-  color: var(--ink) !important;
-  font-size: 14px;
-  font-weight: 600;
-  white-space: nowrap;
-}
-.ad-back:hover {
-  background: var(--line);
 }
 .ad-facts-line {
   display: flex;
@@ -585,13 +590,16 @@ a.ad-row:focus-visible {
   .ad-stats {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
+  .ad-search {
+    max-width: none;
+  }
 }
-@media (max-width: 1000px) {
+@media (max-width: 1150px) {
   .ad-split {
     grid-template-columns: minmax(0, 1fr);
   }
   .ad-row {
-    grid-template-columns: minmax(0, 2fr) auto minmax(0, 1.2fr) minmax(0, 1.2fr);
+    grid-template-columns: minmax(0, 2fr) 90px minmax(0, 1.2fr) minmax(0, 1.2fr);
   }
   .ad-row > :nth-child(5),
   .ad-row > :nth-child(6) {
@@ -601,7 +609,7 @@ a.ad-row:focus-visible {
     display: flex;
   }
   .ad-prow {
-    grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr) auto minmax(0, 1.2fr);
+    grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr) 108px minmax(0, 1.2fr);
   }
   .ad-prow > :nth-child(2) {
     display: none;
@@ -630,46 +638,28 @@ a.ad-row:focus-visible {
     position: sticky;
     top: 0;
     z-index: 5;
-    padding: 8px 14px 8px 6px;
-    padding-top: max(8px, env(safe-area-inset-top));
+    padding: 10px 12px;
+    padding-top: max(10px, env(safe-area-inset-top));
     background: var(--paper);
     border-bottom: 1px solid var(--line);
   }
-  .ad-top .ib {
-    width: 40px;
-    height: 40px;
-  }
-  .ad-tabs {
-    display: flex;
-    position: fixed;
-    inset-inline: 0;
-    bottom: 0;
-    z-index: 30;
-    height: calc(64px + env(safe-area-inset-bottom));
-    padding: 0 4px env(safe-area-inset-bottom);
+  html.app,
+  html.app.dark,
+  body {
     background: var(--paper);
-    border-top: 1px solid var(--line);
   }
   .ad-tabs .tab {
     min-width: 0;
-    padding-top: 9px;
     white-space: nowrap;
   }
   .ad-tab-ic {
     position: relative;
     display: inline-flex;
-    padding: 3px 16px;
-    border-radius: 99px;
-    transition: background-color 0.15s;
-  }
-  .ad-tabs .tab.on .ad-tab-ic {
-    background: var(--pri-tint);
-    color: var(--pri-text);
   }
   .ad-tab-ic .badge {
     position: absolute;
     top: -6px;
-    left: 0;
+    right: -12px;
     height: 18px;
     min-width: 18px;
     padding: 0 5px;
@@ -697,8 +687,8 @@ a.ad-row:focus-visible {
     padding: 18px 16px 12px;
   }
   .bd {
-    padding: 4px 16px 32px;
-    gap: 20px;
+    padding: 6px 16px 32px;
+    gap: 22px;
   }
   .t1 {
     font-size: 24px;
@@ -721,65 +711,26 @@ a.ad-row:focus-visible {
   .ad-sub {
     display: none;
   }
-  .hd {
-    padding-top: 14px;
-    padding-bottom: 8px;
-  }
-
-  /* آمار: شش کاشی کوچک در دو ردیف سه‌تایی، تا فهرست از همان صفحهٔ اول پیدا باشد */
   .ad-stats {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 6px;
-  }
-  .ad-stat {
-    padding: 9px 10px;
-    border-radius: 14px;
-    gap: 0;
-  }
-  .ad-stat > .sm {
-    max-width: 100%;
-    font-size: 12px;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-  .ad-stat > .xs {
     display: none;
-  }
-  .ad-stat-n {
-    font-size: 22px;
-    line-height: 1.35;
-  }
-  .ad-money .ad-stat-n {
-    margin-top: auto;
-    font-size: 15px;
-    line-height: 1.5;
-  }
-  .ad-money .ad-stat-n > .sm {
-    display: block;
-    font-size: 11px;
-    font-weight: 500;
   }
 
   /* جستجو و فیلترها هنگام پایین رفتن زیر نوار بالا می‌چسبند تا همیشه دم دست باشند */
   .ad-tools {
     position: sticky;
-    top: max(57px, calc(env(safe-area-inset-top) + 49px));
+    top: max(65px, calc(env(safe-area-inset-top) + 55px));
     z-index: 4;
-    margin: -6px -16px 0;
-    padding: 8px 16px;
+    margin-top: -6px;
+    padding-block: 8px;
     gap: 8px;
     background: var(--paper);
     box-shadow: 0 1px 0 var(--line);
   }
-  .ad-search {
-    max-width: none;
-  }
   .ad-search .fld {
     height: 42px;
   }
-  .ad-search > .ic {
-    top: 15px;
+  .ad-search .fld:placeholder-shown {
+    padding-left: 8px;
   }
   .ad-search .kbd {
     display: none;
@@ -791,75 +742,78 @@ a.ad-row:focus-visible {
     scrollbar-width: none;
   }
   .ad-tools .seg button {
-    height: 36px;
-    padding: 0 12px;
+    padding: 0 clamp(6px, 2.5vw, 12px);
+  }
+  .ad-tools:has(.seg + .seg) {
+    flex-wrap: wrap;
   }
   .ad-tools .seg::-webkit-scrollbar {
     display: none;
   }
 
-  /* ردیف دفتر: نام و وضعیت بالا، زیرش همهٔ جزئیات (پلن، اعتبار، فعالیت، پرداخت) پشت سر هم و با جداکننده */
   .ad-head {
     display: none;
+  }
+  .ad-placeholder .ad-row:not(.ad-head) {
+    min-height: 81px;
+  }
+  .ad-sk-title + .ad-acts > .skel {
+    flex: 1;
+  }
+  .ad-sk-actions {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .ad-sk-actions > :first-child {
+    grid-column: 1 / -1;
   }
   .ad-row {
     grid-template-columns: minmax(0, 1fr) auto;
     gap: 4px 12px;
     padding: 12px 14px;
   }
-  .ad-row:not(.ad-prow) {
+  /* ردیف دفتر روی گوشی در دو خط جا می‌شود. چیدمان مدت‌های خرید مستقل است. */
+  .ad-orow:not(.ad-head) {
     display: flex;
     flex-wrap: wrap;
-    align-items: flex-start;
     column-gap: 0;
   }
-  .ad-row:not(.ad-prow)::before {
+  .ad-orow::before {
     content: '';
     order: 2;
     flex-basis: 100%;
-    height: 4px;
   }
-  .ad-row:not(.ad-prow) > :nth-child(1) {
-    flex: 1 1 0;
-    min-width: 0;
+  .ad-orow > .ad-cell-main {
+    flex: 1;
     margin-inline-end: 12px;
   }
-  .ad-row:not(.ad-prow) > :nth-child(n + 3) {
-    order: 3;
-    display: flex;
-    flex-direction: row;
-    align-items: baseline;
-    white-space: nowrap;
-    font-size: 13px;
-  }
-  .ad-row:not(.ad-prow) > :nth-child(n + 3) > * {
-    font-size: 13px;
-  }
-  .ad-row:not(.ad-prow) > :nth-child(n + 3) {
-    margin-inline-end: 16px;
-  }
-  .ad-row:not(.ad-prow) > :nth-child(5),
-  .ad-row:not(.ad-prow) > :nth-child(6) {
-    display: block;
-  }
-  .ad-row:not(.ad-prow) > .col:nth-child(n + 3) > * + *::before {
-    content: '';
-    display: inline-block;
-    width: 3px;
-    height: 3px;
-    margin-inline: 6px;
-    border-radius: 50%;
-    background: var(--mute);
-    vertical-align: middle;
-  }
-  .ad-table > .ad-head {
+  .ad-orow > .ad-cell-main > :nth-child(2),
+  .ad-orow > :nth-child(3) > :nth-child(2),
+  .ad-orow > :nth-child(4) > :nth-child(1) {
     display: none;
   }
-  .ad-lbl {
-    display: inline;
+  .ad-orow > :is(:nth-child(3), :nth-child(4)) {
+    order: 3;
+    flex-direction: row;
+    align-items: center;
+    gap: 0;
   }
-  .ad-prow {
-    grid-template-columns: minmax(0, 1fr) auto;
+  .ad-orow > :nth-child(4)::before {
+    content: '';
+    width: 3px;
+    height: 3px;
+    margin-inline: 8px;
+    border-radius: 50%;
+    background: var(--mute);
+  }
+  .ad-orow > :nth-child(n + 3) > * {
+    font-size: 13px;
+    font-weight: 500;
+  }
+  .ad-placeholder .ad-orow > .col:nth-child(n + 3) {
+    width: 36%;
+  }
+  .ad-placeholder .ad-prow > :nth-child(5) {
+    width: 84px;
   }
   .ad-prow > :nth-child(n) {
     display: block;
@@ -893,8 +847,8 @@ a.ad-row:focus-visible {
   .facts.ad-facts > div:nth-child(2) {
     border-left: 0;
   }
-  .facts.ad-facts > div:nth-child(-n + 2) {
-    border-bottom: 1px solid var(--line);
+  .facts.ad-facts > div:nth-child(n + 3) {
+    display: none;
   }
   .ad-ohd .ad-acts {
     width: 100%;
@@ -908,16 +862,9 @@ a.ad-row:focus-visible {
   }
   .ad-ohd > .btn {
     flex: 1 1 100%;
-    background: var(--sunk);
   }
   .ad-card {
     padding: 16px;
-  }
-  .ad-fb {
-    padding: 14px 16px;
-  }
-  .ad-msg {
-    max-width: 92%;
   }
   .ad-reply-ft > .btn {
     flex: 1 1 100%;
@@ -935,7 +882,7 @@ a.ad-row:focus-visible {
     overflow-y: auto;
     border-radius: 22px 22px 0 0;
     padding-bottom: env(safe-area-inset-bottom);
-    animation: kl-sheet-up 340ms var(--ease-out) both;
+    animation: kl-sheet-up var(--t-med) var(--ease-out) backwards;
   }
   .ad-dlg-hd {
     padding: 12px 16px 6px;
@@ -979,8 +926,10 @@ a.ad-row:focus-visible {
     display: none;
   }
 }
-@media (max-width: 767px) and (prefers-reduced-motion: reduce) {
-  .ad-dlg.pop {
+@media (prefers-reduced-motion: reduce) {
+  .ad-dlg.pop,
+  .ad-shell .stagger > *,
+  .ad-shell .enter > * {
     animation: none;
   }
 }
@@ -1020,7 +969,7 @@ a.ad-row:focus-visible {
   gap: 4px 14px;
 }
 .ad-err-msg {
-  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-family: inherit;
   font-size: 13.5px;
   direction: ltr;
   text-align: left;
@@ -1031,6 +980,7 @@ a.ad-row:focus-visible {
   width: fit-content;
 }
 .ad-stack pre {
+  font-family: inherit;
   margin: 8px 0 0;
   padding: 12px 14px;
   border-radius: 12px;
@@ -1049,7 +999,7 @@ a.ad-row:focus-visible {
 .ad-tk-row {
   color: inherit;
   gap: 6px;
-  transition: background 0.12s;
+  transition: background var(--t-fast) ease;
 }
 .ad-tk-row:hover {
   background: var(--sunk);
@@ -1110,7 +1060,6 @@ a.ad-row:focus-visible {
   }
   .ad-side .brand > .col,
   .ad-nl,
-  .ad-me > .av,
   .ad-me > .col {
     display: none;
   }
@@ -1119,8 +1068,10 @@ a.ad-row:focus-visible {
   }
   .ad-nav .nav {
     justify-content: center;
-    height: 48px;
     padding: 0;
+  }
+  .ad-nav .nav-indicator::before {
+    right: -10px;
   }
   .ad-nav .nav .badge {
     position: absolute;
@@ -1146,7 +1097,7 @@ a.ad-row:focus-visible {
 /* پلن‌ها و قیمت‌ها */
 .ad-pcs {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr));
   gap: 12px;
 }
 .ad-pc {
@@ -1286,16 +1237,10 @@ a.ad-row:focus-visible {
 .ad-err {
   color: var(--bad);
 }
-/* نوار اسکرول هیچ‌جا دیده نمی‌شود (گوشی و کامپیوتر)؛ صفحه با چرخ و انگشت مثل قبل اسکرول می‌خورد */
-* {
-  scrollbar-width: none;
-}
-*::-webkit-scrollbar {
-  display: none;
-}
 /* تا پنجره یا برگه باز است صفحهٔ زیرش تکان نمی‌خورد */
 html.ad-lock,
-html.ad-lock body {
+html.ad-lock body,
+html:has(.ld-ov) {
   overflow: hidden;
 }
 @media (pointer: coarse) {
@@ -1342,8 +1287,8 @@ html.ad-lock body {
   border-radius: 22px 22px 0 0;
   padding-bottom: calc(12px + env(safe-area-inset-bottom));
   box-shadow: var(--sh-lg);
-  animation: kl-sheet-up 320ms var(--ease-out) both;
-  transition: transform 0.22s var(--ease-out);
+  animation: kl-sheet-up var(--t-med) var(--ease-out) backwards;
+  transition: transform var(--t-med) var(--ease-out);
 }
 .ad-sheet.dragging {
   transition: none;
@@ -1406,7 +1351,7 @@ html.ad-lock body {
 @media (max-width: 767px) {
   /* فیلتر: یک دکمهٔ کوچک به جای ردیف دکمه‌هایی که به پهلو اسکرول می‌خورد */
   .ad-fseg {
-    display: none !important;
+    display: none;
   }
   .ad-pill {
     display: inline-flex;
@@ -1415,7 +1360,7 @@ html.ad-lock body {
     flex: none;
     height: 42px;
     padding-inline: 14px 12px;
-    border-radius: 99px;
+    border-radius: 12px;
     border: 1px solid var(--line2);
     background: var(--paper);
     color: var(--ink);
@@ -1424,16 +1369,12 @@ html.ad-lock body {
     font-weight: 600;
   }
   .ad-pill-k {
-    color: var(--mute);
-    font-weight: 500;
+    display: none;
   }
   .ad-pill.on {
     border-color: var(--pri-text);
     background: var(--pri-tint);
     color: var(--pri-text);
-  }
-  .ad-pill.on .ad-pill-k {
-    color: inherit;
   }
   .ad-tools {
     flex-wrap: nowrap;
@@ -1549,120 +1490,20 @@ html.ad-lock body {
   }
 }
 
-/* ── نقش رنگ‌ها و دکمه‌ها (سبک اپل): هر رنگ یک معنا دارد ──
-   سبز پررنگ = کار اصلی صفحه (یکی) · سبز کم‌رنگ = کار فرعی · خاکستری = انصراف/خنثی · قرمز = کار خطرناک */
-.btn-s {
-  background: var(--pri-tint);
-  border-color: transparent;
-  color: var(--pri-text) !important;
-}
-.btn-s:hover:not(:disabled) {
-  filter: brightness(0.97);
-}
-.btn-g {
-  background: var(--paper);
-  border-color: var(--line2);
-  color: var(--ink) !important;
-}
-.ad-dlg .btn-g {
-  background: var(--sunk);
-  border-color: transparent;
-}
 .btn.ad-danger {
   background: var(--bad-tint);
   border-color: transparent;
   color: var(--bad) !important;
 }
-.btn:disabled {
+.app .btn:disabled,
+.app .ib:disabled {
+  cursor: not-allowed;
   opacity: 0.45;
 }
 /* حذف همیشه قرمز است، نه هم‌رنگ جابه‌جایی */
 .ib.ghost[aria-label^='حذف'] {
   color: var(--bad) !important;
 }
-/* کاشی آماری انتخاب‌شده رنگ می‌گیرد، نه فقط قاب */
-button.ad-stat.on {
-  background: var(--pri-tint);
-}
-button.ad-stat.on > .sm {
-  color: var(--pri-text);
-  font-weight: 600;
-}
-
-/* پوستهٔ تیره: لایه‌ها یک پله از هم جدا، متن کم‌رنگ خواناتر، گزینهٔ انتخاب‌شده روشن‌تر از زمینه
-   (همان مقدارهای اپ اصلی) */
-@media screen {
-  .app.dark {
-    --bg: #090a09;
-    --paper: #171a17;
-    --paper2: #1b1e1b;
-    --sunk: #222622;
-    --line: #2f332f;
-    --line2: #474c47;
-    --ink: #f0f1ed;
-    --ink2: #d3d7d2;
-    --mute: #a9afaa;
-    --faint: #8d938e;
-    --sel: #183129;
-    --sel-line: #2f5d4f;
-  }
-}
-.app.dark .seg button[aria-selected='true'],
-.app.dark .seg button[aria-pressed='true'] {
-  background: var(--line2);
-  box-shadow: none;
-}
-
-@media (max-width: 767px) {
-  /* زمینهٔ خاکستری و کارت‌های سفید (مثل تنظیمات آیفون)؛ نوار بالا و پایین سفید و جدا */
-  .ad-shell > .main {
-    background: var(--bg);
-  }
-  .ad-tools {
-    background: var(--bg);
-  }
-  .ad-top,
-  .ad-tabs {
-    background: color-mix(in srgb, var(--paper) 88%, transparent);
-    -webkit-backdrop-filter: saturate(1.8) blur(18px);
-    backdrop-filter: saturate(1.8) blur(18px);
-  }
-  /* دکمه‌های گرد بالای صفحه، تا معلوم باشد دکمه‌اند */
-  .ad-top .ib.ghost {
-    width: 38px;
-    height: 38px;
-    border-radius: 50%;
-    background: var(--sunk);
-  }
-  .ad-ohd > .btn {
-    background: var(--paper);
-  }
-  .ad-ohd > .btn.btn-s {
-    background: var(--pri-tint);
-  }
-  /* صفحه‌های تمام‌صفحهٔ فرم روی همان زمینهٔ خاکستری، با بخش‌های سفید */
-  .ad-dlg.pop:not(.small) {
-    background: var(--bg);
-  }
-  .ad-dlg:not(.small) .ad-dlg-ft {
-    background: color-mix(in srgb, var(--paper) 92%, transparent);
-    -webkit-backdrop-filter: blur(18px);
-    backdrop-filter: blur(18px);
-  }
-  .ad-sheet .ad-opts {
-    background: var(--sunk);
-  }
-}
-@media (max-width: 767px) {
-  /* روی زمینهٔ خاکستری، شیار دکمه‌های چندگزینه‌ای و برچسب خنثی یک پله تیره‌ترند تا گم نشوند */
-  .ad-shell .seg {
-    background: color-mix(in srgb, var(--ink) 8%, transparent);
-  }
-  .ad-shell .tag:not(.ok):not(.warn):not(.bad) {
-    background: color-mix(in srgb, var(--ink) 8%, transparent);
-  }
-}
-
 /* ── گوشی: فقط چیزهای لازم در فهرست‌ها؛ جزئیات با زدن روی هر ردیف ── */
 .ad-opt-n {
   color: var(--mute);
@@ -1674,41 +1515,11 @@ button.ad-stat.on > .sm {
   width: 18px;
 }
 @media (max-width: 767px) {
-  /* دفترها: کاشی‌های آمار نه؛ تعداد هر وضعیت در برگهٔ فیلتر است */
-  .ad-stats {
-    display: none;
+  .ad-fb {
+    padding: 14px 16px;
   }
-  /* هر دفتر دو خط: نام و وضعیت، زیرش پلن و روزهای مانده */
-  .ad-orow > .ad-cell-main > :nth-child(2),
-  .ad-orow > :nth-child(3) > :nth-child(2),
-  .ad-orow > :nth-child(4) > :nth-child(1),
-  .ad-orow > :nth-child(5),
-  .ad-orow > :nth-child(6) {
-    display: none !important;
-  }
-  .ad-row.ad-orow {
-    padding-block: 12px;
-    align-items: center;
-  }
-  .ad-orow > :nth-child(3) {
-    margin-inline-end: 0 !important;
-  }
-  .ad-orow > :nth-child(4)::before {
-    content: '';
-    display: inline-block;
-    width: 3px;
-    height: 3px;
-    margin-inline: 8px;
-    border-radius: 50%;
-    background: var(--mute);
-    vertical-align: middle;
-  }
-  .ad-orow > :nth-child(3) > *,
-  .ad-orow > :nth-child(4) > * {
-    font-weight: 500;
-  }
-  .ad-orow > :nth-child(n + 3) > * + *::before {
-    display: none !important;
+  .ad-msg {
+    max-width: 94%;
   }
 
   /* پشتیبانی: نوع و دفتر و زمان، زیرش موضوع؛ متن پیام در خود تیکت */
@@ -1720,17 +1531,10 @@ button.ad-stat.on > .sm {
   .ad-tk-row {
     gap: 6px;
   }
-  /* نظرها و خطاها: نوع، دفتر، زمان و خود متن (حداکثر سه خط)؛ صفحه و نسخه فقط روی کامپیوتر */
+  /* نظرها و خطاها: نوع، دفتر، زمان و خود متن؛ صفحه و نسخه فقط روی کامپیوتر */
   .ad-fb > .ad-meta:first-child > .sm.mute,
   .ad-fb > .ad-meta:last-child > .xs.mute {
     display: none;
-  }
-  .ad-fb-body,
-  .ad-err-msg {
-    display: -webkit-box;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 3;
-    overflow: hidden;
   }
   .ad-fb > .ad-meta:last-child {
     justify-content: flex-end;
@@ -1744,11 +1548,10 @@ button.ad-stat.on > .sm {
   /* پلن‌ها: نام، قیمت، نفرات و تعداد دفتر؛ توضیح و ویژگی‌ها در «ویرایش» */
   .ad-pc-blurb,
   .ad-pc-feats,
-  .ad-pc-ft .ib:not([aria-label^='حذف']),
   .ad-trow .ib:not([aria-label^='حذف']) {
     display: none;
   }
-  section > .col > .sm.mute,
+  section[aria-labelledby='tm-h'] > .col > .sm.mute,
   section[aria-labelledby='pt-h'] {
     display: none;
   }
@@ -1757,88 +1560,83 @@ button.ad-stat.on > .sm {
   .ad-ohd .ad-facts-line > :not(:nth-child(2)) {
     display: none;
   }
-  .facts.ad-facts > div:nth-child(n + 3) {
-    display: none;
-  }
-  .facts.ad-facts > div:nth-child(-n + 2) {
-    border-bottom: 0;
-  }
   #ad-notes ~ p.sm.mute {
     display: none;
   }
 }
 
-/* ── نوار پایین گوشی به سبک iOS تازه: شناور، شیشه‌ای، گرد؛ بخش فعال یک قرص رنگی کامل ── */
-@media (max-width: 767px) {
-  .ad-shell > .main {
-    padding-bottom: calc(80px + env(safe-area-inset-bottom));
-  }
-  .ad-tabs {
-    inset-inline: 12px;
-    /* مثل iOS تا نزدیک خط خانه پایین می‌آید؛ فاصلهٔ کامل امن، نوار را زیادی بالا می‌برد */
-    bottom: max(6px, calc(env(safe-area-inset-bottom) - 16px));
-    height: 66px;
-    padding: 5px;
-    gap: 2px;
-    border: 1px solid color-mix(in srgb, var(--line2) 70%, transparent);
-    border-radius: 33px;
-    background: color-mix(in srgb, var(--paper) 72%, transparent);
-    -webkit-backdrop-filter: saturate(1.8) blur(22px);
-    backdrop-filter: saturate(1.8) blur(22px);
-    box-shadow:
-      0 10px 30px -10px rgba(0, 0, 0, 0.28),
-      0 1px 0 rgba(255, 255, 255, 0.35) inset;
-  }
-  .app.dark .ad-tabs {
-    box-shadow:
-      0 10px 30px -8px rgba(0, 0, 0, 0.7),
-      0 1px 0 rgba(255, 255, 255, 0.06) inset;
-  }
-  .ad-tabs .tab {
-    justify-content: center;
-    gap: 2px;
-    padding: 0;
-    border-radius: 28px;
-    font-size: 11px;
-    font-weight: 600;
-    color: var(--mute) !important;
-    transition:
-      background-color 0.2s var(--ease-out, ease),
-      color 0.2s;
-  }
-  .ad-tabs .tab.on {
-    background: var(--pri-tint);
-    color: var(--pri-text) !important;
-  }
-  .ad-tabs .tab:active {
-    transform: scale(0.96);
-  }
-  .ad-tab-ic {
-    padding: 0;
-    border-radius: 0;
-  }
-  .ad-tabs .tab.on .ad-tab-ic {
-    background: none;
-  }
-  /* عدد منتظر پاسخ مثل iOS قرمز است: یعنی «کار داری» */
-  .ad-tab-ic .badge {
-    top: -5px;
-    left: auto;
-    right: -10px;
-    height: 17px;
-    min-width: 17px;
-    padding: 0 4px;
-    background: var(--bad);
-    color: var(--paper) !important;
-    font-size: 10.5px;
-    box-shadow: 0 0 0 2px var(--paper);
-  }
-  .toasts {
-    bottom: calc(max(6px, calc(env(safe-area-inset-bottom) - 16px)) + 76px);
-  }
+.ad-plan-art { display: block; width: 44px; height: 44px; flex: none; }
+.ad-art-picker { min-width: 0; padding: 0; margin: 0; border: none; }
+.ad-art-picker legend { padding: 0; }
+.ad-art-grid {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 6px;
+  margin-block: 8px;
 }
-@media (max-width: 767px) and (prefers-reduced-motion: reduce) {
-  .ad-tabs .tab:active {
-    transform: none;
+.ad-art-grid .ad-plan-art { width: 36px; height: 36px; }
+.ad-art-grid label {
+  position: relative;
+  gap: 5px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding-block: 9px;
+  font-size: 12px;
+  color: var(--ink2);
+  cursor: pointer;
+  border-radius: 14px;
+  border: 1px solid transparent;
+}
+.ad-art-grid input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.ad-art-grid label:hover { border-color: var(--sel-line); background: var(--sel); }
+.ad-art-grid label:has(:checked) {
+  background: var(--pri-tint);
+  border-color: var(--pri-text);
+  color: var(--pri-text);
+  font-weight: 700;
+}
+.ad-art-grid label:has(:focus-visible) { outline: 2px solid var(--pri-text); outline-offset: 2px; }
+.ad-pc, .ad-plan { overflow-wrap: anywhere; }
+@media (max-width: 620px) {
+  .ad-art-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+
+.ad-discount-tags { flex-wrap: wrap; gap: var(--space-2); }
+.ad-discounts { gap: var(--space-2); }
+.ad-discounts .ad-pc-ft { flex-wrap: wrap; justify-content: flex-end; }
+.ad-discounts .ad-pc { overflow-wrap: anywhere; }
+.ad-discounts .ad-pc-ft { margin-top: auto; gap: var(--space-2); }
+.ad-global-offer {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  padding: calc(2 * var(--space-2));
+  gap: calc(2 * var(--space-2));
+  margin-block-end: calc(2 * var(--space-2));
+  background: var(--sel);
+  border-color: var(--sel-line);
+}
+.ad-global-offer .ad-offer-info { flex: 1 1 24rem; gap: var(--space-2); }
+.ad-global-offer .ad-pc-ft { margin-block: auto; margin-inline-start: auto; }
+.ad-global-offer h2, .ad-global-offer svg, .ad-shared-hint { color: var(--pri-text); }
+@media (max-width: 620px) {
+  .ad-global-offer .ad-pc-ft { width: 100%; }
+  .ad-global-offer .btn:last-child { flex: 1; }
+}
+
+.ad-offer-form > p { margin-block: 0; }
+.ad-prices { border-block-start: 1px solid var(--line); padding-block-start: var(--space-2); }
+.ad-prices summary { color: var(--pri-text); cursor: pointer; padding-block: var(--space-2); }
+@media (min-width: 768px) {
+  .ad-ov:has(.ad-offer-form) { padding-block: calc(2 * var(--space-2)); }
+  .ad-dlg:has(.ad-offer-form) { max-height: calc(100dvh - 4 * var(--space-2)); overflow-y: auto; }
+  .ad-offer-form { padding-bottom: 0; gap: calc(1.5 * var(--space-2)); }
+  .ad-offer-form .ad-dlg-ft {
+    position: sticky;
+    bottom: 0;
+    background: var(--paper);
+    padding-block: calc(1.5 * var(--space-2));
+    border-block-start: 1px solid var(--line);
   }
 }

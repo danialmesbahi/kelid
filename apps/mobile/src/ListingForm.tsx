@@ -1,5 +1,8 @@
+import { useFieldFocus } from './useFieldFocus';
 import { useState } from 'react';
-import { Alert, Pressable, TextInput, View } from 'react-native';
+import { Pressable, TextInput, View } from 'react-native';
+import { showMessage } from './messages';
+import { showFailure } from './actions';
 import { router } from 'expo-router';
 import {
   buildingAge,
@@ -20,7 +23,7 @@ import {
 } from '@kelid/core';
 import type { IconName } from '@kelid/ui/icons';
 import { phoneDigits } from './auth/api';
-import { useAuth } from './auth/AuthContext';
+import { canSeeOwnerPhone, useAuth } from './auth/AuthContext';
 import { FillAssistant } from './fill';
 import { CheckRow, Field, FormPage, MoneyField, OptionCards, Section, amountText, numText, parseAmount, parseDecimal, parseNum } from './form';
 import { ListingPhotos, PhotoPick } from './photos';
@@ -107,7 +110,7 @@ function check(f: State): Errors {
   const out: Errors = {};
   if (!f.neighborhood.trim()) out.neighborhood = 'محله ملک را بنویسید.';
   if (!parseDecimal(f.area)) out.area = 'متراژ را بنویسید.';
-  if (f.ownerPhone && !/^0\d{10}$/.test(toEnDigits(f.ownerPhone))) out.ownerPhone = 'شماره مالک باید ۱۱ رقم باشد و با ۰ شروع شود.';
+  if (f.ownerPhone && !/^0\d{10}$/.test(toEnDigits(f.ownerPhone))) out.ownerPhone = 'شماره مالک باید ۱۱ رقم باشد و با ۰ شروع شود؛ مثلاً ۰۹۱۲۳۴۵۶۷۸۹.';
   return out;
 }
 
@@ -193,9 +196,11 @@ export function ListingForm({
   const c = useColors();
   const { session } = useAuth();
   const prefs = usePrefs();
+  const phoneLocked = !!listing && !canSeeOwnerPhone(session);
   const city = session?.office.city ?? prefs.city;
   const [f, setF] = useState<State>(() => toState(listing, city));
   const [beforeFill, setBeforeFill] = useState<State | null>(null);
+  const { scrollRef, field, focus } = useFieldFocus<keyof Errors>();
   const [errors, setErrors] = useState<Errors>({});
   const [saving, setSaving] = useState(false);
   const [photos, setPhotos] = useState<NewPhoto[]>([]);
@@ -223,26 +228,26 @@ export function ListingForm({
 
   const save = async () => {
     if (saving) return;
-    const e = check(f);
+    const e = check(phoneLocked ? { ...f, ownerPhone: '' } : f);
     setErrors(e);
-    if (Object.values(e).some(Boolean)) {
-      Alert.alert(e.neighborhood || e.area ? 'فیلدهای ستاره‌دار را پر کنید.' : 'شماره مالک درست نیست.', Object.values(e).filter(Boolean).join('\n'));
-      return;
-    }
+    if (e.neighborhood) return focus('neighborhood');
+    if (e.area) return focus('area');
+    if (e.ownerPhone) return focus('ownerPhone');
     setSaving(true);
     try {
-      await onSubmit(toFields(f, listing), photos);
-    } catch (err) {
-      console.error(err);
+      const fields = toFields(f, listing);
+      if (phoneLocked && listing) fields.owner.phone = listing.owner.phone;
+      await onSubmit(fields, photos);
+    } catch (error) {
       setSaving(false);
-      Alert.alert('ذخیره نشد', 'دوباره امتحان کنید.');
+      showFailure(error, 'ذخیره نشد');
     }
   };
   const back = () => (router.canGoBack() ? router.back() : router.navigate('/files'));
   const leave = () => {
     const dirty = JSON.stringify(f) !== JSON.stringify(toState(listing, city)) || photos.length > 0;
     if (!dirty) return back();
-    Alert.alert('تغییرات ذخیره نشده', 'اگر بیرون بروید، آنچه نوشته‌اید پاک می‌شود.', [
+    showMessage('تغییرات ذخیره نشده', 'اگر بیرون بروید، آنچه نوشته‌اید پاک می‌شود.', [
       { text: 'ماندن', style: 'cancel' },
       { text: 'بیرون رفتن', style: 'destructive', onPress: back },
     ]);
@@ -255,14 +260,14 @@ export function ListingForm({
     );
 
   return (
-    <FormPage title={title} onBack={leave} submitLabel={submitLabel} saving={saving} onSave={() => void save()}>
+    <FormPage scrollRef={scrollRef} title={title} onBack={leave} submitLabel={submitLabel} saving={saving} onSave={() => void save()}>
       <FillAssistant
         form="listing"
         withLink={!listing}
         onDraft={(d) => {
           setBeforeFill((b) => b ?? f);
           setF((x) => withDraft(x, d));
-          setErrors((e) => ({ ...e, ...(d.neighborhood ? { neighborhood: undefined } : {}), ...(d.area ? { area: undefined } : {}) }));
+          setErrors((e) => ({ ...e, ...(d.neighborhood ? { neighborhood: undefined } : {}), ...(d.area ? { area: undefined } : {}), ...(d.ownerPhone ? { ownerPhone: undefined } : {}) }));
         }}
         onUndo={() => {
           if (beforeFill) setF(beforeFill);
@@ -294,7 +299,7 @@ export function ListingForm({
 
       <Section legend={`${no(2)} کجاست؟`}>
         <Field label="شهر" value={f.city} onChange={set('city')} hint="مثلاً تهران" />
-        <Field label="محله" req value={f.neighborhood} onChange={set('neighborhood')} hint="نام محله را بنویسید" error={errors.neighborhood} />
+        <Field inputRef={field('neighborhood')} label="محله" req value={f.neighborhood} onChange={set('neighborhood')} hint="نام محله را بنویسید" error={errors.neighborhood} />
         <Field label="خیابان" value={f.street} onChange={set('street')} hint="خیابان یا کوچه" />
         <Field label="نشانی کامل" tag="فقط برای دفتر؛ به مشتری نشان داده نمی‌شود" value={f.address} onChange={set('address')} />
       </Section>
@@ -303,6 +308,7 @@ export function ListingForm({
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -7, rowGap: 14 }}>
           <View style={{ width: '50%', paddingHorizontal: 7 }}>
             <Field
+              inputRef={field('area')}
               label="متراژ"
               req
               value={f.area}
@@ -423,14 +429,19 @@ export function ListingForm({
           </T>
         </View>
         <Field label="نام مالک" value={f.ownerName} onChange={set('ownerName')} />
-        <Field
-          label="شماره مالک"
-          value={f.ownerPhone}
-          onChange={(v) => set('ownerPhone')(phoneDigits(v))}
-          keyboard="phone-pad"
-          hint="0912 345 6789"
-          error={errors.ownerPhone}
-        />
+        {phoneLocked ? (
+          <T size={13} color={c.mute}>برای تماس با مالک با مدیر دفتر هماهنگ کنید.</T>
+        ) : (
+          <Field
+            inputRef={field('ownerPhone')}
+            label="شماره مالک"
+            value={f.ownerPhone}
+            onChange={(v) => set('ownerPhone')(phoneDigits(v))}
+            keyboard="phone-pad"
+            hint="0912 345 6789"
+            error={errors.ownerPhone}
+          />
+        )}
         <Field label="بهترین زمان تماس" value={f.ownerBestTime} onChange={set('ownerBestTime')} hint="مثلاً عصرها" />
       </Section>
 

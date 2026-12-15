@@ -109,21 +109,59 @@ export function divarDescription(body: unknown): string {
   return '';
 }
 
-/** آگهی را از API عمومی دیوار می‌گیرد: متن مشخصات برای پر کردن فرم، و توضیحات خود آگهی. */
-export async function fetchDivar(token: string, fetchImpl: typeof fetch = fetch): Promise<{ text: string; description: string }> {
-  const res = await fetchImpl(`${API}${encodeURIComponent(token)}`, { headers: { accept: 'application/json' }, redirect: 'error', signal: AbortSignal.timeout(15_000) }).catch(() => {
-    throw new DivarError('link_failed');
-  });
-  if (res.status === 404 || res.status === 410) throw new DivarError('not_found');
-  if (!res.ok) throw new DivarError('link_failed');
-  const raw = await res.text();
-  if (raw.length > MAX_BYTES) throw new DivarError('link_failed');
-  let body: unknown;
+/** سقف را حین خواندن پاسخ اعمال می‌کنیم تا پاسخ حجیم وارد حافظه نشود. */
+export async function readAd(res: Response): Promise<unknown> {
+  if (!res.ok || !res.body || Number(res.headers.get('content-length')) > MAX_BYTES) {
+    await res.body?.cancel().catch(() => {});
+    throw new DivarError(res.status === 404 || res.status === 410 ? 'not_found' : 'link_failed');
+  }
+  const reader = res.body.getReader();
   try {
-    body = JSON.parse(raw);
+    const chunks: Uint8Array[] = [];
+    let size = 0;
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      size += value.byteLength;
+      if (size > MAX_BYTES) throw new DivarError('link_failed');
+      chunks.push(value);
+    }
+    return JSON.parse(Buffer.concat(chunks).toString('utf8'));
   } catch {
     throw new DivarError('link_failed');
+  } finally {
+    await reader.cancel().catch(() => {});
   }
+}
+
+// فقط فیلدهای عمومی و شناخته‌شدهٔ «کنار» را می‌خوانیم؛ واحد قیمت خام را حدس نمی‌زنیم.
+function kenarAd(body: unknown, token: string) {
+  const post = obj(body);
+  const category = str(post.category);
+  if (!category || (post.token && post.token !== token)) throw new DivarError('link_failed');
+  const property = /^(apartment|house-villa|plot-old|office|shop|industry-agriculture)-(sell|rent)$/.exec(category);
+  if (!property && !['real-estate', 'residential-sell', 'residential-rent', 'commercial-sell', 'commercial-rent', 'presell', 'partnership'].includes(category))
+    throw new DivarError('not_property');
+  const data = obj(post.data);
+  const title = str(data.title);
+  const description = str(data.description).slice(0, 2000);
+  if (!title && !description) throw new DivarError('link_failed');
+  const deal = category.endsWith('-sell') ? 'فروش' : category.endsWith('-rent') ? 'اجاره' : '';
+  const area = str(data.size) || (typeof data.size === 'number' ? String(data.size) : '');
+  const text = [deal, title, /^\d{1,6}$/.test(area) ? `${area} متر` : '', description].filter(Boolean).join('\n').slice(0, 4000);
+  return { text, description };
+}
+
+export async function fetchDivar(token: string, fetchImpl: typeof fetch = fetch, key?: string): Promise<{ text: string; description: string }> {
+  if (!/^[A-Za-z0-9_-]{6,16}$/.test(token)) throw new DivarError('link_failed');
+  const api = key ? 'https://open-api.divar.ir/v1/open-platform/finder/post/' : API;
+  const headers: Record<string, string> = { accept: 'application/json' };
+  if (key) headers['X-API-Key'] = key;
+  const res = await fetchImpl(api + token, { headers, redirect: 'error', signal: AbortSignal.timeout(15_000) }).catch(() => {
+    throw new DivarError('link_failed');
+  });
+  const body = await readAd(res);
+  if (key) return kenarAd(body, token);
   // گربه و ماشین و موبایل فرم فایل را پر نمی‌کنند؛ فقط آگهی ملک.
   if (!isProperty(body)) throw new DivarError('not_property');
   const text = divarText(body);

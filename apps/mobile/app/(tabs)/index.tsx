@@ -1,5 +1,8 @@
-import { useMemo, useState } from 'react';
-import { Alert, Image, Linking, Pressable, TextInput, View } from 'react-native';
+import { PageSkeleton } from '../../src/Skeleton';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Image, Pressable, TextInput, View } from 'react-native';
+import { showMessage } from '../../src/messages';
+import { callPhone, runAction } from '../../src/actions';
 import { router } from 'expo-router';
 import {
   formatArea,
@@ -16,6 +19,7 @@ import {
   type Todo,
   type Visit,
 } from '@kelid/core';
+import { ProgressFill, Reveal, Tap, Turn, useReducedMotion } from '../../src/motion';
 import { useAuth } from '../../src/auth/AuthContext';
 import { useCoverUri } from '../../src/covers';
 import { useQuery, useStore } from '../../src/data';
@@ -38,7 +42,6 @@ function callName(userName: string): string {
   return ['آقای', 'خانم', 'دکتر', 'مهندس'].includes(w[0]!) ? w.slice(0, 2).join(' ') : w[0]!;
 }
 
-const call = (phone: string) => void Linking.openURL(`tel:${phone}`);
 const editVisit = (v?: Visit) => router.push(v ? { pathname: '/visit', params: { id: v.id } } : { pathname: '/visit', params: { day: tehranToday() } });
 
 /** امروز (TodayPage وب روی گوشی): سلام، دو آمار، برنامهٔ امروز، کارهای امروز و تازه‌ترین فایل‌ها. */
@@ -57,7 +60,7 @@ export default function Today() {
     };
   }, [day]);
   const data = useQuery(`today:${day}`, q);
-  if (!data) return <View style={{ flex: 1, backgroundColor: c.paper }} />;
+  if (!data) return <PageSkeleton kind="today" />;
   const { visits, todos, listings, clients } = data;
   const byId = new Map(listings.map((l) => [l.id, l] as const));
   const next = visits.find((v) => !v.done && v.endsAt > now.toISOString());
@@ -140,7 +143,7 @@ export default function Today() {
 function Stat({ label, value, border }: { label: string; value: string; border?: boolean }) {
   const c = useColors();
   return (
-    <View style={{ flex: 1, paddingVertical: 10, paddingHorizontal: 20, borderLeftWidth: border ? 1 : 0, borderLeftColor: c.line }}>
+    <View style={{ flex: 1, paddingVertical: 10, paddingHorizontal: 20, borderEndWidth: border ? 1 : 0, borderEndColor: c.line }}>
       <T size={13} color={c.mute}>
         {label}
       </T>
@@ -198,9 +201,9 @@ function Fold({ open, onToggle, text }: { open: boolean; onToggle: () => void; t
       <T size={14} w="semibold" color={c.mute} style={{ flex: 1 }}>
         {text}
       </T>
-      <View style={{ transform: [{ rotate: open ? '180deg' : '0deg' }] }}>
+      <Turn open={open}>
         <Icon name="down" size={16} color={c.mute} />
-      </View>
+      </Turn>
     </Pressable>
   );
 }
@@ -296,7 +299,7 @@ function Agenda({ visits, next, byId, clients, now }: { visits: Visit[]; next?: 
               </Pressable>
               {!!nc?.phone && (
                 <Pressable
-                  onPress={() => call(nc.phone)}
+                  onPress={() => void callPhone(nc.phone)}
                   accessibilityRole="button"
                   accessibilityLabel={`تماس با ${nc.name}`}
                   style={{
@@ -316,7 +319,7 @@ function Agenda({ visits, next, byId, clients, now }: { visits: Visit[]; next?: 
             </View>
           ) : nc?.phone ? (
             <Pressable
-              onPress={() => call(nc.phone)}
+              onPress={() => void callPhone(nc.phone)}
               accessibilityRole="button"
               style={({ pressed }) => ({
                 height: 46,
@@ -343,7 +346,11 @@ function Agenda({ visits, next, byId, clients, now }: { visits: Visit[]; next?: 
       {past.length > 0 && (
         <>
           <Fold open={showPast} onToggle={() => setShowPast(!showPast)} text={`${toFaDigits(past.length)} قرار گذشته`} />
-          {showPast && past.map((v) => <AgendaRow key={v.id} v={v} listing={listingOf(v)} client={clientOf(v)} faded />)}
+          {showPast && (
+            <Reveal>
+              {past.map((v) => <AgendaRow key={v.id} v={v} listing={listingOf(v)} client={clientOf(v)} faded />)}
+            </Reveal>
+          )}
         </>
       )}
       {/* تقویم روی گوشی در «بخش‌ها»ست؛ راه کوتاه به قرارهای فردا و روزهای بعد همین‌جاست */}
@@ -400,7 +407,7 @@ function AgendaRow({ v, listing, client, faded }: { v: Visit; listing?: Listing;
       </Pressable>
       {!!client?.phone && !faded && (
         <Pressable
-          onPress={() => call(client.phone)}
+          onPress={() => void callPhone(client.phone)}
           accessibilityRole="button"
           accessibilityLabel={`تماس با ${client.name}`}
           style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}
@@ -420,14 +427,29 @@ function Todos({ todos }: { todos: Todo[] }) {
   const [showDone, setShowDone] = useState(false);
   const [adding, setAdding] = useState(false);
   const [text, setText] = useState('');
-  const open = todos.filter((t) => !t.done);
+  const reduced = useReducedMotion();
+  // تیک و شمارنده همان لحظه عوض می‌شوند؛ ردیف بعد از رسم تیک بین دو گروه می‌رود.
+  const [settled, setSettled] = useState(todos);
+  useEffect(() => {
+    if (settled === todos) return;
+    if (reduced) return setSettled(todos);
+    const timer = setTimeout(() => setSettled(todos), 360);
+    return () => clearTimeout(timer);
+  }, [todos, settled, reduced]);
+  const doneIds = new Set((reduced ? todos : settled).filter((t) => t.done).map((t) => t.id));
+  const open = todos.filter((t) => !doneIds.has(t.id));
   const done = todos.filter((t) => t.done);
+  const groupedDone = todos.filter((t) => doneIds.has(t.id));
 
+  const saving = useRef(false);
   const add = async () => {
     const title = text.trim();
     if (!title) return setAdding(false);
-    await store.addTodo({ title });
-    setText('');
+    if (saving.current) return;
+    saving.current = true;
+    const saved = await runAction(() => store.addTodo({ title }), 'کار ثبت نشد');
+    saving.current = false;
+    if (saved) setText((current) => current === text ? '' : current);
   };
   const row = (t: Todo) => (
     <View
@@ -446,9 +468,9 @@ function Todos({ todos }: { todos: Todo[] }) {
       <CheckBox
         checked={t.done}
         label={`انجام شد: ${t.title}`}
-        onChange={(v) => {
-          void store.setTodoDone(t.id, v);
-          if (v) toast('آفرین؛ یک کار کمتر', { label: 'برگرداندن', run: () => void store.setTodoDone(t.id, false) });
+        onChange={async (v) => {
+          if (!(await runAction(() => store.setTodoDone(t.id, v), 'وضعیت کار تغییر نکرد'))) return;
+          if (v) toast('آفرین؛ یک کار کمتر', { label: 'برگرداندن', run: () => store.setTodoDone(t.id, false) });
         }}
       />
       <View style={{ flex: 1, minWidth: 0, gap: 1 }}>
@@ -463,14 +485,14 @@ function Todos({ todos }: { todos: Todo[] }) {
       </View>
       <Pressable
         onPress={() =>
-          Alert.alert('این کار حذف شود؟', t.title, [
+          showMessage('این کار حذف شود؟', t.title, [
             { text: 'نه', style: 'cancel' },
             {
               text: 'بله، حذف شود',
               style: 'destructive',
               onPress: async () => {
-                await store.deleteTodo(t.id);
-                toast('کار حذف شد', { label: 'برگرداندن', run: () => void store.restoreTodo(t.id) });
+                if (!(await runAction(() => store.deleteTodo(t.id), 'کار حذف نشد'))) return;
+                toast('کار حذف شد', { label: 'برگرداندن', run: () => store.restoreTodo(t.id) });
               },
             },
           ])
@@ -486,10 +508,10 @@ function Todos({ todos }: { todos: Todo[] }) {
 
   return (
     <CardBox>
-      <CardHead title="کارهای امروز" count={todos.length ? `${toFaDigits(open.length)} کار مانده` : undefined} />
+      <CardHead title="کارهای امروز" count={todos.length ? `${toFaDigits(todos.length - done.length)} کار مانده` : undefined} />
       {todos.length > 0 && (
         <View style={{ height: 6, marginBottom: 4, borderRadius: 99, backgroundColor: c.sunk, overflow: 'hidden', flexDirection: 'row' }}>
-          <View style={{ width: `${(done.length / todos.length) * 100}%`, backgroundColor: c.pri, borderRadius: 99 }} />
+          <ProgressFill fraction={done.length / todos.length} color={c.pri} />
         </View>
       )}
       {open.length === 0 && todos.length > 0 && (
@@ -544,7 +566,7 @@ function Todos({ todos }: { todos: Todo[] }) {
           </Pressable>
         </View>
       ) : (
-        <Pressable
+        <Tap
           onPress={() => setAdding(true)}
           accessibilityRole="button"
           style={{
@@ -564,12 +586,12 @@ function Todos({ todos }: { todos: Todo[] }) {
           <T w="bold" color={c.priText}>
             کار تازه
           </T>
-        </Pressable>
+        </Tap>
       )}
-      {done.length > 0 && (
+      {groupedDone.length > 0 && (
         <>
-          <Fold open={showDone} onToggle={() => setShowDone(!showDone)} text={`${toFaDigits(done.length)} کار انجام شد`} />
-          {showDone && done.map(row)}
+          <Fold open={showDone} onToggle={() => setShowDone(!showDone)} text={`${toFaDigits(groupedDone.length)} کار انجام شد`} />
+          {showDone && <Reveal>{groupedDone.map(row)}</Reveal>}
         </>
       )}
     </CardBox>
