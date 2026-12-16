@@ -182,12 +182,7 @@ function Gate({ welcomed }: { welcomed: boolean }) {
           }}
         />
       )}
-      {ready && !showLogin && !welcomed && (session ? (
-        <SignupWelcome session={session} onEnter={(guide) => {
-          void router.navigate(guide ? '/?guide=1' : '/', { replace: true });
-          prefs.setWelcomed(true);
-        }} />
-      ) : <Welcome />)}
+      {ready && !showLogin && !welcomed && (session ? <SignupWelcome /> : <Welcome />)}
       {greet && ready && status === 'signedIn' && !showLogin && welcomed && (
         <Greeting
           kind={greet}

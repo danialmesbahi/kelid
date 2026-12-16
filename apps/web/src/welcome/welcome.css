@@ -6,7 +6,8 @@ html:has(.wl:not(.out)) { overflow: hidden; }
 #root:has(> .wl:not(.out)) > .shell { content-visibility: hidden; }
 .wl { overscroll-behavior: contain; }
 /* قدم‌های ورود و آشنایی اندازهٔ خودشان را دارند و با «نوشتهٔ درشت» بزرگ نمی‌شوند، وگرنه دیگر در یک صفحه جا نمی‌شوند و اسکرول می‌خورند (خواست مهدی) */
-.wl { zoom: calc(1 / var(--zoom, 1)); }
+/* فهرست شهر و استان کنار فرم در ریشه باز می‌شود و باید با خود فرم هم‌مقیاس بماند. */
+.wl, #root:has(> .wl) > .loc-pop { zoom: calc(1 / var(--zoom, 1)); }
 .wl.out { animation: kl-wl-out 520ms var(--ease-expo) forwards; pointer-events: none; }
 @keyframes kl-wl-out { to { opacity: 0; transform: scale(1.03); } }
 /* درست بعد از صفحهٔ ورود: صحنه همان است که بود، دوباره بالا نمی‌آید؛ فقط متن قدم‌ها جابه‌جا می‌شود. */
@@ -115,43 +116,32 @@ html:has(.wl:not(.out)) { overflow: hidden; }
 
 /* خوش‌آمد دفتر تازه */
 .wl-ready {
-  flex: 1; min-width: 0; min-height: 0; display: flex; overflow: auto; padding: max(32px, env(safe-area-inset-top)) 20px max(32px, env(safe-area-inset-bottom));
+  flex: 1; min-width: 0; min-height: 0; display: flex; overflow: auto; padding: max(28px, env(safe-area-inset-top)) 20px max(24px, env(safe-area-inset-bottom));
 }
-.wl-ready-inner { margin: auto; width: min(100%, 440px); min-width: 0; text-align: center; overflow-wrap: anywhere; }
-.wl-ready-inner .logo { box-shadow: 0 0 0 10px var(--pri-tint), 0 0 0 20px var(--sel); border-radius: 23.4%; }
-.wl-ready h1 { font-size: clamp(25px, 3.2vw, 36px); line-height: 1.5; margin: 42px 0 10px; text-wrap: balance; }
+.wl-ready-inner { margin: auto; width: min(100%, 416px); min-width: 0; text-align: center; overflow-wrap: anywhere; }
+.wl-ready-inner .logo { box-shadow: 0 0 0 8px var(--pri-tint), 0 0 0 16px var(--sel); border-radius: 23.4%; }
+/* پیش‌نمایش روی متن خوش‌آمد است تا دکمه‌های انتخاب با تغییر اندازه جابه‌جا نشوند. */
+.wl-ready h1 { font-size: calc(clamp(22px, 2.2vw, 28px) * var(--zoom, 1)); line-height: 1.45; margin: 28px 0 6px; text-wrap: balance; }
 .wl-ready h1 span { display: block; color: var(--pri-text); }
-.wl-ready p { font-size: 18px; color: var(--ink2); margin: 0; }
-.wl-ready-actions { display: grid; gap: 10px; max-width: 360px; margin: 36px auto 0; }
-.wl-ready-actions .btn-g { color: var(--pri-text) !important; }
-@media (max-height: 520px) {
-  .wl-ready h1 { margin: 28px 0 4px; font-size: 24px; }
-  .wl-ready-actions { margin-top: 18px; gap: 4px; }
+.wl-ready p { font-size: calc(16px * var(--zoom, 1)); color: var(--mute); margin: 0; }
+.wl-ready-options { display: grid; gap: 8px; text-align: start; margin: 30px 0; }
+.wl-ready-options b { font-size: 15px; }
+.wl-ready-options .seg + b { margin-top: 12px; }
+.wl-ready-options .seg { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); padding: 4px; gap: 4px; border-radius: 14px; }
+.wl-ready-options .seg button { height: 46px; padding: 0 4px; font-size: 15px; }
+.wl-ready-options .seg button[aria-pressed="true"] { color: var(--pri-text); box-shadow: 0 0 0 1px var(--sel-line), var(--sh); }
+.wl-ready-options .wl-ready-sizes button:first-child { font-size: 14px; }
+.wl-ready-options .wl-ready-sizes button:last-child { font-size: 17px; }
+@media (max-width: 379px) {
+  .wl-ready-options .seg button { font-size: 14px; gap: 4px; }
+  .wl-ready-options .wl-ready-sizes button:last-child { font-size: 15px; }
 }
-
-/* راهنما داخل صفحه است تا کاربر همچنان بتواند با پنل کار کند. */
-.start-guide, .start-tip { margin: 16px 24px 0; border: 1px solid var(--sel-line); border-radius: 16px; background: var(--sel); }
-.start-guide { padding: 6px 14px 14px; }
-.start-links { display: grid; gap: 8px; margin-top: 4px; grid-template-columns: repeat(auto-fit, minmax(min(100%, max(265px, 30%)), 1fr)); }
-.start-links a { display: flex; gap: 12px; align-items: center; padding: 12px; border-radius: 12px; background: var(--paper); box-shadow: var(--sh); }
-.start-links a:hover { box-shadow: inset 0 0 0 1px var(--pri-text); }
-.start-links .ic, .start-tip > .ic { flex: none; color: var(--pri-text); }
-.start-tip { display: flex; align-items: center; gap: 10px; padding: 2px 12px 2px 4px; font-size: 14px; line-height: 1.8; }
-@media (max-width: 767px) {
-  .start-guide, .start-tip { margin: 12px 12px 0; }
-  .start-guide { padding: 4px 8px 8px; }
-  .start-guide h2 { padding-inline-start: 6px; font-size: 16px; }
-  .start-links { gap: 6px; }
-  .start-links a { gap: 10px; padding: 8px 10px; }
-  .start-tip { padding-block: 6px; }
+@media (max-height: 640px) {
+  .wl-ready h1 { margin-top: 22px; font-size: calc(20px * var(--zoom, 1)); }
+  .wl-ready-options { margin-block: 18px; gap: 6px; }
+  .wl-ready-options .seg + b { margin-top: 6px; }
+  .wl-ready-options .seg button { height: 44px; }
 }
-@media (max-width: 767px) and (max-height: 620px) {
-  .start-guide { margin-top: 6px; }
-  .start-links { gap: 4px; margin-top: 0; }
-  .start-links a { padding-block: 4px; line-height: 1.4; }
-  .start-links .sm { font-size: 13px; }
-}
-@media print { .start-guide, .start-tip { display: none; } }
 
 .wl-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; }
 .wl-fld { height: 52px; font-size: 16px; }
