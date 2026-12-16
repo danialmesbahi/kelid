@@ -58,7 +58,7 @@ html:has(.wl:not(.out)) { overflow: hidden; }
   .wl-hero { display: none; }
 }
 /* ورود: فیلدها و دکمه یک ستون‌اند، وسط صفحه و بی‌اسکرول؛ دکمهٔ ورود درست زیر فیلدها و هم‌پهنای آن‌هاست */
-.lg .wl-main > * { width: 100%; max-width: 440px; margin-inline: auto; }
+.lg .wl-main > *, .lg .lg-content > * { width: 100%; max-width: 440px; margin-inline: auto; }
 .lg .wl-body { flex: 0 1 auto; min-height: 0; margin-top: auto; }
 .lg .wl-ft { margin-bottom: auto; padding-top: 8px; padding-inline: 0; }
 /* راه‌های دیگر زیر دکمهٔ اصلی؛ ستون وسط‌چین حالا تا ته این بخش است */
