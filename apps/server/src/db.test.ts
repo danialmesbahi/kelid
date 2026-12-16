@@ -1377,6 +1377,17 @@ describe.skipIf(!appUrl || !ownerUrl)('database (PostgreSQL)', () => {
       expect(issued.headers['cache-control']).toBe('no-store');
       const temporary = issued.json().temporary;
       expect(temporary).toMatch(/^[a-zA-Z0-9_-]{16}$/);
+      const read = path + '/temporary';
+      const ref = { revision: issued.json().revision };
+      const ttl = Date.parse(issued.json().temporaryUntil) - Date.now();
+      expect(ttl).toBeGreaterThan(86_390_000);
+      expect(ttl).toBeLessThanOrEqual(86_401_000);
+      expect((await post(a, read, ref)).statusCode).toBe(401);
+      expect((await post(a, read, ref, staffToken)).statusCode).toBe(403);
+      const again = await post(a, read, ref, ownerToken);
+      expect(again.statusCode).toBe(200);
+      expect(again.headers['cache-control']).toBe('no-store');
+      expect(again.json()).toEqual({ temporary, temporaryUntil: issued.json().temporaryUntil });
       const lastStep = await withVendor(app, (db) => db.query('select totp_last_step from vendor_admins where phone=$1', [first.phone]));
       expect(Number(lastStep.rows[0].totp_last_step)).toBe(step);
       expect((await post(a, '/admin/login', { phone: first.phone, password: input.password, code: totpAt(first.secret, step) })).statusCode).toBe(401);
@@ -1388,8 +1399,13 @@ describe.skipIf(!appUrl || !ownerUrl)('database (PostgreSQL)', () => {
       expect((await post(a, begin, { phone, password: 'wrong' })).statusCode).toBe(401);
       const old = await post(a, begin, { phone, password: temporary });
       expect(old.statusCode).toBe(200);
+      expect((await post(a, read, ref, ownerToken)).statusCode).toBe(409);
+      const duringSetup = (await get(a, path, ownerToken)).json().admins;
+      expect(duringSetup).toContainEqual(expect.objectContaining({ phone, settingUp: true, temporaryUntil: null }));
       const renew = await post(a, path + '/update', { ...input, name: 'مدیر جدید', revision: issued.json().revision }, ownerToken);
       expect(renew.statusCode).toBe(200);
+      expect(renew.json().temporary).not.toBe(temporary);
+      expect((await post(a, read, ref, ownerToken)).statusCode).toBe(409);
       const expired = { ticket: old.json().ticket, password: 'private-test-223', code: totpAt(old.json().secret, totpStep()) };
       expect((await post(a, complete, expired)).json().error).toBe('expired');
       expect((await post(a, begin, { phone, password: temporary })).statusCode).toBe(401);
@@ -1491,10 +1507,20 @@ describe.skipIf(!appUrl || !ownerUrl)('database (PostgreSQL)', () => {
       const phone = freshPhone();
       const created = await post(a, path, { phone, password, roles: ['payments'] }, full);
       expect(created.statusCode).toBe(200);
+      const reveal = path + '/temporary';
+      const ref = { revision: created.json().revision };
+      for (const reader of [token, full]) {
+        expect((await post(a, reveal, ref, reader)).json().temporary).toBe(created.json().temporary);
+      }
+      expect((await post(a, reveal, { revision: scoped.json().revision }, token)).statusCode).toBe(409);
+      const separate = await post(a, path, { phone: freshPhone(), password, roles: ['offices'] }, token);
+      const separateRef = { revision: separate.json().revision };
+      expect((await post(a, reveal, separateRef, full)).statusCode).toBe(409);
       const started = await post(a, '/admin/first-login', { phone, password: created.json().temporary });
       expect(started.statusCode).toBe(200);
       const cancel = await post(a, path + '/remove', { revision: created.json().revision, password }, token);
       expect(cancel.statusCode).toBe(200);
+      expect((await post(a, reveal, { revision: cancel.json().revision }, token)).statusCode).toBe(409);
       const finish = { ticket: started.json().ticket, password: 'personal-test-223', code: totpAt(started.json().secret, totpStep()) };
       expect((await post(a, '/admin/first-login/complete', finish)).json().error).toBe('expired');
       expect((await post(a, path + '/restore', {revision: cancel.json().revision, password}, token)).json().temporary).toBeTruthy();
@@ -1509,6 +1535,33 @@ describe.skipIf(!appUrl || !ownerUrl)('database (PostgreSQL)', () => {
       expect((await get(a, '/admin/me', restored)).json().admin.roles).toEqual(fields.roles);
       await a.close();
     }, 20_000);
+
+    it('only returns a current unused temporary password and never extends its lifetime', async () => {
+      const a = vApp();
+      const owner = await newAdmin(true);
+      const token = await login(a, owner);
+      const phone = freshPhone();
+      const path = '/admin/managers';
+      const issue = await post(a, path, { phone, password: 'vendor-pass-1', roles: ['plans'] }, token);
+      const ref = { revision: issue.json().revision };
+      const read = () => post(a, path + '/temporary', ref, token);
+      const update = (sql: string) => withVendor(app, (db) => db.query(`update vendor_enrollments set ${sql} where phone=$1`, [phone]));
+      await update("expires_at=now() + interval '45 minutes'");
+      const remaining = await read();
+      expect(remaining.json().temporary).toBe(issue.json().temporary);
+      expect(Date.parse(remaining.json().temporaryUntil) - Date.now()).toBeLessThan(46 * 60_000);
+      await update('attempts=5');
+      expect((await read()).statusCode).toBe(409);
+      await update("attempts=0, expires_at=now() - interval '1 second'");
+      expect((await read()).statusCode).toBe(409);
+      const legacyHash = await hashPassword('previous-issuance-223');
+      await withVendor(app, (db) => db.query(
+        "update vendor_enrollments set expires_at=now()+interval '1 hour',temporary_hash=$2 where phone=$1",
+        [phone, legacyHash],
+      ));
+      expect((await read()).statusCode).toBe(409);
+      await a.close();
+    });
 
     it('rejects expired and exhausted temporary credentials and keeps pending records away from offices', async () => {
       const a = vApp();
