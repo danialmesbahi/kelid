@@ -1,7 +1,7 @@
 import { useRef, useState, type FormEvent } from 'react';
 import { Icon, Logo } from '@kelid/ui';
 import { phoneDigits, toEnDigits, toFaDigits } from '@kelid/core';
-import { api, ApiError, DEMO } from './api';
+import { api, ApiError, DEMO, type ManagerSetup } from './api';
 import { useAuth } from './auth';
 import { FirstLogin } from './Security';
 import { useTheme } from './theme';
@@ -25,7 +25,7 @@ export function Login() {
   const [phone, setPhone] = useState('');
   const [password, setPassword] = useState('');
   const [code, setCode] = useState('');
-  const [joining, setJoining] = useState(false);
+  const [joining, setJoining] = useState<ManagerSetup>();
   const [show, setShow] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -39,26 +39,52 @@ export function Login() {
       setError('');
       return;
     }
-    if (!phone || !password || code.length !== 6) {
-      if (phone && password) otp.current?.focus();
-      setError(code.length !== 6 && phone && password ? 'کد شش‌رقمی برنامه دومرحله‌ای را وارد کنید.' : 'شماره، رمز و کد را کامل کنید.');
+    if (!api || !phone || !password) {
+      setError('شماره موبایل و رمز را وارد کنید.');
+      return;
+    }
+    if ((code || DEMO) && code.length !== 6) {
+      otp.current?.focus();
+      setError('کد شش‌رقمی برنامه دومرحله‌ای را وارد کنید.');
       return;
     }
     setBusy(true);
     setError('');
     try {
-      await signIn(phone, password, code);
+      // فقط سرور می‌تواند یک دعوت معتبر را تأیید کند. بدون کد هیچ نشستی صادر نمی‌شود.
+      if (code) await signIn(phone, password, code);
+      else {
+        const setup = await api.firstLogin(phone, password);
+        setShow(false);
+        setJoining(setup);
+      }
     } catch (err) {
-      setError(loginError(err));
+      const needsCode = !code && err instanceof ApiError && err.code === 'bad_login';
+      setError(needsCode ? 'برای ورود با رمز شخصی، کد شش‌رقمی را هم وارد کنید. اگر رمز موقت دارید، شماره و اعتبار رمز را بررسی کنید.' : loginError(err));
       setCode('');
       otp.current?.focus();
+    } finally {
       setBusy(false);
     }
   };
 
+  if (joining) {
+    return (
+      <FirstLogin
+        setup={joining}
+        temporary={password}
+        clearTemporary={() => setPassword('')}
+        onClose={() => {
+          setPassword('');
+          setJoining(undefined);
+        }}
+      />
+    );
+  }
+
   return (
     <div className="vendor-login">
-      <form className="card vendor-login-card enter" onSubmit={submit} noValidate aria-labelledby="vendor-login-title">
+      <form className="card vendor-login-card enter" onSubmit={submit} onChange={() => setError('')} noValidate aria-labelledby="vendor-login-title">
         <div className="rw" style={{ gap: 12 }}>
           <Logo size={44} />
           <span className="col">
@@ -84,6 +110,7 @@ export function Login() {
                 placeholder="09123456789"
                 maxLength={30}
                 value={phone}
+                readOnly={busy}
                 onChange={(e) => (setPhone(phoneDigits(e.target.value)), setPhoneBad(false))}
                 onBlur={() => setPhoneBad(phone !== '' && !phoneOk(phone))}
                 aria-invalid={phoneBad || undefined}
@@ -104,6 +131,7 @@ export function Login() {
                   dir="ltr"
                   autoComplete="current-password"
                   value={password}
+                  readOnly={busy}
                   onChange={(e) => setPassword(e.target.value)}
                 />
                 <button
@@ -126,7 +154,7 @@ export function Login() {
                 type="text"
                 aria-label="کد دومرحله‌ای"
                 aria-describedby="totp-hint"
-                required
+                required={DEMO}
                 className="fld num vendor-otp"
                 inputMode="numeric"
                 dir="ltr"
@@ -134,12 +162,15 @@ export function Login() {
                 maxLength={6}
                 placeholder="کد شش‌رقمی"
                 value={code}
+                readOnly={busy}
                 onChange={(e) => {
-                  setError('');
                   setCode(toEnDigits(e.target.value).replace(/\D/g, '').slice(0, 6));
                 }}
               />
-              <span id="totp-hint" className="hint">عدد شش‌رقمی برنامه Google Authenticator یا برنامه مشابه روی گوشی‌تان.</span>
+              <span id="totp-hint" className="hint">
+                کد شش‌رقمی برنامهٔ Google Authenticator یا برنامهٔ مشابه.
+                {!DEMO && ' اگر رمز موقت دارید، این فیلد را خالی بگذارید.'}
+              </span>
             </label>
             {(error || reason) && (
               <p className={`vendor-feedback ${error ? 'bad' : ''}`} role="alert">
@@ -150,16 +181,6 @@ export function Login() {
             <button type="submit" className="btn btn-p btn-lg btn-w" disabled={busy} aria-busy={busy}>
               {busy ? 'لحظه‌ای صبر کنید…' : 'ورود'}
             </button>
-            {!DEMO && (
-              <button type="button" className="btn btn-s btn-w" onClick={() => {
-                setPassword('');
-                setCode('');
-                setError('');
-                setJoining(true);
-              }}>
-                ورود با رمز موقت
-              </button>
-            )}
             {DEMO && (
               <p className="xs mute" style={{ margin: 0, textAlign: 'center' }}>
                 پیش‌نمایش: شماره <span className="num">۰۹۱۲۰۰۰۰۰۰۰</span>، رمز <span className="num">۱۲۳۴۵۶۷۸</span> و هر کد شش‌رقمی
@@ -168,7 +189,6 @@ export function Login() {
           </>
         )}
       </form>
-      {joining && <FirstLogin initialPhone={phone} onClose={() => setJoining(false)} />}
     </div>
   );
 }

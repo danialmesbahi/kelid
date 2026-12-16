@@ -1,6 +1,5 @@
 import { useRef, useState, type FormEvent, type Ref } from 'react';
-import { phoneDigits } from '@kelid/core';
-import { Icon } from '@kelid/ui';
+import { Icon, Logo, useConfirm } from '@kelid/ui';
 import { api, ApiError, type ManagerSetup } from './api';
 import { useAuth } from './auth';
 import { Factor, message, Submit } from './Managers';
@@ -78,7 +77,7 @@ function NewPassword({ first, save }: { first: boolean; save: (current: string, 
     <form className="ad-dlg-bd" onSubmit={submit} onChange={() => setError('')} noValidate>
       <p className="sm mute">
         {first
-          ? 'برای اولین ورود، یک رمز شخصی با حداقل ۱۲ نویسه انتخاب کنید. رمز موقت دیگر قابل استفاده نیست.'
+          ? 'رمز شخصی خود را با حداقل ۱۲ نویسه انتخاب کنید. برای تکمیل ورود ۱۰ دقیقه فرصت دارید.'
           : 'رمز جدید حداقل ۱۲ نویسه باشد. پس از ذخیره، در همه دستگاه‌ها دوباره وارد شوید.'}
       </p>
       {!first && <Password label="رمز عبور فعلی" value={current} set={setCurrent} />}
@@ -139,72 +138,56 @@ function Enroll({ setup, confirm, first }: { setup: ManagerSetup; confirm: (code
   );
 }
 
-export function FirstLogin({ initialPhone, onClose }: { initialPhone: string; onClose: () => void }) {
+export function FirstLogin({ setup, temporary, clearTemporary, onClose }: {
+  setup: ManagerSetup;
+  temporary: string;
+  clearTemporary: () => void;
+  onClose: () => void;
+}) {
   const { startSession } = useAuth();
-  const [phone, setPhone] = useState(initialPhone);
-  const [temporary, setTemporary] = useState('');
   const [password, setPassword] = useState('');
-  const [setup, setSetup] = useState<ManagerSetup>();
-  const [error, setError] = useState('');
-  const [busy, setBusy] = useState(false);
-  async function begin(e: FormEvent) {
-    e.preventDefault();
-    if (!api || busy) return;
-    if (!/^09\d{9}$/.test(phone) || !temporary) return setError('شماره موبایل و رمز موقت را وارد کنید.');
-    setBusy(true);
-    try {
-      setSetup(await api.firstLogin(phone, temporary));
-      setError('');
-    } catch (err) {
-      setTemporary('');
-      setError(
-        err instanceof ApiError && err.code === 'bad_login' ? 'شماره یا رمز موقت معتبر نیست. در صورت انقضا از مدیر اصلی رمز تازه بگیرید.' : message(err),
-      );
-    } finally {
-      setBusy(false);
-    }
+  const [confirm, confirmation] = useConfirm();
+  async function cancel() {
+    if (await confirm({
+      title: 'از راه‌اندازی خارج می‌شوید؟',
+      text: 'رمز موقت مصرف شده است. برای شروع دوباره باید از مدیر پنل رمز تازه بگیرید.',
+      yes: 'خروج از راه‌اندازی',
+      danger: true,
+    })) onClose();
   }
   return (
-    <Dialog title={!setup ? 'ورود با رمز موقت' : !password ? 'تغییر رمز عبور' : 'تنظیم ورود دومرحله‌ای'} onClose={onClose}>
-      {!setup ? (
-        <form className="ad-dlg-bd" onSubmit={begin} noValidate>
-          <p className="sm mute">رمز یک‌بارمصرف را از مدیر اصلی بگیرید. پس از ورود ۱۰ دقیقه برای تنظیم رمز شخصی و تأیید دومرحله‌ای فرصت دارید.</p>
-          <label className="lbl">
-            شماره موبایل
-            <input
-              className="fld num"
-              dir="ltr"
-              type="tel"
-              inputMode="numeric"
-              maxLength={30}
-              value={phone}
-              autoComplete="username"
-              onChange={(e) => setPhone(phoneDigits(e.target.value))}
-            />
-          </label>
-          <Password label="رمز موقت" value={temporary} set={setTemporary} />
-          <Submit busy={busy} error={error} title="ادامه" />
-        </form>
-      ) : !password ? (
-        <NewPassword
-          first
-          save={async (_, value) => {
-            if (value.normalize('NFKC') === temporary.normalize('NFKC')) throw new ApiError('same_password');
-            setTemporary('');
-            setPassword(value);
-          }}
-        />
-      ) : (
-        <Enroll
-          setup={setup}
-          first
-          confirm={async (code) => {
-            if (!api) throw new ApiError('offline');
-            startSession(await api.activateManager({ ticket: setup.ticket, password, code }));
-          }}
-        />
-      )}
-    </Dialog>
+    <div className="vendor-login">
+      <section className="card vendor-login-card vendor-setup enter" aria-labelledby="setup-title">
+        <div className="rw">
+          <Logo size={44} />
+          <div className="col" aria-live="polite">
+            <span className="xs mute">اولین ورود به پنل بوملک</span>
+            <h1 className="t2" id="setup-title">{password ? 'تنظیم ورود دومرحله‌ای' : 'تغییر رمز عبور'}</h1>
+          </div>
+        </div>
+        {!password ? (
+          <NewPassword
+            first
+            save={async (_, value) => {
+              if (value.normalize('NFKC') === temporary.normalize('NFKC')) throw new ApiError('same_password');
+              clearTemporary();
+              setPassword(value);
+            }}
+          />
+        ) : (
+          <Enroll
+            setup={setup}
+            first
+            confirm={async (code) => {
+              if (!api) throw new ApiError('offline');
+              startSession(await api.activateManager({ ticket: setup.ticket, password, code }));
+            }}
+          />
+        )}
+        <button type="button" className="btn btn-g btn-w" onClick={cancel}>بازگشت به ورود</button>
+      </section>
+      {confirmation}
+    </div>
   );
 }
 

@@ -377,7 +377,7 @@ function ManagerDialog({ task, members, close, reload, showNewMember, undo }: {
           </div>
           <p className="sm mute">این رمز یک بار نمایش داده می‌شود و ۱۵ دقیقه اعتبار دارد. آن را فقط به خود عضو بدهید.</p>
           <input className="fld num" dir="ltr" aria-label="رمز موقت" autoComplete="off" readOnly onFocus={(e) => e.target.select()} value={temporary} />
-          <p className="sm mute">عضو جدید در صفحهٔ ورود «ورود با رمز موقت» را انتخاب می‌کند و رمز شخصی و تأیید دومرحله‌ای خودش را تنظیم می‌کند.</p>
+          <p className="sm mute">عضو جدید شماره و این رمز را وارد می‌کند، کد دومرحله‌ای را خالی می‌گذارد و «ورود» را می‌زند. سپس رمز شخصی و تأیید دومرحله‌ای خودش را تنظیم می‌کند.</p>
           {error && (
             <p role="alert" className="vendor-feedback bad">
               {error}
