@@ -147,6 +147,9 @@ describe('loadConfig', () => {
     expect(() => loadConfig({ ...prod, PAYMENT_GATEWAY: 'dev' })).toThrow(/PAYMENT_GATEWAY/);
     expect(() => loadConfig({ ...prod, PUBLIC_URL: 'http://api.boomelk.example' })).toThrow(/PUBLIC_URL/);
     expect(() => loadConfig({ ...prod, PAYMENT_GATEWAY: 'zarinpal', ZARINPAL_MERCHANT_ID: 'x' })).toThrow(/ZARINPAL_MERCHANT_ID/);
+    expect(loadConfig({ ...prod, PAYMENT_GATEWAY: 'manual' }).billing).toMatchObject({ manual: true, gateway: null });
+    expect(() => loadConfig({ ...prod, PAYMENT_GATEWAY: 'manual', ZARINPAL_SANDBOX: 'true' })).toThrow(/ZARINPAL_SANDBOX/);
+    expect(() => loadConfig({ ...prod, PAYMENT_GATEWAY: 'zarinpal', ZARINPAL_MERCHANT_ID: '00000000-0000-0000-0000-000000000000' })).toThrow(/MERCHANT/);
     const zp = loadConfig({ ...prod, PAYMENT_GATEWAY: 'zarinpal', ZARINPAL_MERCHANT_ID: '1344b5d4-0048-11e8-94db-005056a205be' });
     expect(zp.billing.gateway).toEqual({ provider: 'zarinpal', merchantId: '1344b5d4-0048-11e8-94db-005056a205be', sandbox: false });
   });

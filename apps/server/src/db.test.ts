@@ -1276,12 +1276,12 @@ describe.skipIf(!appUrl || !ownerUrl)('database (PostgreSQL)', () => {
 
   describe('vendor panel', () => {
     const key = licenseKey(DEV_LICENSE_SEED);
-    const vApp = (gateway: PaymentGateway | null = new DevGateway()) =>
+    const vApp = (gateway: PaymentGateway | null = new DevGateway(), manual = false) =>
       buildApp({
         db: app,
         logLevel: 'silent',
         auth: { pool: app, sms, jwtSecret: 's'.repeat(48) },
-        billing: { licenseKey: key, gateway, publicUrl: 'http://kelid.test' },
+        billing: { licenseKey: key, gateway, manual, publicUrl: 'http://kelid.test' },
       });
     const get = (a: ReturnType<typeof newApp>, url: string, token?: string) => a.inject({ method: 'GET', url, headers: token ? { authorization: `Bearer ${token}` } : {} });
 
@@ -1758,6 +1758,29 @@ describe.skipIf(!appUrl || !ownerUrl)('database (PostgreSQL)', () => {
           await save(url, 'public', 0);
           await save(url, 'code', 0);
         }
+        await a.close();
+      }
+    });
+
+    it('keeps subscriptions under vendor control even for a zero cost checkout', async () => {
+      const a = vApp(null, true);
+      try {
+        const s = await signUp(a, freshPhone());
+        const before = (await get(a, '/billing', s.accessToken)).json();
+        expect(before.canPay).toBe(false);
+        for (const order of [{ amount: 0 }, { amount: 0, code: 'FREE100' }, { amount: 5_000_000 }]) {
+          const result = await post(a, '/billing/checkout', { plan: 'office', period: 'month', ...order }, s.accessToken);
+          expect([result.statusCode, result.json()]).toEqual([403, { error: 'no_gateway' }]);
+        }
+        expect((await get(a, '/billing', s.accessToken)).json()).toMatchObject({ expiresAt: before.expiresAt, payments: [] });
+        const admin = await login(a, await newAdmin());
+        const ext = await post(a, `/admin/offices/${s.office.id}/extend`, { days: 30, plan: 'pro', trial: false, note: 'کارت به کارت' }, admin);
+        expect(ext.statusCode).toBe(200);
+        const after = (await get(a, '/billing', s.accessToken)).json();
+        expect(after).toMatchObject({ canPay: false, payments: [] });
+        expect(decodeLicense(after.license)!.payload).toMatchObject({ plan: 'pro', trial: false });
+        expect(Date.parse(after.expiresAt)).toBeGreaterThan(Date.parse(before.expiresAt));
+      } finally {
         await a.close();
       }
     });

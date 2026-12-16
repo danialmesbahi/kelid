@@ -9,8 +9,17 @@ import { DevGateway, ZarinpalGateway } from './billing/gateway';
 import { describeAi, voiceAi } from './ai/voice';
 
 async function main() {
+  if (process.env.BOOMELK_RELEASE && process.env.NODE_ENV !== 'production') throw new ConfigError('نسخهٔ انتشار به NODE_ENV=production نیاز دارد.');
   const config = loadConfig();
+  if (process.env.BOOMELK_RELEASE && !config.billing.manual && config.billing.gateway?.provider !== 'zarinpal') {
+    throw new ConfigError('برای انتشار PAYMENT_GATEWAY را به manual یا zarinpal تنظیم کنید.');
+  }
   if (cluster.isWorker) return serve(config, 0);
+  // سرویس‌های چرخشی حتی در شروع دوباره هم مجوز تغییر ساختار پایگاه را ندارند.
+  if (process.env.BOOMELK_RUNTIME_ONLY === '1') {
+    if (process.env.MIGRATION_DATABASE_URL) throw new ConfigError('رمز مالک نباید در سرویس چرخشی باشد.');
+    return config.workers > 1 ? supervise(config.workers, 0) : serve(config, 0);
+  }
   if (process.env.NODE_ENV === 'production') {
     const roles = [config.databaseUrl, config.migrationDatabaseUrl].map((url) => URL.canParse(url) && new URL(url).username);
     if (!roles[0] || !roles[1] || roles[0] === roles[1]) throw new ConfigError('نقش اجرای سرور و نقش migration باید جدا باشند.');
@@ -64,7 +73,7 @@ async function serve(config: Config, applied: number) {
   const gateway =
     b.gateway?.provider === 'zarinpal'
       ? new ZarinpalGateway(b.gateway.merchantId, b.gateway.sandbox)
-      : b.gateway?.provider === 'dev'
+      : !process.env.BOOMELK_RELEASE && b.gateway?.provider === 'dev'
         ? new DevGateway()
         : null;
   const app = buildApp({
@@ -73,7 +82,7 @@ async function serve(config: Config, applied: number) {
     trustProxy: config.trustProxy,
     corsOrigins: config.corsOrigins,
     s3: config.s3,
-    billing: { licenseKey: licenseKey(b.licenseSeed), gateway, publicUrl: b.publicUrl },
+    billing: { licenseKey: licenseKey(b.licenseSeed), manual: b.manual, gateway, publicUrl: b.publicUrl },
     divarApiKey: config.divarApiKey,
     voice: config.ai ? voiceAi(config.ai, (err) => app.log.warn({ err }, 'voice service failed, trying the other one')) : null,
     auth: { pool, sms, jwtSecret: config.jwtSecret },
@@ -96,7 +105,7 @@ async function serve(config: Config, applied: number) {
 }
 
 main().catch((e: unknown) => {
-  // خطای تنظیمات پیام فارسی روشن دارد؛ بقیه کامل چاپ می‌شوند.
-  console.error(e instanceof ConfigError ? e.message : e);
+  // خطای داخلی ممکن است نشانی اتصال خصوصی داشته باشد.
+  console.error(e instanceof ConfigError ? e.message : process.env.NODE_ENV === 'production' ? 'راه‌اندازی بوملک ناموفق بود.' : e);
   process.exit(1);
 });

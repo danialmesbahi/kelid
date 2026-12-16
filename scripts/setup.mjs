@@ -23,16 +23,15 @@ run('npm ci');
 ok('installed — a warning that better-sqlite3-multiple-ciphers "node-gyp rebuild" was blocked is expected; do not approve it');
 
 step('Git hooks');
-const hooks = join(root, '.git', 'hooks');
+const hooks = execSync('git rev-parse --path-format=absolute --git-path hooks', { cwd: root, encoding: 'utf8' }).trim();
 if (existsSync(hooks)) {
   // GitHub رایگان برای مخزن خصوصی قفل شاخه ندارد؛ این hook جلوی push مستقیم به main را می‌گیرد.
   const prePush = join(hooks, 'pre-push');
   const marker = '# kelid: protect main';
   const guard = `${marker}
 while read local_ref local_sha remote_ref remote_sha; do
-  if [ "$remote_ref" = "refs/heads/main" ] && [ "$KELID_ALLOW_MAIN" != "1" ]; then
+  if [ "$remote_ref" = "refs/heads/main" ]; then
     echo "kelid: do not push to main directly. Push your branch and open a PR (gh pr create)."
-    echo "       Owner-only exception: KELID_ALLOW_MAIN=1 git push"
     exit 1
   fi
 done
@@ -43,6 +42,11 @@ done
     chmodSync(prePush, 0o755);
   }
   ok('pre-push guard for main');
+  const preCommit = join(hooks, 'pre-commit');
+  if (!existsSync(preCommit)) {
+    writeFileSync(preCommit, '#!/bin/sh\nif [ -f scripts/privacy.mjs ]; then exec node scripts/privacy.mjs; fi\n', { flag: 'wx', mode: 0o755 });
+    ok('pre-commit privacy check');
+  } else warn('existing pre-commit hook preserved');
 } else warn('not a git clone; skipped hooks');
 
 step('Checks (lint + typecheck + tests)');

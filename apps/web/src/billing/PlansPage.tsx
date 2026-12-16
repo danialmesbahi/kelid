@@ -24,7 +24,7 @@ type Flow =
   | { step: 'paid'; receipt: Receipt }
   | { step: 'failed'; status: PaymentStatus };
 
-const DEMO = API_URL === 'demo';
+const DEMO = import.meta.env.DEV && API_URL === 'demo';
 // پرداختی که منتظرش هستیم با تازه‌شدن صفحه گم نمی‌شود.
 const PENDING = 'kelid.pay';
 const POLL_MS = 2500;
@@ -206,13 +206,13 @@ export function PlansPage() {
 
   // مبلغی که کاربر دیده هم می‌رود؛ سرور اگر حساب خودش فرق کند پرداختی نمی‌سازد و صفحه دوباره می‌خواند.
   const payFor = async (p: Plan, t: Term, n: number, sum: number) => {
-    if (flow.step === 'opening' || flow.step === 'going') return;
+    if (!billing?.canPay || flow.step === 'opening' || flow.step === 'going') return;
     const web = !window.kelid;
     setFlow({ step: 'opening' });
     try {
       // صفحهٔ نتیجهٔ درگاه همان پوسته‌ای را می‌گیرد که الان روی برنامه است (روشن یا تیره)، نه پوستهٔ سیستم.
       const theme = document.documentElement.classList.contains('dark') ? 'dark' : 'light';
-      const r = await withToken((tk) => api.checkout(tk, p.id, t.id, p.extra ? n : undefined, web ? location.origin : undefined, theme, billing ? sum : undefined, applied(p)?.code));
+      const r = await withToken((tk) => api.checkout(tk, p.id, t.id, p.extra ? n : undefined, web ? location.origin : undefined, theme, sum, applied(p)?.code));
       const waiting: Flow = { step: 'waiting', id: r.id, payUrl: r.payUrl, at: Date.now(), noBank: sum === 0 && !r.payUrl };
       if (r.payUrl && web) {
         // رفتن به بانک بیرون از برنامه است، نه جابه‌جایی صفحه‌های بوملک؛ پرداخت در انتظار در حافظهٔ برگه می‌ماند تا برگشت.
@@ -359,8 +359,7 @@ export function PlansPage() {
   const allTicked = rules.every((_, i) => ticked(i));
   const missing = rules.filter((_, i) => !ticked(i)).length;
   // دکمهٔ پرداخت فقط برای مانع واقعی خاموش است؛ تیک‌های نزده را خودش نشان می‌دهد.
-  // اعتبار کافی (مبلغ صفر) درگاه لازم ندارد.
-  const canPay = manager && !!plan && !!term && !planDown && (billing ? billing.canPay || (billing.dayValue !== undefined && amount === 0) : !failed);
+  const canPay = manager && !!plan && !!term && !planDown && !!billing?.canPay;
   const showAgree = () => {
     const box = agreeRef.current;
     if (!box) return;
@@ -522,7 +521,7 @@ export function PlansPage() {
   // گوشی، مرحلهٔ اول: «ادامه» به تیک‌ها و پرداخت می‌رود؛ پلنی که جا ندارد اول نفرات اضافه را برمی‌دارد.
   // اندازهٔ معمولی، نه بزرگ: کنار مبلغ می‌نشیند و نباید از خود مبلغ پررنگ‌تر باشد.
   const nextButton = (
-    <button type="button" className={plan && !planFits ? 'btn btn-s enter' : 'btn btn-p enter'} disabled={!plan || !term} onClick={() => (plan && !planFits ? setTrimFor(plan) : steps.next())}>
+    <button type="button" className={plan && !planFits ? 'btn btn-s enter' : 'btn btn-p enter'} disabled={!plan || !term || !billing?.canPay} onClick={() => (plan && !planFits ? setTrimFor(plan) : steps.next())}>
       <span key={!planFits ? `x${extra}` : 'next'} className="rw pl-label">
         {plan && !planFits ? (
           <span>برداشتن {toFaDigits(extra)} نفر</span>
@@ -545,7 +544,7 @@ export function PlansPage() {
       <MySubscription
         renew={
           again && lastTerm && rq
-            ? { term: lastTerm, amount: rq.amount, until: rq.until, early: left > 0, busy: flow.step === 'opening', canPay: billing ? billing.canPay || rq.amount === 0 : !failed, run: () => void payFor(again, lastTerm, n, rq.amount) }
+            ? { term: lastTerm, amount: rq.amount, until: rq.until, early: left > 0, busy: flow.step === 'opening', canPay: !!billing?.canPay, run: () => void payFor(again, lastTerm, n, rq.amount) }
             : null
         }
         codeField={again && lastTerm && manager && left <= 0 ? codeField(again, lastTerm, n) : null}

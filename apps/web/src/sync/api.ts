@@ -65,5 +65,5 @@ export function demoSyncApi(): SyncApi {
 
 export function syncApiFromEnv(): SyncApi | null {
   if (!API_URL) return null;
-  return API_URL === 'demo' ? demoSyncApi() : httpSyncApi(API_URL);
+  return import.meta.env.DEV && API_URL === 'demo' ? demoSyncApi() : httpSyncApi(API_URL);
 }
