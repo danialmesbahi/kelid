@@ -114,10 +114,10 @@ export function Login() {
                 onChange={(e) => (setPhone(phoneDigits(e.target.value)), setPhoneBad(false))}
                 onBlur={() => setPhoneBad(phone !== '' && !phoneOk(phone))}
                 aria-invalid={phoneBad || undefined}
-                aria-describedby={phoneBad ? 'ad-phone-err' : undefined}
+                aria-describedby={phoneBad ? 'vendor-phone-err' : undefined}
               />
               {phoneBad && (
-                <span id="ad-phone-err" className="hint ad-err" role="alert">
+                <span id="vendor-phone-err" className="hint vendor-err" role="alert">
                   شماره موبایل ۱۱ رقم است و با ۰۹ شروع می‌شود.
                 </span>
               )}

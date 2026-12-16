@@ -35,11 +35,11 @@ export function Beta() {
         <div className="col" style={{ gap: 4 }}>
           <span className="eb">گزارش‌های بتا</span>
           <h1 className="t1">نظرها و خطاها</h1>
-          <span className="mute sm ad-sub">آنچه دفترها از داخل برنامه فرستاده‌اند و خطاهایی که روی دستگاه‌هایشان پیش آمده؛ تکرارهای یک خطا یک ردیف‌اند.</span>
+          <span className="mute sm vendor-sub">آنچه دفترها از داخل برنامه فرستاده‌اند و خطاهایی که روی دستگاه‌هایشان پیش آمده؛ تکرارهای یک خطا یک ردیف‌اند.</span>
         </div>
       </header>
       <div className="bd">
-        <div className="ad-tools" ref={tools}>
+        <div className="vendor-tools" ref={tools}>
           <div className="seg" role="tablist" aria-label="بخش">
             <button type="button" role="tab" aria-selected={tab === 'feedback'} onClick={() => set('t', null)}>
               نظرها{stats.data?.openFeedback ? ` (${toFaDigits(stats.data.openFeedback)})` : ''}
@@ -65,7 +65,7 @@ export function Beta() {
 
 function Empty({ icon, text }: { icon: 'msg' | 'check' | 'warn'; text: string }) {
   return (
-    <div className="card ad-empty">
+    <div className="card vendor-empty">
       <Icon name={icon} size="l" />
       <span>{text}</span>
     </div>
@@ -97,25 +97,25 @@ function FeedbackList({ done }: { done: boolean }) {
   if (!list.data) return <LoadState load={list} kind="feedback" />;
   if (!list.data.length) return <Empty icon={done ? 'msg' : 'check'} text={done ? 'هنوز نظری رسیدگی نشده است.' : 'نظر تازه‌ای نیست.'} />;
   return (
-    <div className={`card ${enter}${list.stale ? ' ad-stale' : ''}`} aria-busy={list.pending} inert={list.stale}>
+    <div className={`card ${enter}${list.stale ? ' vendor-stale' : ''}`} aria-busy={list.pending} inert={list.stale}>
       {list.data.map((f) => (
-        <article key={f.id} className="ad-fb">
-          <div className="ad-meta">
+        <article key={f.id} className="vendor-fb">
+          <div className="vendor-meta">
             <span className={`tag ${KIND[f.kind].tone}`}>{KIND[f.kind].label}</span>
             <OfficeLink to={`/offices/${f.office.id}`} className="b sm">
               {f.office.name}
             </OfficeLink>
-            {f.office.pilot && <span className="ad-pilot">بتا</span>}
+            {f.office.pilot && <span className="vendor-pilot">بتا</span>}
             <span className="sm mute">
               {f.user.name}، <Phone value={f.user.phone} />
             </span>
             <span className="sp" />
             <span className="xs mute">{ago(f.createdAt)}</span>
           </div>
-          <p className="ad-fb-body" style={{ margin: 0 }}>
+          <p className="vendor-fb-body" style={{ margin: 0 }}>
             {f.body}
           </p>
-          <div className="ad-meta">
+          <div className="vendor-meta">
             <span className="xs mute">
               صفحه <bdi dir="ltr">{f.page || '/'}</bdi> · {PLATFORM[f.platform] ?? f.platform}
               {f.appVersion && ` · نسخه ${toFaDigits(f.appVersion)}`}
@@ -156,10 +156,10 @@ function ErrorList({ done }: { done: boolean }) {
   if (!list.data) return <LoadState load={list} kind="errors" />;
   if (!list.data.length) return <Empty icon="check" text={done ? 'هنوز خطایی حل نشده است.' : 'خطایی در انتظار بررسی نیست.'} />;
   return (
-    <div className={`card ${enter}${list.stale ? ' ad-stale' : ''}`} aria-busy={list.pending} inert={list.stale}>
+    <div className={`card ${enter}${list.stale ? ' vendor-stale' : ''}`} aria-busy={list.pending} inert={list.stale}>
       {list.data.map((e) => (
-        <article key={e.fingerprint} className="ad-fb">
-          <div className="ad-meta">
+        <article key={e.fingerprint} className="vendor-fb">
+          <div className="vendor-meta">
             <span className="tag warn num">{toFaDigits(e.count)} بار</span>
             <span className="sm">در {toFaDigits(e.offices)} دفتر</span>
             <span className="sm mute">
@@ -175,14 +175,14 @@ function ErrorList({ done }: { done: boolean }) {
             <span className="sp" />
             <span className="xs mute">آخرین بار {ago(e.lastSeen)}</span>
           </div>
-          <div className="ad-err-msg">{e.message}</div>
+          <div className="vendor-err-msg">{e.message}</div>
           {e.stack && (
-            <details className="ad-stack">
+            <details className="vendor-stack">
               <summary className="xs mute">جزئیات فنی</summary>
               <pre>{e.stack}</pre>
             </details>
           )}
-          <div className="ad-meta">
+          <div className="vendor-meta">
             <span className="xs mute">
               صفحه <bdi dir="ltr">{e.page || '/'}</bdi> · {PLATFORM[e.platform] ?? e.platform}
               {e.appVersion && ` · نسخه ${toFaDigits(e.appVersion)}`} · اولین بار {ago(e.firstSeen)}

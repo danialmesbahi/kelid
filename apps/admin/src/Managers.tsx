@@ -59,8 +59,8 @@ export function Submit({ busy, error, title, danger }: { busy: boolean; error: s
           {error}
         </p>
       )}
-      <div className="ad-dlg-ft">
-        <button className={`btn ${danger ? 'ad-btn-bad' : 'btn-p'} btn-lg btn-w`} type="submit" disabled={busy} aria-busy={busy}>
+      <div className="vendor-dlg-ft">
+        <button className={`btn ${danger ? 'vendor-btn-bad' : 'btn-p'} btn-lg btn-w`} type="submit" disabled={busy} aria-busy={busy}>
           {busy ? 'در حال بررسی…' : title}
         </button>
       </div>

@@ -86,14 +86,14 @@ export function Plans() {
   return (
     <>
       <header className="hd">
-        <div className="col ad-hd-main" style={{ gap: 4 }}>
+        <div className="col vendor-hd-main" style={{ gap: 4 }}>
           <span className="eb">فروش اشتراک</span>
           <h1 className="t1">پلن‌ها و قیمت‌ها</h1>
-          <span className="mute sm ad-sub">
+          <span className="mute sm vendor-sub">
             تغییرات پلن‌ها در برنامه و سایت بوملک نمایش داده می‌شوند. پرداخت‌های در جریان با مبلغ قبلی تکمیل می‌شوند.
           </span>
         </div>
-        {!discounts && <div className="rw ad-acts">
+        {!discounts && <div className="rw vendor-acts">
           <button type="button" className="btn btn-s" disabled={!cat.data || saving} onClick={() => setEditing({ kind: 'term', item: null })}>
             <Icon name="cal" size="s" />
             مدت تازه
@@ -106,7 +106,7 @@ export function Plans() {
       </header>
 
       <div className="bd" inert={saving} aria-busy={saving}>
-        <div className="ad-tools">
+        <div className="vendor-tools">
           <div className="seg" aria-label="مدیریت اشتراک" role="tablist">
             {([['', 'پلن‌ها و مدت‌ها'], ['public', 'تخفیف عمومی'], ['code', 'کد تخفیف']] as const).map(([value, label]) => (
               <button key={value} type="button" role="tab" aria-selected={value ? tab === value : !discounts} onClick={() => setParams(value ? { t: value } : {}, { viewTransition: true })}>
@@ -129,37 +129,37 @@ export function Plans() {
                 <p className="sm mute">پلن تازه پنهان می‌ماند. برای فروش آن، ابتدا یکی از سه پلن فعلی را پنهان کنید.</p>
               )}
               {(data?.globalDiscount || data?.globalCode) && (
-                <div className="rw ad-discount-tags">
+                <div className="rw vendor-discount-tags">
                   <span className="sm sb">همه پلن‌ها</span>
                   {data.globalDiscount && <span className="tag ok">{toFaDigits(data.globalDiscount.off)}٪ خودکار</span>}
                   {data.globalCode && <span className="tag">{toFaDigits(data.globalCode.off)}٪ با کد مشترک</span>}
                 </div>
               )}
-              <div className={`ad-pcs ${enter}`}>
+              <div className={`vendor-pcs ${enter}`}>
                 {plans.map((p, i) => (
-                  <article key={p.id} className={`card ad-pc${p.hidden ? ' ad-pc-off' : ''}`}>
+                  <article key={p.id} className={`card vendor-pc${p.hidden ? ' vendor-pc-off' : ''}`}>
                     <div className="rw" style={{ gap: 8, flexWrap: 'wrap' }}>
-                      <span className="ad-plan-art"><PlanArt plan={p} /></span>
+                      <span className="vendor-plan-art"><PlanArt plan={p} /></span>
                       <h3 className="t2 sp">{formatPlanText(p.name)}</h3>
                       {p.badge && <span className="tag ok">{formatPlanText(p.badge)}</span>}
                       {p.hidden && <span className="tag">پنهان</span>}
                     </div>
                     {(!!p.discount || !!cat.data?.codeDiscounts?.[p.id]) && (
-                      <div className="rw ad-discount-tags">
+                      <div className="rw vendor-discount-tags">
                         {!!p.discount && <span className="tag ok">{toFaDigits(p.discount)}٪ عمومی</span>}
                         {!!cat.data?.codeDiscounts?.[p.id] && <span className="tag">{toFaDigits(cat.data.codeDiscounts[p.id]!.off)}٪ با کد خصوصی</span>}
                       </div>
                     )}
-                    {p.blurb && <p className="sm mute ad-pc-blurb">{formatPlanText(p.blurb)}</p>}
-                    <p className="ad-pc-price">
+                    {p.blurb && <p className="sm mute vendor-pc-blurb">{formatPlanText(p.blurb)}</p>}
+                    <p className="vendor-pc-price">
                       <b className="num">{formatGrouped(p.monthly)}</b> <span className="sm mute">تومان در ماه</span>
                     </p>
-                    <p className="sm ad-pc-seats">
+                    <p className="sm vendor-pc-seats">
                       {p.seats > 1 ? `تا ${toFaDigits(p.seats)} نفر` : 'یک نفر'}
                       {p.extra && `؛ هر نفر بیشتر ماهی ${formatGrouped(p.extra.monthly)}، تا ${toFaDigits(p.extra.max)} نفر`}
                     </p>
                     {p.features.length > 0 && (
-                      <ul className="ad-pc-feats sm">
+                      <ul className="vendor-pc-feats sm">
                         {p.features.map((f, k) => (
                           <li key={k}>
                             <Icon name="check" size="s" />
@@ -168,13 +168,13 @@ export function Plans() {
                         ))}
                       </ul>
                     )}
-                    <p className="xs mute ad-pc-n">{cat.data!.offices[p.id] ? `${toFaDigits(cat.data!.offices[p.id]!)} دفتر روی این پلن` : 'هنوز دفتری روی این پلن نیست'}</p>
-                    <div className="rw ad-pc-ft">
+                    <p className="xs mute vendor-pc-n">{cat.data!.offices[p.id] ? `${toFaDigits(cat.data!.offices[p.id]!)} دفتر روی این پلن` : 'هنوز دفتری روی این پلن نیست'}</p>
+                    <div className="rw vendor-pc-ft">
                       <Order kind="plans" list={plans} i={i} move={move} name={formatPlanText(p.name)} />
                       <button type="button" className="ib ghost" aria-label={`حذف پلن ${formatPlanText(p.name)}`} onClick={() => void remove('plans', p.id, p.name)}>
                         <Icon name="trash" size="s" />
                       </button>
-                      <button type="button" className="btn btn-s ad-pc-edit" onClick={() => setEditing({ kind: 'plan', item: p })}>
+                      <button type="button" className="btn btn-s vendor-pc-edit" onClick={() => setEditing({ kind: 'plan', item: p })}>
                         <Icon name="edit" size="s" />
                         ویرایش
                       </button>
@@ -191,9 +191,9 @@ export function Plans() {
                 </h2>
                 <span className="sm mute">از تخفیف مدت، پلن و کد خصوصی فقط بیشترین درصد اعمال می‌شود. هدیه به زمان اشتراک اضافه می‌شود.</span>
               </div>
-              <div className="card ad-table">
+              <div className="card vendor-table">
                 {terms.map((t, i) => (
-                  <div key={t.id} className={`ad-row ad-trow${t.hidden ? ' ad-pc-off' : ''}`}>
+                  <div key={t.id} className={`vendor-row vendor-trow${t.hidden ? ' vendor-pc-off' : ''}`}>
                     <span className="rw" style={{ gap: 8 }}>
                       <b>{formatPlanText(t.name)}</b>
                       {t.hidden && <span className="tag">پنهان</span>}
@@ -249,7 +249,7 @@ function Order({ kind, list, i, move, name }: { kind: CatalogKind; list: Array<{
   return (
     <>
       <button type="button" className="ib ghost" aria-label={`${name} یکی جلوتر`} disabled={i === 0} onClick={() => move(kind, list, i, -1)}>
-        <Icon name="down" size="s" className="ad-flip" />
+        <Icon name="down" size="s" className="vendor-flip" />
       </button>
       <button type="button" className="ib ghost" aria-label={`${name} یکی عقب‌تر`} disabled={i === list.length - 1} onClick={() => move(kind, list, i, 1)}>
         <Icon name="down" size="s" />
@@ -269,8 +269,8 @@ function PriceTable({ plans, terms }: { plans: Plan[]; terms: Term[] }) {
         </h2>
         <span className="sm mute">مبلغ یک‌جای هر خرید؛ زیرش هزینه هر ماه. پلن‌ها و مدت‌های پنهان این‌جا نیستند.</span>
       </div>
-      <div className="card ad-ptable-wrap">
-        <table className="ad-ptable">
+      <div className="card vendor-ptable-wrap">
+        <table className="vendor-ptable">
           <thead>
             <tr>
               <th scope="col">پلن</th>
@@ -312,7 +312,7 @@ function Num({ label, value, onChange, hint, max }: { label: string; value: stri
     <label className="lbl">
       {label}
       <input className="fld num" inputMode="numeric" value={value} onChange={(e) => onChange(digits(e.target.value, max))} />
-      {hint && <span className="xs mute ad-hint">{hint}</span>}
+      {hint && <span className="xs mute vendor-hint">{hint}</span>}
     </label>
   );
 }
@@ -321,12 +321,12 @@ function Foot({ error, busy, onClose, label }: { error: string; busy: boolean; o
   return (
     <>
       {error && (
-        <p className="ad-note bad" role="alert">
+        <p className="vendor-note bad" role="alert">
           <Icon name="warn" size="s" />
           {error}
         </p>
       )}
-      <div className="ad-dlg-ft">
+      <div className="vendor-dlg-ft">
         <button type="button" className="btn btn-g" onClick={onClose}>
           انصراف
         </button>
@@ -381,8 +381,8 @@ function PlanDialog({ full, plan, discount, terms, onClose, onSave }: { full: bo
 
   return (
     <Dialog title={plan ? `ویرایش پلن «${formatPlanText(plan.name)}»` : 'پلن تازه'} onClose={onClose} wide>
-      <form className="ad-dlg-bd" onSubmit={submit}>
-        <div className="ad-grid2">
+      <form className="vendor-dlg-bd" onSubmit={submit}>
+        <div className="vendor-grid2">
           <label className="lbl">
             نام پلن
             <input className="fld" value={name} maxLength={40} onChange={(e) => setName(e.target.value)} placeholder="مثلاً «دفتر»" />
@@ -392,13 +392,13 @@ function PlanDialog({ full, plan, discount, terms, onClose, onSave }: { full: bo
             <input className="fld" value={badge} maxLength={30} onChange={(e) => setBadge(e.target.value)} placeholder="خالی = کارت معمولی؛ مثلاً «محبوب‌ترین»" />
           </label>
         </div>
-        <fieldset className="ad-art-picker">
+        <fieldset className="vendor-art-picker">
           <legend className="sm sb">آیکون پلن</legend>
-          <div className="ad-art-grid">
+          <div className="vendor-art-grid">
             {iconOptions.map((key) => (
               <label key={key}>
                 <input type="radio" name="plan-icon" value={key} checked={icon === key} onChange={() => setIcon(key)} />
-                <span className="ad-plan-art"><PlanArt plan={{ name, seats: n, icon: key }} /></span>
+                <span className="vendor-plan-art"><PlanArt plan={{ name, seats: n, icon: key }} /></span>
                 {key === 'auto' ? 'خودکار' : PLAN_ICONS[key]}
               </label>
             ))}
@@ -409,12 +409,12 @@ function PlanDialog({ full, plan, discount, terms, onClose, onSave }: { full: bo
           توضیح کوتاه
           <input className="fld" value={blurb} maxLength={120} onChange={(e) => setBlurb(e.target.value)} placeholder="مثلاً «برای بیشتر دفترهای املاک»" />
         </label>
-        <div className="ad-grid2">
+        <div className="vendor-grid2">
           <Num label="قیمت ماهانه (تومان)" value={monthly} onChange={setMonthly} hint={price ? toman(price) : 'قیمت یک ماه، بی تخفیف'} />
           <Num label="تعداد نفرات" value={seats} onChange={setSeats} max={3} hint="عضوها و دعوت‌های باز دفتر" />
         </div>
 
-        <div className="chk ad-chk">
+        <div className="chk vendor-chk">
           <span className="col sp">
             <span className="sm sb">نفر اضافه هم می‌فروشد</span>
             <span className="xs mute">دفتر می‌تواند بیشتر از نفرات پایه بخرد؛ هر نفر قیمت جدا دارد.</span>
@@ -422,7 +422,7 @@ function PlanDialog({ full, plan, discount, terms, onClose, onSave }: { full: bo
           <Switch checked={extra} onChange={setExtra} label="نفر اضافه هم می‌فروشد" />
         </div>
         {extra && (
-          <div className="ad-grid2">
+          <div className="vendor-grid2">
             <Num
               label="قیمت ماهانه هر نفر اضافه (تومان)"
               value={extraMonthly}
@@ -441,7 +441,7 @@ function PlanDialog({ full, plan, discount, terms, onClose, onSave }: { full: bo
         {full ? (
           <p className="sm mute"><span className="tag">پنهان</span> هر سه جایگاه فروش پر است. برای فروش این پلن ابتدا یکی از پلن‌های فعلی را پنهان کنید.</p>
         ) : (
-          <div className="chk ad-chk">
+          <div className="chk vendor-chk">
             <span className="col sp">
               <span className="sm sb">برای فروش نشان داده شود</span>
               <span className="xs mute">خاموش: از سایت و صفحه خرید برنامه می‌رود؛ دفترهایی که دارندش نگهش می‌دارند.</span>
@@ -451,9 +451,9 @@ function PlanDialog({ full, plan, discount, terms, onClose, onSave }: { full: bo
         )}
 
         {draft && terms.length > 0 && (
-          <div className="ad-sum">
+          <div className="vendor-sum">
             <span className="sm mute">مبلغ هر خرید{ex ? ' با نفرات پایه' : ''}</span>
-            <span className="ad-sum-terms">
+            <span className="vendor-sum-terms">
               {terms.map((t) => (
                 <span key={t.id} className="sm">
                   {formatPlanText(t.name)}: <b className="num">{formatGrouped(priceOf(draft, t))}</b>
@@ -500,18 +500,18 @@ function TermDialog({ term, plan, onClose, onSave }: { term: Term | null; plan: 
 
   return (
     <Dialog title={term ? `ویرایش مدت «${formatPlanText(term.name)}»` : 'مدت تازه'} onClose={onClose}>
-      <form className="ad-dlg-bd" onSubmit={submit}>
+      <form className="vendor-dlg-bd" onSubmit={submit}>
         <label className="lbl">
           نام مدت
           <input className="fld" value={name} maxLength={30} onChange={(e) => setName(e.target.value)} placeholder="مثلاً «سه‌ماهه»" />
         </label>
-        <div className="ad-grid2">
+        <div className="vendor-grid2">
           <Num label="ماه‌های پولی" value={months} onChange={setMonths} max={2} />
           <Num label="درصد تخفیف" value={off} onChange={setOff} max={2} />
           <Num label="ماه هدیه" value={gift} onChange={setGift} max={2} />
           <Num label="روز هدیه" value={giftDays} onChange={setGiftDays} max={3} />
         </div>
-        <div className="chk ad-chk">
+        <div className="chk vendor-chk">
           <span className="col sp">
             <span className="sm sb">برای فروش نشان داده شود</span>
             <span className="xs mute">خاموش: در سایت و صفحه خرید انتخاب‌کردنی نیست.</span>
@@ -519,7 +519,7 @@ function TermDialog({ term, plan, onClose, onSave }: { term: Term | null; plan: 
           <Switch checked={shown} onChange={setShown} label="برای فروش نشان داده شود" />
         </div>
         {draft && (
-          <div className="ad-sum">
+          <div className="vendor-sum">
             <span className="sm mute">
               {toFaDigits(draft.months + draft.gift)} ماه{d ? ' و ' + toFaDigits(d) + ' روز' : ''} اعتبار{plan ? `؛ پلن ${formatPlanText(plan.name)}` : ''}
             </span>

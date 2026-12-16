@@ -8,17 +8,17 @@ type Load = { slow: boolean; error?: unknown; reload: () => void };
 type Section = 'offices' | 'payments' | 'tickets' | 'feedback' | 'errors' | 'plans' | 'office' | 'ticket' | 'choices';
 
 function Table({ payments }: { payments: boolean }) {
-  const row = payments ? 'ad-row ad-prow' : 'ad-row ad-orow';
+  const row = payments ? 'vendor-row vendor-prow' : 'vendor-row vendor-orow';
   return (
-    <div className="card ad-table">
-      <div className={row + ' ad-head'}>
+    <div className="card vendor-table">
+      <div className={row + ' vendor-head'}>
         {Array.from({ length: payments ? 5 : 6 }, (_, i) => (
           <Skeleton key={i} w="52%" h={13} />
         ))}
       </div>
       {Array.from({ length: 6 }, (_, i) => (
-        <div key={i} className={row + ' ad-placeholder'}>
-          <span className="col ad-cell-main">
+        <div key={i} className={row + ' vendor-placeholder'}>
+          <span className="col vendor-cell-main">
             <Skeleton w={i % 2 ? '64%' : '48%'} />
             {!payments && <Skeleton w="78%" h={12} />}
           </span>
@@ -61,7 +61,7 @@ function Content({ kind }: { kind: Section }) {
     case 'office':
       return (
         <>
-          <div className="facts ad-facts">
+          <div className="facts vendor-facts">
             {[0, 1, 2, 3].map((i) => (
               <div key={i}>
                 <Skeleton w="42%" h={12} />
@@ -70,17 +70,17 @@ function Content({ kind }: { kind: Section }) {
               </div>
             ))}
           </div>
-          <div className="ad-split">
-            <div className="card ad-card">
+          <div className="vendor-split">
+            <div className="card vendor-card">
               <Skeleton w="40%" h={20} />
               <Skeleton h={76} />
               <Skeleton w={124} h={44} style={{ alignSelf: 'flex-end' }} />
               <Skeleton w="75%" />
             </div>
-            <div className="card ad-card">
+            <div className="card vendor-card">
               <Skeleton w="36%" h={20} />
               {[0, 1, 2].map((i) => (
-                <div key={i} className="rw ad-meta">
+                <div key={i} className="rw vendor-meta">
                   <Skeleton w={36} h={36} r={18} />
                   <Skeleton w="46%" />
                 </div>
@@ -92,18 +92,18 @@ function Content({ kind }: { kind: Section }) {
     case 'ticket':
       return (
         <>
-          <div className="ad-thread">
-            <div className="ad-msg">
+          <div className="vendor-thread">
+            <div className="vendor-msg">
               <Skeleton w={82} h={12} />
               <Skeleton w="min(260px, 62vw)" />
               <Skeleton w="68%" />
             </div>
-            <div className="ad-msg us">
+            <div className="vendor-msg us">
               <Skeleton w="min(210px, 52vw)" />
               <Skeleton w="62%" h={12} />
             </div>
           </div>
-          <div className="card ad-reply">
+          <div className="card vendor-reply">
             <Skeleton h={138} />
             <Skeleton w="45%" />
             <Skeleton w={146} h={44} style={{ alignSelf: 'flex-end' }} />
@@ -112,7 +112,7 @@ function Content({ kind }: { kind: Section }) {
       );
     case 'choices':
       return (
-        <div className="ad-plans">
+        <div className="vendor-plans">
           {[0, 1, 2].map((i) => (
             <Skeleton key={i} h={70} />
           ))}
@@ -120,18 +120,18 @@ function Content({ kind }: { kind: Section }) {
       );
     case 'plans':
       return (
-        <div className="col ad-sk-plans">
+        <div className="col vendor-sk-plans">
           <Skeleton w={86} h={24} />
-          <div className="ad-pcs">
+          <div className="vendor-pcs">
             {[0, 1, 2].map((i) => (
-              <div key={i} className="card ad-pc">
+              <div key={i} className="card vendor-pc">
                 <Skeleton w="46%" h={24} />
-                <div className="ad-pc-blurb">
+                <div className="vendor-pc-blurb">
                   <Skeleton w="86%" />
                 </div>
                 <Skeleton w="68%" h={34} />
                 <Skeleton w="44%" />
-                <div className="ad-pc-feats">
+                <div className="vendor-pc-feats">
                   <Skeleton w="82%" />
                   <Skeleton w="66%" />
                   <Skeleton w="74%" />
@@ -149,14 +149,14 @@ function Content({ kind }: { kind: Section }) {
       return (
         <div className="card">
           {[0, 1, 2].map((i) => (
-            <div key={i} className={kind === 'tickets' ? 'ad-fb ad-tk-row' : 'ad-fb'}>
-              <div className="ad-meta">
+            <div key={i} className={kind === 'tickets' ? 'vendor-fb vendor-tk-row' : 'vendor-fb'}>
+              <div className="vendor-meta">
                 <Skeleton w={70} h={28} r={99} />
                 <Skeleton w="28%" />
               </div>
               <Skeleton w={i % 2 ? '54%' : '72%'} h={20} />
               {kind === 'tickets' ? (
-                <span className="ad-tk-last">
+                <span className="vendor-tk-last">
                   <Skeleton w="50%" />
                 </span>
               ) : (
@@ -172,7 +172,7 @@ function Content({ kind }: { kind: Section }) {
 export function LoadState({ load, kind }: { load: Load; kind: Section }) {
   if (load.error) {
     return (
-      <div className="card ad-empty" role="alert">
+      <div className="card vendor-empty" role="alert">
         <Icon name="warn" size="l" />
         <span>{errorText(load.error)}</span>
         <button type="button" className="btn btn-s" onClick={load.reload}>
@@ -183,7 +183,7 @@ export function LoadState({ load, kind }: { load: Load; kind: Section }) {
   }
   if (!load.slow) return null;
   return (
-    <div role="status" aria-busy="true" aria-label="در حال بارگذاری" className="col ad-placeholder">
+    <div role="status" aria-busy="true" aria-label="در حال بارگذاری" className="col vendor-placeholder">
       <Content kind={kind} />
     </div>
   );
@@ -193,8 +193,8 @@ export function DetailLoading({ load, kind, back }: { load: Load; kind: 'office'
   if (load.error instanceof ApiError && load.error.code === 'not_found') return <NotFound kind={kind} retry={load.reload} />;
   return (
     <>
-      <header className="hd ad-ohd">
-        <div className="col sp ad-hd-main ad-sk-title">
+      <header className="hd vendor-ohd">
+        <div className="col sp vendor-hd-main vendor-sk-title">
           {back}
           {load.slow && (
             <>
@@ -204,7 +204,7 @@ export function DetailLoading({ load, kind, back }: { load: Load; kind: 'office'
           )}
         </div>
         {load.slow && (
-          <div className={kind === 'office' ? 'ad-acts ad-sk-actions' : 'rw ad-acts'}>
+          <div className={kind === 'office' ? 'vendor-acts vendor-sk-actions' : 'rw vendor-acts'}>
             {kind === 'office' ? (
               <>
                 <Skeleton h={44} />

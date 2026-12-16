@@ -35,19 +35,19 @@ export function Payments() {
         <div className="col" style={{ gap: 4 }}>
           <span className="eb">امور مالی</span>
           <h1 className="t1">پرداخت‌ها</h1>
-          <span className="mute sm ad-sub">پرداخت‌های درگاه از همه دفترها؛ تمدیدهای دستی در سابقه هر دفتر است.</span>
+          <span className="mute sm vendor-sub">پرداخت‌های درگاه از همه دفترها؛ تمدیدهای دستی در سابقه هر دفتر است.</span>
         </div>
       </header>
       <div className="bd">
         {stats.data?.revenueDays ? (
-          <div className="card ad-card"><RevenuePanel days={stats.data.revenueDays} /></div>
+          <div className="card vendor-card"><RevenuePanel days={stats.data.revenueDays} /></div>
         ) : stats.error && !list.error ? (
-          <div className="ad-note ad-stats-error" role="alert">
+          <div className="vendor-note vendor-stats-error" role="alert">
             <span className="sp">نمودار درآمد بارگذاری نشد.</span>
             <button type="button" className="btn btn-s" onClick={stats.reload}>تلاش دوباره</button>
           </div>
         ) : stats.slow && <Skeleton w="100%" h={320} />}
-        <div className="ad-tools" ref={tools}>
+        <div className="vendor-tools" ref={tools}>
           <Filter
             label="وضعیت"
             options={FILTERS}
@@ -64,13 +64,13 @@ export function Payments() {
         {!list.data ? (
           <LoadState load={list} kind="payments" />
         ) : list.data.length === 0 ? (
-          <div className="card ad-empty">
+          <div className="card vendor-empty">
             <Icon name="receipt" size="l" />
             <span>{status ? 'پرداختی با این وضعیت نیست.' : 'هنوز پرداختی انجام نشده است.'}</span>
           </div>
         ) : (
-          <div className={`card ad-table${list.stale ? ' ad-stale' : ''}`} aria-busy={list.pending} inert={list.stale}>
-            <div className="ad-row ad-prow ad-head" aria-hidden="true">
+          <div className={`card vendor-table${list.stale ? ' vendor-stale' : ''}`} aria-busy={list.pending} inert={list.stale}>
+            <div className="vendor-row vendor-prow vendor-head" aria-hidden="true">
               <span>دفتر</span>
               <span>پلن</span>
               <span>مبلغ</span>
@@ -79,8 +79,8 @@ export function Payments() {
             </div>
             <div className={enter}>
               {list.data.map((p) => (
-                <OfficeLink key={p.id} to={`/offices/${p.office.id}`} className={`ad-row ad-prow hov${flash.has(p.office.id) ? ' ad-flash' : ''}`}>
-                  <span className="b ad-ell ad-cell-main">{p.office.name}</span>
+                <OfficeLink key={p.id} to={`/offices/${p.office.id}`} className={`vendor-row vendor-prow hov${flash.has(p.office.id) ? ' vendor-flash' : ''}`}>
+                  <span className="b vendor-ell vendor-cell-main">{p.office.name}</span>
                   <span className="sm">
                     {names.plan(p.plan)}، {names.term(p.period)}
                   </span>
