@@ -67,7 +67,7 @@ export function startUpdater() {
     if (state.phase === 'ready') autoUpdater.quitAndInstall(true, true);
   });
 
-  const config = app.isPackaged ? readConfig() : null;
+  const config = app.isPackaged && process.platform === 'win32' ? readConfig() : null;
   if (!config) return;
 
   // تنظیمات electron-updater در پوشهٔ برنامه، تا نشانی سرور فقط از update.json بیاید.

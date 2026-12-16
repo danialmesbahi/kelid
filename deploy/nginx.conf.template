@@ -96,6 +96,13 @@ server {
     error_page 404 /404.html;
     location = /404.html { internal; }
     location ~ /\. { deny all; }
+    # فقط دو قالب نام با هش کامل در محل جدا از نسخه وب پذیرفته می‌شوند.
+    location ~ "^/download/[0-9a-f]{64}/(?:Boomelk-Setup-[0-9]+[.][0-9]+[.][0-9]+[.]exe|Boomelk-[0-9]+[.][0-9]+[.][0-9]+-universal[.]dmg)$" {
+        root /srv/boomelk/verified;
+        disable_symlinks on;
+        default_type application/octet-stream;
+        try_files $uri =404;
+    }
     # هماهنگ با sitePath در apps/site/src/siteRoutes.ts
     location ~ "^/(?:(?:ai|how|features|offline|download|download-phone|pricing|faq)/?)?$" {
         try_files /index.html =404;

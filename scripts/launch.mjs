@@ -67,7 +67,15 @@ function run() {
         throw new Error('فایل غیرعمومی در خروجی ' + target + ' پیدا شد. پوشهٔ public را بررسی کنید.');
     }
   }
-  if (read(out('site/index.html')).includes(' download>')) throw new Error('پیوند نصب‌کننده در نسخهٔ وب باقی مانده است.');
+  const links = releaseConfig.desktopDownloads(preview ? 'preview-launch' : 'web-launch', JSON.parse(read('apps/site/build/desktop-downloads.json')));
+  const html = read(out('site/index.html'));
+  const downloads = [...html.matchAll(/<a\b[^>]*\bhref="([^"]+)"[^>]*>/gi)]
+    .filter(([tag, href]) => /\sdownload\b/i.test(tag) || /\.(exe|dmg)\b/i.test(href))
+    .map(([, href]) => href);
+  const expected = Object.values(links).filter(Boolean);
+  if (downloads.some((url) => !expected.includes(url)) || expected.some((url) => !downloads.includes(url))) {
+    throw new Error('نشانی دریافت فایل با گزارش تایید نسخه دسکتاپ سازگار نیست.');
+  }
   mkdirSync(out('apps/server/dist/admin'), { recursive: true });
   mkdirSync(out('apps/server/dist/backup'), { recursive: true });
   for (const name of ['package.json', 'package-lock.json', 'apps/server/package.json', 'apps/server/dist/main.js', 'apps/server/dist/admin/cli.js', 'apps/server/dist/backup/cli.js'])

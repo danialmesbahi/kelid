@@ -36,4 +36,25 @@ function client(target, env, mode) {
   return api;
 }
 
-module.exports = { client };
+// نشانی‌ها از گزارش بازبینی دو بسته ساخته می‌شوند و از محیط محلی نمی‌آیند.
+function desktopDownloads(mode, reports) {
+  if (mode !== 'web-launch' || reports === null) return { windows: '', mac: '' };
+  const { windows, mac } = reports;
+  if (
+    windows?.verification !== 'Authenticode' ||
+    mac?.verification !== 'Developer ID + notarization' ||
+    typeof windows.version !== 'string' ||
+    !/^\d+\.\d+\.\d+$/.test(windows.version) ||
+    windows.version !== mac.version ||
+    ![windows.sha256, mac.sha256].every((value) => typeof value === 'string' && /^[0-9a-f]{64}$/.test(value)) ||
+    windows.sha256 === mac.sha256
+  ) {
+    throw new Error('گزارش تایید فایل‌های دسکتاپ کامل نیست.');
+  }
+  return {
+    windows: `/download/${windows.sha256}/Boomelk-Setup-${windows.version}.exe`,
+    mac: `/download/${mac.sha256}/Boomelk-${mac.version}-universal.dmg`,
+  };
+}
+
+module.exports = { client, desktopDownloads };

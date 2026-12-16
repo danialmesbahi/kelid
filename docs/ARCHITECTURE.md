@@ -134,6 +134,12 @@ All routes sit under a pathless `layout/ScrollMemory` route: moving to another p
 - `npm test` runs Vitest over every `*.test.ts` (today: `packages/core/src`). SQL tests open a real SQLCipher file in a temp dir (also checks wrong-key rejection).
 - UI is verified by running it: `npm run dev` (browser) or `npm run dev:desktop`. Check light/dark, keyboard, reduced motion, 375px width.
 
+## Desktop installers and browser installation
+
+Both desktop packages use the same local renderer, preload bridge and encrypted database. Keep the legacy user data directory. Fail closed if Keychain or DPAPI cannot protect the database key. The universal macOS build has no Windows update feed.
+
+See [DEPLOY.md](DEPLOY.md) for native package verification and the reviewed download reports. Default site links open the browser installation guide. Only a reviewed pair of native reports enables direct downloads. The Windows update manifest below is independent of OS publisher verification.
+
 ## Releasing the Windows app
 1. Once per release machine: `npm run update-keys -w @kelid/desktop` writes the private key to `~/.kelid/update-private.pem` and the public key to `apps/desktop/build/update.json`. Back up the private key safely: without it, installed apps never update again. Then set `url` (https) in `update.json` and commit it.
 2. Bump `version` in `apps/desktop/package.json` and write Persian notes in `apps/desktop/build/release-notes.md` (one change per line).

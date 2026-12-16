@@ -5,7 +5,7 @@ import { parseEnv } from 'node:util';
 import { pathToFileURL } from 'node:url';
 
 export function privateFile(path) {
-  return /(^|\/)(?:\.env(?:$|\.)|\.ssh\/|\.aws\/|\.DS_Store$|node_modules\/|archives\/|dist(?:-electron|-e2e)?\/|release\/|id_(?:rsa|ed25519)$|credentials\.json$)|\.(?:env|key|pem|pfx|p12|p8|jks|keystore|mobileprovision|db(?:-wal|-shm)?|sqlite\d?|dump|enc|partial|bak|log|ipa|apk|exe)$/i.test(
+  return /(^|\/)(?:\.env(?:$|\.)|\.ssh\/|\.aws\/|\.DS_Store$|node_modules\/|archives\/|dist(?:-electron|-e2e)?\/|release\/|id_(?:rsa|ed25519)$|credentials\.json$)|\.(?:env|key|pem|pfx|p12|p8|jks|keystore|mobileprovision|db(?:-wal|-shm)?|sqlite\d?|dump|enc|partial|bak|log|ipa|apk|exe|dmg|pkg|msi|blockmap)$/i.test(
     path,
   );
 }

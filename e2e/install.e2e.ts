@@ -22,6 +22,7 @@ test('install guide follows the system theme, keeps other parameters and support
   await page.goto('/?install=mac&keep=1');
   const dialog = page.getByRole('dialog', { name: 'نصب بوملک روی مک' });
   await expect(dialog).toContainText('Add to Dock');
+  await expect(dialog.locator('bdi').filter({ hasText: 'Add to Dock' })).toHaveCSS('white-space', 'nowrap');
   await expect(page.locator('html')).toHaveClass(/dark/);
   await page.emulateMedia({ colorScheme: 'light' });
   await expect(page.locator('html')).not.toHaveClass(/dark/);

@@ -5,6 +5,7 @@ import { defineConfig, loadEnv, type Plugin } from 'vite';
 import releaseConfig from '../../scripts/releaseConfig.cjs';
 import { pageRoutes } from '../../scripts/pageRoutes.mts';
 import { sitePath } from './src/siteRoutes';
+import desktopReports from './build/desktop-downloads.json';
 import { androidPreview } from './build/android';
 import { missingPage, notFoundHtml } from './build/notFound';
 import { toFaDigits } from '../../packages/core/src/persian';
@@ -20,15 +21,12 @@ export default defineConfig(async ({ mode, command }) => {
   const env = loadEnv(mode, root, 'VITE_SITE_');
   if (command === 'build') releaseConfig.client('site', { ...env, NODE_ENV: process.env.NODE_ENV }, mode);
   const webOnly = mode === 'preview-launch' || mode === 'web-launch';
-  const windows = env.VITE_SITE_WINDOWS_URL?.trim() ?? '';
-  const mac = env.VITE_SITE_MAC_URL?.trim() ?? '';
-  const desktop = !webOnly && windows && mac;
+  const installers = releaseConfig.desktopDownloads(mode, desktopReports);
   const api = env.VITE_SITE_API_URL ?? (mode === 'development' ? 'http://localhost:3000' : '');
   const cfg: SiteConfig = {
     site: (env.VITE_SITE_URL ?? '').replace(/\/$/, ''),
     app: (env.VITE_SITE_APP_URL || 'http://localhost:5173').replace(/\/+$/, ''),
-    windows: desktop ? windows : '',
-    mac: desktop ? mac : '',
+    ...installers,
     api: api === 'off' ? '' : api.replace(/\/+$/, ''),
   };
   return {
