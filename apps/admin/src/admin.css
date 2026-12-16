@@ -54,6 +54,18 @@
   gap: 8px;
   padding: 10px;
 }
+@media (min-width: 1024px) {
+  /* نام و شماره یک ردیف کامل دارند تا دکمه‌ها هرگز روی آن‌ها نیفتند. */
+  .ad-me {
+    flex-wrap: wrap;
+    justify-content: space-evenly;
+    gap: var(--space-2);
+  }
+  .ad-me > .col {
+    flex: 0 0 100%;
+    text-align: center;
+  }
+}
 .ad-me .ib {
   width: 36px;
   height: 36px;

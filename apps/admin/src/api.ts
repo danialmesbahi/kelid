@@ -254,7 +254,7 @@ export interface AdminSession {
 
 export interface AdminApi {
   managers(token: string): Promise<{ admins: (Manager & { pending: boolean })[] }>;
-  createManager(token: string, input: Manager & { password: string; code: string }): Promise<{ temporary: string }>;
+  createManager(token: string, input: Manager & { password: string }): Promise<{ temporary: string }>;
   firstLogin(phone: string, password: string): Promise<ManagerSetup>;
   activateManager(input: { ticket: string; password: string; code: string }): Promise<AdminSession>;
   changePassword(token: string, current: string, password: string): Promise<void>;

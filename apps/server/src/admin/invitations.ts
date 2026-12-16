@@ -28,7 +28,7 @@ export function invitationRoutes(
   pool: Pool,
   jwtSecret: string,
   requireVendor: Guard,
-  verify: Verify,
+  confirmOwner: (db: Db, owner: VendorAdmin, version: number, password: string) => Promise<'bad_login' | 'locked' | 'forbidden' | null>,
   session: (admin: VendorAdmin, version: number) => { admin: VendorAdmin; token: string; expiresIn: number },
 ) {
   const setupKey = deriveKey(jwtSecret, 'vendor-enrollment');
@@ -48,20 +48,19 @@ export function invitationRoutes(
     return { admins };
   });
 
-  const create = schema({ phone: str(30), name: str(100, 0), password: str(PASSWORD_MAX), code });
-  create.body.required = ['phone', 'password', 'code'];
+  const create = schema({ phone: str(30), name: str(100, 0), password: str(PASSWORD_MAX) });
+  create.body.required = ['phone', 'password'];
   app.post('/admin/managers', { preHandler: requireVendor, schema: create }, async (req, reply) => {
     const owner = req.vendor;
     if (!owner?.canInvite) return reply.code(403).send({ error: 'forbidden' });
     if (requests.take(owner.id)) return reply.code(429).send({ error: 'too_many' });
-    const b = req.body as { phone: string; name?: string; password: string; code: string };
+    const b = req.body as { phone: string; name?: string; password: string };
     const phone = normalizePhone(b.phone);
     const name = b.name?.trim() || 'مدیر بوملک';
     if (!phone) return reply.code(400).send({ error: 'invalid' });
     const result = await withVendor(pool, async (db) => {
-      const checked = await verify(db, owner.phone, b.password, toEnDigits(b.code));
-      if ('error' in checked) return checked;
-      if (!checked.admin.canInvite || checked.admin.id !== owner.id || checked.version !== req.vendorVersion) return { error: 'forbidden' } as const;
+      const error = await confirmOwner(db, owner, req.vendorVersion, b.password);
+      if (error) return { error };
       await db.query('delete from vendor_enrollments where expires_at <= now()');
       if ((await db.query('select 1 from vendor_admins where phone = $1', [phone])).rowCount) return { error: 'already' } as const;
       const temporary = randomBytes(12).toString('base64url');

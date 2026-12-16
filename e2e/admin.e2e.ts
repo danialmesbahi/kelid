@@ -15,6 +15,19 @@ async function signIn(page: Page) {
   await page.getByRole('button', { name: 'ورود', exact: true }).click();
 }
 
+test('the admin phone stays above the action buttons at desktop sidebar widths', async ({ page }) => {
+  await page.setViewportSize({ width: 1024, height: 720 });
+  await login(page);
+  const card = page.locator('.ad-me');
+  await expect(card.locator('.ph-n')).toBeVisible();
+  const phone = (await card.locator('.ph-n').boundingBox())!;
+  const actions = card.getByRole('button');
+  await expect(actions.first()).toBeVisible();
+  for (const button of await actions.all()) {
+    expect((await button.boundingBox())!.y).toBeGreaterThanOrEqual(phone.y + phone.height);
+  }
+});
+
 test('admin delays placeholders and restores the filtered list with its cached data', async ({ page }) => {
   await login(page);
   await expect(page.locator('a.ad-orow').first()).toBeVisible();
