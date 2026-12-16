@@ -10,7 +10,7 @@ import { callName, greetingNow, type TextSize, type ThemePref } from '../prefs';
 import { WelcomeHero } from './WelcomeHero';
 import { StepBar } from './StepBar';
 import { useLicense } from '../billing/license';
-import { planName, untilText } from '../billing/useBilling';
+import { untilText } from '../billing/useBilling';
 import './welcome.css';
 
 const STEPS = ['خوش آمدید', 'نام شما و دفتر', 'نوشته و رنگ صفحه', 'شروع کار'] as const;
@@ -40,7 +40,7 @@ export function Welcome({
   const write = useWrite();
   const phone = usePhone();
   const hasSample = useQuery('has-sample', (s) => s.hasSampleData());
-  // اشتراک آزمایشی دفتر تازه (پلنی که در ثبت‌نام انتخاب شد)؛ تا از سرور نیامده، کارتش نیست.
+  // دوره رایگان دفتر تازه؛ تا از سرور نیامده، کارتش نیست.
   const lic = useLicense();
   const order = signedUp ? SIGNUP_STEPS : [0, 1, 2, 3];
   const [step, setStep] = useState(0);
@@ -140,8 +140,8 @@ export function Welcome({
                 <div className="wl-trial">
                   <span className="wl-trial-ic" aria-hidden="true"><Icon name="gem" /></span>
                   <span className="col" style={{ minWidth: 0 }}>
-                    <b>{toFaDigits(lic.daysLeft)} روز رایگان · پلن {planName(lic.plan)}</b>
-                    <span className="mute">تا {untilText(lic.expiresAt)} همه امکانات باز است.</span>
+                    <b>{toFaDigits(lic.daysLeft)} روز رایگان</b>
+                    <span className="mute">تا {untilText(lic.expiresAt)} از امکانات بوملک استفاده کنید.</span>
                   </span>
                 </div>
               )}

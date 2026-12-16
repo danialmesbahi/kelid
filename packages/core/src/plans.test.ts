@@ -169,6 +169,16 @@ describe('license', () => {
     expect(decodeLicense(`${body}.AA.x`)).toBeNull();
   });
 
+  it('only warns for the last 72 hours of a trial and preserves paid and suspended states', () => {
+    const trial = { ...base, trial: true, exp: (now + 14 * DAY) / 1000 };
+    expect(licenseInfo(trial, now + 7 * DAY)).toMatchObject({ daysLeft: 7, phase: 'trial', readOnly: false });
+    expect(licenseInfo(trial, now + 11 * DAY - 1)).toMatchObject({ daysLeft: 4, phase: 'trial', readOnly: false });
+    expect(licenseInfo(trial, now + 11 * DAY)).toMatchObject({ daysLeft: 3, phase: 'ending', readOnly: false });
+    expect(licenseInfo(trial, now + 14 * DAY)).toMatchObject({ daysLeft: 0, phase: 'expired', readOnly: true });
+    expect(licenseInfo({ ...trial, sus: true }, now)).toMatchObject({ phase: 'suspended', readOnly: true });
+    expect(licenseInfo({ ...trial, trial: false }, now + 7 * DAY).phase).toBe('ending');
+  });
+
   it('tells the phase', () => {
     expect(licenseInfo(base, now)).toMatchObject({ phase: 'active', readOnly: false, daysLeft: 30 });
     expect(licenseInfo({ ...base, trial: true }, now).phase).toBe('trial');
