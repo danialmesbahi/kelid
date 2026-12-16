@@ -169,6 +169,15 @@
   gap: 18px;
   box-shadow: var(--sh-lg);
 }
+.vendor-setup > .rw { gap: calc(1.5 * var(--space-2)); }
+.vendor-setup .ad-dlg-bd { padding: 0; min-width: 0; }
+.vendor-setup p { margin: 0; }
+.vendor-setup .vendor-secret { min-width: 0; }
+@media (max-width: 420px) {
+  .vendor-setup { padding: calc(2 * var(--space-2)); gap: calc(1.5 * var(--space-2)); }
+  .vendor-setup .ad-dlg-bd { gap: calc(1.5 * var(--space-2)); }
+  .vendor-setup .btn { padding-inline: var(--space-2); }
+}
 .vendor-pass {
   position: relative;
   display: block;

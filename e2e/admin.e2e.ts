@@ -571,6 +571,7 @@ test('admin two-factor field and validation remain visible with cosmetic filters
   await page.goto('/');
   await page.addStyleTag({ content: '.ad-code,.ad-note{display:none!important}' });
   await expect(page.locator('html')).toHaveClass(/dark/);
+  await expect(page.getByRole('button', { name: 'ورود با رمز موقت' })).toHaveCount(0);
   const otp = page.getByLabel('کد دومرحله‌ای', { exact: true });
   await expect(otp).toBeVisible();
   await page.emulateMedia({ colorScheme: 'light' });
