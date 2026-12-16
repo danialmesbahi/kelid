@@ -274,7 +274,7 @@ export interface AdminApi {
 const LIVE_SILENCE_MS = 70_000;
 
 const URL_ = (import.meta.env.VITE_ADMIN_API_URL as string | undefined) || (import.meta.env.DEV ? 'http://localhost:3000' : '');
-export const DEMO = URL_ === 'demo';
+export const DEMO = import.meta.env.DEV && URL_ === 'demo';
 
 function httpApi(base: string): AdminApi {
   async function call<T>(method: 'GET' | 'POST', path: string, token: string | null, body?: object): Promise<T> {

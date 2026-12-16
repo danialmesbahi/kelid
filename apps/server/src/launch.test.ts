@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { parseEnv } from 'node:util';
 import { describe, expect, it } from 'vitest';
-import { initialSettings, launchSettings, nginxConfig } from './launch';
+import { initialSettings, launchSettings, nginxConfig, publicSettings } from './launch';
 import { licenseKey, publicKeyOf } from './billing/license';
 
 function settings(): NodeJS.ProcessEnv {
@@ -26,6 +26,9 @@ describe('بستهٔ استقرار', () => {
     const { domain, vite } = launchSettings(env);
     expect(domain).toBe('boomelk.example');
     expect(env.SMS_PROVIDER).toBe('faraz');
+    expect(env.PAYMENT_GATEWAY).toBe('manual');
+    expect(launchSettings({ ...env, ZARINPAL_MERCHANT_ID: '' }).domain).toBe(domain);
+    expect(launchSettings({ ...env, PAYMENT_GATEWAY: 'zarinpal' }).domain).toBe(domain);
     expect(env.FARAZ_LINE_NUMBER).toBe('90008361');
     expect(env.JWT_SECRET).not.toBe(settings().JWT_SECRET);
     expect(new URL(env.DATABASE_URL!).password).not.toBe(new URL(env.MIGRATION_DATABASE_URL!).password);
@@ -43,6 +46,14 @@ describe('بستهٔ استقرار', () => {
     ])
       expect(JSON.stringify(vite)).not.toContain(env[key]);
   });
+  it('reproduces only the public settings on the build runner', () => {
+    const expected = launchSettings(settings());
+    const key = expected.vite.VITE_KELID_LICENSE_KEY;
+    expect(publicSettings(expected.domain, key)).toEqual(expected);
+    expect(publicSettings(expected.domain, key, '1').vite.VITE_MAP_TILES).toBe('https://app.boomelk.example/maps/iran.json');
+    expect(() => publicSettings(expected.domain, key, 'on')).toThrow();
+    for (const bad of ['', key + '=', 'A'.repeat(43), key + '\n']) expect(() => publicSettings(expected.domain, bad)).toThrow();
+  });
   it('keeps existing Kavenegar launch configurations working without exposing the key', () => {
     const env = { ...settings(), SMS_PROVIDER: 'kavenegar', KAVENEGAR_API_KEY: 'old-key', KAVENEGAR_TEMPLATE: 'boomelklogin' };
     const { vite } = launchSettings({ ...env, FARAZ_API_KEY: '', FARAZ_PATTERN_CODE: '', FARAZ_LINE_NUMBER: '' });
@@ -57,8 +68,13 @@ describe('بستهٔ استقرار', () => {
     { TRUST_PROXY: 'false' },
     { PORT: '4000' },
     { CORS_ORIGINS: 'null' },
+    { FARAZ_PATTERN_CODE: '' },
+    { FARAZ_LINE_NUMBER: '' },
+    { FARAZ_API_KEY: '' },
     { S3_REGION: '' },
     { ZARINPAL_SANDBOX: 'true' },
+    { PAYMENT_GATEWAY: '' },
+    { PAYMENT_GATEWAY: 'zarinpal', ZARINPAL_MERCHANT_ID: '' },
     { STT_PROVIDER: 'ai' },
     { MIGRATION_DATABASE_URL: '' },
   ])('rejects unsafe or incomplete settings %j', (override) => {

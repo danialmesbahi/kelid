@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { listingShareSections, listingShareText, seedListings, type Listing } from './index';
+import { listingShareSections, listingShareText, type Listing } from './index';
+import { seedListings } from './seed';
 
 const base = seedListings.find((l) => l.deal === 'sale')!;
 

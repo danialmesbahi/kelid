@@ -11,8 +11,8 @@ import { API_URL } from '../auth/api';
 // کلید عمومی توسعه؛ جفت خصوصی‌اش DEV_LICENSE_SEED سرور است و در production پذیرفته نمی‌شود.
 const DEV_KEY = 'I_UYFLmVD4B6Keak4m76BO-F2qZ6j6DYds_BPbqhstc';
 const LOCAL = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?(\/|$)/.test(API_URL ?? '');
-const PUBLIC_KEY = (import.meta.env.VITE_KELID_LICENSE_KEY as string | undefined) || (import.meta.env.DEV || LOCAL ? DEV_KEY : '');
-const DEMO = API_URL === 'demo';
+const PUBLIC_KEY = (import.meta.env.VITE_KELID_LICENSE_KEY as string | undefined) || (import.meta.env.DEV && LOCAL ? DEV_KEY : '');
+const DEMO = import.meta.env.DEV && API_URL === 'demo';
 const STORE = 'kelid.license';
 const TICK_MS = 60_000;
 

@@ -1,0 +1,27 @@
+[Unit]
+Description=Boomelk API on localhost:%i
+After=postgresql.service
+Wants=postgresql.service
+ConditionPathExists=!/srv/boomelk/slots/%i/PREVIEW_ONLY
+
+[Service]
+User=boomelk
+Group=boomelk
+WorkingDirectory=/srv/boomelk/slots/%i
+EnvironmentFile=/etc/boomelk/server.env
+UnsetEnvironment=MIGRATION_DATABASE_URL
+ExecStart=/usr/bin/env PORT=%i HOST=127.0.0.1 BOOMELK_RUNTIME_ONLY=1 /usr/bin/node apps/server/dist/main.js
+Restart=always
+RestartSec=5
+KillMode=mixed
+TimeoutStopSec=45
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateDevices=true
+UMask=0077
+LimitCORE=0
+
+[Install]
+WantedBy=multi-user.target

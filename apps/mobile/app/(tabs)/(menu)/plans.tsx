@@ -115,7 +115,7 @@ function PlansLive() {
   const plan = selected?.plan;
   const seats = selected?.seats ?? 0;
   const quote = plan && term ? quoteOf(b, plan, term, now, b.dayValue ?? 0, seats) : undefined;
-  const canPay = !!quote && quote.price > 0 && (b.canPay || quote.amount === 0);
+  const canPay = !!quote && quote.price > 0 && b.canPay;
 
   const pay = async () => {
     if (!plan || !term || !quote || !canPay || busy) return;
@@ -246,13 +246,11 @@ function PlansLive() {
                   {`اعتبار ${toFaDigits(quote.daysLeft)} روز باقی‌مانده ${formatGrouped(quote.credit)} تومان است. پلن تازه تا ${formatDate(new Date(quote.until))} اعتبار دارد.`}
                 </T>
               )}
+              <Button title={busy ? 'در حال ثبت…' : quote.amount ? 'پرداخت' : 'فعال‌سازی با اعتبار'} icon="card" onPress={() => void pay()} disabled={busy || !canPay} />
               {canPay ? (
-                <>
-                  <Button title={busy ? 'در حال ثبت…' : quote.amount ? 'پرداخت' : 'فعال‌سازی با اعتبار'} icon="card" onPress={() => void pay()} disabled={busy} />
-                  <T size={12.5} color={c.mute}>
-                    {quote.amount ? 'بعد از پرداخت، صفحه بانک را ببندید تا اشتراک اینجا تازه شود.' : 'پرداختی لازم نیست. اعتبار اضافه به روزهای اشتراک تبدیل می‌شود.'}
-                  </T>
-                </>
+                <T size={12.5} color={c.mute}>
+                  {quote.amount ? 'بعد از پرداخت، صفحه بانک را ببندید تا اشتراک اینجا تازه شود.' : 'پرداختی لازم نیست. اعتبار اضافه به روزهای اشتراک تبدیل می‌شود.'}
+                </T>
               ) : (
                 <T color={c.mute}>پرداخت آنلاین در دسترس نیست. با پشتیبانی بوملک تماس بگیرید.</T>
               )}
