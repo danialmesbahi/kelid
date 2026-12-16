@@ -28,6 +28,7 @@ import { SupportPage, TicketRoute } from './support/SupportPage';
 import { ToastProvider } from './layout/Toasts';
 import { UpdateNotice } from './pwa';
 import { InstallGuide } from './InstallGuide';
+import { SignupWelcome } from './welcome/GettingStarted';
 import { Welcome } from './welcome/Welcome';
 import { AuthProvider, useAuth } from './auth/AuthContext';
 import { SyncRunner } from './sync/SyncRunner';
@@ -160,7 +161,6 @@ function Gate({ welcomed }: { welcomed: boolean }) {
   const [check, recheck] = useOfficeCheck(status === 'signedIn' ? session?.office.id : undefined);
   // صفحهٔ ورود بعد از ورود موفق تا پایان انیمیشن کنار رفتنش می‌ماند.
   const [loginOpen, setLoginOpen] = useState(false);
-  const [afterLogin, setAfterLogin] = useState(false);
   const [greet, setGreet] = useState<'back' | 'hello' | 'new' | 'joined' | null>(null);
   const prefs = usePrefsContext();
   useEffect(() => {
@@ -174,7 +174,7 @@ function Gate({ welcomed }: { welcomed: boolean }) {
     <>
       {waiting && slow && <Splash />}
       {!showLogin && check?.state === 'failed' && <Splash error="بررسی دفتر انجام نشد." retry={recheck} />}
-      {ready && <RouterProvider router={router} />}
+      {ready && (welcomed || status === 'off') && <RouterProvider router={router} />}
       {ready && status === 'signedIn' && <SyncRunner />}
       {ready && status === 'signedIn' && <BetaRunner />}
       {ready && status === 'signedIn' && <ReadOnlyToast go={goPlans} />}
@@ -183,17 +183,19 @@ function Gate({ welcomed }: { welcomed: boolean }) {
         <Login
           onDone={(mode) => {
             setLoginOpen(false);
-            setAfterLogin(true);
             // بعد از ورود همیشه صفحهٔ امروز، نه صفحه‌ای که از آن خارج شده بود (مثلاً تنظیمات).
             void router.navigate('/', { replace: true });
-            // دفتر تازه آشنایی کامل خودش را دارد؛ کارت خوش‌آمد فقط برای ورود دوباره.
+            // دفتر تازه خوش‌آمد جدا دارد.
             setGreet(mode === 'login' ? 'back' : mode === 'existing' ? 'hello' : mode === 'join' ? 'joined' : null);
           }}
         />
       )}
-      {ready && !showLogin && !welcomed && (
-        <Welcome continued={afterLogin} signedUp={status === 'signedIn'} onStart={(to) => void router.navigate(to, { viewTransition: true })} />
-      )}
+      {ready && !showLogin && !welcomed && (session ? (
+        <SignupWelcome session={session} onEnter={(guide) => {
+          void router.navigate(guide ? '/?guide=1' : '/', { replace: true });
+          prefs.setWelcomed(true);
+        }} />
+      ) : <Welcome />)}
       {greet && ready && status === 'signedIn' && !showLogin && welcomed && (
         <Greeting
           kind={greet}

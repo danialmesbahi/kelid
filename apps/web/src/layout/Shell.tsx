@@ -16,6 +16,7 @@ import { useSharperThumbs } from '../photos/sharpen';
 import { BackButton } from './BackButton';
 import { useCanGoBack } from './useGoBack';
 import { useNarrow } from './usePhone';
+import { SectionHelp } from '../welcome/GettingStarted';
 import { NewFileIcon } from './NewFileIcon';
 
 const NAV: Array<{ to: string; icon: IconName; label: string }> = [
@@ -78,7 +79,8 @@ let toldInvite = '';
 export function Shell() {
   const [paletteOpen, setPaletteOpen] = useState(false);
   // پشتیبانی روی سرور بوملک است؛ بی حساب جایی برای فرستادن نیست.
-  const signedIn = useAuth().status === 'signedIn';
+  const { status, session } = useAuth();
+  const signedIn = status === 'signedIn';
   useSupportUnreadSync();
   const unread = useSupportUnread();
   const navigate = useNavigate();
@@ -111,7 +113,7 @@ export function Shell() {
 
   // دفتر دیگری شما را دعوت کرده: یک خبر کوچک، تصمیم در تنظیمات.
   const toast = useToast();
-  const invite = useAuth().session?.invite;
+  const invite = session?.invite;
   useEffect(() => {
     const key = invite ? `${invite.officeName}|${invite.role}` : '';
     if (!invite || toldInvite === key) return;
@@ -212,6 +214,7 @@ export function Shell() {
         <div className="page col" style={{ flex: 1 }}>
           <LicenseBar />
           {!sectionRoot && <TopBack />}
+          {signedIn && session && sectionRoot && <SectionHelp session={session} />}
           <Outlet />
         </div>
       </main>
