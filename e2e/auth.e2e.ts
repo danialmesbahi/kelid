@@ -308,53 +308,53 @@ test('an existing number is identified below the phone only after a valid code',
   await expect(notice).toHaveCount(0);
 });
 
-test('signup keeps the back button in place while the mobile keyboard opens, switches fields and closes', async ({ page }) => {
+test('signup keeps the back button above the title and outside the scrolling fields', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('http://localhost:5277/');
   await page.getByRole('button', { name: 'ثبت‌نام دفتر تازه' }).click();
-  const heading = page.locator('.lg-heading');
+  const back = page.getByRole('button', { name: 'قبلی', exact: true });
+  const title = page.getByRole('heading', { name: 'ثبت‌نام دفتر تازه' });
   const phone = page.locator('input[type=tel]');
   const password = page.getByLabel('رمز عبور جدید', { exact: true });
   const confirmation = page.getByLabel('تکرار رمز عبور', { exact: true });
-  await expect(heading).toBeVisible();
+  await expect(title).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
-  const above = async () => {
+  const initial = await back.boundingBox();
+  expect(initial!.y + initial!.height).toBeLessThanOrEqual((await title.boundingBox())!.y);
+  const checkPosition = async () => {
     await page.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
-    const title = await heading.getByRole('heading').boundingBox();
-    const back = await heading.getByRole('button').boundingBox();
-    expect(back!.y + back!.height).toBeLessThanOrEqual(title!.y);
+    await expect(back).toBeInViewport({ ratio: 1 });
+    expect(await back.boundingBox()).toEqual(initial);
   };
-  const visibleHeight = (height: number) =>
-    page.evaluate((value) => {
-      const viewport = window.visualViewport!;
-      Object.defineProperty(viewport, 'height', { configurable: true, value });
-      viewport.dispatchEvent(new Event('resize'));
-    }, height);
 
-  await above();
+  // بعضی مرورگرها فقط ارتفاع دیدنی را تغییر می‌دهند و بعضی کل صفحه را.
   await phone.focus();
-  await visibleHeight(540);
-  await above();
+  await page.evaluate(() => {
+    const viewport = window.visualViewport!;
+    Object.defineProperty(viewport, 'height', { configurable: true, value: 480 });
+    viewport.dispatchEvent(new Event('resize'));
+  });
+  await checkPosition();
   await password.focus();
-  await visibleHeight(480);
-  await above();
-  await password.blur();
-  await visibleHeight(844);
-  await above();
-
-  // بعضی مرورگرها همراه کیبورد خود فرم را هم کوتاه می‌کنند.
-  await phone.focus();
   await page.setViewportSize({ width: 390, height: 520 });
-  await above();
+  await checkPosition();
   await confirmation.focus();
-  await page.setViewportSize({ width: 390, height: 480 });
-  await above();
+  await page.setViewportSize({ width: 390, height: 320 });
+  await confirmation.scrollIntoViewIfNeeded();
+  await expect(confirmation).toBeInViewport({ ratio: 1 });
+  await checkPosition();
   await confirmation.blur();
   await page.setViewportSize({ width: 390, height: 550 });
-  await above();
+  await checkPosition();
+  await page.evaluate(() => {
+    Reflect.deleteProperty(window.visualViewport!, 'height');
+    window.visualViewport!.dispatchEvent(new Event('resize'));
+  });
   await page.setViewportSize({ width: 390, height: 844 });
-  await above();
+  await checkPosition();
+  await back.click();
+  await expect(page.getByRole('button', { name: 'ورود', exact: true })).toBeVisible();
 });
 
 test('changing a verified phone discards the old signup proof and password', async ({ page }) => {
@@ -365,25 +365,21 @@ test('changing a verified phone discards the old signup proof and password', asy
   await page.locator('input[type=tel]').fill('09120000029');
   const password = page.getByLabel('رمز عبور جدید', { exact: true });
   const confirmation = page.getByLabel('تکرار رمز عبور', { exact: true });
-  const placement = async () => {
-    const title = await page.getByRole('heading', { name: 'ثبت‌نام دفتر تازه' }).boundingBox();
-    const back = await page.getByRole('button', { name: 'قبلی', exact: true }).boundingBox();
-    if (!title || !back) return 'missing';
-    if (back.y + back.height <= title.y) return 'above';
-    if (back.x >= title.x + title.width && Math.abs(back.y + back.height / 2 - title.y - title.height / 2) < 2) return 'beside';
-    return 'overlap';
+  const title = page.getByRole('heading', { name: 'ثبت‌نام دفتر تازه' });
+  const back = page.getByRole('button', { name: 'قبلی', exact: true });
+  await page.evaluate(() => document.fonts.ready);
+  const checkAbove = async () => {
+    const position = await back.boundingBox();
+    expect(position!.y + position!.height).toBeLessThanOrEqual((await title.boundingBox())!.y);
   };
-  await expect.poll(placement).toBe('beside');
+  await checkAbove();
   await page.setViewportSize({ width: 320, height: 760 });
-  await expect.poll(placement).toBe('above');
-  // همان ارتفاع با فضای کمتر برای فیلدها، مثلاً بعد از درشت‌شدن نوشته‌های برنامه.
+  await checkAbove();
   const extraSpace = await page.addStyleTag({ content: '.lg-field { padding-block: 30px; }' });
-  await expect.poll(placement).toBe('beside');
-  await expect(confirmation).toBeInViewport({ ratio: 1 });
+  await checkAbove();
   await extraSpace.evaluate((el) => el.remove());
-  await expect.poll(placement).toBe('above');
   await page.setViewportSize({ width: 320, height: 568 });
-  await expect.poll(placement).toBe('beside');
+  await checkAbove();
   await expect(page.locator('input[type=tel]')).toHaveValue('0912 000 0029');
   for (const field of [page.locator('input[type=tel]'), password, confirmation]) {
     await expect(field).toBeInViewport({ ratio: 1 });

@@ -1,4 +1,4 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode, type RefObject } from 'react';
+import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode, type RefObject } from 'react';
 import { Icon, Logo, watchCatalog } from '@kelid/ui';
 import { formatDate, toEnDigits, toFaDigits, TRIAL_DAYS } from '@kelid/core';
 import { usePrefsContext } from '../App';
@@ -149,60 +149,11 @@ export function Login({ onDone }: { onDone: (mode: AuthMode) => void }) {
   // هر قدم تازه، فیلد اصلی‌اش فوکوس می‌گیرد؛ روی گوشی نه، تا صفحه‌کلید بی‌خواسته باز نشود و صفحه را جابه‌جا نکند.
   useEffect(() => {
     bodyRef.current?.closest('form')?.scrollTo(0, 0);
+    bodyRef.current?.scrollTo(0, 0);
     if (isPhone) return;
     if (step === 'phone' && existing) passRef.current?.focus();
     else bodyRef.current?.querySelector<HTMLInputElement>('input:not([readonly])')?.focus();
   }, [step, flow, isPhone, existing]);
-
-  // همیشه چیدمان با ردیف جدا را می‌سنجیم تا جابه‌جایی دکمه خودش تصمیم را برنگرداند.
-  useLayoutEffect(() => {
-    const body = bodyRef.current;
-    const form = body?.closest('form');
-    const heading = body?.querySelector<HTMLElement>('.lg-heading');
-    if (!body || !form || !heading) return;
-    const footer = form.querySelector<HTMLElement>('.wl-ft');
-    const after = form.querySelector<HTMLElement>('.wl-after');
-    const lastField = confirmationRef.current?.closest<HTMLElement>('.lg-field');
-    // کیبورد گاهی فقط بخش دیدنی صفحه و گاهی خود فرم را هم کوتاه می‌کند.
-    let baseWidth = form.clientWidth;
-    let baseHeight = form.clientHeight;
-    let keyboard = false;
-    let settle: number | undefined;
-    const measure = () => {
-      window.clearTimeout(settle);
-      const width = form.clientWidth;
-      const height = form.clientHeight;
-      const typing = isPhone && !!form.querySelector('input:focus, textarea:focus');
-      if (width === baseWidth && height < baseHeight && (typing || keyboard)) {
-        keyboard = true;
-        // فوکوس پیش از پایان حرکت کیبورد از دست می‌رود. اگر نوار مرورگر هم تغییر کرد، ارتفاع نهایی را بگیر.
-        if (!typing) settle = window.setTimeout(() => {
-          keyboard = false;
-          measure();
-        }, 200);
-        return;
-      }
-      keyboard = false;
-      if (!typing || width !== baseWidth) {
-        baseWidth = width;
-        baseHeight = height;
-      }
-      heading.removeAttribute('data-inline');
-      // offset با حرکت ورود فرم و اسکرول تغییر نمی‌کند. دور کادر فعال هم کمی جا لازم است.
-      const needed = lastField ? lastField.offsetTop + lastField.offsetHeight + 5 : body.scrollHeight;
-      const available = height - body.offsetTop - (footer?.offsetHeight ?? 0) - (after?.offsetHeight ?? 0);
-      heading.toggleAttribute('data-inline', needed > Math.min(body.clientHeight, available));
-    };
-    measure();
-    // خود عنوان با تغییر چیدمان اندازه عوض می‌کند و نباید دوباره اندازه‌گیری را فعال کند.
-    const observer = new ResizeObserver(measure);
-    observer.observe(form, { box: 'border-box' });
-    form.querySelectorAll('.wl-top, .wl-prog, .lg-field, .wl-ft, .wl-after').forEach((el) => observer.observe(el, { box: 'border-box' }));
-    return () => {
-      window.clearTimeout(settle);
-      observer.disconnect();
-    };
-  }, [flow, step, isPhone, invite, showPrices]);
 
   // شمارش معکوس فقط تا وقتی لازم است؛ بعدش هیچ تایمری نمی‌ماند.
   const left = Math.max(0, Math.ceil((resendAt - now) / 1000));
@@ -542,11 +493,9 @@ export function Login({ onDone }: { onDone: (mode: AuthMode) => void }) {
       <Icon name="back" />
     </button>
   );
-  const adaptiveBack = isPhone || (flow === 'signup' && step === 'otp');
-  const heading = (title: string) => {
-    const h = <h1 id="lg-title" className={step === 'trial' ? 'wl-h lg-trial-title' : 'wl-h'}>{title}</h1>;
-    return adaptiveBack && backButton ? <div className="lg-heading">{backButton}{h}</div> : h;
-  };
+  const heading = (title: string) => (
+    <h1 id="lg-title" className={step === 'trial' ? 'wl-h lg-trial-title' : 'wl-h'}>{title}</h1>
+  );
   const isMobile = (n: string) => /گوشی|آیفون|تبلت|آیپد/.test(n);
 
   const phoneBad = !!error && errCode === 'bad_phone';
@@ -623,19 +572,9 @@ export function Login({ onDone }: { onDone: (mode: AuthMode) => void }) {
     </label>
   );
 
-  return (
-    <div className={`wl lg${leaving ? ' out' : ''}`} role="dialog" aria-modal="true" aria-labelledby="lg-title">
-      <WelcomeHero office={step === 'join' ? (invite?.officeName ?? '') : flow === 'signup' ? office : ''} />
-
-      <form className="wl-main" onSubmit={submit} noValidate>
-        <header className="wl-top">
-          <Logo size={34} word className="lg-brand" />
-          <span className="sp" />
-        </header>
-        {steps.length > 0 && <StepBar at={idx} total={steps.length} label={step === 'otp' && flow === 'signup' ? 'شماره و رمز عبور' : STEP_LABEL[step]} />}
-        {!adaptiveBack && backButton && <div className="wl-backrow">{backButton}</div>}
-
-        <div ref={bodyRef} key={`${flow}-${step}-${showPrices}`} className={`wl-body ${dir > 0 ? 'fwd' : 'back'}`}>
+  const content = (
+    <div className="lg-content" ref={bodyRef}>
+        <div key={`${flow}-${step}-${showPrices}`} className={`wl-body ${dir > 0 ? 'fwd' : 'back'}`}>
           {step === 'phone' && (
             <>
               <span className="eb">ورود</span>
@@ -896,6 +835,21 @@ export function Login({ onDone }: { onDone: (mode: AuthMode) => void }) {
             </p>
           </div>
         ) : null}
+    </div>
+  );
+
+  return (
+    <div className={`wl lg${leaving ? ' out' : ''}`} role="dialog" aria-modal="true" aria-labelledby="lg-title">
+      <WelcomeHero office={step === 'join' ? (invite?.officeName ?? '') : flow === 'signup' ? office : ''} />
+
+      <form className="wl-main" onSubmit={submit} noValidate>
+        <header className="wl-top">
+          <Logo size={34} word className="lg-brand" />
+          <span className="sp" />
+        </header>
+        {steps.length > 0 && <StepBar at={idx} total={steps.length} label={step === 'otp' && flow === 'signup' ? 'شماره و رمز عبور' : STEP_LABEL[step]} />}
+        {backButton && <div className="wl-backrow">{backButton}</div>}
+        {content}
       </form>
     </div>
   );
