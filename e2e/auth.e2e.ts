@@ -100,12 +100,68 @@ test('signup checks both passwords before requesting a code and only then asks a
   await page.getByRole('option', { name: /بوشهر/ }).click();
   await page.getByPlaceholder('نام شهر', { exact: true }).click();
   await page.getByRole('option', { name: 'بوشهر', exact: true }).click();
-  await page.getByRole('button', { name: 'ادامه و انتخاب پلن' }).click();
-  await page.locator('.lg-plan').last().click();
+  await submit.click();
+  const start = page.getByRole('button', { name: 'شروع رایگان', exact: true });
+  const prices = page.getByRole('list', { name: 'قیمت پلن‌ها بعد از دوره رایگان' });
+  await expect(page.getByRole('heading', { name: '۱۴ روز مهمان بوملک باش!' })).toBeVisible();
+  await expect(start).toBeInViewport();
+  await expect(page.getByText('تومان در ماه')).toHaveCount(0);
   await expect(password).toHaveCount(0);
-  await page.getByRole('button', { name: 'ساخت حساب و ورود' }).click();
+  await page.getByRole('button', { name: 'مشاهده پلن‌ها و قیمت‌ها' }).click();
+  await expect(prices.getByRole('listitem').first()).toContainText('تومان در ماه');
+  await expect(page.getByRole('radio')).toHaveCount(0);
+  await expect(start).toBeInViewport();
+  await page.getByRole('button', { name: 'قبلی', exact: true }).click();
+  await expect(prices).toHaveCount(0);
+  await start.click();
   await expect(page.getByText(/روی گوشی یا کامپیوتر دیگر هم با همین شماره/)).toBeVisible();
+  await expect(page.locator('.wl-trial')).toContainText('۱۴ روز رایگان');
+  await expect(page.locator('.wl-trial')).not.toContainText('پلن');
+  const office = await page.evaluate(() => JSON.parse(localStorage.getItem('kelid.demo.billing') ?? '{}').o09120000028);
+  expect(office).toMatchObject({ trial: true, plan: 'office', payments: [] });
 });
+
+for (const days of [8, 7, 3, 0]) {
+  test(`trial with ${days} days left respects the reminder and read-only schedule`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.addInitScript((remaining) => {
+      localStorage.setItem('kelid.welcomed', 'true');
+      localStorage.setItem('kelid.demo.accounts', JSON.stringify({ '09120000037': { name: 'سارا', office: 'دفتر نمونه', password: 'trial-test-37' } }));
+      if (localStorage.getItem('kelid.demo.billing')) return;
+      const expiresAt = new Date(Date.now() + remaining * 86_400_000).toISOString();
+      localStorage.setItem('kelid.demo.billing', JSON.stringify({ o09120000037: { plan: 'office', trial: true, expiresAt, seats: 5, payments: [] } }));
+    }, days);
+    await page.goto('http://localhost:5277/');
+    await page.locator('input[type=tel]').fill('09120000037');
+    await page.locator('input[type=password]').fill('trial-test-37');
+    await page.getByRole('button', { name: 'ورود', exact: true }).click();
+    await expect(page.locator('.lic-card')).toBeVisible();
+    const bar = page.locator('.lic-bar');
+    if (!days) {
+      await expect(bar).toContainText('دوره رایگان تمام شد');
+      await expect(page.locator('.trial-ended .trial-prices')).toBeVisible();
+      await page.goto('http://localhost:5277/add');
+      await expect(page.locator('.ro-page')).toBeVisible();
+      await page.goto('http://localhost:5277/');
+      await bar.getByRole('link', { name: 'مشاهده پلن‌ها' }).click();
+      await expect(page).toHaveURL(/\/plans/);
+      await expect(page.locator('.pl-card').first()).toBeVisible();
+      return;
+    }
+    if (days === 3) {
+      await expect(bar).toContainText('۳ روز از دوره رایگان مانده');
+      await bar.getByRole('button', { name: 'بستن یادآوری تا فردا' }).click();
+      await page.reload();
+      await expect(page.locator('.lic-card')).toBeVisible();
+    }
+    await expect(bar).toHaveCount(0);
+    await page.goto('http://localhost:5277/settings');
+    await expect(page.getByRole('heading', { name: 'تنظیمات', exact: true })).toBeVisible();
+    const status = page.getByRole('region', { name: 'وضعیت دوره رایگان' });
+    if (days === 8) await expect(status).toHaveCount(0);
+    else await expect(status).toContainText(days === 7 ? '۷ روز مانده' : '۳ روز مانده');
+  });
+}
 
 test('an existing number is identified below the phone only after a valid code', async ({ page }) => {
   await page.goto('http://localhost:5277/');

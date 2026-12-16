@@ -534,6 +534,40 @@
   font-weight: 700;
 }
 
+.trial-prices { margin: 0; padding: 0; list-style: none; border: 1px solid var(--line); border-radius: 18px; }
+.trial-prices li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: calc(1.5 * var(--space-2)); padding: calc(1.5 * var(--space-2)); }
+.trial-prices li + li { border-top: 1px solid var(--line); }
+.trial-prices b { overflow-wrap: anywhere; }
+.trial-plan-art { width: 36px; height: 36px; }
+.trial-plan-price { align-items: flex-end; }
+.trial-plan-price b { color: var(--pri-text); }
+
+.trial-settings {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: calc(1.5 * var(--space-2));
+  padding: calc(2 * var(--space-2));
+  background: var(--sel);
+  border: 1px solid var(--sel-line);
+  border-radius: 16px;
+}
+.trial-settings > .ic { color: var(--pri-text); }
+.trial-settings .col { flex: 1 1 140px; }
+.trial-ended { margin: calc(1.5 * var(--space-2)) 28px 0; }
+.trial-ended summary { cursor: pointer; font-weight: 600; color: var(--pri-text); padding-block: var(--space-2); }
+.trial-ended .trial-prices { display: flex; flex-wrap: wrap; overflow: hidden; background: var(--line); gap: 1px; }
+.trial-ended .trial-prices li { flex: 1 1 280px; background: var(--paper); }
+.trial-ended .trial-prices li + li { border: 0; }
+@media (max-width: 767px) {
+  .trial-ended { margin-inline: calc(2 * var(--space-2)); }
+  .trial-prices li { gap: var(--space-2); padding: var(--space-2) calc(1.5 * var(--space-2)); }
+}
+@media (max-width: 360px) {
+  .trial-prices li { grid-template-columns: minmax(0, 1fr) auto; }
+  .trial-plan-art { display: none; }
+}
+
 /* نوار بالای صفحه‌ها وقتی اشتراک رو به پایان یا تمام شده است */
 .lic-bar {
   margin: 14px 28px 0;

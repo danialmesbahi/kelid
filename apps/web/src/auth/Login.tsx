@@ -1,7 +1,6 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode, type RefObject } from 'react';
-import { Icon, Logo } from '@kelid/ui';
-import { PlanArt, watchCatalog } from '@kelid/ui';
-import { perMonthOf, forSale, formatDate, formatGrouped, toEnDigits, toFaDigits, TRIAL_DAYS, TRIAL_PLAN, type Plan, type PlanId } from '@kelid/core';
+import { Icon, Logo, watchCatalog } from '@kelid/ui';
+import { formatDate, toEnDigits, toFaDigits, TRIAL_DAYS } from '@kelid/core';
 import { usePrefsContext } from '../App';
 import { useStore } from '../data';
 import { useToast } from '../layout/Toasts';
@@ -13,6 +12,7 @@ import { ApiError, deviceLabel, type DeviceLimit, type InviteInfo, type Session 
 import { seen } from './AccountSection';
 import { formatPhone, phoneDigits, phoneInputText } from './phone';
 import { useAuth } from './AuthContext';
+import { TrialPrices } from '../billing/TrialPrices';
 import { keepCatalog, useCatalog } from '../billing/catalog';
 import '../welcome/welcome.css';
 import './login.css';
@@ -22,10 +22,10 @@ export type AuthMode = 'login' | 'signup' | 'join' | 'existing';
 /** password: شماره و رمز (راه اصلی). code: ورود با کد پیامکی یا فراموشی رمز. signup: دفتر تازه. */
 type Flow = 'password' | 'code' | 'signup';
 /** join: شماره‌ای که دفتری دعوتش کرده، بعد از کد درست. devices: دستگاه‌های دفتر به سقف نفرات اشتراک رسیده. */
-type Step = 'phone' | 'otp' | 'code' | 'details' | 'plan' | 'nouser' | 'newpass' | 'join' | 'devices';
-const SIGNUP_STEPS: Step[] = ['otp', 'code', 'details', 'plan'];
+type Step = 'phone' | 'otp' | 'code' | 'details' | 'trial' | 'nouser' | 'newpass' | 'join' | 'devices';
+const SIGNUP_STEPS: Step[] = ['otp', 'code', 'details', 'trial'];
 const STEP_LABEL: Record<Step, string> = {
-  phone: 'ورود', otp: 'شماره موبایل', code: 'تأیید شماره', details: 'مشخصات دفتر', plan: 'انتخاب پلن',
+  phone: 'ورود', otp: 'شماره موبایل', code: 'تأیید شماره', details: 'مشخصات دفتر', trial: 'شروع رایگان',
   nouser: 'شماره', newpass: 'رمز تازه', join: 'پیوستن به دفتر', devices: 'دستگاه‌ها',
 };
 const LEN = 6;
@@ -75,7 +75,7 @@ function clock(sec: number): string {
 /**
  * ورود و ثبت‌نام.
  * ورود: شماره و رمز عبور، در یک صفحه. کد پیامکی راه دوم است (رمز یادش نیست یا نمی‌خواهد رمز بزند)؛ بعد از «فراموشی رمز» همان‌جا رمز تازه می‌گذارد.
- * ثبت‌نام: شماره و رمز، کد پیامکی، مشخصات دفتر، پلن. رمز فقط موقع ساخت حساب فرستاده می‌شود.
+ * ثبت‌نام: شماره و رمز، کد پیامکی، مشخصات دفتر، شروع رایگان. رمز فقط موقع ساخت حساب فرستاده می‌شود.
  */
 export function Login({ onDone }: { onDone: (mode: AuthMode) => void }) {
   const { api, signIn } = useAuth();
@@ -106,8 +106,7 @@ export function Login({ onDone }: { onDone: (mode: AuthMode) => void }) {
   const [name, setName] = useState('');
   const [office, setOffice] = useState('');
   const [city, setCity] = useState('');
-  // پلنی که دورهٔ رایگان دفتر تازه با آن شروع می‌شود.
-  const [plan, setPlan] = useState<PlanId>(TRIAL_PLAN);
+  const [showPrices, setShowPrices] = useState(false);
   const catalog = useCatalog();
   const trialDays = catalog.trialDays ?? TRIAL_DAYS;
   const [busy, setBusy] = useState(false);
@@ -128,13 +127,14 @@ export function Login({ onDone }: { onDone: (mode: AuthMode) => void }) {
   const confirmationRef = useRef<HTMLInputElement>(null);
   const phoneRef = useRef<HTMLInputElement>(null);
 
-  const order: Step[] = ['phone', 'otp', 'code', 'nouser', 'join', 'details', 'plan', 'newpass', 'devices'];
+  const order: Step[] = ['phone', 'otp', 'code', 'nouser', 'join', 'details', 'trial', 'newpass', 'devices'];
   const go = (s: Step, f: Flow = flow) => {
     setDir(order.indexOf(s) >= order.indexOf(step) ? 1 : -1);
     setError('');
     setErrCode('');
     setShake(false);
     setFlow(f);
+    setShowPrices(false);
     setStep(s);
   };
 
@@ -144,8 +144,7 @@ export function Login({ onDone }: { onDone: (mode: AuthMode) => void }) {
     if (!wantsPlans || !api) return;
     return watchCatalog(() => api.plans(), keepCatalog);
   }, [wantsPlans, api]);
-  const { plans, terms } = forSale(catalog);
-  const chosen: Plan | undefined = plans.find((p) => p.id === plan) ?? plans.find((p) => p.id === TRIAL_PLAN) ?? plans[0];
+
 
   // هر قدم تازه، فیلد اصلی‌اش فوکوس می‌گیرد؛ روی گوشی نه، تا صفحه‌کلید بی‌خواسته باز نشود و صفحه را جابه‌جا نکند.
   useEffect(() => {
@@ -183,7 +182,7 @@ export function Login({ onDone }: { onDone: (mode: AuthMode) => void }) {
       observer.disconnect();
       viewport?.removeEventListener('resize', measure);
     };
-  }, [flow, step, isPhone, invite]);
+  }, [flow, step, isPhone, invite, showPrices]);
 
   // شمارش معکوس فقط تا وقتی لازم است؛ بعدش هیچ تایمری نمی‌ماند.
   const left = Math.max(0, Math.ceil((resendAt - now) / 1000));
@@ -327,7 +326,6 @@ export function Login({ onDone }: { onDone: (mode: AuthMode) => void }) {
     setName('');
     setOffice('');
     setCity('');
-    setPlan(TRIAL_PLAN);
     go(f === 'password' ? 'phone' : 'otp', f);
   };
 
@@ -449,7 +447,7 @@ export function Login({ onDone }: { onDone: (mode: AuthMode) => void }) {
     setBusy(true);
     setError('');
     try {
-      const session = await api.signup(ticket, name.trim(), office.trim(), city.trim(), password, deviceLabel(), chosen?.id);
+      const session = await api.signup(ticket, name.trim(), office.trim(), city.trim(), password, deviceLabel());
       await finish(session, 'signup');
     } catch (e) {
       signupError(e);
@@ -477,12 +475,12 @@ export function Login({ onDone }: { onDone: (mode: AuthMode) => void }) {
     } else if (step === 'details') {
       if (!validNames()) return;
       if (!city.trim()) return reject('bad_name', 'استان و شهر دفتر را انتخاب کنید.');
-      go('plan');
+      go('trial');
     } else if (step === 'code') void verify();
     else if (step === 'newpass') void saveNewPassword();
     else if (step === 'join' && invite) void joinOffice();
     else if (step === 'devices') void replaceDevice();
-    else if (step === 'plan') void createOffice();
+    else if (step === 'trial') void createOffice();
     else if (step === 'nouser' || step === 'join') startOffice();
   };
 
@@ -510,9 +508,10 @@ export function Login({ onDone }: { onDone: (mode: AuthMode) => void }) {
     step === 'devices' ? (flow === 'password' ? 'phone' : 'otp') :
     step === 'otp' ? 'phone' : step === 'details' && invite ? 'join' :
     step === 'details' || step === 'code' || step === 'nouser' || step === 'join' ? 'otp' :
-    step === 'plan' ? 'details' : null;
+    step === 'trial' ? 'details' : null;
   const goBack = () => {
     if (busy || !back) return;
+    if (showPrices) return setShowPrices(false);
     if (back === 'phone') return switchTo('password');
     if (back === 'otp' && flow !== 'signup') return switchTo(flow, forgot);
     go(back);
@@ -525,7 +524,7 @@ export function Login({ onDone }: { onDone: (mode: AuthMode) => void }) {
   );
   const adaptiveBack = isPhone || (flow === 'signup' && step === 'otp');
   const heading = (title: string) => {
-    const h = <h1 id="lg-title" className={step === 'plan' ? 'wl-h lg-plan-h' : 'wl-h'}>{title}</h1>;
+    const h = <h1 id="lg-title" className={step === 'trial' ? 'wl-h lg-trial-title' : 'wl-h'}>{title}</h1>;
     return adaptiveBack && backButton ? <div className="lg-heading">{backButton}{h}</div> : h;
   };
   const isMobile = (n: string) => /گوشی|آیفون|تبلت|آیپد/.test(n);
@@ -592,7 +591,6 @@ export function Login({ onDone }: { onDone: (mode: AuthMode) => void }) {
               setName('');
               setOffice('');
               setCity('');
-              setPlan(TRIAL_PLAN);
             }
             if (error) setError('');
           }}
@@ -617,7 +615,7 @@ export function Login({ onDone }: { onDone: (mode: AuthMode) => void }) {
         {steps.length > 0 && <StepBar at={idx} total={steps.length} label={step === 'otp' && flow === 'signup' ? 'شماره و رمز عبور' : STEP_LABEL[step]} />}
         {!adaptiveBack && backButton && <div className="wl-backrow">{backButton}</div>}
 
-        <div ref={bodyRef} key={`${flow}-${step}`} className={`wl-body ${dir > 0 ? 'fwd' : 'back'}`}>
+        <div ref={bodyRef} key={`${flow}-${step}-${showPrices}`} className={`wl-body ${dir > 0 ? 'fwd' : 'back'}`}>
           {step === 'phone' && (
             <>
               <span className="eb">ورود</span>
@@ -670,64 +668,30 @@ export function Login({ onDone }: { onDone: (mode: AuthMode) => void }) {
             </>
           )}
 
-          {step === 'plan' && (
+          {step === 'trial' && (
             <>
-              {/* عنوان کوچک «ثبت‌نام دفتر تازه» این‌جا نمی‌آید: خط پیشرفت نام قدم را می‌گوید و قدم باید بی‌اسکرول جا شود */}
-              {heading('دفترتان چند نفره است؟')}
-              {/* اول پرسش قدم، بعد دورهٔ رایگان به‌عنوان اطمینان؛ خط زمانش نشان می‌دهد پلن انتخابی از امروز تا کی رایگان است */}
-              <section className="lg-trial" aria-labelledby="lg-trial-t">
-                <div className="lg-trial-head">
-                  <span className="lg-trial-n" aria-hidden="true">{toFaDigits(trialDays)}</span>
-                  <span className="lg-trial-copy">
-                    <b id="lg-trial-t">
-                      <span className="visually-hidden">{toFaDigits(trialDays)} </span>روز استفاده رایگان
-                    </b>
-                    <span><span className="lg-trial-dup">{toFaDigits(trialDays)} روز اول رایگان؛ </span><span className="lg-trial-nb">بدون نیاز به ثبت کارت بانکی.</span></span>
-                  </span>
-                </div>
-                <ol className="lg-trial-line" aria-label="دوره رایگان">
-                  <li>
-                    <b>امروز</b>
-                    <span>شروع با پلن «{toFaDigits(chosen?.name ?? 'دفتر')}»</span>
-                  </li>
-                  <li>
-                    <b>{formatDate(new Date(Date.now() + trialDays * 86_400_000))}</b>
-                    <span>پایان دوره رایگان</span>
-                  </li>
-                </ol>
-              </section>
-              <p className="lg-plan-cap" aria-hidden="true">
-                <span>پلن</span>
-                <span>شروع قیمت ماهانه</span>
-              </p>
-              <div className="lg-devs lg-plans" role="radiogroup" aria-label="پلن دفتر؛ قیمت‌ها ماهانه و برای بعد از دوره رایگان‌اند">
-                {plans.map((p) => (
-                  <label key={p.id} className={`lg-dev lg-plan${chosen?.id === p.id ? ' on' : ''}`}>
-                    <input type="radio" name="lg-plan" value={p.id} checked={chosen?.id === p.id} onChange={() => setPlan(p.id)} />
-                    <span className="lg-plan-art" aria-hidden="true">
-                      <PlanArt plan={p} />
-                    </span>
-                    <span className="lg-dev-t">
-                      <b>
-                        {toFaDigits(p.name)}
-                        {p.badge && <span className="tag ok lg-plan-badge">{toFaDigits(p.badge)}</span>}
-                      </b>
-                      <span className="xs mute">
-                        {seatsText(p)}
-                        {p.blurb && <span className="lg-plan-blurb"> · {toFaDigits(p.blurb)}</span>}
+              {heading(showPrices ? 'پلن‌ها و قیمت‌ها' : `${toFaDigits(trialDays)} روز مهمان بوملک باش!`)}
+              <div id="lg-trial-info" className="lg-trial-info">
+                {showPrices ? (
+                  <>
+                    <p className="sm mute">قیمت‌ها برای بعد از دوره رایگان است. برای شروع نیازی به انتخاب پلن ندارید.</p>
+                    <TrialPrices />
+                  </>
+                ) : (
+                  <>
+                    <p className="wl-lead">بدون پرداخت هزینه، امکانات بوملک را در دفترتان امتحان کنید.</p>
+                    <div className="lg-free-period">
+                      <span className="lg-free-mark"><Icon name="cal" size="l" /></span>
+                      <span className="col">
+                        <b>رایگان تا {formatDate(new Date(Date.now() + trialDays * 86_400_000))}</b>
+                        <span className="sm mute">بعد از این تاریخ هم اطلاعات دفترتان قابل مشاهده است.</span>
                       </span>
-                    </span>
-                    <span className="lg-plan-price">
-                      <b>{formatGrouped(Math.min(...terms.map((t) => perMonthOf(p, t))))}</b>
-                      <span className="xs mute">تومان در ماه</span>
-                    </span>
-                  </label>
-                ))}
+                    </div>
+                    <p className="lg-msg"><Icon name="shield" size="s" />بدون نیاز به کارت بانکی و بدون تمدید خودکار</p>
+                  </>
+                )}
               </div>
-              <Message id="lg-msg" error={error}>
-                <Icon name="check" size="s" />
-                پلن را بعداً هم می‌شود عوض کرد. بعد از دوره رایگان هیچ مبلغی خودکار پرداخت نمی‌شود.
-              </Message>
+              {error && <Message id="lg-msg" error={error} />}
             </>
           )}
 
@@ -867,8 +831,8 @@ export function Login({ onDone }: { onDone: (mode: AuthMode) => void }) {
               ? step === 'otp' ? 'در حال فرستادن…' : 'لحظه‌ای صبر کنید…'
               : step === 'phone' ? 'ورود'
               : step === 'otp' ? (ticket ? 'ادامه' : flow === 'signup' ? 'دریافت کد تأیید' : 'دریافت کد')
-              : step === 'details' ? 'ادامه و انتخاب پلن'
-              : step === 'plan' ? 'ساخت حساب و ورود'
+              : step === 'details' ? 'ادامه'
+              : step === 'trial' ? 'شروع رایگان'
               : step === 'code' ? (flow === 'signup' ? 'تأیید و ادامه' : 'ورود')
               : step === 'newpass' ? 'ذخیره و ورود'
               : step === 'join' && invite ? 'پیوستن به دفتر'
@@ -877,6 +841,20 @@ export function Login({ onDone }: { onDone: (mode: AuthMode) => void }) {
           </button>
         </footer>
         {/* راه‌های دیگر (پیامک، ثبت‌نام، ورود) بعد از دکمهٔ اصلی می‌آیند تا دکمه درست زیر فیلدها باشد */}
+        {step === 'trial' && (
+          <div className="wl-after lg-price-link">
+            <button
+              className="lnk lg-link"
+              type="button"
+              disabled={busy}
+              aria-expanded={showPrices}
+              aria-controls="lg-trial-info"
+              onClick={() => setShowPrices(!showPrices)}
+            >
+              {showPrices ? 'بازگشت به دوره رایگان' : 'مشاهده پلن‌ها و قیمت‌ها'}
+            </button>
+          </div>
+        )}
         {step === 'phone' ? (
           <div key="after-phone" className="wl-after">
             <div className="lg-options">
@@ -953,12 +931,6 @@ function PasswordField(props: {
       </span>
     </div>
   );
-}
-
-/** «یک نفر»، «تا ۵ نفر»، یا «۱۰ نفر و بیشتر» برای پلنی که نفر اضافه می‌گیرد. */
-function seatsText(p: Plan): string {
-  if (p.seats <= 1) return 'یک نفر';
-  return p.extra ? `${toFaDigits(p.seats)} نفر و بیشتر` : `تا ${toFaDigits(p.seats)} نفر`;
 }
 
 function Message({ id, error, children }: { id: string; error: string; children?: ReactNode }) {

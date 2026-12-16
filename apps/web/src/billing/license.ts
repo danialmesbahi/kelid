@@ -46,6 +46,7 @@ function publish() {
     snapshot &&
     next.phase === snapshot.phase &&
     next.daysLeft === snapshot.daysLeft &&
+    next.trial === snapshot.trial &&
     next.plan === snapshot.plan &&
     next.expiresAt === snapshot.expiresAt &&
     next.seats === snapshot.seats;

@@ -2,7 +2,7 @@
 import { randomUUID } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import type { AddressInfo } from 'node:net';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { buildApp } from './app';
 import { smsSender, type SmsSender } from './auth/sms';
 import { assertSafeRole, createPool, withOffice, type Pool, type Queryable } from './db';
@@ -1067,15 +1067,15 @@ describe.skipIf(!appUrl || !ownerUrl)('database (PostgreSQL)', () => {
       await a.close();
     });
 
-    it('grants exactly 14 days on pro and keeps the same expiry on subsequent logins', async () => {
+    it('grants exactly 14 days without selecting a plan and keeps the same expiry on subsequent logins', async () => {
       const a = billApp();
       const phone = freshPhone();
-      const s = await signUp(a, phone, { plan: 'pro' });
+      const s = await signUp(a, phone);
       const b = (await get(a, '/billing', s.accessToken)).json();
       const created = await withOffice(app, s.office.id, async (db) => (await db.query('select created_at from offices')).rows[0].created_at);
       expect(TRIAL_DAYS).toBe(14);
       expect(Date.parse(b.expiresAt) - created.getTime()).toBe(14 * DAY);
-      expect(b).toMatchObject({ plan: 'pro', seats: 10, trial: true, used: 1, payments: [] });
+      expect(b).toMatchObject({ plan: 'office', seats: 5, trial: true, used: 1, payments: [] });
       expect((await get(a, '/sync/pull', s.accessToken)).json().entities).toEqual([]);
       expect(verifyLicense(pub, s.license)).toBe(true);
       const lic = decodeLicense(s.license)!.payload;
@@ -1346,6 +1346,14 @@ describe.skipIf(!appUrl || !ownerUrl)('database (PostgreSQL)', () => {
       );
       return { phone, secret };
     }
+    // آزمون‌های سه کد پیاپی نباید وسط درخواست از مرز ۳۰ ثانیه بگذرند.
+    function fixedTotpStep() {
+      const now = Date.now();
+      const clock = vi.spyOn(Date, 'now').mockReturnValue(now);
+      onTestFinished(() => { clock.mockRestore(); });
+      return totpStep(now);
+    }
+
     // هر ورود موفق یک گام زمانی را مصرف می‌کند؛ ورود دوم در همان آزمون گام بعدی را می‌خواهد.
     async function login(a: ReturnType<typeof newApp>, admin: { phone: string; secret: string }, step = totpStep()) {
       const r = await post(a, '/admin/login', { phone: admin.phone, password: 'vendor-pass-1', code: totpAt(admin.secret, step) });
@@ -1459,7 +1467,7 @@ describe.skipIf(!appUrl || !ownerUrl)('database (PostgreSQL)', () => {
       const member = await newAdmin();
       const general = await newAdmin();
       const token = await login(a, owner);
-      const step = totpStep();
+      const step = fixedTotpStep();
       const old = await login(a, member, step - 1);
       const password = 'vendor-pass-1';
       const path = '/admin/managers';
@@ -1587,7 +1595,7 @@ describe.skipIf(!appUrl || !ownerUrl)('database (PostgreSQL)', () => {
     it('checks the current vendor password and revokes all old sessions after password and factor replacement', async () => {
       const a = vApp();
       const admin = await newAdmin();
-      const step = totpStep();
+      const step = fixedTotpStep();
       const token = await login(a, admin, step - 1);
       const password = 'replacement-223';
       const path = '/admin/password';

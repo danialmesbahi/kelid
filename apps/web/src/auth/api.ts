@@ -1,4 +1,4 @@
-import { bestTerm, cleanVoiceDraft, DEFAULT_CATALOG, encodeLicense, expiryAfter, isDowngrade, isEarlyRenewal, priceOf, quoteOf, seatsFor, termDays, TRIAL_DAYS, type Catalog, type Period, type Plan, type PlanId, type Term, type VoiceDraft, type VoiceForm } from '@kelid/core';
+import { bestTerm, cleanVoiceDraft, DEFAULT_CATALOG, encodeLicense, expiryAfter, isDowngrade, isEarlyRenewal, priceOf, quoteOf, seatsFor, termDays, TRIAL_DAYS, TRIAL_PLAN, forSale, type Catalog, type Period, type Plan, type PlanId, type Term, type VoiceDraft, type VoiceForm } from '@kelid/core';
 import { ruleDraft } from '@kelid/core/voiceRules';
 import { jalaliOf, tehranDayKey } from '@kelid/core/jalali';
 import { ApiError as BaseApiError } from '@kelid/core/client';
@@ -219,9 +219,9 @@ export interface AuthApi {
   verify(phone: string, code: string, deviceName: string, intent?: 'signup'): Promise<VerifyResult>;
   /** ورودی که به سقف دستگاه خورد: دستگاه انتخاب‌شده بیرون می‌رود و همین دستگاه وارد می‌شود. */
   replaceDevice(ticket: string, deviceId: string): Promise<Session>;
-  /** plan: پلنی که دورهٔ آزمایشی دفتر با آن شروع می‌شود؛ خالی یا ناموجود = پیش‌فرض سرور. */
-  signup(signupToken: string, name: string, officeName: string, city: string, password: string, deviceName: string, plan?: PlanId): Promise<Session>;
-  /** پلن‌ها و مدت‌های فروشی؛ عمومی، پیش از ورود هم (برای انتخاب پلن در ثبت‌نام). */
+  /** دفتر تازه با دوره رایگان پیش‌فرض سرور شروع می‌کند. */
+  signup(signupToken: string, name: string, officeName: string, city: string, password: string, deviceName: string): Promise<Session>;
+  /** پلن‌ها و مدت‌های فروشی؛ عمومی، پیش از ورود هم (برای نمایش اختیاری قیمت‌ها). */
   plans(): Promise<Catalog>;
   /** رمز تازه؛ `current` لازم نیست اگر این دستگاه همین چند دقیقه پیش با کد پیامکی وارد شده باشد. */
   setPassword(accessToken: string, password: string, current?: string): Promise<void>;
@@ -327,8 +327,8 @@ export function httpApi(base: string): AuthApi {
       return 'signupToken' in r ? { signupToken: r.signupToken, invite: r.invite ?? null } : { session: r };
     },
     replaceDevice: (ticket, deviceId) => call('POST', '/auth/devices/replace', { ticket, deviceId }),
-    signup: (signupToken, name, officeName, city, password, deviceName, plan) =>
-      call('POST', '/auth/signup', { signupToken, name, officeName, ...(city ? { city } : {}), ...(plan ? { plan } : {}), password, deviceName }),
+    signup: (signupToken, name, officeName, city, password, deviceName) =>
+      call('POST', '/auth/signup', { signupToken, name, officeName, ...(city ? { city } : {}), password, deviceName }),
     plans: () => call('GET', '/plans'),
     setPassword: (token, password, current) => call('POST', '/auth/password', { password, ...(current ? { current } : {}) }, token),
     refresh: (refreshToken) => call('POST', '/auth/refresh', { refreshToken }),
@@ -606,13 +606,15 @@ function demoApi(): AuthApi {
       const office = found ? (found.office === 'o1' ? 'املاک پارسا' : (Object.values(accounts()).find((a) => a.officeId === found.office)?.office ?? '')) : '';
       return { signupToken: 'demo-ticket', invite: found ? { officeName: office, invitedBy: found.invite.invitedBy, name: found.invite.name, role: found.invite.role } : null };
     },
-    async signup(_t, name, officeName, city, password, _d, plan) {
+    async signup(_t, name, officeName, city, password) {
       await wait(500);
       if (!verified) throw new ApiError('expired');
       if (accounts()[verified]) throw new ApiError('account_exists');
       if (password.length < 8) throw new ApiError('bad_password');
+      const { plans } = forSale(catalog);
+      const p = plans.find((item) => item.id === TRIAL_PLAN) ?? plans[0];
+      if (!p) throw new ApiError('server');
       remember(verified, { name, office: officeName, city, password });
-      const p = demoPlan(plan ?? 'office');
       saveSub(officeOf(verified), { plan: p.id, trial: true, expiresAt: new Date(Date.now() + (catalog.trialDays ?? TRIAL_DAYS) * DAY).toISOString(), seats: p.seats, payments: [] });
       return session(verified);
     },
