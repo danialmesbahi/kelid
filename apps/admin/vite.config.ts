@@ -1,3 +1,6 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { missingPage } from '../site/build/notFound';
 import { fileURLToPath } from 'node:url';
 import releaseConfig from '../../scripts/releaseConfig.cjs';
 import { defineConfig, loadEnv, type Plugin } from 'vite';
@@ -6,6 +9,30 @@ import { pageRoutes } from '../../scripts/pageRoutes.mts';
 import { adminPath } from './src/adminRoutes.ts';
 import { demoCodeHash, SHARED_CODE, type DemoCodes } from './src/demoCatalog.ts';
 import { forSale, DEFAULT_CATALOG, TRIAL_DAYS, type Catalog } from '../../packages/core/src/plans.ts';
+
+// فقط برای صفحهٔ گمشده، قالب خود پنل را با همان پاسخ ۴۰۴ برمی‌گردانیم.
+const adminMissing: Plugin = {
+  name: 'boomelk-admin-missing',
+  configureServer(server) {
+    return () => {
+      const index = resolve(server.config.root, 'index.html');
+      const missing = missingPage(() => server.transformIndexHtml('/index.html', readFileSync(index, 'utf8')));
+      server.middlewares.use((req, res, next) => isPage(req.url) ? missing(req, res, next) : next());
+    };
+  },
+  configurePreviewServer(server) {
+    return () => {
+      const index = resolve(server.config.root, server.config.build.outDir, 'index.html');
+      const missing = missingPage(() => readFileSync(index, 'utf8'));
+      server.middlewares.use((req, res, next) => isPage(req.url) ? missing(req, res, next) : next());
+    };
+  },
+};
+
+function isPage(url?: string) {
+  const path = url?.split('?', 1)[0] ?? '';
+  return !/^\/(?:api|admin|assets|icons|src)(?:\/|$)/.test(path) && !path.includes('/.');
+}
 
 // در توسعه، پنل نمایشی سرور پرداخت ندارد. فقط فهرست عمومی را با همان قرارداد GET /plans می‌دهد.
 const demoPlans: Plugin = {
@@ -66,7 +93,7 @@ export default defineConfig(({ command, mode }) => {
   }
   return {
     appType: 'mpa' as const,
-    plugins: [react(), pageRoutes(adminPath), ...(command === 'serve' ? [demoPlans] : [])],
+    plugins: [react(), pageRoutes(adminPath), adminMissing, ...(command === 'serve' ? [demoPlans] : [])],
     base: '/',
     server: { port: 5174, strictPort: true },
     preview: { port: 4174, strictPort: true },

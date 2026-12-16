@@ -1,27 +1,59 @@
-import { useState } from 'react';
-import { Link, Outlet, ScrollRestoration, useLocation } from 'react-router';
-import { Icon, Logo, type IconName } from '@kelid/ui';
+import { createPortal } from 'react-dom';
+import { hasRole, type VendorRole } from '@kelid/core/vendorAccess';
+import { useRef, useState } from 'react';
+import { Link, Navigate, Outlet, ScrollRestoration, useLocation } from 'react-router';
+import { DefaultAvatar, Icon, Logo, type IconName } from '@kelid/ui';
 import { toFaDigits } from '@kelid/core';
 import { DEMO } from './api';
 import { useAuth } from './auth';
 import { Security } from './Security';
-import { Managers } from './Managers';
 import { useTheme } from './theme';
 import { useLiveConnection, useLiveState } from './live';
-import { Dialog, Phone, useLoad } from './ui';
+import { Dialog, Phone, useLoad, useTrap } from './ui';
 
 const liveText = { live: 'زنده', connecting: 'در حال وصل شدن…', offline: 'قطع است؛ دوباره وصل می‌شود' } as const;
 
-const themeNext = { light: 'dark', dark: 'auto', auto: 'light' } as const;
-const themeName = { light: 'روشن', dark: 'تیره', auto: 'هماهنگ با سیستم' } as const;
+function AccountMenu({ appearance, close, secure, leave }: { appearance: ReturnType<typeof useTheme>; close: () => void; secure: () => void; leave: () => void }) {
+  const { admin } = useAuth();
+  const [theme, setTheme] = appearance;
+  const ref = useRef<HTMLDivElement>(null);
+  useTrap(ref, close);
+  return createPortal(
+    <div className="ad-account-layer" onMouseDown={(e) => { if (e.target === e.currentTarget) close(); }}>
+      <div className="card ad-account pop-in" role="dialog" aria-label="حساب کاربری" aria-modal="true" ref={ref} tabIndex={-1}>
+        <div className="rw">
+          <span className="av"><DefaultAvatar /></span>
+          <span className="col sp ad-identity">
+            <b className="sm ad-ell">{admin && toFaDigits(admin.name)}</b>
+            <span className="xs mute">{admin && <Phone value={admin.phone} />}</span>
+          </span>
+          <button className="ib ghost" aria-label="بستن" type="button" onClick={close}><Icon name="x" size="s" /></button>
+        </div>
+        <div className="seg" role="group" aria-label="پوسته">
+          {(['auto', 'light', 'dark'] as const).map((t) => (
+            <button type="button" key={t} aria-pressed={theme === t} onClick={() => setTheme(t)}>
+              <Icon name={t === 'auto' ? 'pc' : t === 'light' ? 'today' : 'moon'} size="s" />
+              {{ auto: 'خودکار', light: 'روشن', dark: 'تیره' }[t]}
+            </button>
+          ))}
+        </div>
+        <div className="col">
+          {!DEMO && <button type="button" className="nav" onClick={secure}><Icon name="lock" size="s" />تنظیمات امنیتی</button>}
+          <button type="button" className="nav" onClick={leave}><Icon name="out" size="s" />خروج از پنل</button>
+        </div>
+      </div>
+    </div>,
+    document.body,
+  );
+}
 
 export function Shell() {
   const { admin, signOut } = useAuth();
-  const [theme, setTheme] = useTheme();
+  const appearance = useTheme();
   // نام یا شمارهٔ جستجوشده فقط در حافظهٔ همین ورود بماند.
   const officeSearch = useState('');
   const [security, setSecurity] = useState(false);
-  const [managing, setManaging] = useState(false);
+  const [account, setAccount] = useState(false);
   const [leaving, setLeaving] = useState(false);
   const live = useLiveState();
   // صفحهٔ یک دفتر هم زیر «دفترها» است
@@ -32,33 +64,25 @@ export function Shell() {
   const stats = useLoad('stats', (a, t) => a.stats(t)).data;
   const open = (stats?.openFeedback ?? 0) + (stats?.openErrors ?? 0);
   const tickets = stats?.openTickets ?? 0;
-  const nav: { to: string; icon: IconName; label: string; short: string; count: number; badge?: string }[] = [
-    { to: '/', icon: 'files', label: 'دفترها', short: 'دفترها', count: 0 },
-    { to: '/payments', icon: 'receipt', label: 'پرداخت‌ها', short: 'پرداخت‌ها', count: 0 },
-    { to: '/plans', icon: 'gem', label: 'پلن‌ها و قیمت‌ها', short: 'پلن‌ها', count: 0 },
-    { to: '/tickets', icon: 'msg', label: 'پشتیبانی', short: 'پشتیبانی', count: tickets, badge: `${toFaDigits(tickets)} تیکت منتظر پاسخ` },
-    { to: '/beta', icon: 'warn', label: 'نظرها و خطاها', short: 'نظر و خطا', count: open, badge: `${toFaDigits(open)} مورد باز` },
+  const sections: { role: VendorRole; to: string; icon: IconName; label: string; short: string; count: number; badge?: string }[] = [
+    { role: 'offices', to: '/', icon: 'files', label: 'دفترها', short: 'دفترها', count: 0 },
+    { role: 'payments', to: '/payments', icon: 'receipt', label: 'پرداخت‌ها', short: 'پرداخت‌ها', count: 0 },
+    { role: 'plans', to: '/plans', icon: 'gem', label: 'پلن‌ها و قیمت‌ها', short: 'پلن‌ها', count: 0 },
+    { role: 'tickets', to: '/tickets', icon: 'msg', label: 'پشتیبانی', short: 'پشتیبانی', count: tickets, badge: `${toFaDigits(tickets)} تیکت منتظر پاسخ` },
+    { role: 'beta', to: '/beta', icon: 'warn', label: 'نظرها و خطاها', short: 'نظر و خطا', count: open, badge: `${toFaDigits(open)} مورد باز` },
+    { role: 'all', to: '/managers', icon: 'users', label: 'اعضا', short: 'اعضا', count: 0 },
   ];
+  const nav = sections.filter((item) => admin && hasRole(admin, item.role));
   const active = nav.findIndex((item) => item.to === section);
-  const themeBtn = (
-    <button
-      type="button"
-      className="ib ghost"
-      aria-label={`پوسته: ${themeName[theme]}`}
-      title={`پوسته: ${themeName[theme]}`}
-      onClick={() => setTheme(themeNext[theme])}
-    >
-      <Icon name={theme === 'dark' ? 'moon' : theme === 'light' ? 'today' : 'pc'} />
-    </button>
-  );
-  const securityButton = !DEMO && (
-    <button type="button" className="ib ghost" aria-label="تنظیمات امنیتی" title="تنظیمات امنیتی" onClick={() => setSecurity(true)}>
-      <Icon name="lock" />
-    </button>
-  );
-  const outBtn = (
-    <button type="button" className="ib ghost" aria-label="خروج از پنل" title="خروج" onClick={() => setLeaving(true)}>
-      <Icon name="out" />
+  if (active < 0) return <Navigate to={nav[0]!.to} replace />;
+  const profile = (
+    <button type="button" className="ad-me" aria-label="حساب کاربری" aria-haspopup="dialog" aria-expanded={account} onClick={() => setAccount(true)}>
+      <span className="av"><DefaultAvatar /></span>
+      <span className="col sp ad-identity">
+        <span className="b sm ad-ell">{admin && toFaDigits(admin.name)}</span>
+        <span className="xs mute">{admin && <Phone value={admin.phone} />}</span>
+      </span>
+      <Icon name="more" size="s" />
     </button>
   );
   const status = DEMO ? (
@@ -101,20 +125,7 @@ export function Shell() {
           ))}
         </nav>
         <span className="sp" />
-        {admin?.canInvite && (
-          <button type="button" className="btn btn-s" onClick={() => setManaging(true)}>
-            <Icon name="users" size="s" />مدیران پنل
-          </button>
-        )}
-        <div className="soft ad-me">
-          <span className="col sp" style={{ minWidth: 0, lineHeight: 1.4 }}>
-            <span className="b sm ad-ell">{admin?.name}</span>
-            <span className="xs mute">{admin && <Phone value={admin.phone} />}</span>
-          </span>
-          {securityButton}
-          {themeBtn}
-          {outBtn}
-        </div>
+        {profile}
       </aside>
       <main className="main">
         {/* گوشی: نوار بالا جای ستون کناری را می‌گیرد و بخش‌ها به نوار پایین می‌روند، زیر انگشت شست */}
@@ -124,21 +135,19 @@ export function Shell() {
             <span className="b sm">پنل بوملک</span>
             {status}
           </span>
-          {admin?.canInvite && (
-            <button type="button" className="ib ghost" aria-label="مدیران پنل" onClick={() => setManaging(true)}>
+          {admin && hasRole(admin, 'all') && (
+            <Link to="/managers" className="ib ghost" aria-label="اعضا" aria-current={section === '/managers' ? 'page' : undefined}>
               <Icon name="users" />
-            </button>
+            </Link>
           )}
-          {securityButton}
-          {themeBtn}
-          {outBtn}
+          {profile}
         </div>
         <Outlet key={pathname} context={officeSearch} />
       </main>
       {/* صفحهٔ تازه از بالا باز می‌شود و «برگشت» همان‌جای قبلی فهرست برمی‌گردد */}
       <ScrollRestoration />
       <nav className="mtab ad-tabs" aria-label="منوی پنل">
-        {nav.map((n) => (
+        {nav.filter((n) => n.role !== 'all').map((n) => (
           <Link key={n.to} to={n.to} aria-current={section === n.to ? 'page' : undefined} className={section === n.to ? 'tab on' : 'tab'}>
             <span className="ad-tab-ic">
               <Icon name={n.icon === 'files' && section === n.to ? 'filesOn' : n.icon} thick={section === n.to} />
@@ -153,7 +162,9 @@ export function Shell() {
         ))}
       </nav>
       {security && <Security onClose={() => setSecurity(false)} />}
-      {managing && admin?.canInvite && <Managers onClose={() => setManaging(false)} />}
+      {account && <AccountMenu appearance={appearance} close={() => setAccount(false)}
+        secure={() => { setAccount(false); setSecurity(true); }}
+        leave={() => { setAccount(false); setLeaving(true); }} />}
       {leaving && (
         <Dialog title="از پنل خارج می‌شوید؟" onClose={() => setLeaving(false)} small>
           <div className="ad-dlg-bd">

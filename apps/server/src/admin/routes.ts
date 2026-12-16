@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
+import { hasRole, type VendorAccess, type VendorSection } from '@kelid/core/vendorAccess';
 import { CATALOG_ID, type PlanId } from '@kelid/core/plans';
 import { toEnDigits, toFaDigits } from '@kelid/core/persian';
 import { withVendor, type Db, type Pool } from '../db';
@@ -15,6 +16,7 @@ import { readCatalog } from '../billing/catalog';
 import { adminCatalogRoutes } from './catalog';
 import { securityRoutes } from './security';
 import { checkTotp } from './totp';
+import { managerRoutes } from './managers';
 import { invitationRoutes, ownerColumn } from './invitations';
 
 // پنل فروشنده: تیم بوملک دفترها، اشتراک‌ها و پرداخت‌ها را می‌بیند، تمدید یا معلق می‌کند و یادداشت پشتیبانی می‌گذارد.
@@ -25,7 +27,7 @@ const MAX_FAILS = 5;
 const LOCK_MINUTES = 15;
 const ENDING_DAYS = 7;
 
-export interface VendorAdmin {
+export interface VendorAdmin extends VendorAccess {
   id: string;
   name: string;
   phone: string;
@@ -69,13 +71,14 @@ async function checkAdminPassword(db: Db, phone: string | null, password: string
     name: string;
     phone: string;
     canInvite: boolean;
+    roles: VendorAdmin['roles'];
     session_version: number;
     password_hash: string;
     totp_secret: string;
     totp_last_step: string;
     locked: number;
   }>(
-    `select id, name, phone, ${ownerColumn}, session_version, password_hash, totp_secret, totp_last_step,
+    `select id, name, phone, roles, ${ownerColumn}, session_version, password_hash, totp_secret, totp_last_step,
             greatest(0, ceil(extract(epoch from locked_until - now())))::int as locked
        from vendor_admins where phone = $1 and disabled_at is null for update`,
     [phone ?? ''],
@@ -101,11 +104,11 @@ async function failedLogin(db: Db, id: string) {
   return { error: 'bad_login' as const };
 }
 
-async function confirmOwner(db: Db, owner: VendorAdmin, version: number, password: string) {
+async function confirmManager(db: Db, owner: VendorAdmin, version: number, password: string) {
   const checked = await checkAdminPassword(db, owner.phone, password);
   if (checked.error) return checked.error;
   const a = checked.account;
-  if (!a.canInvite || a.id !== owner.id || a.session_version !== version) return 'forbidden' as const;
+  if (!hasRole(a, 'all') || a.id !== owner.id || a.session_version !== version) return 'forbidden' as const;
   return null;
 }
 
@@ -119,7 +122,21 @@ async function authenticate(db: Db, phone: string | null, password: string, code
     a.id,
     step,
   ]);
-  return { version: a.session_version, admin: { id: a.id, name: a.name, phone: a.phone, canInvite: a.canInvite } };
+  return { version: a.session_version, admin: { id: a.id, name: a.name, phone: a.phone, canInvite: a.canInvite, roles: a.roles } };
+}
+
+// مسیر تازه تا تعیین دسترسی، بسته است. تغییر رمز و عامل دوم فقط برای خود حساب است.
+const sectionByRoute = new Map<string, VendorSection>([
+  ['offices', 'offices'], ['payments', 'payments'], ['tickets', 'tickets'],
+  ['plans', 'plans'], ['terms', 'plans'], ['catalog', 'plans'], ['errors', 'beta'], ['feedback', 'beta'],
+]);
+function allowed(admin: VendorAdmin, route: string) {
+  if (['/admin/me','/admin/stats','/admin/events','/admin/password','/admin/factor/setup','/admin/factor/confirm'].includes(route)) return true;
+  if (route === '/admin/plan-names') return hasRole(admin, 'offices') || hasRole(admin, 'payments');
+  const group = route.split('/')[2] ?? '';
+  if (group === 'managers') return hasRole(admin, 'all');
+  const section = sectionByRoute.get(group);
+  return !!section && hasRole(admin, section);
 }
 
 export async function adminRoutes(app: FastifyInstance, { pool, jwtSecret, hub, files }: AdminOptions) {
@@ -141,17 +158,19 @@ export async function adminRoutes(app: FastifyInstance, { pool, jwtSecret, hub, 
     if (!Number.isSafeInteger(version)) return reply.status(401).send({ error: 'unauthorized' });
     // حسابی که غیرفعال شد همان لحظه بیرون می‌افتد، نه بعد از پایان عمر توکن.
     const admin = await withVendor(pool, async (db) => {
-      const { rows } = await db.query<VendorAdmin>(`select id, name, phone, ${ownerColumn} from vendor_admins where id = $1 and disabled_at is null and session_version = $2`, [id, version]);
+      const { rows } = await db.query<VendorAdmin>(`select id, name, phone, roles, ${ownerColumn} from vendor_admins where id = $1 and disabled_at is null and session_version = $2`, [id, version]);
       return rows[0];
     });
     if (!admin) return reply.status(401).send({ error: 'unauthorized' });
+    if (!allowed(admin, req.routeOptions.url ?? '')) return reply.status(403).send({ error: 'forbidden' });
     req.vendor = admin;
     req.vendorVersion = version;
   };
 
   adminCatalogRoutes(app, pool, requireVendor);
   securityRoutes(app, pool, jwtSecret, requireVendor, authenticate);
-  invitationRoutes(app, pool, jwtSecret, requireVendor, confirmOwner, session);
+  managerRoutes(app, pool, requireVendor, confirmManager);
+  invitationRoutes(app, pool, jwtSecret, session);
 
   app.post(
     '/admin/login',
@@ -220,12 +239,22 @@ export async function adminRoutes(app: FastifyInstance, { pool, jwtSecret, hub, 
       );
     }, VENDOR_BEAT_MS);
     const expire = setTimeout(close, ttl);
-    const remove = hub.addVendor({ admin, changed: (ids) => open && res.write(`data: ${JSON.stringify({ o: ids })}\n\n`), close });
+    const remove = hub.addVendor({ admin, changed: (ids) => open && res.write(`data: ${JSON.stringify({ o: hasRole(req.vendor!, 'offices') ? ids : [] })}\n\n`), close });
     req.raw.on('close', close);
     res.on('error', close);
   });
 
-  app.get('/admin/stats', { preHandler: requireVendor }, async () =>
+  app.get('/admin/plan-names', { preHandler: requireVendor }, async () =>
+    withVendor(pool, async (db) => {
+      const { plans, terms } = await readCatalog(db);
+      return {
+        plans: plans.map(({ id, name, seats, deleted, hidden, icon }) => ({ id, name, seats, deleted, hidden, icon })),
+        terms: terms.map(({ id, name }) => ({ id, name })),
+      };
+    }),
+  );
+
+  app.get('/admin/stats', { preHandler: requireVendor }, async (req) =>
     withVendor(pool, async (db) => {
       const { rows } = await db.query<Record<OfficeStatus | 'offices' | 'fresh' | 'pilot', number>>(
         `select count(*)::int as offices,
@@ -250,7 +279,13 @@ export async function adminRoutes(app: FastifyInstance, { pool, jwtSecret, hub, 
                 (select count(distinct fingerprint) from client_errors where resolved_at is null)::int as errors,
                 (select count(*) from support_tickets where status = 'open')::int as tickets`,
       );
-      return { ...rows[0]!, openFeedback: beta.rows[0]!.feedback, openErrors: beta.rows[0]!.errors, openTickets: beta.rows[0]!.tickets, revenue30: Number(p.revenue) / 10, payments30: p.count, revenueTotal: Number(p.total) / 10 };
+      const admin = req.vendor!;
+      return {
+        ...(hasRole(admin, 'offices') && rows[0]),
+        ...(hasRole(admin, 'beta') && { openFeedback: beta.rows[0]!.feedback, openErrors: beta.rows[0]!.errors }),
+        ...(hasRole(admin, 'tickets') && { openTickets: beta.rows[0]!.tickets }),
+        ...(hasRole(admin, 'payments') && { revenue30: Number(p.revenue) / 10, payments30: p.count, revenueTotal: Number(p.total) / 10 }),
+      };
     }),
   );
 
@@ -278,7 +313,7 @@ export async function adminRoutes(app: FastifyInstance, { pool, jwtSecret, hub, 
             order by x.created_at desc limit 300`,
           [status ?? null, term.text, term.digits, pilot ?? null],
         );
-        return { offices: rows.map(officeOut) };
+        return { offices: rows.map((o) => officeOut(o, req.vendor!)) };
       });
     },
   );
@@ -288,10 +323,10 @@ export async function adminRoutes(app: FastifyInstance, { pool, jwtSecret, hub, 
     const r = await withVendor(pool, async (db) => {
       const o = await db.query<OfficeRow>(`select ${OFFICE_COLS} from offices o ${MANAGER_JOIN} where o.id = $1`, [id]);
       if (!o.rows[0]) return null;
-      return { office: o.rows[0], ...(await officeDetail(db, id)) };
+      return { office: o.rows[0], ...(await officeDetail(db, id, req.vendor!)) };
     });
     if (!r) return reply.status(404).send({ error: 'not_found' });
-    return { office: officeOut(r.office), members: r.members, invites: r.invites, payments: r.payments, notes: r.notes };
+    return { office: officeOut(r.office, req.vendor!), members: r.members, invites: r.invites, payments: r.payments, notes: r.notes };
   });
 
   app.post(
@@ -336,7 +371,7 @@ export async function adminRoutes(app: FastifyInstance, { pool, jwtSecret, hub, 
       });
       if (r !== 'ok') return reply.status(r === 'not_found' ? 404 : 409).send({ error: r });
       req.log.info({ admin: req.vendor!.id, office: id, days: b.days, plan: b.plan }, 'vendor extended office');
-      return reply.send(await officeAfter(id));
+      return reply.send(await officeAfter(id, req.vendor!));
     },
   );
 
@@ -358,7 +393,7 @@ export async function adminRoutes(app: FastifyInstance, { pool, jwtSecret, hub, 
       });
       if (r !== 'ok') return reply.status(r === 'not_found' ? 404 : 409).send({ error: r });
       req.log.info({ admin: req.vendor!.id, office: id }, 'vendor suspended office');
-      return reply.send(await officeAfter(id));
+      return reply.send(await officeAfter(id, req.vendor!));
     },
   );
 
@@ -376,7 +411,7 @@ export async function adminRoutes(app: FastifyInstance, { pool, jwtSecret, hub, 
       });
       if (r !== 'ok') return reply.status(r === 'not_found' ? 404 : 409).send({ error: r });
       req.log.info({ admin: req.vendor!.id, office: id }, 'vendor resumed office');
-      return reply.send(await officeAfter(id));
+      return reply.send(await officeAfter(id, req.vendor!));
     },
   );
 
@@ -393,7 +428,7 @@ export async function adminRoutes(app: FastifyInstance, { pool, jwtSecret, hub, 
         return true;
       });
       if (!ok) return reply.status(404).send({ error: 'not_found' });
-      return reply.send(await officeAfter(id));
+      return reply.send(await officeAfter(id, req.vendor!));
     },
   );
 
@@ -411,7 +446,7 @@ export async function adminRoutes(app: FastifyInstance, { pool, jwtSecret, hub, 
         return 'ok';
       });
       if (ok === 'not_found') return reply.status(404).send({ error: 'not_found' });
-      return reply.send(await officeAfter(id));
+      return reply.send(await officeAfter(id, req.vendor!));
     },
   );
 
@@ -657,10 +692,10 @@ export async function adminRoutes(app: FastifyInstance, { pool, jwtSecret, hub, 
   );
 
   /** دفتر بعد از هر کار پنل، با همهٔ جزئیات؛ صفحه بی درخواست دوباره به‌روز می‌شود. */
-  async function officeAfter(id: string) {
+  async function officeAfter(id: string, admin: VendorAdmin) {
     return withVendor(pool, async (db) => {
       const o = await db.query<OfficeRow>(`select ${OFFICE_COLS} from offices o ${MANAGER_JOIN} where o.id = $1`, [id]);
-      return { office: officeOut(o.rows[0]!), ...(await officeDetail(db, id)) };
+      return { office: officeOut(o.rows[0]!, admin), ...(await officeDetail(db, id, admin)) };
     });
   }
 }
@@ -698,7 +733,7 @@ interface OfficeRow {
   manager_phone: string | null;
 }
 
-function officeOut(r: OfficeRow) {
+function officeOut(r: OfficeRow, admin: VendorAdmin) {
   return {
     id: r.id,
     name: r.name,
@@ -713,12 +748,12 @@ function officeOut(r: OfficeRow) {
     lastSeenAt: r.last_seen_at?.toISOString() ?? null,
     suspendedAt: r.suspended_at?.toISOString() ?? null,
     suspendReason: r.suspend_reason,
-    paidTotal: Number(r.paid_total) / 10,
+    ...(hasRole(admin, 'payments') && { paidTotal: Number(r.paid_total) / 10 }),
     manager: r.manager_phone ? { name: r.manager_name!, phone: r.manager_phone } : null,
   };
 }
 
-async function officeDetail(db: Db, id: string) {
+async function officeDetail(db: Db, id: string, admin: VendorAdmin) {
   const members = await db.query<{ id: string; name: string; phone: string; role: string; created_at: Date; last_seen_at: Date | null }>(
     `select u.id, u.name, u.phone, u.role, u.created_at,
             (select max(d.last_seen_at) from devices d where d.user_id = u.id and d.revoked_at is null) as last_seen_at
@@ -729,7 +764,7 @@ async function officeDetail(db: Db, id: string) {
     'select name, phone, role, created_at from invites where office_id = $1 order by created_at',
     [id],
   );
-  const pays = await db.query<PaymentRow>(`select ${PAYMENT_COLS} from payments p where p.office_id = $1 order by p.created_at desc limit 50`, [id]);
+  const pays = hasRole(admin, 'payments') ? await db.query<PaymentRow>(`select ${PAYMENT_COLS} from payments p where p.office_id = $1 order by p.created_at desc limit 50`, [id]) : { rows: [] };
   const notes = await db.query<{ id: string; kind: string; body: string; created_at: Date; admin_name: string }>(
     `select n.id, n.kind, n.body, n.created_at, a.name as admin_name
        from vendor_notes n join vendor_admins a on a.id = n.admin_id

@@ -612,6 +612,17 @@ export const migrations: readonly string[] = [
   alter table vendor_enrollments force row level security;
   create policy vendor_only on vendor_enrollments using (kelid_vendor()) with check (kelid_vendor());
   `,
+  // دسترسی‌های قبلی حفظ می‌شوند، بدون واگذاری مدیریت مدیران به حساب‌های قبلی.
+  `
+  alter table vendor_admins
+    add column roles text[] not null default array['offices','payments','plans','tickets','beta'],
+    add column revision uuid not null default gen_random_uuid(),
+    add column removed_by_owner boolean not null default false;
+  alter table vendor_enrollments
+    add column roles text[] not null default array['offices','payments','plans','tickets','beta'],
+    add column revision uuid not null default gen_random_uuid(),
+    add column removed_by_owner boolean not null default false;
+  `,
 ];
 
 /** migrationهای اجرانشده را در یک تراکنش اجرا می‌کند؛ قفل advisory دو نمونهٔ هم‌زمان سرور را پشت هم می‌گذارد. */

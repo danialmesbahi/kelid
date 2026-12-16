@@ -1,5 +1,6 @@
+import { OfficeLink } from '../ui';
 import { useRef } from 'react';
-import { Link, useSearchParams } from 'react-router';
+import { useSearchParams } from 'react-router';
 import { Icon } from '@kelid/ui';
 import { formatGrouped, toFaDigits } from '@kelid/core';
 import type { PaymentStatus } from '../api';
@@ -68,7 +69,7 @@ export function Payments() {
             </div>
             <div className={enter}>
               {list.data.map((p) => (
-                <Link key={p.id} to={`/offices/${p.office.id}`} viewTransition className={`ad-row ad-prow hov${flash.has(p.office.id) ? ' ad-flash' : ''}`}>
+                <OfficeLink key={p.id} to={`/offices/${p.office.id}`} className={`ad-row ad-prow hov${flash.has(p.office.id) ? ' ad-flash' : ''}`}>
                   <span className="b ad-ell ad-cell-main">{p.office.name}</span>
                   <span className="sm">
                     {names.plan(p.plan)}، {names.term(p.period)}
@@ -83,7 +84,7 @@ export function Payments() {
                     <span className="sm">{dateText(p.paidAt ?? p.createdAt)}</span>
                     <span className="xs mute num">{p.refId ? `کد پیگیری ${toFaDigits(p.refId)}` : p.gateway === 'dev' ? 'درگاه آزمایشی' : p.gateway === 'discount' ? 'با کد تخفیف ۱۰۰٪' : p.gateway === 'credit' ? 'با اعتبار پلن قبلی' : 'بی کد پیگیری'}</span>
                   </span>
-                </Link>
+                </OfficeLink>
               ))}
             </div>
           </div>

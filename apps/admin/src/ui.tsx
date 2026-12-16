@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
-import { useNavigate } from 'react-router';
+import { hasRole } from '@kelid/core/vendorAccess';
+import { Link, useNavigate } from 'react-router';
 import { Icon } from '@kelid/ui';
 import { DEFAULT_CATALOG, formatDate, formatGrouped, tehranDayKey, toFaDigits } from '@kelid/core';
 import { ApiError, type OfficeStatus, type PaymentStatus } from './api';
@@ -132,8 +133,21 @@ export function useCatalog() {
 }
 
 /** نام پلن و مدت برای فهرست‌ها و سابقه. */
+export function usePlanNames() {
+  return useLoad('plan-names', (a, t) => a.planNames(t), 'catalog');
+}
+
+export function OfficeLink({ to, children, className }: { to: string; children: ReactNode; className?: string }) {
+  const { admin } = useAuth();
+  return admin && hasRole(admin, 'offices') ? (
+    <Link to={to} viewTransition className={className}>{children}</Link>
+  ) : (
+    <div className={className?.replace(' hov', '')}>{children}</div>
+  );
+}
+
 export function useNames() {
-  const cat = useCatalog().data ?? DEFAULT_CATALOG;
+  const cat = usePlanNames().data ?? DEFAULT_CATALOG;
   return {
     plan: (id: string) => cat.plans.find((p) => p.id === id)?.name ?? id,
     term: (id: string) => cat.terms.find((t) => t.id === id)?.name ?? id,
@@ -181,7 +195,7 @@ export function BackButton({ fallback }: { fallback: string }) {
 export const isTouch = () => typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
 
 /** Esc و Tab داخل پنجره. هیچ فیلدی خودبه‌خود فوکوس نمی‌گیرد (خواست مهدی)؛ فقط خود پنجره، تا Tab از داخلش شروع شود. */
-function useTrap(ref: RefObject<HTMLDivElement | null>, onClose: () => void) {
+export function useTrap(ref: RefObject<HTMLDivElement | null>, onClose: () => void) {
   // تابع بستن تازه، بی آن‌که فوکوس با هر بار رندر دوباره جابه‌جا شود
   const close = useRef(onClose);
   close.current = onClose;

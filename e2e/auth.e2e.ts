@@ -74,7 +74,8 @@ test('signup checks both passwords before requesting a code and only then asks a
   const confirmation = page.getByLabel('تکرار رمز عبور', { exact: true });
   const submit = page.locator('button[type=submit]');
   const code = page.getByLabel('کد شش‌رقمی');
-  await phone.fill('۰۹۱۲۰۰۰۰۰۲۸');
+  await phone.fill('۹۱۲۰۰۰۰۰۲۸');
+  await expect(phone).toHaveValue('0912 000 0028');
   await password.fill('short');
   await submit.click();
   await expect(password).toBeFocused();

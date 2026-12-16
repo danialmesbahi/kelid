@@ -1,6 +1,6 @@
 import { useRef, useState, type FormEvent } from 'react';
 import { Icon, Logo } from '@kelid/ui';
-import { toEnDigits, toFaDigits } from '@kelid/core';
+import { phoneDigits, toEnDigits, toFaDigits } from '@kelid/core';
 import { api, ApiError, DEMO } from './api';
 import { useAuth } from './auth';
 import { FirstLogin } from './Security';
@@ -15,11 +15,6 @@ function loginError(e: unknown): string {
   return 'ورود انجام نشد؛ دوباره امتحان کنید.';
 }
 
-/** شمارهٔ موبایل: فقط رقم، حداکثر ۱۱ رقم؛ «۹۱۲…» بی صفر اول، خودش صفر می‌گیرد. */
-const phoneDigits = (s: string) => {
-  const d = toEnDigits(s).replace(/\D/g, '');
-  return (d.startsWith('9') ? `0${d}` : d).slice(0, 11);
-};
 const phoneOk = (s: string) => /^09\d{9}$/.test(s);
 
 /** ورود تیم بوملک: شماره، رمز و کد شش‌رقمی برنامهٔ دومرحله‌ای. */
@@ -87,7 +82,7 @@ export function Login() {
                 dir="ltr"
                 autoComplete="username"
                 placeholder="09123456789"
-                maxLength={11}
+                maxLength={30}
                 value={phone}
                 onChange={(e) => (setPhone(phoneDigits(e.target.value)), setPhoneBad(false))}
                 onBlur={() => setPhoneBad(phone !== '' && !phoneOk(phone))}

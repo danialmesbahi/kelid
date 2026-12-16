@@ -21,7 +21,7 @@ afterEach(() => {
 /** ویرایش فایل در هر دو پیاده‌سازی باید یکسان رفتار کند. */
 async function editScenario(store: KelidStore) {
   const l = (await store.listListings({ query: '۰۲۷' }))[0]!;
-  const edited = await store.updateListing(l.id, { street: 'ایران‌زمین', status: 'reserved', price: { total: 26_500_000_000 }, owner: { name: 'آقای تازه', phone: '09121111111' } });
+  const edited = await store.updateListing(l.id, { street: 'ایران‌زمین', status: 'reserved', price: { total: 26_500_000_000 }, owner: { name: 'آقای تازه', phone: '٩١٢١١١١١١١' } });
   expect(edited.plaque).toBe(27);
   expect(edited.createdAt).toBe(l.createdAt);
   expect(edited.status).toBe('reserved');
@@ -46,6 +46,7 @@ describe('editing a listing on SqlStore', () => {
     const id = await editScenario(store);
 
     const rows = (db.prepare("SELECT payload FROM outbox WHERE entity = 'listing' AND entity_id = ? ORDER BY seq").all(id) as Array<{ payload: string }>).map((r) => JSON.parse(r.payload) as Record<string, unknown>);
+    expect(rows[0]!.owner).toMatchObject({ phone: '09121111111' });
     expect(Object.keys(rows[0]!).sort()).toEqual(['owner', 'price', 'status', 'street']);
     expect(Object.keys(rows[1]!).sort()).toEqual(['deal', 'price']);
 

@@ -27,7 +27,8 @@ const tenant: NewClient = {
 
 /** رفتار مشترک هر دو پیاده‌سازی برای مشتری. */
 async function clientScenario(store: KelidStore) {
-  const c = await store.addClient(tenant);
+  const c = await store.addClient({ ...tenant, phone: '۹۱۲ ۳۴۵ ۶۷۸۹' });
+  expect((await store.getClient(c.id))?.phone).toBe('09123456789');
   expect((await store.listClients()).some((x) => x.id === c.id)).toBe(true);
   expect((await store.getClient(c.id))?.notes).toBe('فقط طبقه بالا');
 
@@ -49,6 +50,7 @@ describe('clients on SqlStore', () => {
     const store = await SqlStore.open(nodeSqliteDriver(db), seed);
     const id = await clientScenario(store);
     const rows = db.prepare("SELECT op, payload FROM outbox WHERE entity = 'client' AND entity_id = ? ORDER BY seq").all(id) as Array<{ op: string; payload: string }>;
+    expect(JSON.parse(rows[0]!.payload).phone).toBe('09123456789');
     expect(rows.map((r) => r.op)).toEqual(['upsert', 'upsert', 'delete', 'upsert']);
     expect(Object.keys(JSON.parse(rows[1]!.payload) as object).sort()).toEqual(['name', 'need']);
 

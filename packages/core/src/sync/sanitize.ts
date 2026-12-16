@@ -1,3 +1,4 @@
+import { completeMobile } from '../persian';
 import type { SyncKind } from './types';
 
 // داده‌ای که از سرور می‌آید را دستگاه دیگری نوشته؛ هر فیلد قبل از رسیدن به دیتابیس و صفحه‌ها بررسی می‌شود.
@@ -132,6 +133,11 @@ export function sanitizeFields(kind: SyncKind, fields: Record<string, unknown>):
   const spec = SPECS[kind];
   const out: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(fields)) if (spec[k]?.(v)) out[k] = v;
+  if (kind === 'client' && typeof out.phone === 'string') out.phone = completeMobile(out.phone);
+  if (kind === 'listing' && out.owner) {
+    const owner = out.owner as Record<string, unknown>;
+    if (typeof owner.phone === 'string') out.owner = { ...owner, phone: completeMobile(owner.phone) };
+  }
   return out;
 }
 

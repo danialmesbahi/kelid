@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { validRoles } from '@kelid/core/vendorAccess';
 import { api, ApiError, type Admin, type AdminApi, type AdminSession } from './api';
 
 // ورود روی همین دستگاه می‌ماند (localStorage) تا بستن و باز کردن برنامهٔ گوشی دوباره رمز نخواهد (خواست مهدی)؛
@@ -30,7 +31,7 @@ const Ctx = createContext<AuthValue | null>(null);
 function read(): Stored | null {
   try {
     const s = JSON.parse(localStorage.getItem(KEY) ?? 'null') as Stored | null;
-    return s && s.exp > Date.now() ? s : null;
+    return s && s.exp > Date.now() && validRoles(s.admin.roles) ? s : null;
   } catch {
     return null;
   }

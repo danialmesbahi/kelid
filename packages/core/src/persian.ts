@@ -18,6 +18,25 @@ export function toEnDigits(input: string): string {
     .replace(/[٠-٩]/g, (d) => String(AR_DIGITS.indexOf(d)));
 }
 
+// هنگام تایپ، صفر از اولین رقم اضافه می‌شود. کد کشور را پیش از محدودیت طول بردار.
+export function phoneDigits(input: string, landline = false): string {
+  let digits = toEnDigits(input).replace(/\D/g, '');
+  if (digits.startsWith('0098') || (digits.startsWith('98') && digits.length >= 12)) {
+    digits = digits.slice(digits.startsWith('0098') ? 4 : 2);
+    if (!digits.startsWith('0')) digits = '0' + digits;
+  } else if (digits.startsWith('9') || (landline && digits && !digits.startsWith('0'))) {
+    digits = '0' + digits;
+  }
+  return digits.slice(0, 11);
+}
+
+// در مرز ذخیره فقط موبایل کامل را یکسان کن. دادهٔ قدیمی، ثابت یا ناقص نباید بریده شود.
+export function completeMobile(input: string): string {
+  const digits = toEnDigits(input).replace(/[\s\-()‌]/g, '');
+  const match = /^(?:\+98|0098|98)?0?(9\d{9})$/.exec(digits);
+  return match ? '0' + match[1] : input;
+}
+
 /**
  * متن را برای جستجو یکسان می‌کند تا «سعادت آباد»، «سعادت‌آباد» و «سعادتاباد»
  * و «ي/ی» یا «ك/ک» با هم جور شوند.

@@ -76,11 +76,15 @@ server {
     location = /index.html { expires -1; }
     location ~ /\. { return 404; }
     # هماهنگ با adminPath در apps/admin/src/adminRoutes.ts
-    location ~ "^/(?:(?:offices/[\w-]+|payments|plans|tickets(?:/[\w-]+/[\w-]+)?|beta)/?)?$" {
+    location ~ "^/(?:(?:offices/[\w-]+|payments|plans|tickets(?:/[\w-]+/[\w-]+)?|beta|managers)/?)?$" {
         try_files /index.html =404;
         expires -1;
     }
-    location / { try_files $uri =404; }
+    location ~ ^/(?:api|admin|assets|icons|src)(?:/|$) { try_files $uri =404; }
+    location / {
+        error_page 404 /index.html;
+        try_files $uri =404;
+    }
 }
 
 server {

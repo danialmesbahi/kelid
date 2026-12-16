@@ -13,6 +13,7 @@
     "./plans": "./src/plans.ts",
     "./format": "./src/format.ts",
     "./persian": "./src/persian.ts",
+    "./vendorAccess": "./src/vendorAccess.ts",
     "./voice": "./src/voice.ts",
     "./voiceRules": "./src/voiceRules.ts",
     "./jalali": "./src/jalali.ts",
