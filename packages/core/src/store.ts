@@ -1,6 +1,6 @@
 import { newId } from './id';
 import type { Client, Deal, DealType, Listing, Todo, Visit, Photo } from './model';
-import { normalizeForSearch, toEnDigits } from './persian';
+import { completeMobile, normalizeForSearch, toEnDigits } from './persian';
 import { listingTitle } from './format';
 
 export interface ListingFilter {
@@ -138,7 +138,9 @@ export function changedFields(cur: Listing, next: Listing): Partial<NewListing> 
 
 /** وصلهٔ ویرایش را روی فایل فعلی اعمال می‌کند؛ پلاک، ثبت‌کننده و تاریخ ساخت هرگز عوض نمی‌شوند. */
 export function applyListingPatch(cur: Listing, patch: Partial<NewListing>): Listing {
-  return { ...cur, ...patch, price: { ...cur.price, ...patch.price }, owner: { ...cur.owner, ...patch.owner }, id: cur.id, plaque: cur.plaque, createdBy: cur.createdBy, createdAt: cur.createdAt };
+  const owner = { ...cur.owner, ...patch.owner };
+  if (patch.owner?.phone !== undefined) owner.phone = completeMobile(patch.owner.phone);
+  return { ...cur, ...patch, price: { ...cur.price, ...patch.price }, owner, id: cur.id, plaque: cur.plaque, createdBy: cur.createdBy, createdAt: cur.createdAt };
 }
 
 /**
@@ -205,7 +207,7 @@ export class MemoryStore implements KelidStore {
   async addListing(input: NewListing) {
     const now = new Date().toISOString();
     const next = Math.max(0, ...this.listings.map((l) => l.plaque ?? 0)) + 1;
-    const listing: Listing = { ...input, id: newId(), plaque: next, createdAt: now, updatedAt: now };
+    const listing: Listing = { ...input, owner: { ...input.owner, phone: completeMobile(input.owner.phone) }, id: newId(), plaque: next, createdAt: now, updatedAt: now };
     this.listings.push(listing);
     this.emit();
     return listing;
@@ -214,7 +216,7 @@ export class MemoryStore implements KelidStore {
   async addListings(inputs: NewListing[]) {
     const now = new Date().toISOString();
     let next = Math.max(0, ...this.listings.map((l) => l.plaque ?? 0));
-    const made = inputs.map((input): Listing => ({ ...input, id: newId(), plaque: ++next, createdAt: now, updatedAt: now }));
+    const made = inputs.map((input): Listing => ({ ...input, owner: { ...input.owner, phone: completeMobile(input.owner.phone) }, id: newId(), plaque: ++next, createdAt: now, updatedAt: now }));
     this.listings.push(...made);
     if (made.length) this.emit();
     return made;
@@ -252,7 +254,7 @@ export class MemoryStore implements KelidStore {
 
   async addClient(input: NewClient) {
     const now = new Date().toISOString();
-    const c: Client = { ...input, id: newId(), lastContactAt: now, createdAt: now };
+    const c: Client = { ...input, phone: completeMobile(input.phone), id: newId(), lastContactAt: now, createdAt: now };
     this.clients.push(c);
     this.emit();
     return c;
@@ -262,7 +264,7 @@ export class MemoryStore implements KelidStore {
     const i = this.clients.findIndex((c) => c.id === id && !c.deleted);
     const cur = this.clients[i];
     if (!cur) throw new Error('مشتری پیدا نشد');
-    const next = { ...cur, ...patch, id: cur.id, createdBy: cur.createdBy, createdAt: cur.createdAt };
+    const next = { ...cur, ...patch, phone: patch.phone === undefined ? cur.phone : completeMobile(patch.phone), id: cur.id, createdBy: cur.createdBy, createdAt: cur.createdAt };
     if (Object.keys(changedClientFields(cur, next)).length === 0) return cur;
     this.clients[i] = next;
     this.emit();

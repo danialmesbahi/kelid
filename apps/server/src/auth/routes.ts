@@ -70,6 +70,13 @@ declare module 'fastify' {
 
 const deviceName = { type: 'string', minLength: 1, maxLength: 100 } as const;
 const password = { type: 'string', maxLength: PASSWORD_MAX } as const;
+// دو بلیت معتبر برای یک شماره نباید دو دفتر بسازند یا حساب یکدیگر را باز کنند.
+async function signupUser(db: Db, phone: string) {
+  await db.query("select pg_advisory_xact_lock(hashtext('kelid:signup'), hashtext($1))", [phone]);
+  const { rows } = await db.query<{ id: string; removed: boolean }>('select id, removed_at is not null as removed from users where phone = $1', [phone]);
+  return rows[0];
+}
+
 const bodySchema = (props: Record<string, object>, required: string[]) => ({ body: { type: 'object', additionalProperties: false, required, properties: props } });
 
 /** درخواست بدون توکن معتبر یا از دستگاهِ بیرون‌شده، 401 می‌گیرد. req.auth در app.ts تعریف شده است. */
@@ -161,9 +168,9 @@ export async function authRoutes(app: FastifyInstance, { pool, sms, jwtSecret, l
 
   app.post(
     '/auth/verify',
-    { schema: bodySchema({ phone: { type: 'string', maxLength: 30 }, code: { type: 'string', maxLength: 12 }, deviceName }, ['phone', 'code', 'deviceName']) },
+    { schema: bodySchema({ phone: { type: 'string', maxLength: 30 }, code: { type: 'string', maxLength: 12 }, deviceName, intent: { const: 'signup' } }, ['phone', 'code', 'deviceName']) },
     async (req, reply) => {
-      const body = req.body as { phone: string; code: string; deviceName: string };
+      const body = req.body as { phone: string; code: string; deviceName: string; intent?: 'signup' };
       const phone = normalizePhone(body.phone);
       const code = toAsciiDigits(body.code);
       if (!phone || !/^\d{6}$/.test(code)) return reply.status(400).send({ error: 'bad_code' });
@@ -187,6 +194,8 @@ export async function authRoutes(app: FastifyInstance, { pool, sms, jwtSecret, l
 
         const user = await db.query<{ id: string; office_id: string }>('select id, office_id from users where phone = $1 and removed_at is null', [phone]);
         const u = user.rows[0];
+        // فقط پس از مصرف کد درست. بررسی ثبت‌نام نباید نشست یا دستگاه تازه بسازد.
+        if (u && body.intent === 'signup') return { existing: true as const };
         if (u) return { session: await startSession(db, u.id, u.office_id, body.deviceName, true) };
         const ticket = randomToken();
         await db.query('insert into signup_tickets (hash, phone, expires_at) values ($1, $2, now() + make_interval(secs => $3))', [sha256(ticket), phone, SIGNUP_TTL]);
@@ -218,10 +227,8 @@ export async function authRoutes(app: FastifyInstance, { pool, sms, jwtSecret, l
         const t = await db.query<{ phone: string }>('delete from signup_tickets where hash = $1 and expires_at > now() returning phone', [sha256(body.signupToken)]);
         const phone = t.rows[0]?.phone;
         if (!phone) return null;
-        const existing = await db.query<{ id: string; office_id: string; removed: boolean }>('select id, office_id, removed_at is not null as removed from users where phone = $1', [phone]);
-        const old = existing.rows[0];
-        // شماره از قبل حساب داشت: همان حساب باز می‌شود و رمزش دست نمی‌خورد (شماره همین الان با کد تأیید شده).
-        if (old && !old.removed) return startSession(db, old.id, old.office_id, body.deviceName, true);
+        const old = await signupUser(db, phone);
+        if (old && !old.removed) return { error: 'account_exists' as const };
         const officeId = randomUUID();
         await db.query("select set_config('kelid.office_id', $1, true)", [officeId]);
         // مثل فرم ثبت‌نام، فقط از پلن‌های در دسترس انتخاب می‌کنیم؛ ظرفیت پیش‌فرض هم ممکن است عوض شده باشد.
@@ -242,6 +249,7 @@ export async function authRoutes(app: FastifyInstance, { pool, sms, jwtSecret, l
         return startSession(db, userId, officeId, body.deviceName, true);
       });
       if (!session) return reply.status(400).send({ error: 'expired' });
+      if ('error' in session && session.error === 'account_exists') return reply.status(409).send(session);
       return sendSession(reply, session);
     },
   );
@@ -283,17 +291,21 @@ export async function authRoutes(app: FastifyInstance, { pool, sms, jwtSecret, l
   app.post('/auth/password', { preHandler: requireAuth, schema: bodySchema({ password, current: password }, ['password']) }, async (req, reply) => {
     const body = req.body as { password: string; current?: string };
     if (!passwordOk(body.password)) return reply.status(400).send({ error: 'bad_password' });
-    const { rows } = await pool.query<{ password_hash: string | null; fresh: boolean }>(
-      `select u.password_hash, coalesce(d.otp_at > now() - make_interval(secs => $3), false) as fresh
-         from users u join devices d on d.user_id = u.id where u.id = $1 and d.id = $2`,
-      [req.auth!.sub, req.auth!.dev, RESET_WINDOW],
-    );
-    const r = rows[0];
-    if (!r) return reply.status(401).send({ error: 'unauthorized' });
-    if (r.password_hash && !r.fresh && !(body.current && (await verifyPassword(body.current, r.password_hash)))) return reply.status(400).send({ error: 'wrong' });
-    await pool.query('update users set password_hash = $2, failed_logins = 0, locked_until = null where id = $1', [req.auth!.sub, await hashPassword(body.password)]);
-    // فرصت بی‌رمز یک‌بار مصرف است.
-    await pool.query('update devices set otp_at = null where id = $1', [req.auth!.dev]);
+    const changed = await tx(pool, async (db) => {
+      const { rows } = await db.query<{ password_hash: string | null; fresh: boolean }>(
+        `select u.password_hash, coalesce(d.otp_at > now() - make_interval(secs => $3), false) as fresh
+           from users u join devices d on d.user_id = u.id where u.id = $1 and d.id = $2 and d.revoked_at is null and u.removed_at is null for update of u, d`,
+        [req.auth!.sub, req.auth!.dev, RESET_WINDOW],
+      );
+      const r = rows[0];
+      if (!r) return 'unauthorized';
+      // در تنظیمات همیشه رمز ارائه‌شده را بسنج، حتی بلافاصله پس از ورود پیامکی.
+      if (r.password_hash && (body.current !== undefined ? !(await verifyPassword(body.current, r.password_hash)) : !r.fresh)) return 'wrong';
+      await db.query('update users set password_hash = $2, failed_logins = 0, locked_until = null where id = $1', [req.auth!.sub, await hashPassword(body.password)]);
+      await db.query('update devices set otp_at = null where id = $1', [req.auth!.dev]);
+      return 'ok';
+    });
+    if (changed !== 'ok') return reply.status(changed === 'wrong' ? 400 : 401).send({ error: changed });
     return reply.status(204).send();
   });
 
@@ -432,6 +444,11 @@ export async function authRoutes(app: FastifyInstance, { pool, sms, jwtSecret, l
         const t = await db.query<{ phone: string }>('select phone from signup_tickets where hash = $1 and expires_at > now() for update', [sha256(body.signupToken)]);
         const phone = t.rows[0]?.phone;
         if (!phone) return { error: 'expired' as const };
+        const old = await signupUser(db, phone);
+        if (old && !old.removed) {
+          await db.query('delete from signup_tickets where hash = $1', [sha256(body.signupToken)]);
+          return { error: 'account_exists' as const };
+        }
         const inv = await db.query<{ office_id: string; role: Role; see_owner_phones: boolean }>(
           'select office_id, role, see_owner_phones from invites where phone = $1 order by created_at desc limit 1',
           [phone],
@@ -442,14 +459,11 @@ export async function authRoutes(app: FastifyInstance, { pool, sms, jwtSecret, l
         await lockTeam(db, invite.office_id);
         if ((await seatsLeft(db, invite.office_id, phone)) <= 0) return { error: 'no_seat' as const };
         await db.query('delete from signup_tickets where hash = $1', [sha256(body.signupToken)]);
-        const existing = await db.query<{ id: string; office_id: string; removed: boolean }>('select id, office_id, removed_at is not null as removed from users where phone = $1', [phone]);
-        const old = existing.rows[0];
-        if (old && !old.removed) return { session: await startSession(db, old.id, old.office_id, body.deviceName, true) };
         const userId = await placeUser(db, old?.id ?? null, { officeId: invite.office_id, phone, name, hash, role: invite.role, seeOwnerPhones: invite.see_owner_phones });
         await db.query('delete from invites where phone = $1', [phone]);
         return { session: await startSession(db, userId, invite.office_id, body.deviceName, true) };
       });
-      if ('error' in result) return reply.status(result.error === 'no_seat' ? 409 : 400).send(result);
+      if ('error' in result) return reply.status(result.error === 'no_seat' || result.error === 'account_exists' ? 409 : 400).send(result);
       return sendSession(reply, result.session);
     },
   );

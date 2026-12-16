@@ -1,6 +1,12 @@
 /* ورود با موبایل؛ چیدمان و صحنه از welcome.css می‌آید، این‌جا فقط فیلد شماره، خانه‌های کد و پیام‌ها. */
 
 .lg-field { max-width: 440px; }
+.lg .wl-main:has(.lg-heading), .lg .wl-body:has(.lg-heading) { position: relative; }
+.lg-heading { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; flex: none; }
+.lg-heading[data-inline] { flex-direction: row; align-items: center; gap: 12px; }
+.lg-heading .wl-back { flex: none; }
+.lg-heading .wl-h { min-width: 0; overflow-wrap: anywhere; }
+.lg-existing { color: var(--pri-text); font-weight: 600; }
 .lg-one { grid-template-columns: minmax(0, 1fr); max-width: 440px; }
 .lg-phone {
   position: relative; display: flex; align-items: center; gap: 12px; height: 56px; padding: 0 16px;
@@ -43,26 +49,32 @@ html[dir="rtl"] .lg-otp { justify-content: end; }
 .lg-msg { display: flex; align-items: flex-start; gap: 8px; min-height: 26px; margin: 0; max-width: 520px; font-size: 14.5px; line-height: 1.8; color: var(--mute); }
 .lg-msg > .ic { flex: none; margin-top: 4px; }
 .lg-msg.err { color: var(--bad); font-weight: 600; animation: kl-fadein 200ms ease both; }
-.lg-phone.done { border-color: color-mix(in srgb, var(--ok) 45%, var(--line2)); color: var(--ok); background: color-mix(in srgb, var(--pri-tint) 35%, var(--paper)); }
+.lg .wl-body:has(.loc-pc) { gap: 14px; }
+.lg .wl-body:has(.loc-pc) :is(.wl-fields, .loc-pc) { width: 100%; }
+@media (max-width: 767px) and (max-height: 720px) {
+  .lg .wl-body:has(.loc-pc) { gap: 10px; padding-block: 4px; }
+  .lg .wl-body:has(.loc-pc) .wl-fields { gap: 10px; }
+}
 .lg-switch { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 6px 0 0; font-size: 14.5px; color: var(--mute); }
 .lg-switch .lg-link { font-weight: 700; }
 /* رمز عبور: همان قاب شماره، نوشتهٔ کوچک‌تر و دکمهٔ نمایش ته فیلد. */
 .lg-lblrow { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
-.lg-lblrow .lg-link { font-size: 13.5px; font-weight: 600; }
 .lg-pass { padding-inline-end: 8px; }
 .lg-pass .lg-input { font-size: 16px; letter-spacing: 0; font-weight: 500; }
 .lg-pass .lg-input[type="password"] { letter-spacing: 2px; }
 .lg-eye { flex: none; color: var(--mute); }
-/* راه دوم ورود: یک ردیف آرام زیر رمز، نه دکمهٔ هم‌وزن «ورود». */
-.lg-alt {
-  display: flex; align-items: center; gap: 10px; width: 100%; max-width: 440px; padding: 12px 16px;
-  border: 1px dashed var(--line2); border-radius: 14px; background: none; color: var(--mute); font-size: 14.5px; text-align: start; cursor: pointer;
-  transition: border-color var(--t-fast) ease, background-color var(--t-fast) ease, color var(--t-fast) ease;
+.lg-options {
+  width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  flex-wrap: wrap; font-size: 14px; font-weight: 600;
 }
-.lg-alt > span { flex: 1; min-width: 0; }
-.lg-alt b { color: var(--pri-text); font-weight: 700; }
-.lg-alt:hover { border-style: solid; border-color: color-mix(in srgb, var(--pri-text) 40%, var(--line2)); background: color-mix(in srgb, var(--pri-tint) 35%, transparent); color: var(--ink); }
-.lg-alt:focus-visible { outline: 2px solid var(--pri-text); outline-offset: 2px; }
+.lg-options .lg-link { min-height: 44px; }
+.lg .wl-after:has(.lg-options) { padding-top: 4px; gap: 6px; }
+.lg .wl-body:has([name="passwordConfirmation"]) { gap: 14px; }
+@media (max-width: 767px) and (max-height: 720px) {
+  .lg .wl-body:has([name="passwordConfirmation"]) { gap: 10px; padding-block: 4px; }
+  .lg .wl-main:has([name="passwordConfirmation"]) .wl-after { padding-top: 4px; }
+}
+.lg .wl-lead { overflow-wrap: anywhere; }
 .lg-demo { align-self: flex-start; padding: 6px 12px; border-radius: 10px; background: var(--warn-tint); color: var(--warn); font-size: 13.5px; }
 /* سقف دستگاه: دستگاه‌های وارد شدهٔ دفتر، یکی انتخاب می‌شود تا خارج شود. همان قاب فیلد شماره. */
 .lg-devs { display: flex; flex-direction: column; gap: 10px; max-width: 440px; }
@@ -82,43 +94,22 @@ html[dir="rtl"] .lg-otp { justify-content: end; }
 .lg-dev.off { opacity: .55; cursor: default; }
 .lg-dev.off:hover { border-color: var(--line2); }
 
-/* انتخاب پلن در ثبت‌نام: همان کارت‌های انتخابی، با قیمت ماهانه در لبهٔ چپ. */
-.lg-plans { max-width: 480px; }
-.lg-plan { padding-block: 10px; }
-.lg-plan .lg-dev-t b { display: flex; align-items: center; gap: 8px; }
-.lg-plan .lg-dev-t .xs { white-space: normal; line-height: 1.7; }
-.lg-plan-art { width: 40px; height: 40px; flex: none; }
-.lg-plan-badge { height: 22px; padding: 0 8px; font-size: 12px; }
-.lg-plan-price { display: flex; flex-direction: column; align-items: flex-end; gap: 0; white-space: nowrap; }
-.lg-plan-price b { color: var(--ink); font-size: 16px; }
-.lg-plan.on .lg-plan-price b { color: var(--pri-text); }
-/* دورهٔ رایگان بالای پلن‌ها: عدد درشت روزها، یک جملهٔ مکمل و خط زمانی امروز تا پایان دوره؛ بی‌سایه و بی‌گرادینت، فقط سبز کم‌رنگ. */
-.lg-trial { display: flex; flex-direction: column; gap: 10px; padding: 12px 16px; border: 1.5px solid color-mix(in srgb, var(--pri-text) 22%, var(--line)); border-radius: 20px; background: color-mix(in srgb, var(--pri-tint) 40%, var(--paper)); }
-.lg-trial-head { display: flex; align-items: center; gap: 14px; }
-.lg-trial-n { flex: none; min-width: 64px; padding-inline-end: 14px; border-inline-end: 1.5px solid color-mix(in srgb, var(--pri-text) 20%, var(--line)); font-size: 44px; font-weight: 800; line-height: 1; letter-spacing: -1px; text-align: center; color: var(--pri-text); }
-.lg-trial-copy { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.lg-trial-copy b { font-size: 18px; font-weight: 800; line-height: 1.5; color: var(--ink); }
-.lg-trial-copy > span { font-size: 14.5px; line-height: 1.7; color: var(--ink2); }
-/* خط زمانی: نقطهٔ پر = امروز، نقطهٔ توخالی = پایان دوره؛ خط میانشان همان ۱۴ روز است */
-.lg-trial-line { position: relative; display: flex; justify-content: space-between; gap: 12px; margin: 0; padding: 10px 0 0; border-top: 1px solid color-mix(in srgb, var(--pri-text) 14%, var(--line)); list-style: none; }
-.lg-trial-line::before { content: ''; position: absolute; top: 15px; inset-inline: 6px; height: 2px; border-radius: 2px; background: color-mix(in srgb, var(--pri-text) 30%, var(--line2)); }
-.lg-trial-line li { position: relative; display: flex; flex-direction: column; gap: 0; min-width: 0; padding-top: 18px; font-size: 13px; line-height: 1.5; color: var(--mute); }
-.lg-trial-line li::before { content: ''; position: absolute; top: 0; inset-inline-start: 0; width: 12px; height: 12px; border-radius: 50%; background: var(--pri); }
-.lg-trial-line li:last-child { align-items: flex-end; text-align: end; }
-.lg-trial-line li:last-child::before { inset-inline-start: auto; inset-inline-end: 0; border: 2px solid var(--pri); background: var(--paper); box-sizing: border-box; }
-.lg-trial-line b { font-size: 14px; font-weight: 700; color: var(--ink); }
-.lg-trial-nb { white-space: nowrap; }
-/* تیتر قدم پلن کوچک‌تر از قدم‌های دیگر است تا کارت رایگان و هر سه پلن بی‌اسکرول جا شوند (خواست مهدی) */
-.lg .lg-plan-h { margin-top: 2px; font-size: 30px; }
-/* قدم پلن پرمحتواترین قدم است: فاصله‌ها کمتر تا روی هیچ صفحه‌ای اسکرول نخورد */
-.lg .wl-body:has(.lg-plans) { gap: 10px; padding-block: 8px; }
-.lg-plans { gap: 8px; }
-/* سرستون کارت‌ها: روشن می‌کند قیمت کنار هر پلن برای بعد از دورهٔ رایگان است */
-.lg-plan-cap { display: flex; justify-content: space-between; gap: 12px; margin: 0 0 -6px; padding-inline: 18px; font-size: 13px; color: var(--mute); }
-
+/* مشاهده قیمت‌ها اختیاری است و دکمه شروع در هر دو حالت در دسترس می‌ماند. */
+.lg .lg-trial-title { font-size: clamp(23px, 3vw, 32px); line-height: 1.5; }
+.lg-trial-info { display: grid; gap: calc(2 * var(--space-2)); }
+.lg-trial-info p { margin: 0; line-height: 1.85; }
+.lg-free-period {
+  display: flex; align-items: center; gap: calc(1.5 * var(--space-2)); padding: calc(2 * var(--space-2));
+  border-radius: 18px; background: var(--sel); border: 1px solid var(--sel-line);
+}
+.lg-free-period b { font-size: 17px; color: var(--pri-text); }
+.lg-free-period .col { gap: calc(.5 * var(--space-2)); }
+.lg-free-mark { display: grid; place-items: center; width: 44px; height: 44px; flex: none; background: var(--pri-tint); color: var(--pri-text); border-radius: 14px; }
+.lg .wl-after.lg-price-link { align-items: center; padding-top: var(--space-2); }
+.lg-price-link button { min-height: 44px; font-weight: 650; }
 @media (prefers-reduced-motion: reduce) {
   .lg-otp.shake, .lg-phone.shake { animation: none; }
-  .lg-cell, .lg-alt, .lg-dev, .lg-dev-ok { transition: none; }
+  .lg-cell, .lg-dev, .lg-dev-ok { transition: none; }
 }
 
 @media (max-width: 767px) {
@@ -127,43 +118,20 @@ html[dir="rtl"] .lg-otp { justify-content: end; }
   .lg-otp { gap: 7px; grid-template-columns: repeat(6, minmax(0, 1fr)); max-width: none; }
   .lg-cell { height: 60px; border-radius: 14px; font-size: 26px; }
   .lg-msg { font-size: 14px; }
-  .lg-plans { max-width: none; }
-  .lg-plan { gap: 12px; padding: 10px 14px; }
-  /* روی گوشی «یک نفر / تا ۵ نفر» کافی است تا هر سه کارت و پیام دورهٔ رایگان در یک صفحه جا شوند. */
-  .lg-plan-blurb { display: none; }
-  /* «۱۴ روز اول رایگان» را عدد و تیتر کارت گفته‌اند؛ روی گوشی فقط «بدون کارت بانکی» می‌ماند */
-  .lg-trial-dup { display: none; }
-  .lg-trial { gap: 10px; padding: 12px 14px; border-radius: 18px; }
-  .lg-trial-head { gap: 12px; }
-  .lg-trial-n { min-width: 54px; padding-inline-end: 12px; font-size: 40px; }
-  .lg-trial-copy b { font-size: 18px; }
-  .lg-trial-copy > span { font-size: 14px; }
-  .lg .lg-plan-h { font-size: 23px; }
-  .lg-plan-cap { margin: 0 0 -2px; padding-inline: 14px; font-size: 12.5px; }
+  .lg .lg-trial-title { font-size: 22px; }
+  .lg-trial-info { gap: calc(1.5 * var(--space-2)); }
 }
-/* صفحه‌های کوتاه: قدم پلن بی‌اسکرول جا شود؛ اول فاصله‌ها کم می‌شوند و در کوتاه‌ترها خط زمانی می‌رود، عدد و جملهٔ رایگان همیشه می‌مانند */
-@media (max-width: 767px) and (max-height: 720px) {
-  .lg-trial-line { display: none; }
-  .lg-trial { padding: 12px 14px; }
-  .lg-trial-n { font-size: 40px; }
-  .lg-plan { padding-block: 9px; }
-  .lg .lg-plan-h { margin-top: 0; font-size: 22px; }
+@media (max-width: 360px) {
+  .lg-free-mark { display: none; }
 }
-@media (min-width: 768px) and (max-height: 760px) {
-  .lg-trial-line { display: none; }
-  .lg .lg-plan-h { font-size: 26px; }
-}
-/* گوشی‌های خیلی کوتاه و لپ‌تاپ‌های کم‌ارتفاع: کارت‌ها باریک‌تر و جملهٔ تکراری کارت رایگان می‌رود */
 @media (max-width: 767px) and (max-height: 660px) {
-  .lg-trial { padding: 10px 12px; }
-  .lg-trial-n { font-size: 36px; }
-  .lg-plan { padding-block: 6px; }
+  .lg .wl-main:has(.wl-prog) { overflow-y: auto; }
+  .lg .wl-main:has(.wl-prog) > * { flex-shrink: 0; }
+  .lg .lg-heading .wl-h { font-size: 21px; }
+  .lg .wl-body:has([name="passwordConfirmation"]) { gap: 8px; }
+  .lg-trial-info { gap: var(--space-2); }
+  .lg-free-period { padding: calc(1.5 * var(--space-2)); }
 }
-@media (min-width: 768px) and (max-height: 700px) {
-  .lg-plan-blurb, .lg-trial-dup { display: none; }
-  .lg .lg-plan-h { font-size: 24px; }
-  .lg-plan { padding-block: 9px; }
-  /* هر کارت پلن یک خط: نام کنار تعداد نفرها، قیمت کنار «تومان در ماه» */
-  .lg-plan .lg-dev-t, .lg-plan-price { flex-direction: row; align-items: baseline; gap: 6px; }
+@media (max-width: 767px) and (max-height: 600px) {
+  .lg .wl-main:has(.wl-prog) .wl-body { margin-top: 4px; }
 }
-

@@ -1,3 +1,4 @@
+import { OfficeLink } from '../ui';
 import { type FormEvent, useRef, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router';
 import { AttachPicker, FileChips, Icon, readFiles } from '@kelid/ui';
@@ -105,7 +106,7 @@ export function Tickets() {
   );
 }
 
-/** یک تیکت: رشتهٔ پیام‌ها، پاسخ و تغییر وضعیت. با هر تغییر همان دفتر بی‌صدا تازه می‌شود. */
+/** یک تیکت: رشته پیام‌ها، پاسخ و تغییر وضعیت. با هر تغییر همان دفتر بی‌صدا تازه می‌شود. */
 export function TicketPage() {
   const { office = '', id = '' } = useParams();
   const { call } = useAuth();
@@ -158,9 +159,9 @@ export function TicketPage() {
           </span>
           <span className="sm mute ad-facts-line">
             <span className={`tag ${TOPIC[t.topic].tone}`}>{TOPIC[t.topic].label}</span>
-            <Link to={`/offices/${t.office.id}`} viewTransition className="b">
+            <OfficeLink to={`/offices/${t.office.id}`} className="b">
               {t.office.name}
-            </Link>
+            </OfficeLink>
             <span>
               {t.user.name}، <Phone value={t.user.phone} />
             </span>

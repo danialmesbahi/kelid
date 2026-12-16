@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { CheckBox, Icon, Skeleton } from '@kelid/ui';
 import { formatLongDate, toFaDigits } from '@kelid/core';
 import { clearQueries, getSyncTarget, useSlow } from '../data';
@@ -194,6 +194,14 @@ function PasswordRow() {
   const [open, setOpen] = useState(false);
   const [current, setCurrent] = useState('');
   const [next, setNext] = useState('');
+  const [again, setAgain] = useState('');
+  const confirmation = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    // با باز شدن فرم روی گوشی، دکمهٔ ذخیره زیر نوار پایین نماند.
+    if (open && matchMedia('(max-width: 767px)').matches) {
+      confirmation.current?.form?.scrollIntoView({ block: 'center' });
+    }
+  }, [open]);
   const [show, setShow] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -205,6 +213,7 @@ function PasswordRow() {
     setOpen(false);
     setCurrent('');
     setNext('');
+    setAgain('');
     setError('');
     setShow(false);
   };
@@ -212,7 +221,12 @@ function PasswordRow() {
   const save = async (e: FormEvent) => {
     e.preventDefault();
     if (busy) return;
-    if (next.length < 8) return setError('رمز تازه دست‌کم ۸ نویسه باشد.');
+    if (has && !current) return setError('رمز عبور فعلی را وارد کنید.');
+    if (next.length < 8) return setError('رمز جدید دست‌کم ۸ نویسه باشد.');
+    if (next !== again) {
+      confirmation.current?.focus();
+      return setError('رمز عبور و تکرارش یکسان نیستند.');
+    }
     setBusy(true);
     setError('');
     try {
@@ -248,14 +262,19 @@ function PasswordRow() {
           {/* برای مدیر رمز مرورگر: رمز تازه مال همین شماره است. */}
           <input type="text" autoComplete="username" value={session.user.phone} readOnly hidden />
           {has && (
-            <label className="lbl">
-              رمز فعلی
-              <input className="fld" type={show ? 'text' : 'password'} dir="ltr" autoComplete="current-password" value={current} onChange={(e) => setCurrent(e.target.value)} maxLength={128} autoFocus />
+            <label className="lbl acc-current">
+              رمز عبور فعلی
+              <input className="fld" type={show ? 'text' : 'password'} dir="ltr" autoComplete="current-password" value={current} onChange={(e) => { setCurrent(e.target.value); setError(''); }} maxLength={128} autoFocus />
             </label>
           )}
           <label className="lbl">
-            <span>رمز تازه <span className="hint">دست‌کم ۸ نویسه</span></span>
-            <input className="fld" type={show ? 'text' : 'password'} dir="ltr" autoComplete="new-password" value={next} onChange={(e) => setNext(e.target.value)} maxLength={128} autoFocus={!has} />
+            <span>رمز عبور جدید <span className="hint">دست‌کم ۸ نویسه</span></span>
+            <input className="fld" type={show ? 'text' : 'password'} dir="ltr" aria-label="رمز عبور جدید" autoComplete="new-password" value={next} onChange={(e) => { setNext(e.target.value); setError(''); }} maxLength={128} autoFocus={!has} />
+          </label>
+          <label className="lbl">
+            تکرار رمز عبور جدید
+            <input ref={confirmation} className="fld" type={show ? 'text' : 'password'} dir="ltr" autoComplete="new-password" value={again}
+              onChange={(e) => { setAgain(e.target.value); setError(''); }} maxLength={128} />
           </label>
           <label className="acc-show xs">
             <CheckBox checked={show} onChange={setShow} />

@@ -13,7 +13,7 @@ const iconOptions: PlanIcon[] = ['auto', ...(Object.keys(PLAN_ICONS) as PlanArtK
 type Editing = { kind: 'plan'; item: Plan | null } | { kind: 'term'; item: Term | null } | null;
 
 /**
- * پلن‌ها و مدت‌های خرید؛ همان که دفترها در صفحهٔ خرید برنامه و کارت‌های قیمت سایت می‌بینند.
+ * پلن‌ها و مدت‌های خرید؛ همان که دفترها در صفحه خرید برنامه و کارت‌های قیمت سایت می‌بینند.
  * حذف بعد از تأیید، برگشت‌پذیر است؛ دفترهایی که پلن حذف‌شده را دارند تا پایان اعتبار نگهش می‌دارند.
  */
 export function Plans() {

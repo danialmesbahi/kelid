@@ -1,5 +1,7 @@
 import type { ReactNode } from 'react';
 import { Icon, Skeleton } from '@kelid/ui';
+import { ApiError } from './api';
+import { NotFound } from './NotFound';
 import { errorText } from './ui';
 
 type Load = { slow: boolean; error?: unknown; reload: () => void };
@@ -188,6 +190,7 @@ export function LoadState({ load, kind }: { load: Load; kind: Section }) {
 }
 
 export function DetailLoading({ load, kind, back }: { load: Load; kind: 'office' | 'ticket'; back: ReactNode }) {
+  if (load.error instanceof ApiError && load.error.code === 'not_found') return <NotFound kind={kind} retry={load.reload} />;
   return (
     <>
       <header className="hd ad-ohd">

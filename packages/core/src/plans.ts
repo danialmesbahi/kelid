@@ -248,6 +248,7 @@ export function effectiveSaving(plan: Plan, t: Term, seats?: number) {
 }
 /** از چند روز مانده به پایان، برنامه یادآوری می‌کند. */
 export const WARN_DAYS = 7;
+export const TRIAL_WARN_DAYS = 3;
 /** مهلت سر زدن به سرور که در مجوز (chk) نوشته می‌شود؛ برنامه به خاطرش بسته نمی‌شود چون بوملک باید بی اینترنت کار کند. */
 export const OFFLINE_GRACE_DAYS = 14;
 
@@ -409,7 +410,7 @@ export function licenseInfo(p: LicensePayload, now: number): LicenseInfo {
     ? 'suspended'
     : left <= 0
       ? 'expired'
-      : daysLeft <= WARN_DAYS
+      : daysLeft <= (p.trial ? TRIAL_WARN_DAYS : WARN_DAYS)
           ? 'ending'
           : p.trial
             ? 'trial'

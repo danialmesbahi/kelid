@@ -11,6 +11,10 @@ test('first run welcome saves the name and greets on Today', async ({ page }) =>
   await page.getByLabel('نام شما').fill('علی رضایی');
   await page.getByLabel('نام دفتر').fill('املاک پارسا');
   await page.getByRole('button', { name: /^بعدی/ }).click();
+  const auto = page.getByRole('radio', { name: 'تم خودکار', exact: true });
+  await expect(auto).toHaveAttribute('aria-checked', 'true');
+  await page.evaluate(() => document.fonts.ready);
+  expect(await auto.locator('.wl-choice-l').evaluate((el) => el.clientHeight <= Math.ceil(parseFloat(getComputedStyle(el).lineHeight)) && el.scrollWidth <= el.clientWidth)).toBe(true);
   await page.getByRole('radio', { name: 'نوشته درشت', exact: true }).click();
   await page.getByRole('button', { name: /^بعدی/ }).click();
   await page.getByRole('button', { name: 'ورود به بوملک' }).click();

@@ -1,13 +1,15 @@
+import { addDays, tehranDayKey } from '@kelid/core/jalali';
+import { vendorSections, type VendorAccess, type VendorRole } from '@kelid/core/vendorAccess';
 import { activePlan, maxDiscount, MAX_VISIBLE_PLANS, type TimedDiscount, type CodeDiscount, type PlanIcon, priceOf, type Period, type Plan, type PlanId, type Term } from '@kelid/core/plans';
 import { normalizeForSearch, toEnDigits } from '@kelid/core/persian';
 import { demoCatalogId, demoCodeHash, readDemoCatalog, saveDemoCatalog, SHARED_CODE } from './demoCatalog';
 
-// همهٔ تماس‌های پنل با سرور (apps/server/src/admin/routes.ts). VITE_ADMIN_API_URL=demo = دادهٔ نمایشی برای پیش‌نمایش.
+// همه تماس‌های پنل با سرور (apps/server/src/admin/routes.ts). VITE_ADMIN_API_URL=demo = داده نمایشی برای پیش‌نمایش.
 
 export type OfficeStatus = 'trial' | 'active' | 'ending' | 'expired' | 'suspended';
 export type PaymentStatus = 'paid' | 'pending' | 'failed' | 'canceled';
 
-export interface Admin {
+export interface Admin extends VendorAccess {
   id: string;
   name: string;
   phone: string;
@@ -72,6 +74,12 @@ export interface OfficeDetail {
   notes: Note[];
 }
 
+export interface RevenueDay {
+  day: string;
+  revenue: number;
+  count: number;
+}
+
 export interface Stats {
   offices: number;
   trial: number;
@@ -81,6 +89,7 @@ export interface Stats {
   suspended: number;
   fresh: number;
   /** تومان، ۳۰ روز اخیر */
+  revenueDays?: RevenueDay[];
   revenue30: number;
   payments30: number;
   revenueTotal: number;
@@ -145,7 +154,7 @@ export interface TicketDetail {
   messages: Array<{ id: string; body: string; from: 'user' | 'support'; author: string; createdAt: string; files: TicketFile[] }>;
 }
 
-/** یک باگ در همهٔ دفترها (با اثرانگشت یکی شده). */
+/** یک باگ در همه دفترها (با اثرانگشت یکی شده). */
 export interface ClientError {
   fingerprint: string;
   count: number;
@@ -212,10 +221,15 @@ export type ErrorCode =
   | 'too_many'
   | 'too_small'
   | 'not_found'
+  | 'stale'
+  | 'forbidden'
   | 'already'
   | 'bad_file'
   | 'too_big'
   | 'plan_limit'
+  | 'wrong'
+  | 'same_password'
+  | 'expired'
   | 'bad_code'
   | 'bad_discount'
   | 'bad_extra'
@@ -232,8 +246,50 @@ export class ApiError extends Error {
   }
 }
 
+type PlanNames = {
+  plans: Array<Pick<Plan, 'name' | 'seats' | 'id' | 'icon' | 'hidden'> & { deleted?: boolean }>;
+  terms: Array<Pick<Term, 'name' | 'id'>>;
+};
+export interface Manager extends VendorAccess {
+  revision: string;
+  pending: boolean;
+  disabled: boolean;
+  removed: boolean;
+  expired: boolean;
+  settingUp: boolean;
+  temporaryUntil: string | null;
+  name: string;
+  phone: string;
+}
+
+type ManagerFields = { name: string; phone: string; roles: VendorRole[]; password: string };
+type Temporary = { temporary: string; temporaryUntil: string };
+type ManagerResult = { revision: string } & Partial<Temporary>;
+
+export interface ManagerSetup {
+  secret: string;
+  ticket: string;
+}
+
+export interface AdminSession {
+  token: string;
+  expiresIn: number;
+  admin: Admin;
+}
+
 export interface AdminApi {
-  login(phone: string, password: string, code: string): Promise<{ token: string; expiresIn: number; admin: Admin }>;
+  managers(token: string): Promise<{ admins: Manager[] }>;
+  readTemporary(token: string, revision: string): Promise<Temporary>;
+  createManager(token: string, input: ManagerFields): Promise<ManagerResult>;
+  updateManager(token: string, input: ManagerFields & { revision: string }): Promise<ManagerResult>;
+  changeManager(token: string, action: 'remove' | 'restore', input: { revision: string; password: string }): Promise<ManagerResult>;
+  planNames(token: string): Promise<PlanNames>;
+  firstLogin(phone: string, password: string): Promise<ManagerSetup>;
+  activateManager(input: { ticket: string; password: string; code: string }): Promise<AdminSession>;
+  changePassword(token: string, current: string, password: string): Promise<void>;
+  setupFactor(token: string, password: string, code: string): Promise<ManagerSetup>;
+  confirmFactor(token: string, ticket: string, code: string): Promise<void>;
+  login(phone: string, password: string, code: string): Promise<AdminSession>;
   me(token: string): Promise<Admin>;
   stats(token: string): Promise<Stats>;
   offices(token: string, q: string, status: OfficeFilter | null): Promise<Office[]>;
@@ -264,7 +320,7 @@ export interface AdminApi {
   setDeleted(token: string, kind: CatalogKind, id: string, deleted: boolean): Promise<AdminCatalog>;
   order(token: string, kind: CatalogKind, ids: string[]): Promise<AdminCatalog>;
   /**
-   * اتصال زنده: changed با شناسهٔ دفترهایی که عوض شدند (فهرست خالی = همه‌چیز را تازه کن). تا بسته شدن اتصال
+   * اتصال زنده: changed با شناسه دفترهایی که عوض شدند (فهرست خالی = همه‌چیز را تازه کن). تا بسته شدن اتصال
    * باز می‌ماند؛ قطع شدنش با ApiError می‌آید تا دوباره وصل شود.
    */
   listen(token: string, on: { open(): void; changed(offices: string[]): void }, signal: AbortSignal): Promise<void>;
@@ -293,7 +349,7 @@ function httpApi(base: string): AdminApi {
     if (res.status === 204) return undefined as T;
     if (res.ok) return (await res.json()) as T;
     const e = (await res.json().catch(() => ({}))) as { error?: string; retryAfter?: number };
-    const known: ErrorCode[] = ['unauthorized', 'bad_login', 'locked', 'too_many', 'too_small', 'not_found', 'already', 'bad_file', 'too_big', 'bad_code', 'bad_discount', 'bad_extra', 'plan_limit', 'last', 'no_plan'];
+    const known: ErrorCode[] = ['unauthorized', 'bad_login', 'locked', 'too_many', 'too_small', 'not_found', 'stale', 'forbidden', 'already', 'bad_file', 'too_big', 'wrong', 'same_password', 'expired', 'bad_code', 'bad_discount', 'bad_extra', 'plan_limit', 'last', 'no_plan'];
     throw new ApiError(known.includes(e.error as ErrorCode) ? (e.error as ErrorCode) : 'server', e.retryAfter ?? 0);
   }
   const qs = (o: Record<string, string | null>) => {
@@ -303,6 +359,17 @@ function httpApi(base: string): AdminApi {
     return s ? `?${s}` : '';
   };
   return {
+    managers: (token) => call('GET', '/admin/managers', token),
+    readTemporary: (token, revision) => call('POST', '/admin/managers/temporary', token, { revision }),
+    updateManager: (token, input) => call('POST', '/admin/managers/update', token, input),
+    changeManager: (token, action, input) => call('POST', '/admin/managers/' + action, token, input),
+    planNames: (token) => call('GET', '/admin/plan-names', token),
+    createManager: (token, input) => call('POST', '/admin/managers', token, input),
+    firstLogin: (phone, password) => call('POST', '/admin/first-login', null, { phone, password }),
+    activateManager: (input) => call('POST', '/admin/first-login/complete', null, input),
+    changePassword: (token, current, password) => call('POST', '/admin/password', token, { current, password }),
+    setupFactor: (token, password, code) => call('POST', '/admin/factor/setup', token, { password, code }),
+    confirmFactor: (token, ticket, code) => call('POST', '/admin/factor/confirm', token, { ticket, code }),
     login: (phone, password, code) => call('POST', '/admin/login', null, { phone, password, code }),
     me: async (t) => (await call<{ admin: Admin }>('GET', '/admin/me', t)).admin,
     stats: (t) => call('GET', '/admin/stats', t),
@@ -403,13 +470,13 @@ function httpApi(base: string): AdminApi {
 
 export const api: AdminApi | null = DEMO ? demoApi() : URL_ ? httpApi(URL_.replace(/\/+$/, '')) : null;
 
-/* ---------- دادهٔ نمایشی: همان رفتار سرور، در حافظه ---------- */
+/* ---------- داده نمایشی: همان رفتار سرور، در حافظه ---------- */
 
 function demoApi(): AdminApi {
   const DAY = 86_400_000;
   const now = Date.now();
   const iso = (d: number) => new Date(now + d * DAY).toISOString();
-  const me: Admin = { id: 'a1', name: 'مهدی سعادت', phone: '09120000000' };
+  const me: Admin = { roles: [...vendorSections], id: 'a1', name: 'مهدی سعادت', phone: '09120000000' };
   const people = [
     'علی رضایی',
     'مریم احمدی',
@@ -665,6 +732,17 @@ function demoApi(): AdminApi {
   const fa = (n: number) => String(n).replace(/\d/g, (x) => '۰۱۲۳۴۵۶۷۸۹'[Number(x)]!);
 
   return {
+    managers: () => Promise.reject(new ApiError('unauthorized')),
+    readTemporary: () => Promise.reject(new ApiError('forbidden')),
+    updateManager: () => Promise.reject(new ApiError('forbidden')),
+    changeManager: () => Promise.reject(new ApiError('forbidden')),
+    planNames: () => wait(catalogOut),
+    createManager: () => Promise.reject(new ApiError('unauthorized')),
+    firstLogin: () => Promise.reject(new ApiError('unauthorized')),
+    activateManager: () => Promise.reject(new ApiError('unauthorized')),
+    changePassword: () => Promise.reject(new ApiError('unauthorized')),
+    setupFactor: () => Promise.reject(new ApiError('unauthorized')),
+    confirmFactor: () => Promise.reject(new ApiError('unauthorized')),
     login: (phone, password, code) =>
       wait(() => {
         // صفحه‌کلید فارسی هم باید کار کند: ۰۹۱۲… و ۱۲۳۴۵۶ همان ارقام انگلیسی‌اند.
@@ -688,7 +766,17 @@ function demoApi(): AdminApi {
         const all = offices.map((d) => status(d.office));
         const count = (s: OfficeStatus) => all.filter((x) => x === s).length;
         const paid = offices.flatMap((d) => d.payments).filter((p) => p.status === 'paid');
-        const recent = paid.filter((p) => Date.parse(p.paidAt!) > Date.now() - 30 * DAY);
+        const today = tehranDayKey();
+        const revenueDays = Array.from({ length: 30 }, (_, i) => ({ day: addDays(today, i - 29), count: 0, revenue: 0 }));
+        const byDay = new Map(revenueDays.map((d) => [d.day, d]));
+        for (const p of paid) {
+          if (!p.paidAt || Date.parse(p.paidAt) > Date.now()) continue;
+          const day = byDay.get(tehranDayKey(new Date(p.paidAt)));
+          if (day) {
+            day.count++;
+            day.revenue += p.amount;
+          }
+        }
         return {
           offices: offices.length,
           trial: count('trial'),
@@ -697,8 +785,9 @@ function demoApi(): AdminApi {
           expired: count('expired'),
           suspended: count('suspended'),
           fresh: offices.filter((d) => Date.parse(d.office.createdAt) > Date.now() - 30 * DAY).length,
-          revenue30: recent.reduce((s, p) => s + p.amount, 0),
-          payments30: recent.length,
+          revenueDays,
+          revenue30: revenueDays.reduce((s, d) => s + d.revenue, 0),
+          payments30: revenueDays.reduce((s, d) => s + d.count, 0),
           revenueTotal: paid.reduce((s, p) => s + p.amount, 0),
           pilot: offices.filter((d) => d.office.pilot).length,
           openFeedback: feedback.filter((f) => !f.doneAt).length,

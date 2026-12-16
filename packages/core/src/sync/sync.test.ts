@@ -366,6 +366,18 @@ describe('listing unit', () => {
   });
 });
 
+describe('Iranian mobile numbers in synced fields', () => {
+  it('completes client and owner numbers without modifying the source or trimming other values', () => {
+    const owner = { name: 'رضا', phone: '۹۱۲ ۳۴۵ ۶۷۸۹' };
+    expect(sanitizeFields('listing', { owner })).toEqual({ owner: { name: 'رضا', phone: '09123456789' } });
+    expect(owner.phone).toBe('۹۱۲ ۳۴۵ ۶۷۸۹');
+    expect(sanitizeFields('client', { phone: '٩١٢٣٤٥٦٧٨٩' })).toEqual({ phone: '09123456789' });
+    for (const phone of ['', '02112345678', '91234', '912345678901', 'متن']) {
+      expect(sanitizeFields('client', { phone })).toEqual({ phone });
+    }
+  });
+});
+
 describe('listing location', () => {
   it('stores the map pin, syncs it as one field and drops a broken one', async () => {
     const a = await device();

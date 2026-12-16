@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useState } from 'react';
-import { prepareOffice, type OfficeState } from '@kelid/core/client';
+import { openOffice, type OfficeState } from '@kelid/core/client';
 import { createBrowserRouter, createHashRouter, RouterProvider } from 'react-router';
 import { desktopRoutes } from './cleanPath';
 import { clearQueries, getSyncTarget, StoreProvider, useSlow } from './data';
@@ -27,6 +27,8 @@ import { ImportPage } from './import/ImportPage';
 import { SupportPage, TicketRoute } from './support/SupportPage';
 import { ToastProvider } from './layout/Toasts';
 import { UpdateNotice } from './pwa';
+import { InstallGuide } from './InstallGuide';
+import { SignupWelcome } from './welcome/GettingStarted';
 import { Welcome } from './welcome/Welcome';
 import { AuthProvider, useAuth } from './auth/AuthContext';
 import { SyncRunner } from './sync/SyncRunner';
@@ -34,7 +36,6 @@ import { BetaRunner } from './beta/BetaRunner';
 import { Greeting } from './auth/Greeting';
 import { Login } from './auth/Login';
 import { OfficeSwitch } from './auth/OfficeSwitch';
-import { takeJoining } from './auth/storage';
 import { PlansPage } from './billing/PlansPage';
 import { ReadOnlyToast, WriteGate } from './billing/LicenseUi';
 
@@ -109,6 +110,7 @@ export function App() {
           <ToastProvider>
             <Gate welcomed={prefs.welcomed} />
             <UpdateNotice />
+            <InstallGuide />
           </ToastProvider>
         </StoreProvider>
       </AuthProvider>
@@ -134,15 +136,8 @@ function useOfficeCheck(office: string | undefined): [OfficeCheck | null, () => 
     if (!target) return setCheck({ office, state: 'failed' });
     let live = true;
     const checkOffice = async () => {
-      let result = await prepareOffice(target.store, office);
-      if (!live) return;
-      if (result.state === 'other' && !result.pending && !result.photos && takeJoining(office)) {
-        await target.store.resetLocalData(result.previous);
-        clearQueries();
-        target.refresh();
-        result = await prepareOffice(target.store, office);
-      }
-      if (live) setCheck({ office, ...result });
+      const result = await openOffice(target, office, () => live, clearQueries);
+      if (live && result) setCheck({ office, ...result });
     };
     void checkOffice().catch(() => { if (live) setCheck({ office, state: 'failed' }); });
     return () => {
@@ -158,7 +153,6 @@ function Gate({ welcomed }: { welcomed: boolean }) {
   const [check, recheck] = useOfficeCheck(status === 'signedIn' ? session?.office.id : undefined);
   // صفحهٔ ورود بعد از ورود موفق تا پایان انیمیشن کنار رفتنش می‌ماند.
   const [loginOpen, setLoginOpen] = useState(false);
-  const [afterLogin, setAfterLogin] = useState(false);
   const [greet, setGreet] = useState<'back' | 'hello' | 'new' | 'joined' | null>(null);
   const prefs = usePrefsContext();
   useEffect(() => {
@@ -172,7 +166,7 @@ function Gate({ welcomed }: { welcomed: boolean }) {
     <>
       {waiting && slow && <Splash />}
       {!showLogin && check?.state === 'failed' && <Splash error="بررسی دفتر انجام نشد." retry={recheck} />}
-      {ready && <RouterProvider router={router} />}
+      {ready && (welcomed || status === 'off') && <RouterProvider router={router} />}
       {ready && status === 'signedIn' && <SyncRunner />}
       {ready && status === 'signedIn' && <BetaRunner />}
       {ready && status === 'signedIn' && <ReadOnlyToast go={goPlans} />}
@@ -181,17 +175,14 @@ function Gate({ welcomed }: { welcomed: boolean }) {
         <Login
           onDone={(mode) => {
             setLoginOpen(false);
-            setAfterLogin(true);
             // بعد از ورود همیشه صفحهٔ امروز، نه صفحه‌ای که از آن خارج شده بود (مثلاً تنظیمات).
             void router.navigate('/', { replace: true });
-            // دفتر تازه آشنایی کامل خودش را دارد؛ کارت خوش‌آمد فقط برای ورود دوباره.
+            // دفتر تازه خوش‌آمد جدا دارد.
             setGreet(mode === 'login' ? 'back' : mode === 'existing' ? 'hello' : mode === 'join' ? 'joined' : null);
           }}
         />
       )}
-      {ready && !showLogin && !welcomed && (
-        <Welcome continued={afterLogin} signedUp={status === 'signedIn'} onStart={(to) => void router.navigate(to, { viewTransition: true })} />
-      )}
+      {ready && !showLogin && !welcomed && (session ? <SignupWelcome /> : <Welcome />)}
       {greet && ready && status === 'signedIn' && !showLogin && welcomed && (
         <Greeting
           kind={greet}

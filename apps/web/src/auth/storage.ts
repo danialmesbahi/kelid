@@ -59,25 +59,3 @@ function parse(v: Partial<SavedSession>): SavedSession | null {
   const s = v as SavedSession;
   return ok ? { refreshToken: s.refreshToken, deviceId: s.deviceId, user: s.user, office: s.office, invite: s.invite ?? null } : null;
 }
-
-// پیوستن به دفتر دیگر از تنظیمات: کاربر همان‌جا پذیرفت که اطلاعات دفتر قبلی از این دستگاه برود.
-// پس اگر چیزی در صف ارسال نمانده باشد، پرسش «این دستگاه اطلاعات دفتر دیگری را دارد» لازم نیست.
-const JOINING = 'kelid.joining';
-
-export function markJoining(officeId: string): void {
-  try {
-    sessionStorage.setItem(JOINING, officeId);
-  } catch {
-    /* بدون حافظهٔ موقت همان پرسش معمول می‌آید */
-  }
-}
-
-export function takeJoining(officeId: string): boolean {
-  try {
-    const hit = sessionStorage.getItem(JOINING) === officeId;
-    sessionStorage.removeItem(JOINING);
-    return hit;
-  } catch {
-    return false;
-  }
-}

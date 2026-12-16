@@ -91,7 +91,10 @@ export function useLicenseWatch(readOnly: boolean) {
     const check = () => {
       if (document.visibilityState !== 'visible' || navigator.onLine === false) return;
       withToken((t) => api.billing(t)).then(
-        (b) => adoptLicense(b.license, office),
+        (b) => {
+          keepCatalog(b);
+          return adoptLicense(b.license, office);
+        },
         () => {},
       );
     };

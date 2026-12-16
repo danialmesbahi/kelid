@@ -27,8 +27,9 @@ describe('admin bookmarks', () => {
     const host = template.split('server_name admin.@DOMAIN@;')[1]!.split('server_name @DOMAIN@;')[0]!;
     expect(host).toContain('location ~ "' + adminPath.source.replaceAll('\\/', '/') + '"');
     expect(host).toContain('access_log off;');
+    expect(host).toContain('error_page 404 /index.html;');
     expect(host).toContain('try_files $uri =404;');
-    for (const path of ['/', '/offices/abc-123', '/payments', '/plans', '/tickets/', '/tickets/o1/t_2', '/beta']) expect(adminPath.test(path)).toBe(true);
+    for (const path of ['/', '/offices/abc-123', '/payments', '/plans', '/tickets/', '/tickets/o1/t_2', '/beta', '/managers']) expect(adminPath.test(path)).toBe(true);
     for (const path of [
       '//example.org',
       '/\\example.org',

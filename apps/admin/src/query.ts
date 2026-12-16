@@ -3,7 +3,7 @@ import { onLiveChange } from './live';
 
 type Snapshot<T> = { data?: T; error?: unknown; pending: boolean };
 
-// هر کلید، از جمله آمار مشترک منو و صفحه، فقط یک درخواست و یک شنوندهٔ زنده دارد.
+// هر کلید، از جمله آمار مشترک منو و صفحه، فقط یک درخواست و یک شنونده زنده دارد.
 export function createQuery<T>(fetchData: () => Promise<T>, watch?: string) {
   let state: Snapshot<T> = { pending: true };
   const listeners = new Set<() => void>();
@@ -58,7 +58,7 @@ export function createQuery<T>(fetchData: () => Promise<T>, watch?: string) {
   }
 
   function set(data: T) {
-    // پاسخ خواندنِ پیش از ویرایش نباید نتیجهٔ ذخیره را برگرداند.
+    // پاسخ خواندنِ پیش از ویرایش نباید نتیجه ذخیره را برگرداند.
     version++;
     publish({ data, pending: false });
   }

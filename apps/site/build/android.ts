@@ -10,11 +10,11 @@ const apk = fileURLToPath(new URL('../../mobile/release/' + file, import.meta.ur
 // فایل آزمایشی خارج از public می‌ماند تا در انتشار مخصوص وب کپی نشود.
 export function androidLinks(html: string, available: boolean) {
   return html
-    .replaceAll('href="{{android}}"', available ? `href="${url}" download="${file}"` : 'href="{{app}}"')
-    .replaceAll('{{androidLabel}}', available ? 'دانلود اندروید آزمایشی' : 'نسخه وب اندروید')
+    .replaceAll('href="{{android}}"', available ? `href="${url}" download="${file}"` : 'href="{{app}}/?install=android"')
+    .replaceAll('{{androidLabel}}', available ? 'دانلود اندروید آزمایشی' : 'نصب نسخه وب اندروید')
     .replaceAll(
       '{{androidNote}}',
-      available ? 'اندروید را با فایل APK نصب کنید. این نسخه آزمایشی است و اطلاعات فقط روی همین گوشی می‌ماند.' : 'روی اندروید از نسخه وب استفاده کنید.',
+      available ? 'اندروید را با فایل APK نصب کنید. این نسخه آزمایشی است و اطلاعات فقط روی همین گوشی می‌ماند.' : 'در اندروید با کروم نصب کنید.',
     );
 }
 

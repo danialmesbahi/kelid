@@ -1,9 +1,11 @@
+import { OfficeLink } from '../ui';
 import { useRef } from 'react';
-import { Link, useSearchParams } from 'react-router';
-import { Icon } from '@kelid/ui';
+import { useSearchParams } from 'react-router';
+import { Icon, Skeleton } from '@kelid/ui';
 import { formatGrouped, toFaDigits } from '@kelid/core';
 import type { PaymentStatus } from '../api';
 import { useFlash } from '../live';
+import { RevenuePanel } from '../Revenue';
 import { LoadState } from '../Loading';
 import { dateText, Filter, payTag, toListTop, useEnter, useLoad, useNames } from '../ui';
 
@@ -15,7 +17,7 @@ const FILTERS: Array<{ value: PaymentStatus | ''; label: string }> = [
   { value: 'canceled', label: 'لغو شده' },
 ];
 
-/** همهٔ پرداخت‌های درگاه، تازه‌ترین بالا؛ برای پیگیری با بانک کد پیگیری و کارت هم هست. */
+/** همه پرداخت‌های درگاه، تازه‌ترین بالا؛ برای پیگیری با بانک کد پیگیری و کارت هم هست. */
 export function Payments() {
   const [params, setParams] = useSearchParams();
   const tools = useRef<HTMLDivElement>(null);
@@ -24,6 +26,7 @@ export function Payments() {
   const enter = useEnter(`payments:${status}`);
   const flash = useFlash();
   const names = useNames();
+  const stats = useLoad('stats', (a, t) => a.stats(t));
   const paid = list.data?.filter((p) => p.status === 'paid') ?? [];
 
   return (
@@ -36,6 +39,14 @@ export function Payments() {
         </div>
       </header>
       <div className="bd">
+        {stats.data?.revenueDays ? (
+          <div className="card ad-card"><RevenuePanel days={stats.data.revenueDays} /></div>
+        ) : stats.error && !list.error ? (
+          <div className="ad-note ad-stats-error" role="alert">
+            <span className="sp">نمودار درآمد بارگذاری نشد.</span>
+            <button type="button" className="btn btn-s" onClick={stats.reload}>تلاش دوباره</button>
+          </div>
+        ) : stats.slow && <Skeleton w="100%" h={320} />}
         <div className="ad-tools" ref={tools}>
           <Filter
             label="وضعیت"
@@ -68,7 +79,7 @@ export function Payments() {
             </div>
             <div className={enter}>
               {list.data.map((p) => (
-                <Link key={p.id} to={`/offices/${p.office.id}`} viewTransition className={`ad-row ad-prow hov${flash.has(p.office.id) ? ' ad-flash' : ''}`}>
+                <OfficeLink key={p.id} to={`/offices/${p.office.id}`} className={`ad-row ad-prow hov${flash.has(p.office.id) ? ' ad-flash' : ''}`}>
                   <span className="b ad-ell ad-cell-main">{p.office.name}</span>
                   <span className="sm">
                     {names.plan(p.plan)}، {names.term(p.period)}
@@ -83,7 +94,7 @@ export function Payments() {
                     <span className="sm">{dateText(p.paidAt ?? p.createdAt)}</span>
                     <span className="xs mute num">{p.refId ? `کد پیگیری ${toFaDigits(p.refId)}` : p.gateway === 'dev' ? 'درگاه آزمایشی' : p.gateway === 'discount' ? 'با کد تخفیف ۱۰۰٪' : p.gateway === 'credit' ? 'با اعتبار پلن قبلی' : 'بی کد پیگیری'}</span>
                   </span>
-                </Link>
+                </OfficeLink>
               ))}
             </div>
           </div>
