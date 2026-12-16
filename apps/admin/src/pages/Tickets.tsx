@@ -28,7 +28,7 @@ const TABS: Array<{ value: TicketStatus; label: string }> = [
 
 function Empty({ icon, text }: { icon: 'msg' | 'check' | 'warn'; text: string }) {
   return (
-    <div className="card ad-empty">
+    <div className="card vendor-empty">
       <Icon name={icon} size="l" />
       <span>{text}</span>
     </div>
@@ -50,11 +50,11 @@ export function Tickets() {
         <div className="col" style={{ gap: 4 }}>
           <span className="eb">ارتباط با دفترها</span>
           <h1 className="t1">پشتیبانی</h1>
-          <span className="mute sm ad-sub">پیام‌های دفترها به ترتیب زمان انتظار نمایش داده می‌شوند. کاربر پاسخ را در برنامه می‌بیند.</span>
+          <span className="mute sm vendor-sub">پیام‌های دفترها به ترتیب زمان انتظار نمایش داده می‌شوند. کاربر پاسخ را در برنامه می‌بیند.</span>
         </div>
       </header>
       <div className="bd">
-        <div className="ad-tools" ref={tools}>
+        <div className="vendor-tools" ref={tools}>
           <div className="seg" role="tablist" aria-label="وضعیت">
             {TABS.map((t) => (
               <button
@@ -78,13 +78,13 @@ export function Tickets() {
         ) : !list.data.length ? (
           <Empty icon={status === 'open' ? 'check' : 'msg'} text={status === 'open' ? 'تیکتی منتظر پاسخ نیست.' : 'تیکتی در این بخش نیست.'} />
         ) : (
-          <div className={`card ${enter}${list.stale ? ' ad-stale' : ''}`} aria-busy={list.pending} inert={list.stale}>
+          <div className={`card ${enter}${list.stale ? ' vendor-stale' : ''}`} aria-busy={list.pending} inert={list.stale}>
             {list.data.map((t) => (
-              <Link key={`${t.office.id}/${t.id}`} to={`/tickets/${t.office.id}/${t.id}`} viewTransition className="ad-fb ad-tk-row">
-                <div className="ad-meta">
+              <Link key={`${t.office.id}/${t.id}`} to={`/tickets/${t.office.id}/${t.id}`} viewTransition className="vendor-fb vendor-tk-row">
+                <div className="vendor-meta">
                   <span className={`tag ${TOPIC[t.topic].tone}`}>{TOPIC[t.topic].label}</span>
                   <span className="b sm">{t.office.name}</span>
-                  {t.office.pilot && <span className="ad-pilot">بتا</span>}
+                  {t.office.pilot && <span className="vendor-pilot">بتا</span>}
                   <span className="sm mute">
                     {t.user.name}، <Phone value={t.user.phone} />
                   </span>
@@ -92,7 +92,7 @@ export function Tickets() {
                   <span className="xs mute">{ago(t.updatedAt)}</span>
                 </div>
                 <span className="b">{t.subject}</span>
-                <span className="sm mute ad-tk-last">
+                <span className="sm mute vendor-tk-last">
                   {t.last.from === 'support' ? 'ما: ' : ''}
                   {t.last.body}
                 </span>
@@ -148,8 +148,8 @@ export function TicketPage() {
   const { ticket: t, messages } = detail.data;
   return (
     <>
-      <header className="hd ad-ohd">
-        <div className="col sp ad-hd-main" style={{ gap: 6, minWidth: 0 }}>
+      <header className="hd vendor-ohd">
+        <div className="col sp vendor-hd-main" style={{ gap: 6, minWidth: 0 }}>
           {back}
           <span className="rw" style={{ gap: 12, flexWrap: 'wrap' }}>
             <h1 className="t1" style={{ overflowWrap: 'anywhere' }}>
@@ -157,7 +157,7 @@ export function TicketPage() {
             </h1>
             <span className={`tag ${STATUS[t.status].tone}`}>{STATUS[t.status].label}</span>
           </span>
-          <span className="sm mute ad-facts-line">
+          <span className="sm mute vendor-facts-line">
             <span className={`tag ${TOPIC[t.topic].tone}`}>{TOPIC[t.topic].label}</span>
             <OfficeLink to={`/offices/${t.office.id}`} className="b">
               {t.office.name}
@@ -194,11 +194,11 @@ export function TicketPage() {
         )}
       </header>
       <div className={`bd ${enter}`} style={{ maxWidth: 860 }}>
-        <ol className="ad-thread" aria-label="پیام‌ها">
+        <ol className="vendor-thread" aria-label="پیام‌ها">
           {messages.map((m) => (
-            <li key={m.id} className={m.from === 'support' ? 'ad-msg us' : 'ad-msg'}>
+            <li key={m.id} className={m.from === 'support' ? 'vendor-msg us' : 'vendor-msg'}>
               <span className="xs b">{m.from === 'support' ? `پشتیبانی · ${m.author}` : m.author}</span>
-              <p className="ad-fb-body" style={{ margin: 0 }}>
+              <p className="vendor-fb-body" style={{ margin: 0 }}>
                 {m.body}
               </p>
               <FileChips files={m.files} open={(f) => call((a, tk) => a.ticketFile(tk, office, id, f.id))} />
@@ -206,7 +206,7 @@ export function TicketPage() {
             </li>
           ))}
         </ol>
-        <form className="card ad-reply" aria-busy={busy} onSubmit={(e) => void send(e)}>
+        <form className="card vendor-reply" aria-busy={busy} onSubmit={(e) => void send(e)}>
           <textarea
             className="fld"
             rows={4}
@@ -224,7 +224,7 @@ export function TicketPage() {
           <div inert={busy}>
             <AttachPicker files={files} onChange={setFiles} onError={(text) => toast(text, { bad: true })} />
           </div>
-          <div className="rw ad-reply-ft">
+          <div className="rw vendor-reply-ft">
             <span className="xs mute sp">کاربر پاسخ را در بخش «پشتیبانی» برنامه می‌بیند و کنارش نشان می‌خورد.</span>
             <button type="submit" className="btn btn-p" disabled={busy || !draft.trim()}>
               <Icon name="send" size="s" />

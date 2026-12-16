@@ -184,7 +184,7 @@ export function BackButton({ fallback }: { fallback: string }) {
     else void navigate(fallback, { replace: true, viewTransition: true });
   };
   return (
-    <button type="button" className="btn btn-back ad-back" onClick={back}>
+    <button type="button" className="btn btn-back vendor-back" onClick={back}>
       <Icon name="back" size="s" />
       برگشت
     </button>
@@ -222,10 +222,10 @@ export function useTrap(ref: RefObject<HTMLDivElement | null>, onClose: () => vo
     };
     document.addEventListener('keydown', onKey);
     // صفحه زیر پنجره تکان نخورد
-    document.documentElement.classList.add('ad-lock');
+    document.documentElement.classList.add('vendor-lock');
     return () => {
       document.removeEventListener('keydown', onKey);
-      document.documentElement.classList.remove('ad-lock');
+      document.documentElement.classList.remove('vendor-lock');
       if (!isTouch()) before?.focus?.({ preventScroll: true });
     };
   }, [ref]);
@@ -251,23 +251,23 @@ export function Dialog({
   const ref = useRef<HTMLDivElement>(null);
   useTrap(ref, onClose);
   return createPortal(
-    <div className={`overlay ad-ov${small ? ' small' : ''}`} onMouseDown={dismissOnBackdrop ? onClose : undefined}>
+    <div className={`overlay vendor-ov${small ? ' small' : ''}`} onMouseDown={dismissOnBackdrop ? onClose : undefined}>
       <div
         ref={ref}
         role="dialog"
         aria-modal="true"
         aria-label={title}
         tabIndex={-1}
-        className={`ad-dlg pop${wide ? ' wide' : ''}${small ? ' small' : ''}`}
+        className={`vendor-dlg pop${wide ? ' wide' : ''}${small ? ' small' : ''}`}
         onMouseDown={(e) => e.stopPropagation()}
       >
-        <div className="ad-dlg-hd">
-          <button type="button" className="btn btn-back ad-dlg-back" onClick={onClose}>
+        <div className="vendor-dlg-hd">
+          <button type="button" className="btn btn-back vendor-dlg-back" onClick={onClose}>
             <Icon name="chr" size="s" />
             برگشت
           </button>
           <h2 className="t2 sp">{title}</h2>
-          <button type="button" className="ib ghost ad-dlg-x" aria-label="بستن" onClick={onClose}>
+          <button type="button" className="ib ghost vendor-dlg-x" aria-label="بستن" onClick={onClose}>
             <Icon name="x" />
           </button>
         </div>
@@ -287,10 +287,10 @@ export function Sheet({ title, onClose, children }: { title: string; onClose: ()
     if (ref.current) ref.current.style.transform = dy > 0 ? `translateY(${dy}px)` : '';
   };
   return createPortal(
-    <div className="overlay ad-ov ad-sheet-ov" onMouseDown={onClose}>
-      <div ref={ref} role="dialog" aria-modal="true" aria-label={title} tabIndex={-1} className="ad-sheet" onMouseDown={(e) => e.stopPropagation()}>
+    <div className="overlay vendor-ov vendor-sheet-ov" onMouseDown={onClose}>
+      <div ref={ref} role="dialog" aria-modal="true" aria-label={title} tabIndex={-1} className="vendor-sheet" onMouseDown={(e) => e.stopPropagation()}>
         <div
-          className="ad-sheet-hd"
+          className="vendor-sheet-hd"
           onPointerDown={(e) => {
             drag.current = { y: e.clientY, dy: 0 };
             e.currentTarget.setPointerCapture(e.pointerId);
@@ -311,7 +311,7 @@ export function Sheet({ title, onClose, children }: { title: string; onClose: ()
           }}
           onPointerCancel={() => ((drag.current = null), ref.current?.classList.remove('dragging'), move(0))}
         >
-          <span className="ad-grab" aria-hidden="true" />
+          <span className="vendor-grab" aria-hidden="true" />
           <h2 className="b">{title}</h2>
         </div>
         {children}
@@ -340,21 +340,21 @@ export function Filter<T extends string>({
   const cur = options.find((o) => o.value === value) ?? options[0];
   return (
     <>
-      <div className="seg ad-fseg" role="tablist" aria-label={label}>
+      <div className="seg vendor-fseg" role="tablist" aria-label={label}>
         {options.map((o) => (
           <button key={o.value} type="button" role="tab" aria-selected={value === o.value} onClick={() => onChange(o.value)}>
             {o.label}
           </button>
         ))}
       </div>
-      <button type="button" className={`ad-pill${value !== options[0]?.value ? ' on' : ''}`} aria-haspopup="dialog" aria-label={`${label}، ${cur?.label}`} aria-expanded={open} onClick={() => setOpen(true)}>
-        <span className="ad-pill-k">{label}:</span>
+      <button type="button" className={`vendor-pill${value !== options[0]?.value ? ' on' : ''}`} aria-haspopup="dialog" aria-label={`${label}، ${cur?.label}`} aria-expanded={open} onClick={() => setOpen(true)}>
+        <span className="vendor-pill-k">{label}:</span>
         {cur?.label}
         <Icon name="down" size="s" />
       </button>
       {open && (
         <Sheet title={label} onClose={close}>
-          <div className="ad-opts" role="listbox" aria-label={label}>
+          <div className="vendor-opts" role="listbox" aria-label={label}>
             {options.map((o) => (
               <button
                 key={o.value}
@@ -367,8 +367,8 @@ export function Filter<T extends string>({
                 }}
               >
                 <span className="sp">{o.label}</span>
-                {o.count !== undefined && <span className="ad-opt-n num">{toFaDigits(o.count)}</span>}
-                <span className="ad-opt-ck">{value === o.value && <Icon name="check" size="s" thick />}</span>
+                {o.count !== undefined && <span className="vendor-opt-n num">{toFaDigits(o.count)}</span>}
+                <span className="vendor-opt-ck">{value === o.value && <Icon name="check" size="s" thick />}</span>
               </button>
             ))}
           </div>

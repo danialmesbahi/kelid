@@ -74,15 +74,15 @@ export function OfficePage() {
 
   return (
     <>
-      <header className="hd ad-ohd">
-        <div className="col sp ad-hd-main" style={{ gap: 6, minWidth: 0 }}>
+      <header className="hd vendor-ohd">
+        <div className="col sp vendor-hd-main" style={{ gap: 6, minWidth: 0 }}>
           <BackButton fallback="/" />
           <span className="rw" style={{ gap: 12, flexWrap: 'wrap' }}>
             <h1 className="t1">{o.name}</h1>
             <span className={`tag ${tag.tone}`}>{tag.label}</span>
-            {o.pilot && <span className="ad-pilot">دفتر بتا</span>}
+            {o.pilot && <span className="vendor-pilot">دفتر بتا</span>}
           </span>
-          <span className="sm mute ad-facts-line">
+          <span className="sm mute vendor-facts-line">
             <span>ثبت‌نام {dateText(o.createdAt)}</span>
             {o.manager && (
               <span>
@@ -92,7 +92,7 @@ export function OfficePage() {
             <span>آخرین فعالیت {ago(o.lastSeenAt)}</span>
           </span>
         </div>
-        <div className="rw ad-acts">
+        <div className="rw vendor-acts">
           <button type="button" className="btn btn-s" onClick={togglePilot} disabled={busy} aria-pressed={o.pilot}>
             <Icon name="spark" size="s" />
             {o.pilot ? 'بیرون از بتا' : 'افزودن به بتا'}
@@ -103,7 +103,7 @@ export function OfficePage() {
               رفع تعلیق
             </button>
           ) : (
-            <button type="button" className="btn btn-s ad-danger" disabled={busy} onClick={() => setDialog('suspend')}>
+            <button type="button" className="btn btn-s vendor-danger" disabled={busy} onClick={() => setDialog('suspend')}>
               <Icon name="lock" size="s" />
               تعلیق
             </button>
@@ -117,7 +117,7 @@ export function OfficePage() {
 
       <div className={`bd ${enter}`}>
         {suspended && (
-          <div className="ad-banner bad enter" role="status">
+          <div className="vendor-banner bad enter" role="status">
             <Icon name="lock" />
             <span className="col">
               <span className="b">این دفتر از {o.suspendedAt ? dateText(o.suspendedAt) : ''} معلق است.</span>
@@ -126,7 +126,7 @@ export function OfficePage() {
           </div>
         )}
 
-        <div className="facts ad-facts">
+        <div className="facts vendor-facts">
           <div>
             <small>پلن</small>
             <b>{names.plan(o.plan)}</b>
@@ -135,7 +135,7 @@ export function OfficePage() {
           <div>
             <small>اعتبار تا</small>
             <b>{dateText(o.expiresAt)}</b>
-            <span className={`xs ${o.status === 'expired' ? 'ad-bad' : o.status === 'ending' ? 'ad-warn' : 'mute'}`}>{leftText(o.expiresAt)}</span>
+            <span className={`xs ${o.status === 'expired' ? 'vendor-bad' : o.status === 'ending' ? 'vendor-warn' : 'mute'}`}>{leftText(o.expiresAt)}</span>
           </div>
           <div>
             <small>همکاران</small>
@@ -151,9 +151,9 @@ export function OfficePage() {
           </div>)}
         </div>
 
-        <div className="ad-split">
-          <section className="card ad-card" aria-labelledby="ad-notes">
-            <h2 id="ad-notes" className="t3">
+        <div className="vendor-split">
+          <section className="card vendor-card" aria-labelledby="vendor-notes">
+            <h2 id="vendor-notes" className="t3">
               یادداشت‌ها و سابقه
             </h2>
             <NoteBox officeId={id} onSaved={d.set} />
@@ -162,17 +162,17 @@ export function OfficePage() {
                 هنوز یادداشتی نیست. تماس‌ها، قول‌ها و هر چیزی که پشتیبانی بعدی باید بداند را این‌جا بنویسید.
               </p>
             ) : (
-              <ol className="ad-timeline">
+              <ol className="vendor-timeline">
                 {notes.map((n) => (
                   <li key={n.id} className={`k-${n.kind}`}>
-                    <span className="ad-tl-ic" aria-hidden="true">
+                    <span className="vendor-tl-ic" aria-hidden="true">
                       <Icon name={noteMark[n.kind].icon} size="s" />
                     </span>
                     <span className="col" style={{ minWidth: 0 }}>
                       <span className="xs mute">
                         {noteMark[n.kind].label}، {n.admin}، {ago(n.createdAt)}
                       </span>
-                      <span className="sm ad-note-body">{n.body}</span>
+                      <span className="sm vendor-note-body">{n.body}</span>
                     </span>
                   </li>
                 ))}
@@ -181,19 +181,19 @@ export function OfficePage() {
           </section>
 
           <div className="col" style={{ gap: 18, minWidth: 0 }}>
-            <section className="card ad-card" aria-labelledby="ad-team">
-              <h2 id="ad-team" className="t3">
+            <section className="card vendor-card" aria-labelledby="vendor-team">
+              <h2 id="vendor-team" className="t3">
                 همکاران
               </h2>
-              <ul className="ad-list">
+              <ul className="vendor-list">
                 {members.map((m) => (
                   <li key={m.id}>
                     <span className="av" aria-hidden="true">
                       {m.name.trim()[0]}
                     </span>
                     <span className="col sp" style={{ minWidth: 0 }}>
-                      <span className="sm sb ad-ell">{m.name}</span>
-                      <span className="xs mute ad-facts-line">
+                      <span className="sm sb vendor-ell">{m.name}</span>
+                      <span className="xs mute vendor-facts-line">
                         <Phone value={m.phone} />
                         <span>{ago(m.lastSeenAt)}</span>
                       </span>
@@ -202,13 +202,13 @@ export function OfficePage() {
                   </li>
                 ))}
                 {invites.map((i) => (
-                  <li key={i.phone} className="ad-invite">
+                  <li key={i.phone} className="vendor-invite">
                     <span className="av" aria-hidden="true">
                       <Icon name="user" size="s" />
                     </span>
                     <span className="col sp" style={{ minWidth: 0 }}>
-                      <span className="sm sb ad-ell">{i.name}</span>
-                      <span className="xs mute ad-facts-line">
+                      <span className="sm sb vendor-ell">{i.name}</span>
+                      <span className="xs mute vendor-facts-line">
                         <Phone value={i.phone} />
                         <span>دعوت {ago(i.createdAt)}</span>
                       </span>
@@ -219,8 +219,8 @@ export function OfficePage() {
               </ul>
             </section>
 
-            {showPayments && (<section className="card ad-card" aria-labelledby="ad-pays">
-              <h2 id="ad-pays" className="t3">
+            {showPayments && (<section className="card vendor-card" aria-labelledby="vendor-pays">
+              <h2 id="vendor-pays" className="t3">
                 پرداخت‌ها
               </h2>
               {payments.length === 0 ? (
@@ -228,7 +228,7 @@ export function OfficePage() {
                   این دفتر هنوز پرداختی نداشته است.
                 </p>
               ) : (
-                <ul className="ad-list">
+                <ul className="vendor-list">
                   {payments.map((p) => (
                     <li key={p.id}>
                       <span className="col sp" style={{ minWidth: 0 }}>
@@ -285,7 +285,7 @@ function NoteBox({ officeId, onSaved }: { officeId: string; onSaved: (d: OfficeD
     }
   };
   return (
-    <form className="ad-notebox" onSubmit={submit}>
+    <form className="vendor-notebox" onSubmit={submit}>
       <textarea
         className="fld"
         rows={2}
@@ -358,16 +358,16 @@ function ExtendDialog({ data, onClose, onDone }: { data: OfficeDetail; onClose: 
 
   return (
     <Dialog title="تمدید یا تغییر پلن" onClose={onClose} wide>
-      <form className="ad-dlg-bd" onSubmit={submit}>
-        <fieldset className="ad-fs">
+      <form className="vendor-dlg-bd" onSubmit={submit}>
+        <fieldset className="vendor-fs">
           <legend className="lbl">پلن</legend>
           {!catalog.data && <LoadState load={catalog} kind="choices" />}
-          {catalog.data && !selected && <span className="sm ad-warn">یک پلن متناسب با تعداد نفرات دفتر انتخاب کنید.</span>}
-          <div className="ad-plans">
+          {catalog.data && !selected && <span className="sm vendor-warn">یک پلن متناسب با تعداد نفرات دفتر انتخاب کنید.</span>}
+          <div className="vendor-plans">
             {plans.map((p) => {
               const small = p.seats < used;
               return (
-                <label key={p.id} className={`ad-plan${selected?.id === p.id ? ' on' : ''}${small ? ' off' : ''}`}>
+                <label key={p.id} className={`vendor-plan${selected?.id === p.id ? ' on' : ''}${small ? ' off' : ''}`}>
                   <input
                     type="radio"
                     name="plan"
@@ -377,19 +377,19 @@ function ExtendDialog({ data, onClose, onDone }: { data: OfficeDetail; onClose: 
                     onChange={() => setPlan(p.id)}
                     className="visually-hidden"
                   />
-                  <span className="ad-plan-art"><PlanArt plan={p} /></span>
+                  <span className="vendor-plan-art"><PlanArt plan={p} /></span>
                   <span className="b">{toFaDigits(p.name)}</span>
                   <span className="xs mute">
                     تا {toFaDigits(p.seats)} نفر{p.hidden ? '، پنهان' : ''}
                   </span>
-                  {small && <span className="xs ad-warn">دفتر {toFaDigits(used)} نفر دارد</span>}
+                  {small && <span className="xs vendor-warn">دفتر {toFaDigits(used)} نفر دارد</span>}
                 </label>
               );
             })}
           </div>
         </fieldset>
 
-        <fieldset className="ad-fs">
+        <fieldset className="vendor-fs">
           <legend className="lbl">چند روز اضافه شود؟</legend>
           <div className="rw" style={{ gap: 8, flexWrap: 'wrap' }}>
             <div className="seg" role="group" aria-label="مدت">
@@ -407,7 +407,7 @@ function ExtendDialog({ data, onClose, onDone }: { data: OfficeDetail; onClose: 
                 </button>
               ))}
             </div>
-            <label className="ad-days">
+            <label className="vendor-days">
               <input
                 className="fld num"
                 inputMode="numeric"
@@ -420,7 +420,7 @@ function ExtendDialog({ data, onClose, onDone }: { data: OfficeDetail; onClose: 
           </div>
         </fieldset>
 
-        <div className="chk ad-chk">
+        <div className="chk vendor-chk">
           <span className="col sp">
             <span className="sm sb">هنوز دوره آزمایشی است</span>
             <span className="xs mute">خاموش یعنی دفتر این مدت را خریده است (مثلاً کارت به کارت).</span>
@@ -440,7 +440,7 @@ function ExtendDialog({ data, onClose, onDone }: { data: OfficeDetail; onClose: 
           />
         </label>
 
-        <div className="ad-sum">
+        <div className="vendor-sum">
           <span className="sm mute">اعتبار تازه</span>
           <span className="b">{until ? `تا ${dateText(until)}` : 'تعداد روز را درست وارد کنید'}</span>
           <span className="xs mute">
@@ -449,12 +449,12 @@ function ExtendDialog({ data, onClose, onDone }: { data: OfficeDetail; onClose: 
         </div>
 
         {error && (
-          <p className="ad-note bad" role="alert">
+          <p className="vendor-note bad" role="alert">
             <Icon name="warn" size="s" />
             {error}
           </p>
         )}
-        <div className="ad-dlg-ft">
+        <div className="vendor-dlg-ft">
           <button type="button" className="btn btn-g" onClick={onClose}>
             انصراف
           </button>
@@ -495,7 +495,7 @@ function SuspendDialog({ data, onClose, onDone }: { data: OfficeDetail; onClose:
   };
   return (
     <Dialog title={`تعلیق «${o.name}»`} onClose={onClose}>
-      <form className="ad-dlg-bd" onSubmit={submit}>
+      <form className="vendor-dlg-bd" onSubmit={submit}>
         <p className="sm" style={{ margin: 0, lineHeight: 1.9 }}>
           همکاران این دفتر اطلاعاتشان را می‌بینند ولی تا رفع تعلیق نمی‌توانند چیزی ثبت یا ویرایش کنند و پرداختی هم انجام نمی‌شود. روی دستگاه‌هایشان حداکثر تا ۱۵
           دقیقه دیگر اعمال می‌شود. هر وقت خواستید از همین صفحه برش می‌دارید.
@@ -512,16 +512,16 @@ function SuspendDialog({ data, onClose, onDone }: { data: OfficeDetail; onClose:
           />
         </label>
         {error && (
-          <p className="ad-note bad" role="alert">
+          <p className="vendor-note bad" role="alert">
             <Icon name="warn" size="s" />
             {error}
           </p>
         )}
-        <div className="ad-dlg-ft">
+        <div className="vendor-dlg-ft">
           <button type="button" className="btn btn-g" onClick={onClose}>
             انصراف
           </button>
-          <button type="submit" className="btn ad-btn-bad" disabled={busy}>
+          <button type="submit" className="btn vendor-btn-bad" disabled={busy}>
             {busy ? 'لحظه‌ای صبر کنید…' : 'معلق شود'}
           </button>
         </div>

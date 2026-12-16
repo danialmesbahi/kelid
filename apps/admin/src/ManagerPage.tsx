@@ -60,7 +60,7 @@ export function Managers() {
   }
   return (
     <>
-      <header className="hd ad-managers-title">
+      <header className="hd vendor-managers-title">
         <div className="col">
           <span className="eb">تیم بوملک</span>
           <h1 className="t1">اعضا</h1>
@@ -72,8 +72,8 @@ export function Managers() {
       </header>
       <div className="bd">
         <section className="col manager-list" aria-label="فهرست اعضا">
-          <div className="ad-tools">
-            <div className="ad-search">
+          <div className="vendor-tools">
+            <div className="vendor-search">
               <Icon name="search" size="s" />
               <input
                 className="fld"
@@ -96,7 +96,7 @@ export function Managers() {
             )}
           </div>
           {!!error && (
-            <div role="alert" className="ad-note">
+            <div role="alert" className="vendor-note">
               فهرست اعضا به‌روز نشد.
               <button className="btn btn-s" onClick={reload}>
                 تلاش دوباره
@@ -106,10 +106,10 @@ export function Managers() {
           {slow && <Skeleton w="100%" h={88} />}
           {rows &&
             (rows.length === 0 ? (
-              <div className="card ad-empty">عضوی با این مشخصات پیدا نشد.</div>
+              <div className="card vendor-empty">عضوی با این مشخصات پیدا نشد.</div>
             ) : (
-              <div className="card ad-table">
-                <div className="ad-row ad-head manager-line" aria-hidden="true">
+              <div className="card vendor-table">
+                <div className="vendor-row vendor-head manager-line" aria-hidden="true">
                   <span>نام و شماره موبایل</span>
                   <span>دسترسی</span>
                   <span>وضعیت</span>
@@ -127,8 +127,8 @@ export function Managers() {
                           if (m.pending) reload();
                         }}
                       >
-                        <span className="col ad-identity">
-                          <span className="sm ad-ell">
+                        <span className="col vendor-identity">
+                          <span className="sm vendor-ell">
                             <b>{toFaDigits(m.name)}</b>
                             {m.phone === admin?.phone && <span className="xs mute"> (شما)</span>}
                           </span>
@@ -137,7 +137,7 @@ export function Managers() {
                           </span>
                         </span>
                         <span className="sm manager-summary">{roleSummary(m)}</span>
-                        <span className={`sm manager-status ${m.disabled ? '' : m.pending ? 'ad-warn' : 'ad-ok'}`}>{status(m)}</span>
+                        <span className={`sm manager-status ${m.disabled ? '' : m.pending ? 'vendor-warn' : 'vendor-ok'}`}>{status(m)}</span>
                         <Icon name="more" size="s" />
                       </button>
                     </li>
@@ -149,9 +149,9 @@ export function Managers() {
       </div>
       {details && admin && (
         <Dialog title="مشخصات عضو" small onClose={() => setDetails(null)}>
-          <div className="ad-dlg-bd">
+          <div className="vendor-dlg-bd">
             <div className="rw">
-              <span className="col ad-identity sp">
+              <span className="col vendor-identity sp">
                 <b className="manager-name">{toFaDigits(details.name)}</b>
                 <span className="sm mute">
                   <Phone value={details.phone} />
@@ -179,11 +179,11 @@ export function Managers() {
               )}
             </div>
             {canEditManager(admin, details) && !details.disabled && (
-              <div className="ad-dlg-ft">
+              <div className="vendor-dlg-ft">
                 {admin.canInvite && (
                   <button
                     type="button"
-                    className="btn btn-g ad-bad"
+                    className="btn btn-g vendor-bad"
                     onClick={() => {
                       setDetails(null);
                       void remove(details);
@@ -350,7 +350,7 @@ function TemporaryPassword({ revision, until, reload, value, show }: PasswordPro
       </div>
       <span className="xs mute">معتبر تا {formatDate(new Date(until))}، ساعت {formatTime(until)}</span>
       {error && (
-        <span className="sm ad-bad" role="alert">
+        <span className="sm vendor-bad" role="alert">
           {error}
         </span>
       )}
@@ -369,7 +369,7 @@ function RolePicker({ selected, select, disabled }: { selected: VendorRole[]; se
     }
   }
   return (
-    <fieldset className="ad-fs" disabled={disabled}>
+    <fieldset className="vendor-fs" disabled={disabled}>
       <legend className="lbl">سطح دسترسی</legend>
       <p className="xs mute">{all ? 'همه بخش‌ها و مدیریت تیم به‌جز اختیارات مدیر اصلی' : 'یک یا چند بخش را انتخاب کنید.'}</p>
       <div className="manager-choices">
@@ -498,15 +498,15 @@ function ManagerDialog({ task, members, close, reload, showNewMember, undo }: {
       small={!editing || !!temporary}
     >
       {temporary ? (
-        <div className="ad-dlg-bd">
+        <div className="vendor-dlg-bd">
           <div className="rw manager-recipient">
-            <b className="ad-ell">{toFaDigits(name.trim()) || 'عضو بوملک'}</b>
+            <b className="vendor-ell">{toFaDigits(name.trim()) || 'عضو بوملک'}</b>
             <Phone value={phone} />
           </div>
           <TemporaryPassword {...temporary} reload={reload} value={issuedPassword} show={showIssuedPassword} />
           <p className="sm mute">این رمز تا ۲۴ ساعت و فقط برای اولین ورود معتبر است. آن را فقط به خود عضو بدهید.</p>
           <p className="sm mute">عضو جدید شماره و این رمز را وارد می‌کند، کد دومرحله‌ای را خالی می‌گذارد و «ورود» را می‌زند. سپس رمز شخصی و تأیید دومرحله‌ای خودش را تنظیم می‌کند.</p>
-          <div className="ad-dlg-ft">
+          <div className="vendor-dlg-ft">
             <button type="button" className="btn btn-s" onClick={close}>
               بستن
             </button>
@@ -514,7 +514,7 @@ function ManagerDialog({ task, members, close, reload, showNewMember, undo }: {
         </div>
       ) : (
         <form className="manager-form" onSubmit={submit} onChange={() => setError('')} noValidate>
-          <div className="ad-dlg-bd manager-body">
+          <div className="vendor-dlg-bd manager-body">
             {editing && !review ? (
               <>
                 <div className="manager-fields">
@@ -547,7 +547,7 @@ function ManagerDialog({ task, members, close, reload, showNewMember, undo }: {
             ) : (
               <div className="col">
                 <div className="rw manager-recipient">
-                  <b className="ad-ell">{toFaDigits(name.trim()) || 'عضو بوملک'}</b>
+                  <b className="vendor-ell">{toFaDigits(name.trim()) || 'عضو بوملک'}</b>
                   <Phone value={phone} />
                 </div>
                 <span className="sm mute">{selected.map((r) => roles[r].label).join('، ')}</span>

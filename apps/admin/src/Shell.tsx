@@ -19,12 +19,12 @@ function AccountMenu({ appearance, close, secure, leave }: { appearance: ReturnT
   const ref = useRef<HTMLDivElement>(null);
   useTrap(ref, close);
   return createPortal(
-    <div className="ad-account-layer" onMouseDown={(e) => { if (e.target === e.currentTarget) close(); }}>
-      <div className="card ad-account pop-in" role="dialog" aria-label="حساب کاربری" aria-modal="true" ref={ref} tabIndex={-1}>
+    <div className="vendor-account-layer" onMouseDown={(e) => { if (e.target === e.currentTarget) close(); }}>
+      <div className="card vendor-account pop-in" role="dialog" aria-label="حساب کاربری" aria-modal="true" ref={ref} tabIndex={-1}>
         <div className="rw">
           <span className="av"><DefaultAvatar /></span>
-          <span className="col sp ad-identity">
-            <b className="sm ad-ell">{admin && toFaDigits(admin.name)}</b>
+          <span className="col sp vendor-identity">
+            <b className="sm vendor-ell">{admin && toFaDigits(admin.name)}</b>
             <span className="xs mute">{admin && <Phone value={admin.phone} />}</span>
           </span>
           <button className="ib ghost" aria-label="بستن" type="button" onClick={close}><Icon name="x" size="s" /></button>
@@ -76,10 +76,10 @@ export function Shell() {
   const active = nav.findIndex((item) => item.to === section);
   if (active < 0) return <Navigate to={nav[0]!.to} replace />;
   const profile = (
-    <button type="button" className="ad-me" aria-label="حساب کاربری" aria-haspopup="dialog" aria-expanded={account} onClick={() => setAccount(true)}>
+    <button type="button" className="vendor-me" aria-label="حساب کاربری" aria-haspopup="dialog" aria-expanded={account} onClick={() => setAccount(true)}>
       <span className="av"><DefaultAvatar /></span>
-      <span className="col sp ad-identity">
-        <span className="b sm ad-ell">{admin && toFaDigits(admin.name)}</span>
+      <span className="col sp vendor-identity">
+        <span className="b sm vendor-ell">{admin && toFaDigits(admin.name)}</span>
         <span className="xs mute">{admin && <Phone value={admin.phone} />}</span>
       </span>
       <Icon name="more" size="s" />
@@ -88,14 +88,14 @@ export function Shell() {
   const status = DEMO ? (
     <span className="xs mute">پیش‌نمایش با داده نمونه</span>
   ) : (
-    <span className={`xs mute ad-live ${live}`} role="status" title="هر تغییری در برنامه دفترها همین لحظه این‌جا دیده می‌شود">
+    <span className={`xs mute vendor-live ${live}`} role="status" title="هر تغییری در برنامه دفترها همین لحظه این‌جا دیده می‌شود">
       <i aria-hidden="true" />
       {liveText[live]}
     </span>
   );
   return (
-    <div className="shell ad-shell">
-      <aside className="side ad-side" aria-label="منوی پنل">
+    <div className="shell vendor-shell">
+      <aside className="side vendor-side" aria-label="منوی پنل">
         <div className="brand">
           <Logo size={36} />
           <span className="col" style={{ lineHeight: 1.35 }}>
@@ -103,7 +103,7 @@ export function Shell() {
             {status}
           </span>
         </div>
-        <nav aria-label="بخش‌های پنل" className="col ad-nav navwrap" style={{ gap: 2 }}>
+        <nav aria-label="بخش‌های پنل" className="col vendor-nav navwrap" style={{ gap: 2 }}>
           <span className="nav-indicator" aria-hidden="true" style={{ transform: `translateY(${active * 46}px)` }} />
           {nav.map((n) => (
             <Link
@@ -115,7 +115,7 @@ export function Shell() {
               className={section === n.to ? 'nav on' : 'nav'}
             >
               <Icon name={n.icon === 'files' && section === n.to ? 'filesOn' : n.icon} thick={section === n.to} />
-              <span className="ad-nl">{n.label}</span>
+              <span className="vendor-nl">{n.label}</span>
               {n.count > 0 && (
                 <span className="badge num" aria-label={n.badge}>
                   {toFaDigits(n.count)}
@@ -129,7 +129,7 @@ export function Shell() {
       </aside>
       <main className="main">
         {/* گوشی: نوار بالا جای ستون کناری را می‌گیرد و بخش‌ها به نوار پایین می‌روند، زیر انگشت شست */}
-        <div className="ad-top">
+        <div className="vendor-top">
           <Logo size={32} />
           <span className="col sp" style={{ lineHeight: 1.35, minWidth: 0 }}>
             <span className="b sm">پنل بوملک</span>
@@ -146,10 +146,10 @@ export function Shell() {
       </main>
       {/* صفحه تازه از بالا باز می‌شود و «برگشت» همان‌جای قبلی فهرست برمی‌گردد */}
       <ScrollRestoration />
-      <nav className="mtab ad-tabs" aria-label="منوی پنل">
+      <nav className="mtab vendor-tabs" aria-label="منوی پنل">
         {nav.filter((n) => n.role !== 'all').map((n) => (
           <Link key={n.to} to={n.to} aria-current={section === n.to ? 'page' : undefined} className={section === n.to ? 'tab on' : 'tab'}>
-            <span className="ad-tab-ic">
+            <span className="vendor-tab-ic">
               <Icon name={n.icon === 'files' && section === n.to ? 'filesOn' : n.icon} thick={section === n.to} />
               {n.count > 0 && (
                 <span className="badge num" aria-label={n.badge}>
@@ -167,15 +167,15 @@ export function Shell() {
         leave={() => { setAccount(false); setLeaving(true); }} />}
       {leaving && (
         <Dialog title="از پنل خارج می‌شوید؟" onClose={() => setLeaving(false)} small>
-          <div className="ad-dlg-bd">
+          <div className="vendor-dlg-bd">
             <p className="sm mute" style={{ margin: 0, lineHeight: 1.9 }}>
               برای ورود دوباره، رمز و کد دومرحله‌ای لازم است.
             </p>
-            <div className="ad-dlg-ft">
+            <div className="vendor-dlg-ft">
               <button type="button" className="btn btn-g" onClick={() => setLeaving(false)}>
                 می‌مانم
               </button>
-              <button type="button" className="btn ad-btn-bad" onClick={() => signOut()}>
+              <button type="button" className="btn vendor-btn-bad" onClick={() => signOut()}>
                 <Icon name="out" size="s" />
                 خروج
               </button>

@@ -64,7 +64,7 @@ export function Discounts({ kind, catalog, onSave }: Props) {
     const offer = active(p);
     const create = p === 'all' ? (isCode ? 'ساخت کد مشترک' : 'تعریف تخفیف سراسری') : isCode ? 'ساخت کد' : 'تعریف تخفیف';
     return (
-      <div className="rw ad-pc-ft">
+      <div className="rw vendor-pc-ft">
         {offer && (
           <button type="button" className="btn btn-g" onClick={() => void stop(p)}>
             غیرفعال کردن
@@ -78,10 +78,10 @@ export function Discounts({ kind, catalog, onSave }: Props) {
   };
 
   return (
-    <section className="col ad-discounts" aria-label={title}>
-      <article className="card ad-global-offer" aria-label={sharedTitle}>
-        <div className="col ad-offer-info">
-          <div className="rw ad-discount-tags">
+    <section className="col vendor-discounts" aria-label={title}>
+      <article className="card vendor-global-offer" aria-label={sharedTitle}>
+        <div className="col vendor-offer-info">
+          <div className="rw vendor-discount-tags">
             <Icon name="grid" size="m" />
             <h2 className="t2">{sharedTitle}</h2>
             {shared && <span className="tag ok">{toFaDigits(shared.off)}٪ تخفیف</span>}
@@ -104,15 +104,15 @@ export function Discounts({ kind, catalog, onSave }: Props) {
       <span className="sm mute">
         {isCode ? 'کد اختصاصی فقط برای همان پلن است. مشتری در هر خرید یک کد وارد می‌کند.' : 'اگر چند تخفیف هم‌زمان فعال باشند، فقط بیشترین درصد اعمال می‌شود.'}
       </span>
-      <div className="ad-pcs">
+      <div className="vendor-pcs">
         {catalog.plans
           .filter((p) => !p.deleted)
           .map((p) => {
             const offer = active(p);
             return (
-              <article key={p.id} className="card ad-pc">
-                <div className="rw ad-discount-tags">
-                  <span className="ad-plan-art">
+              <article key={p.id} className="card vendor-pc">
+                <div className="rw vendor-discount-tags">
+                  <span className="vendor-plan-art">
                     <PlanArt plan={p} />
                   </span>
                   <h3 className="t2 sp">{formatPlanText(p.name)}</h3>
@@ -128,7 +128,7 @@ export function Discounts({ kind, catalog, onSave }: Props) {
                   </time>
                 )}
                 {shared && (isCode || shared.off > (offer?.off ?? 0)) && (
-                  <span className="sm ad-shared-hint">
+                  <span className="sm vendor-shared-hint">
                     {isCode ? 'کد مشترک' : 'تخفیف سراسری'} {toFaDigits(shared.off)}٪ فعال است
                   </span>
                 )}
@@ -219,7 +219,7 @@ function OfferDialog({
   }
   return (
     <Dialog title={title} onClose={onClose}>
-      <form className="ad-dlg-bd ad-offer-form" onSubmit={submit}>
+      <form className="vendor-dlg-bd vendor-offer-form" onSubmit={submit}>
         {kind === 'code' && (
           <label className="lbl">
             {plan ? 'کد تخفیف خصوصی' : 'کد تخفیف مشترک'}
@@ -232,10 +232,10 @@ function OfferDialog({
               onChange={(e) => setCode(e.target.value)}
               placeholder={offer ? 'خالی بگذارید تا کد فعلی بماند' : 'حداقل ۴ کاراکتر'}
             />
-            <span className="xs mute ad-hint">کد را یادداشت کنید. بعد از ذخیره، متن کد نمایش داده نمی‌شود.</span>
+            <span className="xs mute vendor-hint">کد را یادداشت کنید. بعد از ذخیره، متن کد نمایش داده نمی‌شود.</span>
           </label>
         )}
-        <div className="ad-grid2">
+        <div className="vendor-grid2">
           <label className="lbl">
             درصد تخفیف
             <input
@@ -262,8 +262,8 @@ function OfferDialog({
           </label>
         </div>
         {kind === 'code' && (
-          <div className="col ad-discounts">
-            <div className="rw ad-discount-tags">
+          <div className="col vendor-discounts">
+            <div className="rw vendor-discount-tags">
               <label className="lbl sp" htmlFor="uses-per-phone">
                 تعداد استفاده هر شماره
               </label>
@@ -305,9 +305,9 @@ function OfferDialog({
             : 'از تخفیف مدت، پلن و کد فقط بیشترین درصد اعمال می‌شود. روزها و ماه‌های هدیه هم به اعتبار اشتراک اضافه می‌شوند.'}
         </p>
         {validOff && (
-          <details className="ad-prices" open={kind === 'public'}>
+          <details className="vendor-prices" open={kind === 'public'}>
             <summary className="sm sb">پیش‌نمایش قیمت‌ها با احتساب هدیه</summary>
-            <div className="col ad-discounts">
+            <div className="col vendor-discounts">
               {!plan && (
                 <label className="lbl">
                   مدت برای پیش‌نمایش
@@ -322,7 +322,7 @@ function OfferDialog({
               )}
               {prices.map(({ id, label, item, term }) => (
                 <div key={id} className="col">
-                  <div className="rw ad-discount-tags">
+                  <div className="rw vendor-discount-tags">
                     <span className="sm sp">{formatPlanText(label)}</span>
                     <b className="sm num">{formatGrouped(priceOf(item, term))} تومان</b>
                   </div>
@@ -335,11 +335,11 @@ function OfferDialog({
           </details>
         )}
         {error && (
-          <p className="ad-note bad" role="alert">
+          <p className="vendor-note bad" role="alert">
             {error}
           </p>
         )}
-        <div className="ad-dlg-ft">
+        <div className="vendor-dlg-ft">
           <button type="button" className="btn btn-g" onClick={onClose}>
             انصراف
           </button>

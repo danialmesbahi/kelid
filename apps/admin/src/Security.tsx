@@ -74,7 +74,7 @@ function NewPassword({ first, save }: { first: boolean; save: (current: string, 
     }
   }
   return (
-    <form className="ad-dlg-bd" onSubmit={submit} onChange={() => setError('')} noValidate>
+    <form className="vendor-dlg-bd" onSubmit={submit} onChange={() => setError('')} noValidate>
       <p className="sm mute">
         {first
           ? 'رمز شخصی خود را با حداقل ۱۲ نویسه انتخاب کنید. برای تکمیل ورود ۱۰ دقیقه فرصت دارید.'
@@ -116,7 +116,7 @@ function Enroll({ setup, confirm, first }: { setup: ManagerSetup; confirm: (code
     }
   }
   return (
-    <form className="ad-dlg-bd" onSubmit={submit} noValidate>
+    <form className="vendor-dlg-bd" onSubmit={submit} noValidate>
       <p className="sm mute">در Google Authenticator، گزینه «وارد کردن کلید راه‌اندازی» را بزنید. نام حساب را بوملک و نوع کلید را زمان‌دار بگذارید.</p>
       <label className="lbl">
         کلید شخصی شما
@@ -217,7 +217,7 @@ export function Security({ onClose }: { onClose: () => void }) {
   return (
     <Dialog title={view === 'menu' ? 'تنظیمات امنیتی' : view === 'password' ? 'تغییر رمز عبور' : 'ورود دومرحله‌ای'} onClose={onClose}>
       {view === 'menu' ? (
-        <div className="ad-dlg-bd">
+        <div className="vendor-dlg-bd">
           <button type="button" className="btn btn-s" onClick={() => setView('password')}>
             <Icon name="key" size="s" />
             تغییر رمز عبور
@@ -236,7 +236,7 @@ export function Security({ onClose }: { onClose: () => void }) {
           }}
         />
       ) : !setup ? (
-        <form className="ad-dlg-bd" onSubmit={rotate} noValidate>
+        <form className="vendor-dlg-bd" onSubmit={rotate} noValidate>
           <p className="sm mute">
             ورود دومرحله‌ای فعال است. برای تغییر برنامه، رمز و یک کد تازه از برنامه قبلی را وارد کنید. تا تأیید کلید جدید، برنامه قبلی فعال می‌ماند.
           </p>

@@ -80,15 +80,15 @@ export function Offices() {
         <div className="col" style={{ gap: 4 }}>
           <span className="eb">مدیریت اشتراک</span>
           <h1 className="t1">دفترها</h1>
-          <span className="mute sm ad-sub">برای مدیریت اشتراک یا ثبت یادداشت، دفتر را انتخاب کنید.</span>
+          <span className="mute sm vendor-sub">برای مدیریت اشتراک یا ثبت یادداشت، دفتر را انتخاب کنید.</span>
         </div>
       </header>
-      <div className="bd ad-office-overview">
+      <div className="bd vendor-office-overview">
         <StatsRow stats={stats.data} slow={stats.slow} failed={!!stats.error} reload={stats.reload} status={status} onPick={setStatus} />
 
         <section className="col" style={{ gap: 14 }} aria-label="فهرست دفترها">
-          <div className="ad-tools ad-office-tools" ref={tools}>
-            <div className="ad-search">
+          <div className="vendor-tools vendor-office-tools" ref={tools}>
+            <div className="vendor-search">
               <Icon name="search" size="s" />
               <input
                 ref={search}
@@ -102,7 +102,7 @@ export function Offices() {
               {text ? (
                 <button
                   type="button"
-                  className="ib ghost ad-clear"
+                  className="ib ghost vendor-clear"
                   aria-label="پاک کردن جستجو"
                   onClick={() => {
                     setText('');
@@ -121,13 +121,13 @@ export function Offices() {
           {!list.data ? (
             <LoadState load={list} kind="offices" />
           ) : list.data.length === 0 ? (
-            <div className="card ad-empty">
+            <div className="card vendor-empty">
               <Icon name="search" size="l" />
               <span>{q || status ? 'دفتری با این جستجو یا وضعیت پیدا نشد.' : 'هنوز هیچ دفتری ثبت‌نام نکرده است.'}</span>
             </div>
           ) : (
-            <div className={`card ad-table${list.stale ? ' ad-stale' : ''}`} aria-busy={list.pending} inert={list.stale}>
-              <div className="ad-row ad-head" aria-hidden="true">
+            <div className={`card vendor-table${list.stale ? ' vendor-stale' : ''}`} aria-busy={list.pending} inert={list.stale}>
+              <div className="vendor-row vendor-head" aria-hidden="true">
                 <span>دفتر</span>
                 <span>وضعیت</span>
                 <span>پلن و همکاران</span>
@@ -139,13 +139,13 @@ export function Offices() {
                 {list.data.map((o) => {
                   const tag = statusTag[o.status];
                   return (
-                    <Link key={o.id} to={`/offices/${o.id}`} viewTransition className={`ad-row ad-orow hov${flash.has(o.id) ? ' ad-flash' : ''}`}>
-                      <span className="col ad-cell-main">
+                    <Link key={o.id} to={`/offices/${o.id}`} viewTransition className={`vendor-row vendor-orow hov${flash.has(o.id) ? ' vendor-flash' : ''}`}>
+                      <span className="col vendor-cell-main">
                         <span className="rw" style={{ gap: 6, minWidth: 0 }}>
-                          <span className="b ad-ell">{o.name}</span>
-                          {o.pilot && <span className="ad-pilot">بتا</span>}
+                          <span className="b vendor-ell">{o.name}</span>
+                          {o.pilot && <span className="vendor-pilot">بتا</span>}
                         </span>
-                        <span className="xs mute ad-ell">
+                        <span className="xs mute vendor-ell">
                           {o.manager ? (
                             <>
                               {o.manager.name}، <Phone value={o.manager.phone} />
@@ -166,7 +166,7 @@ export function Offices() {
                       </span>
                       <span className="col">
                         <span className="sm">{dateText(o.expiresAt)}</span>
-                        <span className={`xs ${o.status === 'expired' ? 'ad-bad' : o.status === 'ending' ? 'ad-warn' : 'mute'}`}>{leftText(o.expiresAt)}</span>
+                        <span className={`xs ${o.status === 'expired' ? 'vendor-bad' : o.status === 'ending' ? 'vendor-warn' : 'mute'}`}>{leftText(o.expiresAt)}</span>
                       </span>
                       <span className="sm mute">
                         {ago(o.lastSeenAt)}
@@ -222,7 +222,7 @@ function StatsRow({ stats, status, onPick, slow, failed, reload }: {
 }) {
   if (!stats && failed) {
     return (
-      <div className="ad-note ad-stats-error" role="alert">
+      <div className="vendor-note vendor-stats-error" role="alert">
         <span className="sp">آمار دفترها بارگذاری نشد.</span>
         <button type="button" className="btn btn-s" onClick={reload}>تلاش دوباره</button>
       </div>
@@ -238,17 +238,17 @@ function StatsRow({ stats, status, onPick, slow, failed, reload }: {
     { key: 'pilot', label: 'بتا', value: stats?.pilot },
   ];
   return (
-    <div className="ad-stats" aria-busy={!stats} aria-label="آمار دفترها" role="group">
+    <div className="vendor-stats" aria-busy={!stats} aria-label="آمار دفترها" role="group">
       {items.map((it) => (
         <button
           key={it.key}
           type="button"
-          className={`card ad-stat${status === it.key ? ' on' : ''}`}
+          className={`card vendor-stat${status === it.key ? ' on' : ''}`}
           aria-pressed={status === it.key}
           onClick={() => onPick(it.key)}
         >
           <span className="sm mute">{it.label}</span>
-          <span className={`ad-stat-n ${it.tone ? `ad-${it.tone}` : ''}`}>
+          <span className={`vendor-stat-n ${it.tone ? `vendor-${it.tone}` : ''}`}>
             {it.value !== undefined ? toFaDigits(it.value) : slow && <Skeleton w={48} h={28} />}
           </span>
           <span className="xs mute">{it.sub ?? ' '}</span>

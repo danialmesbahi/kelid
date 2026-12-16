@@ -15,6 +15,22 @@ async function signIn(page: Page) {
   await page.getByRole('button', { name: 'ورود', exact: true }).click();
 }
 
+test('cosmetic ad filters do not hide the admin menu or offices', async ({ page }) => {
+  await page.setViewportSize({ width: 1728, height: 963 });
+  await login(page);
+  // شبیه‌سازی چند انتخابگر عمومی مسدودکننده‌های تبلیغات بدون نیاز به افزونه یا اینترنت.
+  await page.addStyleTag({ content: '.ad-side, .ad-table, .ad-row, .ad-top, .ad-banner { display: none !important; }' });
+  const office = page.locator('a[href^="/offices/"]').first();
+  for (const width of [1728, 820, 375]) {
+    await page.setViewportSize({ width, height: 780 });
+    await expect(page.getByRole('link', { name: 'پرداخت‌ها', exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'حساب کاربری' })).toBeVisible();
+    await expect(office).toBeVisible();
+  }
+  await office.click();
+  await expect(page).toHaveURL(/\/offices\/[^/]+$/);
+});
+
 test('the account button separates the phone from menu actions and restores keyboard focus', async ({ page }) => {
   await page.setViewportSize({ width: 1024, height: 720 });
   await login(page);
@@ -30,7 +46,7 @@ test('the account button separates the phone from menu actions and restores keyb
   await expect(account).toBeFocused();
   await page.setViewportSize({ width: 375, height: 700 });
   await account.click();
-  await menu.locator('.ad-identity b').evaluate((el) => { el.textContent = 'نام طولانی مدیر برای بررسی نمایش شماره موبایل در عرض کم'; });
+  await menu.locator('.vendor-identity b').evaluate((el) => { el.textContent = 'نام طولانی مدیر برای بررسی نمایش شماره موبایل در عرض کم'; });
   expect(await menu.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
   await menu.getByRole('button', { name: 'روشن' }).click();
   await expect(page.locator('html')).not.toHaveClass(/dark/);
@@ -41,7 +57,7 @@ test('the account menu stays next to its trigger on a scrolled page', async ({ p
   await login(page);
   const account = page.getByRole('button', { name: 'حساب کاربری' });
   const menu = page.getByRole('dialog', { name: 'حساب کاربری' });
-  await expect(page.locator('a.ad-orow').first()).toBeVisible();
+  await expect(page.locator('a.vendor-orow').first()).toBeVisible();
   for (const width of [1280, 820, 375]) {
     await page.setViewportSize({ width, height: 610 });
     await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
@@ -111,7 +127,7 @@ test('office cards replace the status strip on desktop and tablet', async ({ pag
 test('only payments shows a chart, with a line by default and a saved bar option', async ({ page }) => {
   await login(page);
   const chart = page.getByRole('region', { name: 'درآمد روزانه' });
-  await expect(page.locator('a.ad-orow').first()).toBeVisible();
+  await expect(page.locator('a.vendor-orow').first()).toBeVisible();
   await expect(chart).toHaveCount(0);
   await expect(page.getByText('درآمد ۳۰ روز اخیر')).toHaveCount(0);
   const payments = page.getByRole('link', { name: 'پرداخت‌ها', exact: true });
@@ -162,23 +178,23 @@ test('admin phone input adds one leading zero and preserve pasted country codes'
 
 test('admin delays placeholders and restores the filtered list with its cached data', async ({ page }) => {
   await login(page);
-  await expect(page.locator('a.ad-orow').first()).toBeVisible();
+  await expect(page.locator('a.vendor-orow').first()).toBeVisible();
   await page.keyboard.press('Control+k');
   const search = page.getByRole('searchbox');
   await expect(search).toBeFocused();
   await search.fill('ستاره');
-  await expect(page.locator('a.ad-orow')).toHaveCount(1);
+  await expect(page.locator('a.vendor-orow')).toHaveCount(1);
   await expect(page).toHaveURL('/');
   const url = page.url();
   await page.clock.install();
   await page.clock.pauseAt(new Date(Date.now() + 2000));
-  await page.locator('a.ad-orow').first().click();
+  await page.locator('a.vendor-orow').first().click();
   await expect(page.getByRole('button', { name: 'برگشت' })).toBeVisible();
   const loading = page.getByRole('status', { name: 'در حال بارگذاری' });
   await page.clock.runFor(100);
   await expect(loading).toHaveCount(0);
   await page.clock.runFor(50);
-  await expect(loading.locator('.ad-split .skel').first()).toBeVisible();
+  await expect(loading.locator('.vendor-split .skel').first()).toBeVisible();
   await page.clock.runFor(300);
   await expect(page.getByRole('heading', { name: 'املاک ستاره' })).toBeVisible();
   await expect(page).toHaveURL('/offices/o12');
@@ -186,11 +202,11 @@ test('admin delays placeholders and restores the filtered list with its cached d
   await page.getByRole('button', { name: 'برگشت' }).click();
   await expect(page).toHaveURL(url);
   await expect(search).toHaveValue('ستاره');
-  await expect(page.locator('a.ad-orow')).toHaveCount(1);
+  await expect(page.locator('a.vendor-orow')).toHaveCount(1);
   await expect(loading).toHaveCount(0);
   await page.clock.resume();
   await page.getByRole('button', { name: 'پاک کردن جستجو' }).click();
-  await expect(page.locator('a.ad-orow')).toHaveCount(12);
+  await expect(page.locator('a.vendor-orow')).toHaveCount(12);
 });
 
 test('admin confirms a plan deletion, cancels with Escape and offers undo', async ({ page }) => {
@@ -216,14 +232,14 @@ test('admin mobile filters, keyboard focus, long support messages and retry', as
   await page.keyboard.press('Shift+Tab');
   await expect(page.getByRole('option').last()).toBeFocused();
   await page.getByRole('option', { name: /فعال/ }).click();
-  await expect(page.locator('a.ad-orow')).toHaveCount(4);
+  await expect(page.locator('a.vendor-orow')).toHaveCount(4);
   await page.getByRole('link', { name: /پشتیبانی/ }).click();
-  await page.locator('a.ad-tk-row').first().click();
+  await page.locator('a.vendor-tk-row').first().click();
   const reply = page.getByRole('textbox', { name: 'پاسخ به کاربر' });
   const message = 'یک\nدو\nسه\nچهار\nپنج\nشش';
   await reply.fill(message);
   await reply.press('Control+Enter');
-  const sent = page.locator('.ad-msg.us .ad-fb-body').last();
+  const sent = page.locator('.vendor-msg.us .vendor-fb-body').last();
   await expect(sent).toHaveText(message);
   expect(await sent.evaluate((el) => el.scrollHeight <= el.clientHeight + 1)).toBe(true);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(375);
@@ -237,7 +253,7 @@ test('admin mobile filters, keyboard focus, long support messages and retry', as
 
 test('office actions validate the plan and reason, and suspension can be undone', async ({ page }) => {
   await login(page);
-  await page.locator('a.ad-orow').first().click();
+  await page.locator('a.vendor-orow').first().click();
   await page.getByRole('button', { name: 'تمدید یا تغییر پلن' }).click();
   const dialog = page.getByRole('dialog');
   await expect(dialog.getByRole('radio', { name: /تک‌نفره/ })).toBeDisabled();
@@ -251,7 +267,7 @@ test('office actions validate the plan and reason, and suspension can be undone'
   await expect(page.getByRole('button', { name: 'رفع تعلیق' })).toBeVisible();
   await page.getByRole('button', { name: 'برگرداندن' }).click();
   await expect(suspend).toBeVisible();
-  await expect(page.locator('.ad-banner.bad')).toHaveCount(0);
+  await expect(page.locator('.vendor-banner.bad')).toHaveCount(0);
 });
 
 test('admin bookmarks respect sign-in, direct reloads, and the panel route boundary', async ({ page, request }) => {
@@ -281,16 +297,16 @@ test('office search stays private when using a bookmark, going back and signing 
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
   await login(page);
-  await expect(page.locator('a.ad-orow')).toHaveCount(12);
+  await expect(page.locator('a.vendor-orow')).toHaveCount(12);
   await page.goto('/#/?q=ستاره');
   const search = page.getByRole('searchbox');
   await expect(page).toHaveURL('/');
   await expect(search).toHaveValue('ستاره');
-  await expect(page.locator('a.ad-orow')).toHaveCount(1);
+  await expect(page.locator('a.vendor-orow')).toHaveCount(1);
   await search.fill('09121000000');
-  await expect(page.locator('a.ad-orow').first()).toHaveAttribute('href', '/offices/o1');
+  await expect(page.locator('a.vendor-orow').first()).toHaveAttribute('href', '/offices/o1');
   await expect(page).toHaveURL('/');
-  await page.locator('a.ad-orow').first().click();
+  await page.locator('a.vendor-orow').first().click();
   await expect(page).toHaveURL('/offices/o1');
   await page.goBack();
   await expect(search).toHaveValue('09121000000');
@@ -314,7 +330,7 @@ test('admin can prepare a hidden fourth plan and override the suggested icon', a
   await page.getByLabel('قیمت ماهانه (تومان)').fill('۳۴۵۶۷۸۹');
   await expect(page.getByLabel('برای فروش نشان داده شود')).toHaveCount(0);
   await page.getByRole('button', { name: 'ساختن پلن' }).click();
-  const draft = page.locator('.ad-pc').filter({ hasText: 'دفتر الماس' });
+  const draft = page.locator('.vendor-pc').filter({ hasText: 'دفتر الماس' });
   await expect(draft.getByText('پنهان')).toBeVisible();
   await expect(draft.locator('svg[data-plan-icon]')).toHaveAttribute('data-plan-icon', 'crown');
   await draft.getByText('ویرایش').click();
@@ -349,7 +365,7 @@ test('the landing page and checkout follow the same admin catalog, including new
   await landing.locator('label[for="p-month"]').click();
   await openTrialPlans(web);
   await page.bringToFront();
-  const office = page.locator('.ad-pc').nth(1);
+  const office = page.locator('.vendor-pc').nth(1);
   await office.getByText('ویرایش').click();
   await page.getByRole('radio', { name: 'تاج' }).check();
   await page.getByRole('button', { name: 'ذخیره', exact: true }).click();
@@ -373,7 +389,7 @@ test('the landing page and checkout follow the same admin catalog, including new
   await page.getByLabel('روز هدیه').fill('7');
   await page.getByLabel('درصد تخفیف').fill('10');
   await page.getByRole('button', { name: 'ساختن مدت' }).click();
-  await expect(page.locator('.ad-trow').last()).toContainText('۷ روز هدیه');
+  await expect(page.locator('.vendor-trow').last()).toContainText('۷ روز هدیه');
   await page.reload();
   await expect(office.locator('[data-plan-icon]')).toHaveAttribute('data-plan-icon', 'crown');
   const publicPlans = await request.get('/__demo/plans');
@@ -414,7 +430,7 @@ test('a full discount code activates the subscription without a bank payment', a
   for (const p of [page, web]) p.on('pageerror', (e) => errors.push(e.message));
   await page.setViewportSize({ width: 375, height: 812 });
   await login(page, 'plans');
-  const office = page.locator('.ad-pc').nth(1);
+  const office = page.locator('.vendor-pc').nth(1);
   await page.getByRole('tab', { name: 'کد تخفیف' }).click();
   await office.getByRole('button', { name: 'ساخت کد' }).click();
   await page.getByLabel('کد تخفیف خصوصی').fill('OFF100');
@@ -458,9 +474,9 @@ test('all-plan offers reach the site and checkout while the shared code stays pr
   for (const tab of [page, web, landing]) tab.on('pageerror', (e) => errors.push(e.message));
   await page.bringToFront();
   await login(page, 'plans');
-  const banner = page.locator('.ad-global-offer');
+  const banner = page.locator('.vendor-global-offer');
   const save = page.getByRole('button', { name: 'ذخیره', exact: true });
-  const office = page.locator('.ad-pc').nth(1);
+  const office = page.locator('.vendor-pc').nth(1);
   await page.getByRole('tab', { name: 'تخفیف عمومی' }).click();
   await office.getByRole('button', { name: 'تعریف تخفیف' }).click();
   await page.getByLabel('درصد تخفیف').fill('20');
@@ -525,7 +541,7 @@ test('all-plan offers reach the site and checkout while the shared code stays pr
 test('a shared coupon defaults to one completed purchase per phone across plans', async ({ page, context }) => {
   await login(page, 'plans');
   await page.getByRole('tab', { name: 'کد تخفیف' }).click();
-  const banner = page.locator('.ad-global-offer');
+  const banner = page.locator('.vendor-global-offer');
   await banner.getByRole('button', { name: 'ساخت کد مشترک' }).click();
   await page.getByLabel('کد تخفیف مشترک').fill('FIRST100');
   await page.getByLabel('درصد تخفیف').fill('100');
@@ -582,5 +598,5 @@ test('admin two-factor field and validation remain visible with cosmetic filters
   await expect(page.getByRole('alert')).toContainText('شش‌رقمی');
   await expect(otp).toBeFocused();
   await signIn(page);
-  await expect(page.locator('a.ad-orow').first()).toBeVisible();
+  await expect(page.locator('a.vendor-orow').first()).toBeVisible();
 });

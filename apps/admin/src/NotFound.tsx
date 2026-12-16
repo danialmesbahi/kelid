@@ -16,15 +16,15 @@ export function NotFound({ kind, retry }: { kind?: 'office' | 'ticket'; retry?: 
     };
   }, [title]);
   return (
-    <section className={`ad-missing${kind ? ' inner' : ''}`} aria-labelledby="missing-title">
+    <section className={`vendor-missing${kind ? ' inner' : ''}`} aria-labelledby="missing-title">
       {!kind && (
-        <div className="ad-missing-brand">
+        <div className="vendor-missing-brand">
           <Logo size={32} />
           <b>پنل بوملک</b>
         </div>
       )}
       {/* تنها تصویر ثابت همراه برنامه اینجا نمایش داده می‌شود. */}
-      <div className="ad-missing-map" aria-hidden="true" dangerouslySetInnerHTML={{ __html: lostMap }} />
+      <div className="vendor-missing-map" aria-hidden="true" dangerouslySetInnerHTML={{ __html: lostMap }} />
       <h1 className="t1" id="missing-title">
         <span className="visually-hidden">۴۰۴، </span>
         {title}
