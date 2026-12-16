@@ -1382,7 +1382,7 @@ describe.skipIf(!appUrl || !ownerUrl)('database (PostgreSQL)', () => {
       expect((await post(a, '/admin/login', { phone: first.phone, password: input.password, code: totpAt(first.secret, step) })).statusCode).toBe(401);
       expect((await post(a, path, { ...input, phone: other.phone }, ownerToken)).statusCode).toBe(409);
       const pending = await get(a, path, ownerToken);
-      expect(pending.json().admins).toContainEqual(expect.objectContaining({ phone, name: 'مدیر بوملک', pending: true, roles: input.roles }));
+      expect(pending.json().admins).toContainEqual(expect.objectContaining({ phone, name: 'عضو بوملک', pending: true, roles: input.roles }));
       expect(pending.body).not.toContain(temporary);
       expect((await post(a, '/admin/login', { phone, password: temporary, code: '123456' })).statusCode).toBe(401);
       expect((await post(a, begin, { phone, password: 'wrong' })).statusCode).toBe(401);

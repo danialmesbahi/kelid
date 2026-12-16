@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
 import { normalizeForSearch, phoneDigits, toFaDigits } from '@kelid/core';
 import { canEditManager, vendorSections, type VendorRole } from '@kelid/core/vendorAccess';
 import { CheckBox, Icon, Skeleton, useConfirm, type IconName } from '@kelid/ui';
@@ -44,7 +44,7 @@ export function Managers() {
   async function remove(manager: Manager) {
     if (
       await confirm({
-        title: 'این مدیر حذف شود؟',
+        title: 'این عضو حذف شود؟',
         text: (
           <>
             {toFaDigits(manager.name)} با شمارهٔ <Phone value={manager.phone} /> دیگر به پنل دسترسی نخواهد داشت. سوابق او باقی می‌ماند.
@@ -65,7 +65,7 @@ export function Managers() {
         </div>
         <button type="button" className="btn btn-p" onClick={() => setTask({ action: 'create' })}>
           <Icon name="plus" size="s" />
-          افزودن مدیر
+          افزودن عضو
         </button>
       </header>
       <div className="bd">
@@ -104,7 +104,7 @@ export function Managers() {
           {slow && <Skeleton w="100%" h={88} />}
           {rows &&
             (rows.length === 0 ? (
-              <div className="card ad-empty">مدیری با این مشخصات پیدا نشد.</div>
+              <div className="card ad-empty">عضوی با این مشخصات پیدا نشد.</div>
             ) : (
               <div className="card ad-table">
                 <div className="ad-row ad-head manager-line" aria-hidden="true">
@@ -138,7 +138,7 @@ export function Managers() {
         </section>
       </div>
       {details && admin && (
-        <Dialog title="مشخصات مدیر" small onClose={() => setDetails(null)}>
+        <Dialog title="مشخصات عضو" small onClose={() => setDetails(null)}>
           <div className="ad-dlg-bd">
             <div className="rw">
               <span className="col ad-identity sp">
@@ -152,7 +152,7 @@ export function Managers() {
             <div className="col manager-permissions">
               <b className="sm">{details.canInvite || details.roles.includes('all') ? roleSummary(details) : 'بخش‌های مجاز'}</b>
               {details.canInvite || details.roles.includes('all') ? (
-                <span className="sm mute">{details.canInvite ? 'همهٔ بخش‌ها و مدیریت کامل تیم' : 'همهٔ بخش‌ها، افزودن مدیر و ویرایش مدیران بخش‌ها'}</span>
+                <span className="sm mute">{details.canInvite ? 'همهٔ بخش‌ها و مدیریت کامل تیم' : 'همهٔ بخش‌ها، افزودن عضو و ویرایش اعضای بخش‌ها'}</span>
               ) : (
                 details.roles.map((r) => (
                   <span className="rw sm" key={r}>
@@ -174,7 +174,7 @@ export function Managers() {
                     }}
                   >
                     <Icon name="trash" size="s" />
-                    حذف مدیر
+                    حذف عضو
                   </button>
                 )}
                 <button
@@ -199,19 +199,31 @@ export function Managers() {
                   setTask({ action: 'restore', manager: details });
                 }}
               >
-                بازگردانی مدیر
+                بازگردانی عضو
               </button>
             )}
           </div>
         </Dialog>
       )}
-      {task && <ManagerDialog task={task} close={() => setTask(null)} reload={reload} undo={(manager) => setTask({ action: 'restore', manager })} />}
+      {task && (
+        <ManagerDialog
+          task={task}
+          members={data?.admins ?? []}
+          close={() => setTask(null)}
+          reload={reload}
+          showNewMember={() => {
+            setSearch('');
+            setArchived(false);
+          }}
+          undo={(manager) => setTask({ action: 'restore', manager })}
+        />
+      )}
       {confirmation}
     </>
   );
 }
 
-function RolePicker({ selected, select }: { selected: VendorRole[]; select: (r: VendorRole[]) => void }) {
+function RolePicker({ selected, select, disabled }: { selected: VendorRole[]; select: (r: VendorRole[]) => void; disabled: boolean }) {
   const all = selected.includes('all');
   const options: VendorRole[] = ['all', ...vendorSections];
   function toggle(role: VendorRole, on: boolean) {
@@ -222,7 +234,7 @@ function RolePicker({ selected, select }: { selected: VendorRole[]; select: (r: 
     }
   }
   return (
-    <fieldset className="ad-fs">
+    <fieldset className="ad-fs" disabled={disabled}>
       <legend className="lbl">سطح دسترسی</legend>
       <p className="xs mute">{all ? 'همهٔ بخش‌ها و مدیریت تیم به‌جز اختیارات مدیر اصلی' : 'یک یا چند بخش را انتخاب کنید.'}</p>
       <div className="manager-choices">
@@ -242,12 +254,25 @@ function RolePicker({ selected, select }: { selected: VendorRole[]; select: (r: 
           );
         })}
       </div>
-      {all && <p className="xs mute">حذف و بازگردانی مدیر، تغییر شماره و ویرایش مدیر کل فقط با مدیر اصلی است.</p>}
+      {all && <p className="xs mute">حذف و بازگردانی عضو، تغییر شماره و ویرایش مدیر کل فقط با مدیر اصلی است.</p>}
     </fieldset>
   );
 }
 
-function ManagerDialog({ task, close, reload, undo }: { task: Task; close: () => void; reload: () => void; undo: (m: Manager) => void }) {
+function duplicateMessage(member: Manager) {
+  if (member.removed) return 'این عضو حذف شده است. او را از بخش «غیرفعال‌ها» بازگردانید.';
+  if (member.pending) return 'این عضو قبلاً اضافه شده است. برای ساخت رمز تازه، در مشخصات عضو «ویرایش» را بزنید.';
+  return 'این شماره قبلاً در فهرست اعضا ثبت شده است.';
+}
+
+function ManagerDialog({ task, members, close, reload, showNewMember, undo }: {
+  task: Task;
+  members: Manager[];
+  close: () => void;
+  reload: () => void;
+  showNewMember: () => void;
+  undo: (m: Manager) => void;
+}) {
   const { call, admin } = useAuth();
   const toast = useToast();
   const { action } = task;
@@ -257,7 +282,7 @@ function ManagerDialog({ task, close, reload, undo }: { task: Task; close: () =>
   const [phone, setPhone] = useState(manager?.phone ?? '');
   const [choices, select] = useState<VendorRole[]>(manager?.roles ?? []);
   const selected: VendorRole[] = choices.includes('all') ? ['all'] : choices;
-  const [password, setPassword] = useState('');
+  const passwordField = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [temporary, setTemporary] = useState('');
@@ -265,19 +290,29 @@ function ManagerDialog({ task, close, reload, undo }: { task: Task; close: () =>
   const [mobile] = useState(() => matchMedia('(max-width: 767px)').matches);
   const [review, setReview] = useState(false);
   const details = mobile && editing && !review;
-  const title = { create: 'افزودن مدیر', update: 'ویرایش مدیر', remove: 'تأیید حذف مدیر', restore: 'بازگردانی مدیر' }[action];
+  const title = { create: 'افزودن عضو', update: 'ویرایش عضو', remove: 'تأیید حذف عضو', restore: 'بازگردانی عضو' }[action];
   const newPassword = action === 'create' || (manager?.pending && action !== 'remove');
-  async function submit(e: FormEvent) {
+  async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (busy) return;
-    if (!/^09\d{9}$/.test(phone)) return setError('شماره موبایل ۱۱ رقمی مدیر را وارد کنید.');
+    if (!/^09\d{9}$/.test(phone)) return setError('شماره موبایل ۱۱ رقمی عضو را وارد کنید.');
+    if (action === 'create') {
+      const existing = members.find((m) => m.phone === phone);
+      if (existing) return setError(duplicateMessage(existing));
+    }
     if (!selected.length) return setError('حداقل یک نقش انتخاب کنید.');
     if (details) {
       setError('');
       setReview(true);
       return;
     }
-    if (!password) return setError('رمز عبور خودتان را وارد کنید.');
+    // تکمیل خودکار مرورگر همیشه رویداد تغییر فیلد را نمی‌فرستد.
+    const field = passwordField.current;
+    const password = field?.value;
+    if (!password) {
+      field?.focus();
+      return setError('رمز عبور خودتان را وارد کنید.');
+    }
     setError('');
     setBusy(true);
     try {
@@ -291,18 +326,23 @@ function ManagerDialog({ task, close, reload, undo }: { task: Task; close: () =>
       );
       reload();
       if (result.temporary) {
+        if (action === 'create') showNewMember();
         setTemporary(result.temporary);
+        return;
+      }
+      if (newPassword) {
+        setError('رمز موقت دریافت نشد. فهرست اعضا را بررسی کنید و از «ویرایش» رمز تازه بسازید.');
         return;
       }
       close();
       if (action === 'remove' && manager)
-        toast('دسترسی مدیر قطع شد.', { action: { label: 'برگرداندن', run: () => undo({ ...manager, revision: result.revision }) } });
-      else toast(action === 'restore' ? 'دسترسی مدیر بازگردانده شد.' : 'تغییرات مدیر ذخیره شد.');
+        toast('دسترسی عضو قطع شد.', { action: { label: 'برگرداندن', run: () => undo({ ...manager, revision: result.revision }) } });
+      else toast(action === 'restore' ? 'دسترسی عضو بازگردانده شد.' : 'تغییرات عضو ذخیره شد.');
     } catch (err) {
-      if (err instanceof ApiError && err.code === 'stale') reload();
+      if (err instanceof ApiError && (err.code === 'stale' || err.code === 'already')) reload();
       setError(err instanceof ApiError && err.code === 'bad_login' ? 'رمز عبور شما درست نیست.' : message(err));
     } finally {
-      setPassword('');
+      if (field) field.value = '';
       setBusy(false);
     }
   }
@@ -317,11 +357,12 @@ function ManagerDialog({ task, close, reload, undo }: { task: Task; close: () =>
   }
   return (
     <Dialog
+      key={temporary ? 'result' : 'form'}
+      dismissOnBackdrop={!temporary}
       title={temporary ? 'رمز موقت آماده است' : title}
       onClose={() => {
         if (busy) return;
         if (review && !temporary) {
-          setPassword('');
           setError('');
           setReview(false);
         } else close();
@@ -330,13 +371,13 @@ function ManagerDialog({ task, close, reload, undo }: { task: Task; close: () =>
     >
       {temporary ? (
         <div className="ad-dlg-bd">
-          <div className="rw">
-            <b className="ad-ell">{toFaDigits(name.trim()) || 'مدیر بوملک'}</b>
+          <div className="rw manager-recipient">
+            <b className="ad-ell">{toFaDigits(name.trim()) || 'عضو بوملک'}</b>
             <Phone value={phone} />
           </div>
-          <p className="sm mute">این رمز فقط یک بار نمایش داده می‌شود و ۱۵ دقیقه اعتبار دارد. آن را خصوصی به مدیر بدهید.</p>
+          <p className="sm mute">این رمز یک بار نمایش داده می‌شود و ۱۵ دقیقه اعتبار دارد. آن را فقط به خود عضو بدهید.</p>
           <input className="fld num" dir="ltr" aria-label="رمز موقت" autoComplete="off" readOnly onFocus={(e) => e.target.select()} value={temporary} />
-          <p className="sm mute">مدیر جدید در صفحهٔ ورود «ورود با رمز موقت» را انتخاب می‌کند و رمز شخصی و تأیید دومرحله‌ای خودش را تنظیم می‌کند.</p>
+          <p className="sm mute">عضو جدید در صفحهٔ ورود «ورود با رمز موقت» را انتخاب می‌کند و رمز شخصی و تأیید دومرحله‌ای خودش را تنظیم می‌کند.</p>
           {error && (
             <p role="alert" className="vendor-feedback bad">
               {error}
@@ -352,60 +393,64 @@ function ManagerDialog({ task, close, reload, undo }: { task: Task; close: () =>
           </div>
         </div>
       ) : (
-        <form className="ad-dlg-bd manager-form" onSubmit={submit} noValidate>
-          {editing && !review ? (
-            <>
-              <div className="manager-fields">
-                <label className="lbl">
-                  شماره موبایل
-                  <input
-                    className="fld num"
-                    type="tel"
-                    dir="ltr"
-                    inputMode="numeric"
-                    readOnly={!!manager && !admin?.canInvite}
-                    maxLength={30}
-                    value={phone}
-                    onChange={(e) => setPhone(phoneDigits(e.target.value))}
-                    autoComplete="off"
-                  />
-                </label>
-                <label className="lbl">
-                  نام مدیر (اختیاری)
-                  <input className="fld" maxLength={100} value={name} onChange={(e) => setName(e.target.value)} autoComplete="off" />
-                </label>
+        <form className="manager-form" onSubmit={submit} onChange={() => setError('')} noValidate>
+          <div className="ad-dlg-bd manager-body">
+            {editing && !review ? (
+              <>
+                <div className="manager-fields">
+                  <label className="lbl">
+                    شماره موبایل
+                    <input
+                      className="fld num"
+                      type="tel"
+                      dir="ltr"
+                      inputMode="numeric"
+                      readOnly={busy || (!!manager && !admin?.canInvite)}
+                      maxLength={30}
+                      value={phone}
+                      onChange={(e) => setPhone(phoneDigits(e.target.value))}
+                      autoComplete="off"
+                    />
+                  </label>
+                  <label className="lbl">
+                    نام عضو (اختیاری)
+                    <input className="fld" maxLength={100} readOnly={busy} value={name} onChange={(e) => setName(e.target.value)} autoComplete="off" />
+                  </label>
+                </div>
+                <RolePicker selected={choices} select={select} disabled={busy} />
+                {action === 'update' && (
+                  <p className="sm mute">
+                    {newPassword ? 'با ذخیره، رمز موقت قبلی باطل و رمز تازه صادر می‌شود.' : 'پس از ذخیره، عضو باید دوباره وارد پنل شود.'}
+                  </p>
+                )}
+              </>
+            ) : (
+              <div className="col">
+                <div className="rw manager-recipient">
+                  <b className="ad-ell">{toFaDigits(name.trim()) || 'عضو بوملک'}</b>
+                  <Phone value={phone} />
+                </div>
+                <span className="sm mute">{selected.map((r) => roles[r].label).join('، ')}</span>
+                {newPassword && <span className="sm mute">برای این عضو رمز موقت تازه صادر می‌شود.</span>}
               </div>
-              <RolePicker selected={choices} select={select} />
-              {action === 'update' && (
-                <p className="sm mute">
-                  {newPassword ? 'با ذخیره، رمز موقت قبلی باطل و رمز تازه صادر می‌شود.' : 'پس از ذخیره، مدیر باید دوباره وارد پنل شود.'}
-                </p>
-              )}
-            </>
-          ) : (
-            <div className="col">
-              <div className="rw">
-                <b className="ad-ell">{toFaDigits(name.trim()) || 'مدیر بوملک'}</b>
-                <Phone value={phone} />
-              </div>
-              <span className="sm mute">{selected.map((r) => roles[r].label).join('، ')}</span>
-              {newPassword && <span className="sm mute">برای این مدیر رمز موقت تازه صادر می‌شود.</span>}
-            </div>
-          )}
-          {!details && (
-            <label className="lbl">
-              رمز خودتان
-              <input className="fld" type="password" dir="ltr" value={password} autoComplete="current-password" onChange={(e) => setPassword(e.target.value)} />
-            </label>
-          )}
-          <Submit
-            busy={busy}
-            error={error}
-            title={
-              details ? 'ادامه' : newPassword ? 'ساخت رمز موقت' : action === 'remove' ? 'حذف مدیر' : action === 'restore' ? 'بازگردانی مدیر' : 'ذخیره تغییرات'
-            }
-            danger={action === 'remove'}
-          />
+            )}
+            {!details && (
+              <label className="lbl">
+                رمز خودتان
+                <input ref={passwordField} className="fld" type="password" dir="ltr" autoComplete="current-password" readOnly={busy} />
+              </label>
+            )}
+          </div>
+          <div className="manager-actions">
+            <Submit
+              busy={busy}
+              error={error}
+              title={
+                details ? 'ادامه' : newPassword ? 'ساخت رمز موقت' : action === 'remove' ? 'حذف عضو' : action === 'restore' ? 'بازگردانی عضو' : 'ذخیره تغییرات'
+              }
+              danger={action === 'remove'}
+            />
+          </div>
         </form>
       )}
     </Dialog>

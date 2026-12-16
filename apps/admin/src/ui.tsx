@@ -239,17 +239,19 @@ export function Dialog({
   children,
   wide = false,
   small = false,
+  dismissOnBackdrop = true,
 }: {
   title: string;
   onClose: () => void;
   children: ReactNode;
   wide?: boolean;
   small?: boolean;
+  dismissOnBackdrop?: boolean;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   useTrap(ref, onClose);
   return createPortal(
-    <div className={`overlay ad-ov${small ? ' small' : ''}`} onMouseDown={onClose}>
+    <div className={`overlay ad-ov${small ? ' small' : ''}`} onMouseDown={dismissOnBackdrop ? onClose : undefined}>
       <div
         ref={ref}
         role="dialog"

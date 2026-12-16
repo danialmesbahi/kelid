@@ -1714,6 +1714,37 @@ html:has(.ld-ov) {
 .manager-permissions .ic { color: var(--pri-text); }
 .manager-name { overflow-wrap: anywhere; }
 .manager-form p { margin-block: var(--space-2); }
+.manager-recipient { gap: calc(2 * var(--space-2)); justify-content: space-between; }
+/* فقط فیلدها اسکرول می‌شوند تا پیام و دکمه کنار هم دیده شوند. */
+.ad-dlg:has(.manager-form), .manager-form { display: flex; flex-direction: column; }
+.manager-form { flex: 1 1 auto; min-height: 0; }
+.ad-dlg .manager-form .manager-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding-bottom: calc(2 * var(--space-2));
+}
+.manager-body > * { flex-shrink: 0; }
+.manager-actions {
+  flex: none;
+  padding: calc(1.5 * var(--space-2)) calc(3 * var(--space-2)) calc(2 * var(--space-2));
+  border-top: 1px solid var(--line);
+}
+.manager-actions .vendor-feedback { margin-top: 0; }
+.ad-dlg .manager-actions .ad-dlg-ft {
+  position: static;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+@media (min-width: 768px) {
+  .ad-ov:has(.manager-form) { padding-block: calc(2 * var(--space-2)); }
+  .ad-dlg:has(.manager-form) { max-height: calc(100dvh - 4 * var(--space-2)); }
+}
+@media (max-width: 767px) {
+  .manager-actions { padding-inline: calc(2 * var(--space-2)); }
+  .ad-dlg:not(.small) .manager-actions { padding-bottom: calc(1.5 * var(--space-2) + env(safe-area-inset-bottom)); }
+}
 .manager-choices, .manager-fields {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
