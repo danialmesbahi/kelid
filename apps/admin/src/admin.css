@@ -139,6 +139,10 @@
   left: 4px;
   top: 3px;
 }
+.vendor-secret {
+  font-size: clamp(12px, 3.5vw, 16px);
+  text-align: center;
+}
 .vendor-otp {
   font-size: 22px;
   letter-spacing: 0.35em;

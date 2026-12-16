@@ -291,17 +291,21 @@ export async function authRoutes(app: FastifyInstance, { pool, sms, jwtSecret, l
   app.post('/auth/password', { preHandler: requireAuth, schema: bodySchema({ password, current: password }, ['password']) }, async (req, reply) => {
     const body = req.body as { password: string; current?: string };
     if (!passwordOk(body.password)) return reply.status(400).send({ error: 'bad_password' });
-    const { rows } = await pool.query<{ password_hash: string | null; fresh: boolean }>(
-      `select u.password_hash, coalesce(d.otp_at > now() - make_interval(secs => $3), false) as fresh
-         from users u join devices d on d.user_id = u.id where u.id = $1 and d.id = $2`,
-      [req.auth!.sub, req.auth!.dev, RESET_WINDOW],
-    );
-    const r = rows[0];
-    if (!r) return reply.status(401).send({ error: 'unauthorized' });
-    if (r.password_hash && !r.fresh && !(body.current && (await verifyPassword(body.current, r.password_hash)))) return reply.status(400).send({ error: 'wrong' });
-    await pool.query('update users set password_hash = $2, failed_logins = 0, locked_until = null where id = $1', [req.auth!.sub, await hashPassword(body.password)]);
-    // فرصت بی‌رمز یک‌بار مصرف است.
-    await pool.query('update devices set otp_at = null where id = $1', [req.auth!.dev]);
+    const changed = await tx(pool, async (db) => {
+      const { rows } = await db.query<{ password_hash: string | null; fresh: boolean }>(
+        `select u.password_hash, coalesce(d.otp_at > now() - make_interval(secs => $3), false) as fresh
+           from users u join devices d on d.user_id = u.id where u.id = $1 and d.id = $2 and d.revoked_at is null and u.removed_at is null for update of u, d`,
+        [req.auth!.sub, req.auth!.dev, RESET_WINDOW],
+      );
+      const r = rows[0];
+      if (!r) return 'unauthorized';
+      // در تنظیمات همیشه رمز ارائه‌شده را بسنج، حتی بلافاصله پس از ورود پیامکی.
+      if (r.password_hash && (body.current !== undefined ? !(await verifyPassword(body.current, r.password_hash)) : !r.fresh)) return 'wrong';
+      await db.query('update users set password_hash = $2, failed_logins = 0, locked_until = null where id = $1', [req.auth!.sub, await hashPassword(body.password)]);
+      await db.query('update devices set otp_at = null where id = $1', [req.auth!.dev]);
+      return 'ok';
+    });
+    if (changed !== 'ok') return reply.status(changed === 'wrong' ? 400 : 401).send({ error: changed });
     return reply.status(204).send();
   });
 

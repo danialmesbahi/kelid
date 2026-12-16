@@ -449,6 +449,7 @@ describe.skipIf(!appUrl || !ownerUrl)('database (PostgreSQL)', () => {
       await allowResend(phone);
       await post(a, '/auth/otp', { phone });
       const otp = (await post(a, '/auth/verify', { phone, code: codes.get(phone)!, deviceName: 'گوشی' })).json();
+      expect((await post(a, '/auth/password', { password: 'forgot-1404', current: 'incorrect' }, otp.accessToken)).json().error).toBe('wrong');
       expect((await post(a, '/auth/password', { password: 'forgot-1404' }, otp.accessToken)).statusCode).toBe(204);
       expect((await post(a, '/auth/password', { password: 'again-1404' }, otp.accessToken)).json().error).toBe('wrong');
       expect((await post(a, '/auth/login', { phone, password: 'forgot-1404', deviceName: 'x' })).statusCode).toBe(200);
@@ -1350,52 +1351,126 @@ describe.skipIf(!appUrl || !ownerUrl)('database (PostgreSQL)', () => {
       return r.json().token as string;
     }
 
-    it('lets only the original vendor invite an admin who enrolls their own factor exactly once', async () => {
+    it('requires the original owner, one temporary login and a personal factor before granting vendor access', async () => {
       const a = vApp();
       const first = await newAdmin();
       const other = await newAdmin();
       const step = totpStep();
-      const ownerToken = await login(a, first, step);
+      const ownerToken = await login(a, first, step - 1);
       const staffToken = await login(a, other);
       const phone = freshPhone();
-      const input = { phone, name: 'مدیر جدید', password: 'vendor-pass-1', code: totpAt(first.secret, step + 1) };
-      const path = '/admin/invitations';
-      expect((await get(a, '/admin/managers')).statusCode).toBe(401);
-      expect((await get(a, '/admin/managers', staffToken)).statusCode).toBe(403);
+      const input = { phone, password: 'vendor-pass-1', code: totpAt(first.secret, step) };
+      const path = '/admin/managers';
+      const begin = '/admin/first-login';
+      const complete = begin + '/complete';
+      expect((await get(a, path)).statusCode).toBe(401);
+      expect((await get(a, path, staffToken)).statusCode).toBe(403);
       expect((await post(a, path, input, staffToken)).statusCode).toBe(403);
-      expect((await post(a, path, { ...input, code: totpAt(first.secret, step) }, ownerToken)).statusCode).toBe(403);
+      expect((await post(a, path, { ...input, code: totpAt(first.secret, step - 1) }, ownerToken)).statusCode).toBe(403);
       expect((await post(a, path, { ...input, password: 'incorrect' }, ownerToken)).statusCode).toBe(403);
-      const r = await post(a, path, input, ownerToken);
-      expect(r.statusCode).toBe(200);
-      const { invite } = r.json();
+      const issued = await post(a, path, input, ownerToken);
+      expect(issued.statusCode).toBe(200);
+      expect(issued.headers['cache-control']).toBe('no-store');
+      const temporary = issued.json().temporary;
+      expect(temporary).toMatch(/^[a-zA-Z0-9_-]{16}$/);
       expect((await post(a, path, input, ownerToken)).statusCode).toBe(403);
-      expect((await post(a, path + '/setup', { invite: 'invalid' })).statusCode).toBe(400);
-      await withVendor(app, (db) => db.query('update vendor_admins set disabled_at = now() where phone = $1', [first.phone]));
-      expect((await post(a, path + '/setup', { invite })).statusCode).toBe(400);
-      expect((await get(a, '/admin/managers', staffToken)).statusCode).toBe(403);
-      await withVendor(app, (db) => db.query('update vendor_admins set disabled_at = null where phone = $1', [first.phone]));
-      const setup = await post(a, path + '/setup', { invite });
+      const pending = await get(a, path, ownerToken);
+      expect(pending.json().admins).toContainEqual({ phone, name: 'مدیر بوملک', pending: true });
+      expect(pending.body).not.toContain(temporary);
+      expect((await post(a, '/admin/login', { phone, password: temporary, code: '123456' })).statusCode).toBe(401);
+      expect((await post(a, begin, { phone, password: 'wrong' })).statusCode).toBe(401);
+      const old = await post(a, begin, { phone, password: temporary });
+      expect(old.statusCode).toBe(200);
+      const renew = await post(a, path, { ...input, name: 'مدیر جدید', code: totpAt(first.secret, step + 1) }, ownerToken);
+      expect(renew.statusCode).toBe(200);
+      const expired = { ticket: old.json().ticket, password: 'private-test-223', code: totpAt(old.json().secret, totpStep()) };
+      expect((await post(a, complete, expired)).json().error).toBe('expired');
+      expect((await post(a, begin, { phone, password: temporary })).statusCode).toBe(401);
+      const auth = { phone, password: renew.json().temporary };
+      const started = await Promise.all([post(a, begin, auth), post(a, begin, auth)]);
+      expect(started.map((v) => v.statusCode).sort()).toEqual([200, 401]);
+      const setup = started.find((v) => v.statusCode === 200)!;
       expect(setup.headers['cache-control']).toBe('no-store');
-      const { secret, nonce } = setup.json();
+      const { secret, ticket } = setup.json();
       expect(secret).toMatch(/^[A-Z2-7]{32}$/);
+      expect(setup.json()).not.toHaveProperty('token');
+      expect((await get(a, '/admin/me', ticket)).statusCode).toBe(401);
       const current = totpStep();
-      const credentials = { invite, nonce, password: 'private-test-223', code: totpAt(secret, current) };
-      expect((await post(a, path + '/accept', { ...credentials, code: 'abcdef' })).statusCode).toBe(400);
-      const attempts = await Promise.all([post(a, path + '/accept', credentials), post(a, path + '/accept', credentials)]);
-      expect(attempts.map((v) => v.statusCode).sort()).toEqual([204, 400]);
-      expect((await post(a, path + '/setup', { invite })).statusCode).toBe(400);
+      const credentials = { ticket, password: 'private-test-223', code: totpAt(secret, current) };
+      await withVendor(app, (db) => db.query('update vendor_admins set disabled_at = now() where phone = $1', [first.phone]));
+      expect((await post(a, complete, credentials)).statusCode).toBe(400);
+      expect((await get(a, path, staffToken)).statusCode).toBe(403);
+      await withVendor(app, (db) => db.query('update vendor_admins set disabled_at = null where phone = $1', [first.phone]));
+      expect((await post(a, complete, { ...credentials, code: 'abcdef' })).json().error).toBe('bad_code');
+      expect((await post(a, complete, { ...credentials, password: auth.password })).json().error).toBe('same_password');
+      const attempts = await Promise.all([post(a, complete, credentials), post(a, complete, credentials)]);
+      expect(attempts.map((v) => v.statusCode).sort()).toEqual([200, 400]);
+      const active = attempts.find((v) => v.statusCode === 200)!.json();
+      expect(active.admin.canInvite).toBe(false);
+      expect((await get(a, '/admin/me', active.token)).statusCode).toBe(200);
+      expect((await post(a, path, input, active.token)).statusCode).toBe(403);
+      expect((await post(a, begin, auth)).statusCode).toBe(401);
       const loginInput = { phone, password: credentials.password, code: credentials.code };
       expect((await post(a, '/admin/login', loginInput)).statusCode).toBe(401);
-      const logged = await post(a, '/admin/login', { ...loginInput, code: totpAt(secret, current + 1) });
-      expect(logged.statusCode).toBe(200);
-      expect(logged.json().admin.canInvite).toBe(false);
-      expect((await post(a, path, input, logged.json().token)).statusCode).toBe(403);
-      const managers = await get(a, '/admin/managers', ownerToken);
-      expect(managers.json().admins).toContainEqual({ name: input.name, phone });
+      expect((await post(a, '/admin/login', { ...loginInput, code: totpAt(secret, current + 1) })).statusCode).toBe(200);
+      const managers = await get(a, path, ownerToken);
+      expect(managers.json().admins).toContainEqual({ name: 'مدیر جدید', phone, pending: false });
       expect(managers.body).not.toContain(secret);
       expect(managers.body).not.toContain('password');
       await a.close();
+    }, 15_000);
+
+    it('rejects expired and exhausted temporary credentials and keeps pending records away from offices', async () => {
+      const a = vApp();
+      const phone = freshPhone();
+      await newAdmin();
+      const password = 'temporary-test-223';
+      const hash = await hashPassword(password);
+      await withVendor(app, (db) => db.query(
+        `insert into vendor_enrollments (phone, name, issuer, temporary_hash, expires_at)
+         select $1, 'مدیر', id, $2, now() - interval '1 minute' from vendor_admins order by created_at, id limit 1`,
+        [phone, hash],
+      ));
+      const hidden = await withOffice(app, randomUUID(), (db) => db.query('select phone from vendor_enrollments'));
+      expect(hidden.rowCount).toBe(0);
+      const start = '/admin/first-login';
+      expect((await post(a, start, { phone, password })).statusCode).toBe(401);
+      await withVendor(app, (db) => db.query("update vendor_enrollments set expires_at=now() + interval '15 minutes' where phone=$1", [phone]));
+      for (let i = 0; i < 5; i++) expect((await post(a, start, { phone, password: 'wrong' })).statusCode).toBe(401);
+      expect((await post(a, start, { phone, password })).statusCode).toBe(401);
+      await a.close();
     });
+
+    it('checks the current vendor password and revokes all old sessions after password and factor replacement', async () => {
+      const a = vApp();
+      const admin = await newAdmin();
+      const step = totpStep();
+      const token = await login(a, admin, step - 1);
+      const password = 'replacement-223';
+      const path = '/admin/password';
+      expect((await post(a, path, { current: 'wrong', password }, token)).json().error).toBe('wrong');
+      expect((await post(a, path, { current: 'vendor-pass-1', password: 'vendor-pass-1' }, token)).json().error).toBe('same_password');
+      expect((await post(a, path, { current: 'vendor-pass-1', password }, token)).statusCode).toBe(204);
+      expect((await get(a, '/admin/me', token)).statusCode).toBe(401);
+      const input = { phone: admin.phone, password, code: totpAt(admin.secret, step) };
+      expect((await post(a, '/admin/login', { ...input, password: 'vendor-pass-1' })).statusCode).toBe(401);
+      const next = (await post(a, '/admin/login', input)).json().token;
+      expect((await post(a, '/admin/factor/setup', { password, code: input.code }, next)).statusCode).toBe(403);
+      const setup = await post(a, '/admin/factor/setup', { password, code: totpAt(admin.secret, step + 1) }, next);
+      const { secret, ticket } = setup.json();
+      expect(secret).not.toBe(admin.secret);
+      const confirm = '/admin/factor/confirm';
+      const other = await login(a, await newAdmin());
+      const proof = { ticket, code: totpAt(secret, step) };
+      expect((await post(a, confirm, proof, other)).statusCode).toBe(400);
+      expect((await post(a, confirm, { ticket, code: 'abcdef' }, next)).json().error).toBe('bad_code');
+      expect((await post(a, confirm, proof, next)).statusCode).toBe(204);
+      expect((await get(a, '/admin/me', next)).statusCode).toBe(401);
+      expect((await get(a, '/admin/me', other)).statusCode).toBe(200);
+      expect((await post(a, '/admin/login', { ...input, code: proof.code })).statusCode).toBe(401);
+      expect((await post(a, '/admin/login', { ...input, code: totpAt(secret, step + 1) })).statusCode).toBe(200);
+      await a.close();
+    }, 15_000);
 
     it('keeps vendor tables away from offices and office data away from the vendor', async () => {
       const a = vApp();
