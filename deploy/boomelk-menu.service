@@ -1,0 +1,26 @@
+[Unit]
+Description=Boomelk allowlisted read-only menu
+After=network-online.target
+ConditionPathExists=/etc/boomelk/notify.env
+[Service]
+Type=simple
+User=boomelk-report
+Group=boomelk-report
+StateDirectory=boomelk-menu
+StateDirectoryMode=0700
+EnvironmentFile=/etc/boomelk/notify.env
+ExecStartPre=/usr/bin/node /usr/local/lib/boomelk/notify.mjs check
+ExecStart=/usr/bin/node /usr/local/lib/boomelk/menu.mjs
+Restart=on-failure
+RestartSec=300
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectSystem=strict
+ProtectHome=true
+InaccessiblePaths=-/var/lib/boomelk-channel
+MemoryMax=128M
+LimitCORE=0
+UMask=0077
+[Install]
+WantedBy=multi-user.target

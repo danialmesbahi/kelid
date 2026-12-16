@@ -50,3 +50,7 @@ archives/
 **/delivery.env
 __pycache__/
 *.pyc
+**/core.env
+**/ai.env
+**/notify.env
+**/channel.env

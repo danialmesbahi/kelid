@@ -63,6 +63,7 @@ function setup() {
 <key>WorkingDirectory</key><string>${xml(root)}</string>
 <key>ProgramArguments</key><array><string>${xml(process.execPath)}</string><string>backup.mjs</string><string>pull</string></array>
 <key>RunAtLoad</key><true/>
+<key>StartInterval</key><integer>21600</integer>
 <key>StartCalendarInterval</key><dict><key>Hour</key><integer>9</integer><key>Minute</key><integer>30</integer></dict>
 <key>StandardOutPath</key><string>${xml(root)}/backup.log</string>
 <key>StandardErrorPath</key><string>${xml(root)}/errors.log</string>

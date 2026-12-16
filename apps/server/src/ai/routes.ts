@@ -58,6 +58,16 @@ const linkSchema = {
 
 /** پر کردن فرم با صدا یا متن. صدا و متن هیچ‌جا ذخیره یا لاگ نمی‌شوند. */
 export async function aiRoutes(app: FastifyInstance, { pool, jwtSecret, voice, divarApiKey, fetchImpl = fetch }: { pool: Pool; jwtSecret: string; voice: VoiceAi | null; divarApiKey?: string; fetchImpl?: typeof fetch }) {
+  // پیش از خواندن صوت حجیم، ظرفیت بگیریم. قطع درخواست هم باید نوبت را آزاد کند.
+  const active = new Set<object>();
+  app.addHook('onRequest', async (req, reply) => {
+    if (active.size >= 6) return reply.status(503).header('retry-after', '5').send({ error: 'busy', retryAfter: 5 });
+    active.add(req);
+    reply.raw.once('close', () => active.delete(req));
+  });
+  app.addHook('onResponse', async (req) => { active.delete(req); });
+  app.addHook('onRequestAbort', async (req) => { active.delete(req); });
+  app.addHook('onTimeout', async (req) => { active.delete(req); });
   const writable = [authGuard(pool, jwtSecret), requireActive(pool)];
   // هر صحبت هزینه دارد؛ ۶۰ بار در ساعت برای یک مشاور پرکار هم کافی است.
   const byUser = new RateLimiter(60, 60 * 60_000);

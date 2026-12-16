@@ -1,0 +1,25 @@
+[Unit]
+Description=Boomelk AI worker for API 3000
+After=postgresql.service
+PartOf=boomelk.service
+ConditionPathExists=!/srv/boomelk/current/PREVIEW_ONLY
+
+[Service]
+User=boomelk
+Group=boomelk
+WorkingDirectory=/srv/boomelk/current
+EnvironmentFile=/etc/boomelk/ai.env
+ExecStart=/usr/bin/env BOOMELK_API_PORT=3000 HOST=127.0.0.1 /usr/bin/node apps/server/dist/ai/main.js
+Restart=always
+RestartSec=5
+MemoryMax=384M
+CPUQuota=70%
+TasksMax=40
+TimeoutStopSec=30
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateDevices=true
+UMask=0077
+LimitCORE=0

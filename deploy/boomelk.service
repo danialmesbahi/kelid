@@ -1,17 +1,22 @@
 [Unit]
+Wants=boomelk-ai.service
 Description=Boomelk API
 After=network-online.target postgresql.service
 Wants=network-online.target
 ConditionPathExists=!/srv/boomelk/current/PREVIEW_ONLY
 
 [Service]
+Environment=BOOMELK_COMPONENT=core
+UnsetEnvironment=AI_API_KEY STT_PROVIDER AVANEGAR_TOKEN DIVAR_API_KEY
+MemoryMax=1300M
+TasksMax=128
 Type=simple
 User=boomelk
 Group=boomelk
 WorkingDirectory=/srv/boomelk/current
 EnvironmentFile=/etc/boomelk/server.env
 ExecStart=/usr/bin/node apps/server/dist/main.js
-Restart=on-failure
+Restart=always
 RestartSec=5
 TimeoutStopSec=45
 NoNewPrivileges=true

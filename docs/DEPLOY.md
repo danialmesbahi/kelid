@@ -66,6 +66,12 @@ npm ci --workspace @kelid/server --omit=dev --ignore-scripts --no-audit --no-fun
 sudo useradd --system --user-group --no-create-home --shell /usr/sbin/nologin boomelk
 sudo install -d -m 700 /etc/boomelk
 sudo install -m 600 "$HOME/.env.launch" /etc/boomelk/server.env
+stage=$(mktemp -d)
+node split-env.mjs "$HOME/.env.launch" "$stage"
+sudo install -m 600 "$stage/ai.env" /etc/boomelk/ai.env
+unlink "$stage/ai.env"
+unlink "$stage/core.env"
+rmdir "$stage"
 sudo install -d -m 755 /srv/boomelk/releases
 release="/srv/boomelk/releases/$(date -u +%Y%m%dT%H%M%SZ)"
 sudo mkdir -m 755 "$release"
@@ -82,14 +88,17 @@ cd /srv/boomelk/current
 sudo install -d -m 755 /usr/local/lib/boomelk
 sudo install -m 644 backup.sh /usr/local/lib/boomelk/
 sudo install -m 644 apps/server/dist/backup/cli.js /usr/local/lib/boomelk/backup.mjs
-sudo install -m 644 boomelk.service boomelk-backup.service boomelk-backup.timer /etc/systemd/system/
+sudo install -m 644 boomelk.service boomelk-ai.service boomelk-backup.service boomelk-backup.timer /etc/systemd/system/
 sudo systemctl daemon-reload
 sudo systemctl enable --now boomelk.service
 curl --fail http://127.0.0.1:3000/health
+curl --fail http://127.0.0.1:3100/health
 sudo /usr/bin/node --env-file=/etc/boomelk/server.env apps/server/dist/admin/cli.js add --phone 09xxxxxxxxx --name "نام مدیر"
 ```
 
 اگر هنگام ساخت جدول‌ها پاسخ سلامت هنوز آماده نبود، وضعیت `systemctl status boomelk` را ببینید و آزمون را تکرار کنید. حساب پنل را با شمارهٔ واقعی بسازید و رمز و کلید دومرحله‌ای آن را همان لحظه در جای امن ذخیره کنید. هر پردازه تا ۱۰ اتصال عادی دیتابیس می‌گیرد. برای دو پردازهٔ اولیه، اتصال‌های همگام‌سازی و مدیریت را هم در ظرفیت دیتابیس لحاظ کنید.
+
+پس از نصب، [راهنمای پایش، بازیابی و جداسازی سرویس‌ها](OPERATIONS.md) را اجرا کنید. تنها یک مقصد پشتیبان کامل را فعال کنید.
 
 ## HTTPS و آزمایش
 

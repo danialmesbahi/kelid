@@ -152,6 +152,100 @@ describe.skipIf(!appUrl || !ownerUrl)('database (PostgreSQL)', () => {
     return s.json();
   }
 
+  it('keeps the core responsive when the AI pool is full or offline', async () => {
+    const jwtSecret = randomUUID();
+    const pool = createPool(appUrl!, 4);
+    const auth = { pool: app, sms, jwtSecret };
+    const core = buildApp({ db: app, logLevel: 'silent', auth, separateAi: true });
+    let reject!: (e: Error) => void;
+    let ready!: () => void;
+    const pending = new Promise<never>((_, fail) => { reject = fail; });
+    const saturated = new Promise<void>((done) => { ready = done; });
+    let count = 0;
+    const ai = buildApp({
+      db: pool, logLevel: 'silent', aiOnly: { pool, jwtSecret },
+      voice: {
+        fill: async () => { throw Error('unexpected audio'); },
+        fillText: async () => {
+          if (++count === 6) ready();
+          return pending;
+        },
+      },
+    });
+    try {
+      const session = await signUp(core, freshPhone());
+      const request = () => post(ai, '/ai/text', { form: 'listing', text: 'آپارتمان' }, session.accessToken);
+      expect((await ai.inject('/plans')).statusCode).toBe(404);
+      expect((await post(core, '/ai/text', {}, session.accessToken)).statusCode).toBe(404);
+      const full = Promise.all(Array.from({ length: 6 }, request));
+      await saturated;
+      const excess = await request();
+      expect(excess.statusCode).toBe(503);
+      expect(excess.headers['retry-after']).toBe('5');
+      expect((await core.inject('/plans')).statusCode).toBe(200);
+      reject(new Error('offline'));
+      expect((await full).every((r) => r.statusCode === 502)).toBe(true);
+      expect((await request()).statusCode).toBe(502);
+      await ai.close();
+      expect((await core.inject('/health')).statusCode).toBe(200);
+    } finally {
+      await ai.close();
+      await pool.end();
+      await core.close();
+    }
+  });
+
+  it.runIf(process.env.BOOMELK_LOAD === '1')('simulates simultaneous office activity over local HTTP', async () => {
+    const a = buildApp({
+      db: app, logLevel: 'silent', auth: { pool: app, sms, jwtSecret: randomUUID() },
+      billing: { manual: true, gateway: null, licenseKey: licenseKey(DEV_LICENSE_SEED), publicUrl: 'http://localhost' },
+    });
+    try {
+      const sessions: { accessToken: string; office: { id: string } }[] = [];
+      for (let i = 0; i < 10; i++) sessions.push(await signUp(a, freshPhone()));
+      const origin = await a.listen({ host: '127.0.0.1', port: 0 });
+      const paths = ['/plans', '/billing', '/team', '/auth/devices', '/sync/push', '/sync/pull?cursor=0'];
+      for (const concurrency of [20, 80, 160]) {
+        const times: number[] = [];
+        const failures: Record<string, number> = {};
+        const startedAt = performance.now();
+        await Promise.all(Array.from({ length: concurrency }, async (_, user) => {
+          const s = sessions[user % sessions.length]!;
+          const id = randomUUID();
+          for (const path of paths) {
+            const start = performance.now();
+            const hlc = Date.now().toString(36).padStart(10, '0') + '-00000-dev';
+            const change = { seq: 1, kind: 'todo', id, fields: { title: s.office.id }, hlc };
+            const push = path === '/sync/push';
+            try {
+              const r = await fetch(origin + path, {
+                method: push ? 'POST' : 'GET',
+                headers: { authorization: 'Bearer ' + s.accessToken, ...(push ? { 'content-type': 'application/json' } : {}) },
+                body: push ? JSON.stringify({ changes: [change] }) : undefined,
+                redirect: 'error', signal: AbortSignal.timeout(10_000),
+              });
+              const result = await r.json() as { entities?: { id: string; fields: { title: string } }[] };
+              if (r.status !== 200 || !r.headers.get('cache-control')?.includes('no-store') && path !== '/plans') throw Error('status-' + r.status);
+              if (path.startsWith('/sync/pull') && (!result.entities?.some((e) => e.id === id) || result.entities.some((e) => e.fields.title !== s.office.id))) throw Error('office');
+            } catch (e) {
+              const reason = e instanceof Error ? e.message : 'network';
+              const name = path + ' ' + (/^(status-\d+|office)$/.test(reason) ? reason : 'network');
+              failures[name] = (failures[name] ?? 0) + 1;
+            }
+            times.push(performance.now() - start);
+          }
+        }));
+        times.sort((a, b) => a - b);
+        const quantile = (n: number) => Math.round(times[Math.ceil(n * times.length) - 1]!);
+        console.log('office-load', JSON.stringify({ concurrency, requests: times.length, p50: quantile(.5), p95: quantile(.95), p99: quantile(.99), rps: Math.round(1000 * times.length / (performance.now() - startedAt)), failures }));
+        expect(failures).toEqual({});
+        expect(quantile(.95)).toBeLessThan(5000);
+      }
+    } finally {
+      await a.close();
+    }
+  }, 120_000);
+
   describe('phone login', () => {
     it('starts the free trial on the plan picked at signup', async () => {
       const a = newApp();

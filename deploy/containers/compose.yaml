@@ -1,0 +1,46 @@
+name: boomelk
+x-common: &common
+  restart: unless-stopped
+  read_only: true
+  tmpfs: ["/tmp:size=32m,mode=1777,noexec,nosuid,nodev"]
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  pids_limit: 64
+  logging:
+    driver: local
+    options: { max-size: "10m", max-file: "3" }
+  mem_limit: 96m
+  cpus: 0.30
+  networks: [static]
+services:
+  site:
+    <<: *common
+    image: boomelk-site:${VERSION:?}
+    ports: ["127.0.0.1:${SITE_PORT:-18080}:8080"]
+  web:
+    <<: *common
+    image: boomelk-web:${VERSION:?}
+    ports: ["127.0.0.1:${WEB_PORT:-18081}:8080"]
+  admin:
+    <<: *common
+    image: boomelk-admin:${VERSION:?}
+    ports: ["127.0.0.1:${ADMIN_PORT:-18082}:8080"]
+  core:
+    <<: *common
+    image: boomelk-core:${VERSION:?}
+    env_file: ["${BOOMELK_ENV_DIR:?}/core.env"]
+    ports: ["127.0.0.1:${CORE_PORT:-18083}:8080"]
+    mem_limit: 850m
+    cpus: 1.25
+    networks: [backend]
+  ai:
+    <<: *common
+    image: boomelk-ai:${VERSION:?}
+    env_file: ["${BOOMELK_ENV_DIR:?}/ai.env"]
+    ports: ["127.0.0.1:${AI_PORT:-18084}:8080"]
+    mem_limit: 384m
+    cpus: 0.60
+    networks: [backend]
+networks:
+  static: {}
+  backend: {}

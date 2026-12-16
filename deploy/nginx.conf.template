@@ -9,6 +9,7 @@ server {
 server {
     listen 443 ssl;
     server_name api.@DOMAIN@;
+    add_header X-Robots-Tag "noindex, nofollow" always;
     add_header Strict-Transport-Security "max-age=31536000" always;
     add_header X-Content-Type-Options nosniff always;
     ssl_certificate /etc/letsencrypt/live/@DOMAIN@/fullchain.pem;
@@ -23,6 +24,12 @@ server {
     proxy_buffering off;
     proxy_read_timeout 1h;
     proxy_request_buffering off;
+    location = /ai/health { proxy_pass http://127.0.0.1:3100/health; }
+    location ^~ /ai/ {
+        proxy_connect_timeout 3s;
+        proxy_read_timeout 100s;
+        proxy_pass http://127.0.0.1:3100;
+    }
     location / { proxy_pass http://127.0.0.1:3000; }
     # ویدیو ۴۰ مگابایت به‌اضافهٔ بندانگشتی است.
     location ^~ /sync/videos/ {
@@ -36,6 +43,7 @@ server {
     server_name app.@DOMAIN@;
     ssl_certificate /etc/letsencrypt/live/@DOMAIN@/fullchain.pem;
     ssl_certificate_key /etc/letsencrypt/live/@DOMAIN@/privkey.pem;
+    add_header X-Robots-Tag "noindex, nofollow" always;
     root /srv/boomelk/current/web;
     # مسیر فایل و شناسهٔ برگشت پرداخت در گزارش درخواست‌ها ذخیره نشود.
     access_log off;
@@ -66,6 +74,7 @@ server {
     server_name admin.@DOMAIN@;
     ssl_certificate /etc/letsencrypt/live/@DOMAIN@/fullchain.pem;
     ssl_certificate_key /etc/letsencrypt/live/@DOMAIN@/privkey.pem;
+    add_header X-Robots-Tag "noindex, nofollow" always;
     root /srv/boomelk/current/admin;
     # شناسهٔ دفتر یا تیکت در گزارش درخواست‌ها ذخیره نشود.
     access_log off;
@@ -88,14 +97,24 @@ server {
     server_name @DOMAIN@;
     ssl_certificate /etc/letsencrypt/live/@DOMAIN@/fullchain.pem;
     ssl_certificate_key /etc/letsencrypt/live/@DOMAIN@/privkey.pem;
+    # فقط محتوای عمومی لندینگ. کش مرورگر و CDN بدون فایل موقت روی دیسک.
+    access_log off;
+    gzip on;
+    gzip_vary on;
+    gzip_types application/javascript text/css image/svg+xml application/xml;
     root /srv/boomelk/current/site;
+    location /assets/ { expires 1y; }
+    location = /robots.txt { expires 1h; }
+    location = /sitemap.xml { expires 1h; }
     error_page 404 /404.html;
     location = /404.html { internal; }
     location ~ /\. { deny all; }
     # هماهنگ با sitePath در apps/site/src/siteRoutes.ts
     location ~ "^/(?:(?:ai|how|features|offline|download|download-phone|pricing|faq)/?)?$" {
         try_files /index.html =404;
+        expires 60s;
     }
+    location = /index.html { expires 60s; }
     add_header Strict-Transport-Security "max-age=31536000" always;
     add_header X-Content-Type-Options nosniff always;
     add_header Referrer-Policy no-referrer always;

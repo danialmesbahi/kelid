@@ -49,7 +49,7 @@ function run() {
   const dir = mkdtempSync(resolve('release', 'building-'));
   const out = (name) => resolve(dir, name);
   const write = (name, text) => writeFileSync(out(name), text, { flag: 'wx' });
-  write('schema.sha256', createHash('sha256').update(read('apps/server/src/migrations.ts').replaceAll('\r\n', '\n')).digest('hex') + '\n');
+  write('schema.sha256', createHash('sha256').update('split-ai-v1\n').update(read('apps/server/src/migrations.ts').replaceAll('\r\n', '\n')).digest('hex') + '\n');
   if (preview) write('PREVIEW_ONLY', 'فقط برای آزمایش محلی. کلید و دامنهٔ واقعی ندارد.\n');
   const childEnv = { PATH: process.env.PATH, HOME: process.env.HOME, TMPDIR: process.env.TMPDIR, ...settings.vite };
   for (const [workspace, target] of [
@@ -68,11 +68,14 @@ function run() {
     }
   }
   if (read(out('site/index.html')).includes(' download>')) throw new Error('پیوند نصب‌کننده در نسخهٔ وب باقی مانده است.');
+  mkdirSync(out('apps/server/dist/ai'), { recursive: true });
   mkdirSync(out('apps/server/dist/admin'), { recursive: true });
   mkdirSync(out('apps/server/dist/backup'), { recursive: true });
-  for (const name of ['package.json', 'package-lock.json', 'apps/server/package.json', 'apps/server/dist/main.js', 'apps/server/dist/admin/cli.js', 'apps/server/dist/backup/cli.js'])
+  for (const name of ['package.json', 'package-lock.json', 'apps/server/package.json', 'apps/server/dist/main.js', 'apps/server/dist/ai/main.js', 'apps/server/dist/admin/cli.js', 'apps/server/dist/backup/cli.js'])
     copyFileSync(name, out(name));
-  for (const name of ['delivery.py', 'nginx.conf.template', 'boomelk@.service', 'boomelk-delivery.service', 'boomelk-delivery.timer', 'boomelk.service', 'bootstrap.sql', 'backup.sh', 'boomelk-backup.service', 'boomelk-backup.timer', 'boomelk-liara.service', 'boomelk-liara.timer', 'smoke.mjs'])
+  for (const name of ['delivery.py', 'nginx.conf.template', 'boomelk-ai.service', 'boomelk-ai@.service', 'split-env.mjs',
+    'monitor.py', 'notify.mjs', 'menu.mjs', 'boomelk-monitor.service', 'boomelk-monitor.timer', 'boomelk-menu.service',
+    'boomelk-report.timer', 'boomelk-channel.timer', 'boomelk-channel.service', 'boomelk-notify@.service', 'boomelk@.service', 'boomelk-delivery.service', 'boomelk-delivery.timer', 'boomelk.service', 'bootstrap.sql', 'backup.sh', 'boomelk-backup.service', 'boomelk-backup.timer', 'boomelk-liara.service', 'boomelk-liara.timer', 'smoke.mjs'])
     copyFileSync('deploy/' + name, out(name));
   write('boomelk.conf', nginxConfig(read('deploy/nginx.conf.template'), settings.domain, read(out('web/index.html')), read(out('admin/index.html'))));
   write(

@@ -1,7 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { createReadStream, createWriteStream } from 'node:fs';
-import { mkdtemp, readdir, rm, unlink } from 'node:fs/promises';
+import { chmod, mkdtemp, readdir, rename, rm, stat, unlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pipeline } from 'node:stream/promises';
@@ -33,6 +33,36 @@ function pg(command: string, args: string[]) {
 export function dumpDatabase(file: string) {
   pg('pg_dump', ['--no-password', '--format=custom', '--file', file, 'kelid']);
   pg('pg_restore', ['--exit-on-error', '--file=/dev/null', file]);
+}
+
+// نسخهٔ مستقل کانال شامل فایل‌های باینری قدیمی یا پیوست‌های پشتیبانی نیست.
+export const channelPurpose = 'boomelk/channel/database/v1';
+export async function channelCopy(dir: string, key: Buffer) {
+  const temp = await mkdtemp(join(tmpdir(), 'boomelk-channel-'));
+  const encrypted = join(dir, 'database.enc.partial');
+  try {
+    const file = join(temp, 'channel.dump');
+    pg('pg_dump', [
+      '--no-password', '--format=custom', '--compress=6', '--no-blobs',
+      '--exclude-table-data=public.photo_blobs', '--exclude-table-data=public.support_files',
+      '--file', file, 'kelid',
+    ]);
+    if ((await stat(file)).size > 47_999_900) throw new Error('حجم نسخهٔ کانال بیش از سقف مجاز است.');
+    pg('pg_restore', ['--exit-on-error', '--file=/dev/null', file]);
+    await unlink(encrypted).catch((err) => { if (err.code !== 'ENOENT') throw err; });
+    await seal(createReadStream(file), encrypted, key, channelPurpose);
+    if ((await verify(encrypted, key, channelPurpose)) !== (await fileHash(file))) throw new Error();
+    // فقط سرویس گزارش عضو گروه خواندنی این فایل است.
+    await chmod(encrypted, 0o640);
+    const hash = await fileHash(encrypted);
+    await rename(encrypted, join(dir, 'database.enc'));
+    const checksum = join(dir, 'database.sha256');
+    await writeFile(checksum, hash, { mode: 0o600 });
+    await chmod(checksum, 0o640);
+  } finally {
+    await rm(temp, { recursive: true, force: true });
+    await rm(encrypted, { force: true });
+  }
 }
 
 export async function daily(store: Store, key: Buffer, now: Date, dump = dumpDatabase) {

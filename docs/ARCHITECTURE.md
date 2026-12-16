@@ -139,3 +139,7 @@ All routes sit under a pathless `layout/ScrollMemory` route: moving to another p
 2. Bump `version` in `apps/desktop/package.json` and write Persian notes in `apps/desktop/build/release-notes.md` (one change per line).
 3. `npm run dist:win`, then `npm run release -w @kelid/desktop -- --staging 20`. This signs and writes `release/latest.yml`, and refuses to run if the key or `update.json` doesn't match the build.
 4. Upload `Boomelk-Setup-<v>.exe`, its `.blockmap`, and `latest.yml` last. Keep older installers and blockmaps for differential downloads. To widen the rollout, re-run step 3 with a bigger `--staging` (or none, for everyone) and re-upload `latest.yml`.
+
+## جداسازی سرویس‌ها و عملیات
+
+در نسخهٔ تولید، مسیرهای هوش مصنوعی در ورودی مستقل `apps/server/src/ai/main.ts` با اتصال محدود PostgreSQL اجرا می‌شوند. ورودی اصلی با `BOOMELK_COMPONENT=core` این مسیرها را ثبت نمی‌کند. در توسعه ورودی یکپارچه باقی می‌ماند. پایش systemd، منوی خصوصی، ارسال نسخهٔ رمزگذاری‌شده، Docker و Kubernetes در [راهنمای عملیات](OPERATIONS.md) آمده‌اند.

@@ -21,7 +21,7 @@ export interface Store {
 function field(xml: string, name: string) {
   const match = xml.match(new RegExp('<' + name + '>([^<]*)</' + name + '>'));
   if (!match) throw new Error('پاسخ ناقص فهرست فضای ابری');
-  return match[1]!.replaceAll('&quot;', '"').replaceAll('&apos;', "'").replaceAll('&gt;', '>').replaceAll('&lt;', '<').replaceAll('&amp;', '&');
+  return match[1]!.replace(/&(?:quot|#34|#x22);/g, '"').replaceAll('&apos;', "'").replaceAll('&gt;', '>').replaceAll('&lt;', '<').replaceAll('&amp;', '&');
 }
 
 // فهرست ناقص نباید مبنای چرخش نسخه‌ها یا ثبت موفقیت قرار بگیرد.

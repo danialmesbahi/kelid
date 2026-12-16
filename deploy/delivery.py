@@ -167,7 +167,7 @@ def unpack(data, path):
             dst.chmod(0o644)
     for folder, _, _ in os.walk(path):
         Path(folder).chmod(0o755)
-    for file in ('apps/server/dist/main.js', 'node_modules/fastify/package.json', 'node_modules/pg/package.json',
+    for file in ('apps/server/dist/main.js', 'apps/server/dist/ai/main.js', 'node_modules/fastify/package.json', 'node_modules/pg/package.json',
                  'schema.sha256', 'client.env', 'site/index.html', 'web/sw.js', 'web/index.html', 'admin/index.html'):
         require((path / file).is_file(), 'incomplete release')
 
@@ -186,6 +186,7 @@ def render(template, domain, old, new, port):
     for path in (old, new):
         require(path.parent == ROOT / 'releases' and re.fullmatch('[A-Za-z0-9_-]+', path.name), 'invalid release path')
     config = template.replace('@DOMAIN@', domain).replace('127.0.0.1:3000', '127.0.0.1:' + str(port))
+    config = config.replace('127.0.0.1:3100', f'127.0.0.1:{port + 100}')
     for app in ('web', 'admin', 'site'):
         if app != 'site':
             scripts = re.findall(rb'<script>(.*?)</script>', (new / app / 'index.html').read_bytes(), re.S)
@@ -199,7 +200,8 @@ def render(template, domain, old, new, port):
         config = config.replace(root, f'root {new}/{app};\n'
                                 '    location /assets/ { try_files $uri @older_assets; expires 1y; }\n'
                                 f'    location @older_assets {{ root {old}/{app}; try_files $uri =404; expires 1y; }}')
-    require(config.count(f'proxy_pass http://127.0.0.1:{port};') == 2 and not re.search('@[A-Z_]+@', config), 'incomplete nginx template')
+    require(config.count(f'proxy_pass http://127.0.0.1:{port};') == 2 and config.count(f'proxy_pass http://127.0.0.1:{port + 100}') == 2
+            and not re.search('@[A-Z_]+@', config), 'incomplete nginx template')
     return config.encode()
 
 
@@ -216,6 +218,11 @@ def probe(domain, path, port, public):
             require(get(host, route) == (path / file).read_bytes(), 'wrong version served')
     require(json.loads(get('api.' + domain, '/health'))['status'] == 'ok', 'unhealthy API')
     require(json.loads(get('api.' + domain, '/plans'))['plans'], 'missing plans')
+    # هنگام بازیابی، قطعی پردازش صوت نباید مانع برگشت هستهٔ سالم شود.
+    if not public and (ROOT / 'current').resolve() != path.resolve():
+        ai = command('curl', '--silent', '--fail', '--noproxy', '*', '--max-time', '4',
+                     f'http://127.0.0.1:{port + 100}/health')
+        require(json.loads(ai)['status'] == 'ok', 'unhealthy AI service')
 
 
 def ready(domain, path, port, public=False):

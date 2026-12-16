@@ -1,4 +1,4 @@
-import Fastify, { type FastifyInstance } from 'fastify';
+import Fastify, { LogController, type FastifyInstance, type RouteHandlerMethod } from 'fastify';
 import { authRoutes, type AuthOptions } from './auth/routes';
 import { syncRoutes } from './sync/routes';
 import { LiveHub } from './sync/live';
@@ -21,6 +21,8 @@ export interface AppOptions {
   trustProxy?: boolean;
   /** بدون آن مسیرهای ورود ثبت نمی‌شوند (تست‌های بدون دیتابیس). */
   auth?: AuthOptions;
+  aiOnly?: Pick<AuthOptions, 'pool' | 'jwtSecret'>;
+  separateAi?: boolean;
   corsOrigins?: string[];
   /** فضای ذخیره‌سازی عکس‌ها؛ بی آن، بایت عکس‌ها در خود دیتابیس می‌مانند (توسعه و تست). */
   s3?: S3Config | null;
@@ -38,10 +40,13 @@ export interface AppOptions {
  */
 export const TRUSTED_PROXIES = 'loopback, linklocal, uniquelocal';
 
-export function buildApp({ db, logLevel = 'info', trustProxy = false, auth, corsOrigins = [], s3 = null, billing, voice = null, divarApiKey }: AppOptions): FastifyInstance {
+export function buildApp({ db, logLevel = 'info', trustProxy = false, auth, aiOnly, separateAi, corsOrigins = [], s3 = null, billing, voice = null, divarApiKey }: AppOptions): FastifyInstance {
   const app = Fastify({
     trustProxy: trustProxy ? TRUSTED_PROXIES : false,
     bodyLimit: 1_048_576,
+    // پارامترهای نشانی ممکن است شامل کد پرداخت یا جست‌وجوی مشتری باشند.
+    logController: new LogController({ disableRequestLogging: true }),
+    requestTimeout: 75_000,
     logger: {
       level: logLevel,
       // توکن‌ها و کوکی‌ها هرگز در لاگ نمی‌آیند.
@@ -91,7 +96,9 @@ export function buildApp({ db, logLevel = 'info', trustProxy = false, auth, cors
     return reply.status(status).send({ error: err.message });
   });
 
-  app.get('/health', async (req, reply) => {
+  // قطعی پایگاه نباید باعث راه‌اندازی مجدد همهٔ پردازه‌ها شود.
+  app.get('/live', async () => ({ status: 'ok' }));
+  const ready: RouteHandlerMethod = async (req, reply) => {
     try {
       await db.query('select 1');
       return { status: 'ok' };
@@ -99,12 +106,16 @@ export function buildApp({ db, logLevel = 'info', trustProxy = false, auth, cors
       req.log.warn({ err: e }, 'health: database unreachable');
       return reply.status(503).send({ status: 'unavailable' });
     }
-  });
+  };
+  app.get('/health', ready);
+  if (aiOnly) app.get('/ai/health', ready);
 
   app.decorateRequest('auth', null);
   app.decorateRequest('member', null);
   app.decorateRequest('vendor', null);
-  if (auth) {
+  if (aiOnly) {
+    void app.register(aiRoutes, { ...aiOnly, voice, divarApiKey });
+  } else if (auth) {
     // یک LISTEN برای همهٔ اتصال‌های زندهٔ این نمونه (دستگاه‌های دفترها و پنل فروشنده).
     const hub = new LiveHub(auth.pool, app.log);
     app.addHook('preClose', async () => hub.close());
@@ -114,7 +125,7 @@ export function buildApp({ db, logLevel = 'info', trustProxy = false, auth, cors
     const supportFiles = new SupportFiles(s3 ? new S3(s3) : null);
     void app.register(adminRoutes, { pool: auth.pool, jwtSecret: auth.jwtSecret, hub, files: supportFiles });
     void app.register(betaRoutes, { pool: auth.pool, jwtSecret: auth.jwtSecret });
-    void app.register(aiRoutes, { pool: auth.pool, jwtSecret: auth.jwtSecret, voice, divarApiKey });
+    if (!separateAi) void app.register(aiRoutes, { pool: auth.pool, jwtSecret: auth.jwtSecret, voice, divarApiKey });
     void app.register(supportRoutes, { pool: auth.pool, jwtSecret: auth.jwtSecret, files: supportFiles });
     void app.register(syncRoutes, { ...auth, hub, photos: new PhotoBlobs(s3 ? new S3(s3) : null) });
   }

@@ -135,6 +135,22 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   const publicUrl = (env.PUBLIC_URL ?? (production ? '' : `http://localhost:${port}`)).replace(/\/+$/, '');
   if (!isWebUrl(publicUrl, production)) problems.push(production ? 'PUBLIC_URL باید نشانی https:// همین سرور باشد' : 'PUBLIC_URL باید نشانی http(s):// همین سرور باشد');
 
+  const ai = readAi(env, production, problems);
+  if (problems.length) throw new ConfigError(`تنظیمات سرور ناقص است:\n- ${problems.join('\n- ')}`);
+  return { port, host: env.HOST || '127.0.0.1', workers, databaseUrl, migrationDatabaseUrl, logLevel, trustProxy: trust === 'true', jwtSecret, sms, corsOrigins, s3, billing: { licenseSeed, gateway, publicUrl, ...(gatewayName === 'manual' ? { manual: true } : {}) }, ai, divarApiKey: env.DIVAR_API_KEY?.trim() || undefined };
+}
+
+function isWebUrl(url: string, httpsOnly: boolean): boolean {
+  if (!URL.canParse(url)) return false;
+  const u = new URL(url);
+  return (u.protocol === 'https:' || (!httpsOnly && u.protocol === 'http:')) && !u.username && !u.password && !u.search && !u.hash;
+}
+
+function isPostgresUrl(url: string): boolean {
+  return /^postgres(ql)?:\/\/./.test(url);
+}
+
+export function readAi(env: NodeJS.ProcessEnv, production: boolean, problems: string[]): AiConfig | null {
   let ai: AiConfig | null = null;
   const aiProvider = env.AI_PROVIDER || 'openai';
   if (aiProvider !== 'openai' && aiProvider !== 'gemini') problems.push('AI_PROVIDER باید openai یا gemini باشد');
@@ -157,16 +173,5 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     else if (ai.provider === 'openai') ai = { ...ai, stt: { provider: 'avanegar', token: env.AVANEGAR_TOKEN, url } };
   } else if (stt !== 'ai') problems.push('STT_PROVIDER باید ai یا avanegar باشد');
 
-  if (problems.length) throw new ConfigError(`تنظیمات سرور ناقص است:\n- ${problems.join('\n- ')}`);
-  return { port, host: env.HOST || '127.0.0.1', workers, databaseUrl, migrationDatabaseUrl, logLevel, trustProxy: trust === 'true', jwtSecret, sms, corsOrigins, s3, billing: { licenseSeed, gateway, publicUrl, ...(gatewayName === 'manual' ? { manual: true } : {}) }, ai, divarApiKey: env.DIVAR_API_KEY?.trim() || undefined };
-}
-
-function isWebUrl(url: string, httpsOnly: boolean): boolean {
-  if (!URL.canParse(url)) return false;
-  const u = new URL(url);
-  return (u.protocol === 'https:' || (!httpsOnly && u.protocol === 'http:')) && !u.username && !u.password && !u.search && !u.hash;
-}
-
-function isPostgresUrl(url: string): boolean {
-  return /^postgres(ql)?:\/\/./.test(url);
+  return ai;
 }

@@ -1,4 +1,5 @@
 [Unit]
+OnFailure=boomelk-notify@failure.service
 Description=Boomelk encrypted PostgreSQL backup to Liara
 After=network-online.target postgresql.service
 Wants=network-online.target
@@ -9,7 +10,10 @@ Type=oneshot
 User=postgres
 WorkingDirectory=/usr/local/lib/boomelk
 EnvironmentFile=/etc/boomelk/backup.env
+StateDirectory=boomelk-backup-status
+StateDirectoryMode=0700
 ExecStart=/usr/bin/node backup.mjs daily
+ExecStartPost=/usr/bin/touch /var/lib/boomelk-backup-status/verified
 TimeoutStartSec=2h
 NoNewPrivileges=true
 PrivateTmp=true

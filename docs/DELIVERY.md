@@ -4,6 +4,8 @@
 
 ## پیش از فعال‌سازی
 
+پیش از ارتقا از نسخهٔ تک‌پردازه، بخش [جداسازی سرویس‌ها](OPERATIONS.md) را بخوانید. قالب میزبان، تنظیمات مستقل صوت، واحدهای systemd و نسخهٔ پایه با اثر انگشت جدید باید با هم به‌روز شوند.
+
 ۱. از یک کامیت بررسی‌شدهٔ main، [نصب اولیه](DEPLOY.md) را کامل کنید. سرویس `boomelk.service` باید روی پورت محلی ۳۰۰۰ سالم باشد. مسیر `/srv/boomelk/current` باید پیوند به یک پوشهٔ واقعی با نام ساده در `/srv/boomelk/releases` باشد. پوشه‌های انتشار، پیوندها و فایل‌های پیکربندی فقط برای root قابل نوشتن باشند. گواهی معتبر چهار نام، آزمون `smoke.mjs`، پشتیبان خودکار و تمرین بازیابی در پایگاه جدا پیش‌نیاز عملیاتی هستند.
 
 ۲. رکوردهای ریشه، `app`، `admin` و `api` را روی DNS قابل دسترس از ایران و سرور داخل ایران قرار دهید. رکورد IPv6 فقط در صورت دسترسی واقعی منتشر شود. فایل‌ها، فونت‌ها، PostgreSQL و Nginx محلی هستند. برای رسانه، فضای خصوصی لیارا و برای گفتار گزینهٔ `STT_PROVIDER=avanegar` را بررسی کنید. دسترسی هر سرویس را از همان VPS و یک خط داخلی امتحان کنید. اعتبار گواهی و اجرای تمدید خودکار را پایش کنید. قطع طولانی ارتباط با مرجع صدور می‌تواند تمدید را مختل کند.
@@ -33,10 +35,10 @@ test -s /srv/boomelk/current/schema.sha256
 test -s /srv/boomelk/current/client.env
 sudo install -d -m 755 /usr/local/lib/boomelk /srv/boomelk/slots
 sudo install -m 644 delivery.py nginx.conf.template /usr/local/lib/boomelk/
-sudo install -m 644 boomelk@.service boomelk-delivery.service boomelk-delivery.timer /etc/systemd/system/
+sudo install -m 644 boomelk-ai@.service boomelk@.service boomelk-delivery.service boomelk-delivery.timer /etc/systemd/system/
 sudo install -m 600 "$HOME/delivery.env" /etc/boomelk/delivery.env
 sudo systemctl daemon-reload
-sudo systemd-analyze verify boomelk@3001.service boomelk-delivery.service boomelk-delivery.timer
+sudo systemd-analyze verify boomelk-ai@3001.service boomelk@3001.service boomelk-delivery.service boomelk-delivery.timer
 sudo systemctl start boomelk-delivery.service
 sudo journalctl -u boomelk-delivery.service -n 10
 sudo systemctl enable --now boomelk-delivery.timer

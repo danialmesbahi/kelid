@@ -1,0 +1,30 @@
+[Unit]
+Description=Boomelk encrypted database-only export
+After=postgresql.service
+ConditionPathExists=/etc/boomelk/channel.env
+ConditionPathExists=/usr/bin/pg_dump
+ConditionPathExists=!/srv/boomelk/current/PREVIEW_ONLY
+OnSuccess=boomelk-notify@backup.service
+OnFailure=boomelk-notify@failure.service
+
+[Service]
+Type=oneshot
+User=postgres
+Group=boomelk-report
+StateDirectory=boomelk-channel
+StateDirectoryMode=0750
+WorkingDirectory=/var/lib/boomelk-channel
+EnvironmentFile=/etc/boomelk/channel.env
+ExecStart=/usr/bin/node /usr/local/lib/boomelk/backup.mjs channel
+TimeoutStartSec=1h
+LimitFSIZE=48000000
+Nice=10
+CPUQuota=50%
+MemoryMax=256M
+UMask=0077
+PrivateTmp=true
+PrivateNetwork=true
+ProtectHome=true
+ProtectSystem=strict
+NoNewPrivileges=true
+LimitCORE=0

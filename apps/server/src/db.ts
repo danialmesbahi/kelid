@@ -5,10 +5,10 @@ export type Db = pg.PoolClient;
 /** کمترین چیزی که بررسی‌ها و مسیر سلامت از دیتابیس لازم دارند. */
 export type Queryable = Pick<pg.Pool, 'query'>;
 
-export function createPool(url: string): Pool {
+export function createPool(url: string, max = 10): Pool {
   const pool = new pg.Pool({
     connectionString: url,
-    max: 10,
+    max,
     connectionTimeoutMillis: 5_000,
     idleTimeoutMillis: 30_000,
     // یک کوئری گیرکرده نباید اتصال‌ها را قفل کند.
