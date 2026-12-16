@@ -1,5 +1,9 @@
 /* تنظیم‌های مخصوص برنامه که در سیستم طراحی نیست. */
 #root { zoom: var(--zoom, 1); }
+.install-guide { margin: auto; width: min(420px, 92vw); color: var(--ink); padding: 24px; }
+.install-guide::backdrop { background: color-mix(in srgb, var(--deep) 48%, transparent); }
+.install-guide .col { gap: 16px; }
+.install-guide p { margin: 0; }
 /* zoom (اندازهٔ نوشته) واحد vh را هم بزرگ می‌کند؛ بدون تقسیم، با «نوشتهٔ درشت» پایین منو (تنظیمات) از صفحه بیرون می‌افتاد.
    dvh: در سافاری آیپد 100vh از ارتفاع دیده‌شده بلندتر است و پایین منو زیر نوار مرورگر می‌رفت. */
 .main { min-height: calc(100vh / var(--zoom, 1) - 16px); min-height: calc(100dvh / var(--zoom, 1) - 16px); }

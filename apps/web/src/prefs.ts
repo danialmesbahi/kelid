@@ -30,7 +30,10 @@ function systemDark(): boolean {
 
 /** پوسته و اندازهٔ نوشته؛ روی <html> اعمال می‌شود تا همه‌جا یکسان باشد. */
 export function usePrefs() {
-  const [theme, setTheme] = useState<ThemePref>(() => read('kelid.theme', 'light'));
+  const [theme, setTheme] = useState<ThemePref>(() => {
+    const saved = read<unknown>('kelid.theme', 'auto');
+    return saved === 'light' || saved === 'dark' ? saved : 'auto';
+  });
   const [textSize, setTextSize] = useState<TextSize>(() => read('kelid.textSize', 0));
   // نام کاربر و دفتر فقط روی همین دستگاه؛ با ورود و همگام‌سازی (فاز ۲) از سرور می‌آیند.
   const [userName, setUserName] = useState<string>(() => read('kelid.userName', ''));

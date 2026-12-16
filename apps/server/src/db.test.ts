@@ -1306,6 +1306,53 @@ describe.skipIf(!appUrl || !ownerUrl)('database (PostgreSQL)', () => {
       return r.json().token as string;
     }
 
+    it('lets only the original vendor invite an admin who enrolls their own factor exactly once', async () => {
+      const a = vApp();
+      const first = await newAdmin();
+      const other = await newAdmin();
+      const step = totpStep();
+      const ownerToken = await login(a, first, step);
+      const staffToken = await login(a, other);
+      const phone = freshPhone();
+      const input = { phone, name: 'مدیر جدید', password: 'vendor-pass-1', code: totpAt(first.secret, step + 1) };
+      const path = '/admin/invitations';
+      expect((await get(a, '/admin/managers')).statusCode).toBe(401);
+      expect((await get(a, '/admin/managers', staffToken)).statusCode).toBe(403);
+      expect((await post(a, path, input, staffToken)).statusCode).toBe(403);
+      expect((await post(a, path, { ...input, code: totpAt(first.secret, step) }, ownerToken)).statusCode).toBe(403);
+      expect((await post(a, path, { ...input, password: 'incorrect' }, ownerToken)).statusCode).toBe(403);
+      const r = await post(a, path, input, ownerToken);
+      expect(r.statusCode).toBe(200);
+      const { invite } = r.json();
+      expect((await post(a, path, input, ownerToken)).statusCode).toBe(403);
+      expect((await post(a, path + '/setup', { invite: 'invalid' })).statusCode).toBe(400);
+      await withVendor(app, (db) => db.query('update vendor_admins set disabled_at = now() where phone = $1', [first.phone]));
+      expect((await post(a, path + '/setup', { invite })).statusCode).toBe(400);
+      expect((await get(a, '/admin/managers', staffToken)).statusCode).toBe(403);
+      await withVendor(app, (db) => db.query('update vendor_admins set disabled_at = null where phone = $1', [first.phone]));
+      const setup = await post(a, path + '/setup', { invite });
+      expect(setup.headers['cache-control']).toBe('no-store');
+      const { secret, nonce } = setup.json();
+      expect(secret).toMatch(/^[A-Z2-7]{32}$/);
+      const current = totpStep();
+      const credentials = { invite, nonce, password: 'private-test-223', code: totpAt(secret, current) };
+      expect((await post(a, path + '/accept', { ...credentials, code: 'abcdef' })).statusCode).toBe(400);
+      const attempts = await Promise.all([post(a, path + '/accept', credentials), post(a, path + '/accept', credentials)]);
+      expect(attempts.map((v) => v.statusCode).sort()).toEqual([204, 400]);
+      expect((await post(a, path + '/setup', { invite })).statusCode).toBe(400);
+      const loginInput = { phone, password: credentials.password, code: credentials.code };
+      expect((await post(a, '/admin/login', loginInput)).statusCode).toBe(401);
+      const logged = await post(a, '/admin/login', { ...loginInput, code: totpAt(secret, current + 1) });
+      expect(logged.statusCode).toBe(200);
+      expect(logged.json().admin.canInvite).toBe(false);
+      expect((await post(a, path, input, logged.json().token)).statusCode).toBe(403);
+      const managers = await get(a, '/admin/managers', ownerToken);
+      expect(managers.json().admins).toContainEqual({ name: input.name, phone });
+      expect(managers.body).not.toContain(secret);
+      expect(managers.body).not.toContain('password');
+      await a.close();
+    });
+
     it('keeps vendor tables away from offices and office data away from the vendor', async () => {
       const a = vApp();
       const s = await signUp(a, freshPhone());

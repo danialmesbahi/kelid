@@ -4,6 +4,7 @@ import { Icon, Logo, type IconName } from '@kelid/ui';
 import { toFaDigits } from '@kelid/core';
 import { DEMO } from './api';
 import { useAuth } from './auth';
+import { Managers } from './Managers';
 import { useTheme } from './theme';
 import { useLiveConnection, useLiveState } from './live';
 import { Dialog, Phone, useLoad } from './ui';
@@ -18,6 +19,7 @@ export function Shell() {
   const [theme, setTheme] = useTheme();
   // نام یا شمارهٔ جستجوشده فقط در حافظهٔ همین ورود بماند.
   const officeSearch = useState('');
+  const [managing, setManaging] = useState(false);
   const [leaving, setLeaving] = useState(false);
   const live = useLiveState();
   // صفحهٔ یک دفتر هم زیر «دفترها» است
@@ -92,6 +94,11 @@ export function Shell() {
           ))}
         </nav>
         <span className="sp" />
+        {admin?.canInvite && (
+          <button type="button" className="btn btn-s" onClick={() => setManaging(true)}>
+            <Icon name="users" size="s" />مدیران پنل
+          </button>
+        )}
         <div className="soft ad-me">
           <span className="col sp" style={{ minWidth: 0, lineHeight: 1.4 }}>
             <span className="b sm ad-ell">{admin?.name}</span>
@@ -109,6 +116,11 @@ export function Shell() {
             <span className="b sm">پنل بوملک</span>
             {status}
           </span>
+          {admin?.canInvite && (
+            <button type="button" className="ib ghost" aria-label="مدیران پنل" onClick={() => setManaging(true)}>
+              <Icon name="users" />
+            </button>
+          )}
           {themeBtn}
           {outBtn}
         </div>
@@ -131,6 +143,7 @@ export function Shell() {
           </Link>
         ))}
       </nav>
+      {managing && admin?.canInvite && <Managers onClose={() => setManaging(false)} />}
       {leaving && (
         <Dialog title="از پنل خارج می‌شوید؟" onClose={() => setLeaving(false)} small>
           <div className="ad-dlg-bd">

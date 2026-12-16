@@ -27,6 +27,7 @@ import { ImportPage } from './import/ImportPage';
 import { SupportPage, TicketRoute } from './support/SupportPage';
 import { ToastProvider } from './layout/Toasts';
 import { UpdateNotice } from './pwa';
+import { InstallGuide } from './InstallGuide';
 import { Welcome } from './welcome/Welcome';
 import { AuthProvider, useAuth } from './auth/AuthContext';
 import { SyncRunner } from './sync/SyncRunner';
@@ -109,6 +110,7 @@ export function App() {
           <ToastProvider>
             <Gate welcomed={prefs.welcomed} />
             <UpdateNotice />
+            <InstallGuide />
           </ToastProvider>
         </StoreProvider>
       </AuthProvider>
