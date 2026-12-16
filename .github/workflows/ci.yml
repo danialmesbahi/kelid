@@ -2,8 +2,11 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, develop]
   pull_request:
+
+permissions:
+  contents: read
 
 jobs:
   check:
@@ -11,19 +14,21 @@ jobs:
     env:
       ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version-file: .nvmrc
           cache: npm
+      - run: node scripts/privacy.mjs
       - run: npm ci
       - run: npm run lint
       - run: npm run typecheck
       - run: npm test
-      - run: npm run build -w @kelid/web
       - run: npx playwright install chromium
       - run: npm run e2e
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         if: failure()
         with:
           name: playwright-report
@@ -47,12 +52,89 @@ jobs:
       KELID_TEST_MIGRATION_DATABASE_URL: postgres://kelid_owner:kelid_owner@localhost:5432/kelid_test
       KELID_REQUIRE_TEST_DB: '1'
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version-file: .nvmrc
           cache: npm
+      - name: Check release branch
+        if: github.base_ref == 'main'
+        shell: bash
+        run: |
+          if [[ ! "$GITHUB_HEAD_REF" =~ ^chore/[0-9]+-(release|production)(-|$) ]]; then
+            echo 'Send development changes to develop. Use a reviewed release branch for main.'
+            exit 1
+          fi
+          if git ls-files -- .claude/ graphify-out/ AGENTS.md CLAUDE.md | grep -q .; then
+            echo 'Keep development-only files on develop.'
+            exit 1
+          fi
       - run: psql postgres://postgres:postgres@localhost:5432/postgres -v ON_ERROR_STOP=1 -q -f apps/server/db/init.sql
       - run: npm ci
+      - run: python3 -B -m unittest discover -s deploy -p "test_*.py"
       - run: npx vitest run apps/server
-      - run: npm run build -w @kelid/server
+      - run: npm run launch -- preview
+
+  package:
+    needs: [check, server]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'danialmesbahi/kelid' && vars.BOOMELK_AUTODEPLOY == '1'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    outputs:
+      digest: ${{ steps.bundle.outputs.artifact-digest }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+        env:
+          ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+      - run: npm run launch -- ci
+        env:
+          BOOMELK_LOCAL_MAP: ${{ vars.BOOMELK_LOCAL_MAP }}
+          BOOMELK_DOMAIN: ${{ vars.BOOMELK_DOMAIN }}
+          BOOMELK_LICENSE_PUBLIC_KEY: ${{ vars.BOOMELK_LICENSE_PUBLIC_KEY }}
+      - run: node scripts/delivery.mjs pack
+      - id: bundle
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: boomelk-${{ github.run_attempt }}
+          path: release/delivery/
+          if-no-files-found: error
+          retention-days: 30
+
+  # امضا در ماشین جدا، بدون دریافت مخزن یا اجرای کد برنامه.
+  sign:
+    needs: package
+    runs-on: ubuntu-latest
+    permissions: {}
+    environment: production
+    timeout-minutes: 5
+    steps:
+      - name: Sign release digest
+        env:
+          DIGEST: ${{ needs.package.outputs.digest }}
+          SIGNING_KEY: ${{ secrets.BOOMELK_RELEASE_SIGNING_KEY }}
+        run: |
+          node --input-type=module <<'JS'
+          import { createPrivateKey, sign } from 'node:crypto';
+          import { writeFileSync } from 'node:fs';
+          const { SIGNING_KEY, DIGEST, GITHUB_SHA, GITHUB_RUN_ID, GITHUB_RUN_ATTEMPT } = process.env;
+          if (!/^[0-9a-f]{64}$/.test(DIGEST)) throw new Error('Invalid artifact digest');
+          const key = createPrivateKey({ key: Buffer.from(SIGNING_KEY, 'base64'), format: 'der', type: 'pkcs8' });
+          if (key.asymmetricKeyType !== 'ed25519') throw new Error('Invalid signing key');
+          const message = ['boomelk/v1', 'danialmesbahi/kelid', 'main', GITHUB_SHA, GITHUB_RUN_ID, GITHUB_RUN_ATTEMPT, DIGEST].join(' ');
+          writeFileSync('release.sig', sign(null, Buffer.from(message), key), { flag: 'wx' });
+          JS
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: signature-${{ github.run_attempt }}
+          path: release.sig
+          if-no-files-found: error
+          retention-days: 30

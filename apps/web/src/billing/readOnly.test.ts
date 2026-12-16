@@ -1,5 +1,6 @@
 import { expect, it, vi } from 'vitest';
-import { MemoryStore, seed } from '@kelid/core';
+import { MemoryStore } from '@kelid/core';
+import { seed } from '@kelid/core/seed';
 import { guardWrites, ReadOnlyError } from './readOnly';
 vi.mock('./license', () => ({ isReadOnly: () => true }));
 

@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
 import type { SyncTarget } from '@kelid/core/client';
-import { CachedStore, SqlStore, seed, type KelidStore } from '@kelid/core';
+import { CachedStore, SqlStore, type KelidStore } from '@kelid/core';
 import { API_URL } from './auth/api';
 import { guardWrites } from './billing/readOnly';
 import { openDriver } from './db/drivers';
@@ -24,11 +24,10 @@ export function getSyncTarget(): SyncTarget | null {
  * هم‌زمان با بالا آمدن React آماده شوند، نه بعد از آن.
  */
 export function openStore(): Promise<{ store: KelidStore; storage: StorageInfo }> {
-  // حتی اگر نشانی سرور هنگام ساخت تنظیم نشده باشد، نسخهٔ انتشار از دفتر خالی شروع می‌کند.
-  const sample = import.meta.env.DEV && !API_URL ? seed : undefined;
   opening ??= (async () => {
     try {
       const { driver, persistent, where } = await openDriver();
+      const sample = import.meta.env.DEV && !API_URL ? (await import('@kelid/core/seed')).seed : undefined;
       const sql = await SqlStore.open(driver, sample);
       const cached = new CachedStore(sql);
       // حافظهٔ موقت (مرورگر بی‌OPFS، یا تب دوم) هم همگام می‌شود: داده از سرور دفتر می‌آید و تغییرها همان لحظه می‌روند.

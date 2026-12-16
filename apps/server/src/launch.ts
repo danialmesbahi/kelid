@@ -1,6 +1,6 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { ConfigError, loadConfig } from './config';
-import { licenseKey, publicKeyOf } from './billing/license';
+import { DEV_LICENSE_SEED, licenseKey, publicKeyOf } from './billing/license';
 
 function endpoints(domain: string) {
   if (domain.length > 240 || !/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/.test(domain))
@@ -15,6 +15,7 @@ export function initialSettings(domain: string) {
     'HOST=127.0.0.1',
     'PORT=3000',
     'WEB_CONCURRENCY=2',
+    'BOOMELK_LOCAL_MAP=0',
     'TRUST_PROXY=true',
     'PUBLIC_URL=' + api,
     'CORS_ORIGINS=' + [app, admin, 'null'].join(','),
@@ -34,7 +35,7 @@ export function initialSettings(domain: string) {
     'S3_BUCKET=',
     'S3_ACCESS_KEY_ID=',
     'S3_SECRET_ACCESS_KEY=',
-    'PAYMENT_GATEWAY=zarinpal',
+    'PAYMENT_GATEWAY=manual',
     'ZARINPAL_MERCHANT_ID=',
     'ZARINPAL_SANDBOX=false',
     '',
@@ -45,7 +46,7 @@ export function initialSettings(domain: string) {
 export function launchSettings(env: NodeJS.ProcessEnv) {
   const config = loadConfig(env);
   const domain = config.billing.publicUrl.replace(/^https:\/\/api\./, '');
-  const { site, app, api, admin } = endpoints(domain);
+  const { app, api, admin } = endpoints(domain);
   const errors: string[] = [];
   if (env.NODE_ENV !== 'production' || !config.trustProxy || config.host !== '127.0.0.1' || config.port !== 3000)
     errors.push('تنظیمات NODE_ENV، TRUST_PROXY، HOST و PORT باید مطابق نمونهٔ استقرار باشند.');
@@ -78,13 +79,25 @@ export function launchSettings(env: NodeJS.ProcessEnv) {
     errors.push('برای دیتابیس kelid دو نقش kelid_app و kelid_owner با رمزهای جداگانهٔ غیرتوسعه لازم است.');
   if (!config.s3 || !env.S3_REGION) errors.push('فضای فایل خصوصی و S3_REGION را کامل کنید.');
   if (!config.ai) errors.push('سرویس تبدیل صدا را فعال کنید.');
-  if (config.billing.gateway?.provider !== 'zarinpal' || config.billing.gateway.sandbox) errors.push('درگاه واقعی زرین‌پال لازم است.');
+  if (!config.billing.manual && (config.billing.gateway?.provider !== 'zarinpal' || config.billing.gateway.sandbox))
+    errors.push('مدیریت دستی اشتراک یا درگاه واقعی زرین‌پال را مشخص کنید.');
   if (errors.length) throw new ConfigError(errors.join('\n'));
+  return publicSettings(domain, publicKeyOf(licenseKey(config.billing.licenseSeed)), env.BOOMELK_LOCAL_MAP);
+}
+
+// ساخت در CI فقط به نام دامنه و کلید عمومی نیاز دارد.
+export function publicSettings(domain: string, publicKey: string, localMap = '0') {
+  const { site, app, api } = endpoints(domain);
+  if (!['0', '1'].includes(localMap)) throw new ConfigError('BOOMELK_LOCAL_MAP باید ۰ یا ۱ باشد.');
+  const bytes = Buffer.from(publicKey, 'base64url');
+  if (bytes.length !== 32 || bytes.toString('base64url') !== publicKey || bytes.every((b) => !b) || publicKey === publicKeyOf(licenseKey(DEV_LICENSE_SEED)))
+    throw new ConfigError('کلید عمومی مجوز بوملک معتبر نیست.');
   return {
     domain,
     vite: {
+      ...(localMap === '1' ? { VITE_MAP_TILES: app + '/maps/iran.json' } : {}),
       VITE_KELID_API_URL: api,
-      VITE_KELID_LICENSE_KEY: publicKeyOf(licenseKey(config.billing.licenseSeed)),
+      VITE_KELID_LICENSE_KEY: publicKey,
       VITE_ADMIN_API_URL: api,
       VITE_SITE_URL: site,
       VITE_SITE_APP_URL: app,

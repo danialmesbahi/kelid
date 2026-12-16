@@ -6,7 +6,7 @@ export type Db = pg.PoolClient;
 export type Queryable = Pick<pg.Pool, 'query'>;
 
 export function createPool(url: string): Pool {
-  return new pg.Pool({
+  const pool = new pg.Pool({
     connectionString: url,
     max: 10,
     connectionTimeoutMillis: 5_000,
@@ -15,6 +15,9 @@ export function createPool(url: string): Pool {
     statement_timeout: 15_000,
     application_name: 'kelid-server',
   });
+  // اتصال بی‌کار ممکن است با راه‌اندازی دوبارهٔ پایگاه قطع شود. pg خودش آن را جایگزین می‌کند.
+  pool.on('error', () => console.warn('ارتباط یک اتصال آزاد پایگاه داده قطع شد.'));
+  return pool;
 }
 
 /** ثانیه‌هایی که به برنامه گفته می‌شود وقتی سرور شلوغ است صبر کند. */

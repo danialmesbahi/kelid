@@ -937,7 +937,7 @@ function demoAnswerLater(id: string) {
   }, 6_000);
 }
 
-export const DEMO_CATALOG_URL = (import.meta.env.VITE_DEMO_CATALOG_URL as string | undefined)?.replace(/\/+$/, '');
+export const DEMO_CATALOG_URL = import.meta.env.DEV ? (import.meta.env.VITE_DEMO_CATALOG_URL as string | undefined)?.replace(/\/+$/, '') : undefined;
 export const API_URL = (import.meta.env.VITE_KELID_API_URL as string | undefined) || null;
 
 export function apiFromEnv(): AuthApi | null {

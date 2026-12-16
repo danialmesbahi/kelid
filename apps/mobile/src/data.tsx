@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { showMessage } from './messages';
-import { CachedStore, SqlStore, seed, type KelidStore } from '@kelid/core';
+import { CachedStore, SqlStore, type KelidStore } from '@kelid/core';
 import { prepareOffice, type OfficeState, type SyncTarget } from '@kelid/core/client';
 import { useAuth } from './auth/AuthContext';
 import { API_URL } from './auth/api';
@@ -21,9 +21,9 @@ export function getSyncTarget(): SyncTarget | null {
 export function openStore(): Promise<KelidStore> {
   opening ??= (async () => {
     const driver = await openDriver();
-    // داده نمونه فقط برای توسعه یا نسخه آزمایشی آفلاین است.
-    const demo = !API_URL && (__DEV__ || process.env.EXPO_PUBLIC_KELID_OFFLINE_PREVIEW === '1');
-    const sql = await SqlStore.open(driver, demo ? seed : undefined);
+    // نصب واقعی هرگز دادهٔ نمایشی نمی‌سازد.
+    const sample = __DEV__ && !API_URL ? (await import('@kelid/core/seed')).seed : undefined;
+    const sql = await SqlStore.open(driver, sample);
     const cached = new CachedStore(sql);
     syncTarget = {
       store: sql,

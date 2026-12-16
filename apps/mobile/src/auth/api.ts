@@ -2,11 +2,12 @@ import { apiRequest } from '@kelid/core/client';
 import { cleanVoiceDraft, type VoiceDraft, type VoiceForm } from '@kelid/core/voice';
 import { toEnDigits, type Period, type Plan, type PlanId, type Term } from '@kelid/core';
 
-/** نشانی سرور بوملک هنگام ساخت (EXPO_PUBLIC_KELID_API_URL)؛ بدون آن برنامه فقط روی همین گوشی کار می‌کند. */
+/** نشانی سرور بوملک هنگام ساخت (EXPO_PUBLIC_KELID_API_URL)؛ حالت محلی فقط برای توسعه است. */
 export type ProfilePatch = { name?: string; officeName?: string; city?: string; rentRate?: number };
 export type ProfileReply = { name: string; officeName: string; city?: string; rentRate?: number | null };
 
 export const API_URL = (process.env.EXPO_PUBLIC_KELID_API_URL ?? '').replace(/\/+$/, '') || null;
+if (typeof __DEV__ !== 'undefined' && !__DEV__ && !API_URL?.startsWith('https://')) throw new Error('نشانی سرور بوملک معتبر نیست.');
 
 export type Role = 'manager' | 'agent';
 
@@ -93,6 +94,7 @@ export interface Billing {
   plans: Plan[];
   terms?: Term[];
   canPay: boolean;
+  manual?: boolean;
   payments: Receipt[];
   license: string;
 }

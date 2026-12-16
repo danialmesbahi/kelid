@@ -20,6 +20,7 @@ export interface BillingOptions {
   licenseKey: KeyObject;
   /** null = درگاهی تنظیم نشده؛ پرداخت خاموش است ولی وضعیت اشتراک کار می‌کند. */
   gateway: PaymentGateway | null;
+  manual?: boolean;
   /** نشانی عمومی همین سرور، برای برگشت از درگاه. */
   publicUrl: string;
   /** مبدأهای برنامهٔ وب (CORS_ORIGINS)؛ بعد از درگاه فقط به یکی از این‌ها برگردانده می‌شود. */
@@ -148,6 +149,7 @@ export async function billingRoutes(app: FastifyInstance, o: BillingOptions) {
       },
     },
   }, async (req, reply) => {
+    if (o.manual) return reply.status(403).send({ error: 'no_gateway' });
     const wait = discountAttempts.take(req.auth!.off);
     if (wait) return reply.status(429).header('retry-after', String(wait)).send({ error: 'too_many', retryAfter: wait });
     const { plan, code } = req.body as { plan: string; code: string };
@@ -180,7 +182,7 @@ export async function billingRoutes(app: FastifyInstance, o: BillingOptions) {
       devices: r.devices,
       plans: (mine ? [...sale.plans, { ...mine, deleted: undefined, hidden: true }] : sale.plans).map(customerPlan),
       terms: sale.terms,
-      canPay: !!gateway,
+      canPay: !o.manual && !!gateway,
       // ارزش هر روز مانده از اشتراک فعلی (تومان)؛ برنامه با quoteOf همان مبلغی را نشان می‌دهد که checkout می‌گیرد.
       dayValue: r.dayValue,
       // مدت خرید فعلی؛ تا پایان اشتراک ارتقا فقط با همین مدت است.
@@ -213,6 +215,8 @@ export async function billingRoutes(app: FastifyInstance, o: BillingOptions) {
       },
     },
     async (req, reply) => {
+      // مدیریت دستی حتی فعال‌سازی بدون پرداخت بانکی را به پنل محدود می‌کند.
+      if (o.manual) return reply.status(403).send({ error: 'no_gateway' });
       const body = req.body as { plan: PlanId; period: Period; code?: string; seats?: number; amount?: number; back?: string; theme?: PageTheme };
       const { off, sub, dev } = req.auth!;
       const wait = checkoutsByOffice.take(off);
@@ -429,7 +433,7 @@ export async function billingRoutes(app: FastifyInstance, o: BillingOptions) {
   });
 
   // درگاه آزمایشی سرور محلی: به جای بانک، همین صفحه «پرداخت» یا «انصراف» را می‌پرسد.
-  if (gateway?.name === 'dev') {
+  if (!process.env.BOOMELK_RELEASE && gateway?.name === 'dev') {
     app.get('/billing/dev-pay', { schema: { querystring: callbackQuery } }, async (req, reply) => {
       const q = req.query as { o: string; p: string; Authority?: string; b?: string; t?: PageTheme };
       const row = await withOffice(

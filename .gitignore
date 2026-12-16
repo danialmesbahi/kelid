@@ -1,6 +1,7 @@
 node_modules/
 dist/
 dist-electron/
+dist-e2e/
 release/
 *.log
 .DS_Store
@@ -26,3 +27,26 @@ apps/mobile/android/
 test-results/
 playwright-report/
 blob-report/
+
+# Private backup data and local credentials
+*.dump.enc
+*.enc
+*.p8
+*.jks
+*.keystore
+.ssh/
+.aws/
+credentials.json
+*.partial
+*.pem
+*.pfx
+*.p12
+*.mobileprovision
+*.sqlite
+*.sqlite3
+archives/
+**/backup.env
+**/server.env
+**/delivery.env
+__pycache__/
+*.pyc

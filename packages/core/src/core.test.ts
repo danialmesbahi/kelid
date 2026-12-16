@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { bedroomsLabel, buildingAge, buildingAgeLabel, persianYear, pricePerMeter, featuresFor, floorLabel, formatArea, hasSpec, listingFacts, listingPlace, formatPlaque, formatToman, matchListing, fullDepositOf, rateFromOffer, rentForDeposit, normalizeForSearch, filterListings, seedListings, seedClients, newId } from './index';
+import { bedroomsLabel, buildingAge, buildingAgeLabel, persianYear, pricePerMeter, featuresFor, floorLabel, formatArea, hasSpec, listingFacts, listingPlace, formatPlaque, formatToman, matchListing, fullDepositOf, rateFromOffer, rentForDeposit, normalizeForSearch, filterListings, newId } from './index';
+import { seedListings, seedClients } from './seed';
 
 describe('persian', () => {
   it('normalizes spacing, letters and digits for search', () => {

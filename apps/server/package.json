@@ -7,7 +7,7 @@
   "scripts": {
     "dev": "node scripts/dev.mjs",
     "dev:voice": "esbuild scripts/mobile-voice.ts --bundle --platform=node --format=esm --external:fastify --outfile=dist/mobile-voice.js && node --env-file=../../.env --env-file-if-exists=../mobile/.env.development.local dist/mobile-voice.js",
-    "build": "esbuild src/main.ts src/admin/cli.ts src/launch.ts --bundle --platform=node --format=esm --external:fastify --external:pg --sourcemap --outbase=src --outdir=dist",
+    "build": "esbuild --minify-syntax --define:process.env.BOOMELK_RELEASE=true src/main.ts src/admin/cli.ts src/backup/cli.ts src/launch.ts --bundle --platform=node --format=esm --external:fastify --external:pg --sourcemap --outbase=src --outdir=dist",
     "start": "node --enable-source-maps dist/main.js",
     "license-keys": "node scripts/license-keys.mjs",
     "admin": "node scripts/admin.mjs"

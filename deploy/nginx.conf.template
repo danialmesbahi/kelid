@@ -45,6 +45,12 @@ server {
     add_header Content-Security-Policy "default-src 'self'; script-src 'self' 'wasm-unsafe-eval' @WEB_HASH@; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; media-src 'self' blob:; font-src 'self'; connect-src 'self' https://api.@DOMAIN@ https://tiles.openfreemap.org; worker-src 'self' blob:; manifest-src 'self'; frame-ancestors 'none'; base-uri 'self'" always;
     location = /index.html { expires -1; }
     location = /sw.js { expires -1; }
+    # فقط کاشی‌های عمومی و مشخصات نقشه از دیسک همین سرور
+    location ~ "^/maps/(?:iran\.json|[0-9]{1,2}/[0-9]+/[0-9]+\.pbf)$" {
+        root /srv/boomelk;
+        try_files $uri =404;
+        expires 7d;
+    }
     location /assets/ { expires 1y; }
     location ~ /\. { return 404; }
     # هماهنگ با webPath در apps/web/src/webRoutes.ts

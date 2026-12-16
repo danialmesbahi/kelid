@@ -1,4 +1,6 @@
-import { defineConfig, type Plugin } from 'vite';
+import { fileURLToPath } from 'node:url';
+import releaseConfig from '../../scripts/releaseConfig.cjs';
+import { defineConfig, loadEnv, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import { pageRoutes } from '../../scripts/pageRoutes.mts';
 import { adminPath } from './src/adminRoutes.ts';
@@ -57,11 +59,17 @@ const demoPlans: Plugin = {
 };
 
 // پنل فروشنده جدا از برنامهٔ دفترها ساخته و منتشر می‌شود (نشانی خودش، مثلاً admin.boomelk.example) تا هیچ‌چیزش در برنامهٔ مشتری نباشد.
-export default defineConfig({
-  appType: 'mpa',
-  plugins: [react(), pageRoutes(adminPath), demoPlans],
-  base: '/',
-  server: { port: 5174, strictPort: true },
-  preview: { port: 4174, strictPort: true },
-  build: { outDir: 'dist', emptyOutDir: true },
+export default defineConfig(({ command, mode }) => {
+  if (command === 'build') {
+    const env = loadEnv(mode, fileURLToPath(new URL('.', import.meta.url)), 'VITE_');
+    releaseConfig.client('admin', { ...env, NODE_ENV: process.env.NODE_ENV }, mode);
+  }
+  return {
+    appType: 'mpa' as const,
+    plugins: [react(), pageRoutes(adminPath), ...(command === 'serve' ? [demoPlans] : [])],
+    base: '/',
+    server: { port: 5174, strictPort: true },
+    preview: { port: 4174, strictPort: true },
+    build: { outDir: 'dist', emptyOutDir: true },
+  };
 });

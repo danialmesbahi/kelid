@@ -4,7 +4,7 @@ import { closeDatabase, openDatabase } from './database';
 import { registerSessionStore } from './session';
 import { startUpdater } from './updater';
 
-const DEV_URL = process.env.KELID_DEV_URL;
+const DEV_URL = app.isPackaged ? undefined : process.env.KELID_DEV_URL;
 
 // شناسه داخلی Keychain مک و مسیر داده نصب‌های قبلی باید ثابت بمانند.
 app.setName('Kelid');

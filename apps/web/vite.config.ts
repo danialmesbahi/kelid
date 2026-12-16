@@ -1,19 +1,21 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { defineConfig, loadEnv, type UserConfig } from 'vite';
+import releaseConfig from '../../scripts/releaseConfig.cjs';
 import { pageRoutes } from '../../scripts/pageRoutes.mts';
 import { webPath } from './src/webRoutes.ts';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
 
 export default defineConfig(({ command, mode }) => {
-  // نسخه‌ای که به سرور واقعی وصل است بی کلید عمومی مجوز، همهٔ دفترها را فقط‌خواندنی می‌کند؛ ساختنش را همین‌جا می‌بندیم.
-  const env = loadEnv(mode, fileURLToPath(new URL('.', import.meta.url)), 'VITE_');
-  const api = env.VITE_KELID_API_URL ?? '';
-  if (command === 'build' && api === 'demo') throw new Error('نسخهٔ قابل انتشار به سرور واقعی ورود نیاز دارد.');
-  const remote = api !== '' && !/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?(\/|$)/.test(api);
-  if (command === 'build' && remote && !env.VITE_KELID_LICENSE_KEY) {
-    throw new Error('VITE_KELID_LICENSE_KEY is required when VITE_KELID_API_URL points to a real server (see .env.example).');
+  if (command === 'build') {
+    if (mode === 'e2e') {
+      // خروجی مستقل آزمون مرورگر هیچ‌وقت جای فایل انتشار نمی‌نشیند.
+      return { ...config, envDir: false, define: { ...config.define, 'import.meta.env.VITE_KELID_API_URL': "''" },
+        build: { ...config.build, outDir: 'dist-e2e' } };
+    }
+    const env = loadEnv(mode, fileURLToPath(new URL('.', import.meta.url)), 'VITE_');
+    releaseConfig.client('web', { ...env, NODE_ENV: process.env.NODE_ENV }, mode);
   }
   return config;
 });

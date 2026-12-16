@@ -21,7 +21,7 @@ export default defineConfig({
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
   webServer: [
     {
-      command: 'npm run build -w @kelid/web && npm run preview -w @kelid/web -- --port 4173 --strictPort',
+      command: 'npm run build -w @kelid/web -- --mode e2e && npm run preview -w @kelid/web -- --outDir dist-e2e --port 4173 --strictPort',
       url: 'http://localhost:4173',
       reuseExistingServer: !process.env.CI,
       timeout: 180_000,

@@ -2,6 +2,7 @@ import { readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { defineConfig, loadEnv, type Plugin } from 'vite';
+import releaseConfig from '../../scripts/releaseConfig.cjs';
 import { pageRoutes } from '../../scripts/pageRoutes.mts';
 import { sitePath } from './src/siteRoutes';
 import { androidPreview } from './build/android';
@@ -15,9 +16,10 @@ const COVER = '<i class="y t2"></i><i class="y t1"></i><i class="y gd"></i><i cl
 const root = fileURLToPath(new URL('.', import.meta.url));
 
 // نشانی‌های عمومی را هنگام انتشار می‌گیریم تا پیش‌نمایش به دامنه‌ای خارج از پروژه وصل نشود.
-export default defineConfig(async ({ mode }) => {
+export default defineConfig(async ({ mode, command }) => {
   const env = loadEnv(mode, root, 'VITE_SITE_');
-  const webOnly = mode === 'preview-launch' || mode === 'web-launch';
+  if (command === 'build') releaseConfig.client('site', { ...env, NODE_ENV: process.env.NODE_ENV }, mode);
+  const webOnly = mode === 'preview-launch' || mode === 'web-launch' || (command === 'build' && !env.VITE_SITE_WINDOWS_URL && !env.VITE_SITE_MAC_URL);
   const api = env.VITE_SITE_API_URL ?? (mode === 'development' ? 'http://localhost:3000' : '');
   const cfg: SiteConfig = {
     site: (env.VITE_SITE_URL ?? '').replace(/\/$/, ''),
@@ -28,7 +30,7 @@ export default defineConfig(async ({ mode }) => {
   };
   return {
     appType: 'mpa' as const,
-    plugins: [pageRoutes(sitePath), androidPreview(webOnly), site(cfg, await catalogFor(mode === 'preview-launch' ? '' : cfg.api))],
+    plugins: [pageRoutes(sitePath), androidPreview(command === 'build' || webOnly), site(cfg, await catalogFor(mode === 'preview-launch' ? '' : cfg.api))],
     server: { port: 5175, strictPort: true },
     preview: { port: 4175, strictPort: true },
     build: { outDir: 'dist', emptyOutDir: true, assetsInlineLimit: 0 },
