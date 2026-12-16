@@ -62,8 +62,8 @@ const UUID_PATTERN = '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{
 const idParams = { params: { type: 'object', required: ['id'], properties: { id: { type: 'string', pattern: UUID_PATTERN } } } } as const;
 const body = (props: Record<string, object>, required: string[]) => ({ type: 'object', additionalProperties: false, required, properties: props }) as const;
 
-// ورود و ساخت دعوت باید قفل حساب و آخرین گام کد دومرحله‌ای را مشترک نگه دارند.
-async function authenticate(db: Db, phone: string | null, password: string, code: string) {
+// بررسی رمز به‌تنهایی اجازهٔ ساخت نشست نمی‌دهد. قفل حساب بین هر دو مسیر مشترک است.
+async function checkAdminPassword(db: Db, phone: string | null, password: string) {
   const { rows } = await db.query<{
     id: string;
     name: string;
@@ -87,17 +87,34 @@ async function authenticate(db: Db, phone: string | null, password: string, code
     return { error: 'bad_login' as const };
   }
   if (a.locked > 0) return { error: 'locked' as const, retryAfter: a.locked };
-  const passOk = await verifyPassword(password, a.password_hash);
-  const step = passOk ? checkTotp(a.totp_secret, code, Number(a.totp_last_step)) : null;
-  if (step === null) {
-    await db.query(
-      `update vendor_admins set failed_logins = failed_logins + 1,
-              locked_until = case when failed_logins + 1 >= $2 then now() + make_interval(mins => $3) end
-        where id = $1`,
-      [a.id, MAX_FAILS, LOCK_MINUTES],
-    );
-    return { error: 'bad_login' as const };
-  }
+  if (!(await verifyPassword(password, a.password_hash))) return failedLogin(db, a.id);
+  return { account: a };
+}
+
+async function failedLogin(db: Db, id: string) {
+  await db.query(
+    `update vendor_admins set failed_logins = failed_logins + 1,
+            locked_until = case when failed_logins + 1 >= $2 then now() + make_interval(mins => $3) end
+      where id = $1`,
+    [id, MAX_FAILS, LOCK_MINUTES],
+  );
+  return { error: 'bad_login' as const };
+}
+
+async function confirmOwner(db: Db, owner: VendorAdmin, version: number, password: string) {
+  const checked = await checkAdminPassword(db, owner.phone, password);
+  if (checked.error) return checked.error;
+  const a = checked.account;
+  if (!a.canInvite || a.id !== owner.id || a.session_version !== version) return 'forbidden' as const;
+  return null;
+}
+
+async function authenticate(db: Db, phone: string | null, password: string, code: string) {
+  const checked = await checkAdminPassword(db, phone, password);
+  if (checked.error) return checked;
+  const a = checked.account;
+  const step = checkTotp(a.totp_secret, code, Number(a.totp_last_step));
+  if (step === null) return failedLogin(db, a.id);
   await db.query('update vendor_admins set failed_logins = 0, locked_until = null, totp_last_step = $2, last_login_at = now() where id = $1', [
     a.id,
     step,
@@ -134,7 +151,7 @@ export async function adminRoutes(app: FastifyInstance, { pool, jwtSecret, hub, 
 
   adminCatalogRoutes(app, pool, requireVendor);
   securityRoutes(app, pool, jwtSecret, requireVendor, authenticate);
-  invitationRoutes(app, pool, jwtSecret, requireVendor, authenticate, session);
+  invitationRoutes(app, pool, jwtSecret, requireVendor, confirmOwner, session);
 
   app.post(
     '/admin/login',
@@ -155,7 +172,7 @@ export async function adminRoutes(app: FastifyInstance, { pool, jwtSecret, hub, 
 
       const out = await withVendor(pool, (db) => authenticate(db, phone, b.password, code));
 
-      if ('admin' in out && out.admin) {
+      if ('admin' in out) {
         req.log.info({ admin: out.admin.id }, 'vendor login');
         return session(out.admin, out.version);
       }

@@ -75,7 +75,6 @@ export function Managers({ onClose }: { onClose: () => void }) {
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   const [password, setPassword] = useState('');
-  const [code, setCode] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [temporary, setTemporary] = useState('');
@@ -84,17 +83,16 @@ export function Managers({ onClose }: { onClose: () => void }) {
     e.preventDefault();
     if (busy) return;
     if (!/^09\d{9}$/.test(phone)) return setError('شماره موبایل ۱۱ رقمی مدیر جدید را وارد کنید.');
-    if (!password || code.length !== 6) return setError('رمز خودتان و کد شش‌رقمی تازه را وارد کنید.');
+    if (!password) return setError('رمز عبور خودتان را وارد کنید.');
     setError('');
     setBusy(true);
     try {
-      const r = await call((a, t) => a.createManager(t, { name: name.trim(), phone, password, code }));
+      const r = await call((a, t) => a.createManager(t, { name: name.trim(), phone, password }));
       setTemporary(r.temporary);
       reload();
     } catch (err) {
-      setError(message(err));
+      setError(err instanceof ApiError && err.code === 'bad_login' ? 'رمز عبور شما درست نیست.' : message(err));
     } finally {
-      setCode('');
       setPassword('');
       setBusy(false);
     }
@@ -158,8 +156,6 @@ export function Managers({ onClose }: { onClose: () => void }) {
           {data?.admins.some((a) => a.pending && a.phone === phone) && (
             <p role="status" className="vendor-feedback">با ساخت رمز تازه، رمز موقت و راه‌اندازی قبلی این شماره باطل می‌شود.</p>
           )}
-          <Factor code={code} setCode={setCode} />
-          <span className="hint">کد جدید خودتان را وارد کنید. کدی که با آن وارد شدید دوباره پذیرفته نمی‌شود.</span>
           <Submit busy={busy} error={error} title="ساخت رمز موقت" />
         </form>
       ) : (
