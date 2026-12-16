@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { hashPassword, verifyPassword } from './password';
 import { normalizePhone } from './phone';
 import { RateLimiter } from './rateLimit';
-import { KavenegarSms } from './sms';
+import { KavenegarSms, smsSender } from './sms';
 import { deriveKey, otpCode, signAccess, verifyAccess } from './tokens';
 
 describe('normalizePhone', () => {
@@ -70,9 +70,58 @@ describe('RateLimiter', () => {
   });
 });
 
+describe('FarazSms', () => {
+  const config = { provider: 'faraz', apiKey: 'test-key', patternCode: 'patternID', lineNumber: '90008361' } as const;
+  it('keeps the key in the header and the leading zero in the OTP', async () => {
+    const send = vi.fn<typeof fetch>(async () => Response.json({ status: 'success', data: 875 }, { status: 201 }));
+    await smsSender(config, send).sendOtp('09121234567', '012345');
+    expect(send).toHaveBeenCalledTimes(1);
+    const [url, init] = send.mock.calls[0]!;
+    expect(url).toBe('https://api.iranpayamak.com/ws/v1/sms/pattern');
+    expect(init).toMatchObject({
+      method: 'POST',
+      redirect: 'error',
+      headers: { 'Api-Key': 'test-key', 'Content-Type': 'application/json', Accept: 'application/json' },
+      signal: expect.any(AbortSignal),
+    });
+    expect(JSON.parse(String(init?.body))).toEqual({
+      code: 'patternID',
+      recipient: '09121234567',
+      attributes: { code: '012345' },
+      line_number: '90008361',
+      number_format: 'english',
+    });
+  });
+
+  it.each([
+    [401, 'test-key', 'faraz: HTTP 401'],
+    [429, '012345', 'faraz: HTTP 429'],
+    [200, '{"status":"error","messages":"test-key 012345"}', 'faraz: SMS not accepted'],
+    [200, '<html>012345', 'faraz: SMS not accepted'],
+    [200, '{}', 'faraz: SMS not accepted'],
+  ] as const)('rejects failures without returning response text (HTTP %i)', async (status, body, message) => {
+    const sender = smsSender(config, async () => new Response(body, { status }));
+    await expect(sender.sendOtp('09121234567', '012345')).rejects.toMatchObject({ message });
+  });
+
+  it('redacts network errors and never retries a potentially sent code', async () => {
+    const send = vi.fn<typeof fetch>().mockRejectedValue(new Error('test-key 012345'));
+    await expect(smsSender(config, send).sendOtp('09121234567', '012345')).rejects.toMatchObject({ message: 'faraz: network error' });
+    expect(send).toHaveBeenCalledTimes(1);
+  });
+});
+
+it('does not simulate delivery when SMS is not configured', async () => {
+  await expect(smsSender({ provider: 'disabled' }).sendOtp('09121234567', '012345')).rejects.toThrow('sms disabled');
+});
+
 describe('KavenegarSms', () => {
+  it('rejects a provider error even on HTTP 200', async () => {
+    const sender = new KavenegarSms('KEY', 'test', async () => Response.json({ return: { status: 401 } }));
+    await expect(sender.sendOtp('09121234567', '012345')).rejects.toThrow('kavenegar: SMS not accepted');
+  });
   it('calls verify/lookup with the template and never puts the key in errors', async () => {
-    const fetchFn = vi.fn(async () => new Response('{}', { status: 200 }));
+    const fetchFn = vi.fn(async () => Response.json({ return: { status: 200 } }));
     await new KavenegarSms('KEY/1', 'kelid-otp', fetchFn as unknown as typeof fetch).sendOtp('09121234567', '012345');
     const [url, init] = fetchFn.mock.calls[0] as unknown as [string, RequestInit];
     expect(url).toBe('https://api.kavenegar.com/v1/KEY%2F1/verify/lookup.json');

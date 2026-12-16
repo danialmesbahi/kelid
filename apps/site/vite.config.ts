@@ -1,26 +1,34 @@
 import { readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { defineConfig, loadEnv, type Plugin } from 'vite';
-import { DEFAULT_CATALOG, type Catalog } from '../../packages/core/src/plans';
-import { appDesktop, appShot, brand, cities, desktop, faYear, faqArt, faqHtml, finalArt, heroArt, heroPreload, icon, iphone, jsonLd, mark, menuIcon, offlineArt, pricing, qr, skyline, trialDays, type SiteConfig } from './build/render';
+import { pageRoutes } from '../../scripts/pageRoutes.mts';
+import { sitePath } from './src/siteRoutes';
+import { androidPreview } from './build/android';
+import { missingPage, notFoundHtml } from './build/notFound';
+import { toFaDigits } from '../../packages/core/src/persian';
+import { DEFAULT_CATALOG, TRIAL_DAYS, type Catalog } from '../../packages/core/src/plans';
+import { appDesktop, appShot, brand, cities, desktop, faYear, faqArt, faqHtml, finalArt, heroArt, heroPreload, icon, iphone, jsonLd, mark, menuIcon, offlineArt, pricing, qr, skyline, type SiteConfig } from './build/render';
 
 // همان تصویر جایگزین عکس فایل در برنامه (Cover در packages/ui)
 const COVER = '<i class="y t2"></i><i class="y t1"></i><i class="y gd"></i><i class="x fl"></i><i class="x w"></i><i class="x lt"></i><i class="x so"></i>';
 const root = fileURLToPath(new URL('.', import.meta.url));
 
-// سایت معرفی جدا از برنامه منتشر می‌شود (مثلاً kelid.ir). همه‌چیز موقع ساخت به HTML تبدیل می‌شود تا صفحه بی جاوااسکریپت و فوری برسد.
+// نشانی‌های عمومی را هنگام انتشار می‌گیریم تا پیش‌نمایش به دامنه‌ای خارج از پروژه وصل نشود.
 export default defineConfig(async ({ mode }) => {
   const env = loadEnv(mode, root, 'VITE_SITE_');
-  const api = env.VITE_SITE_API_URL ?? (mode === 'development' ? 'http://localhost:3000' : 'https://api.kelid.ir');
+  const webOnly = mode === 'preview-launch' || mode === 'web-launch';
+  const api = env.VITE_SITE_API_URL ?? (mode === 'development' ? 'http://localhost:3000' : '');
   const cfg: SiteConfig = {
-    site: (env.VITE_SITE_URL ?? 'https://kelid.ir').replace(/\/$/, ''),
-    app: env.VITE_SITE_APP_URL ?? 'https://app.kelid.ir',
-    windows: env.VITE_SITE_WINDOWS_URL ?? '/download/Boomelk-Setup.exe',
-    mac: env.VITE_SITE_MAC_URL ?? '/download/Boomelk.dmg',
+    site: (env.VITE_SITE_URL ?? '').replace(/\/$/, ''),
+    app: env.VITE_SITE_APP_URL || 'http://localhost:5173',
+    windows: webOnly ? '' : env.VITE_SITE_WINDOWS_URL ?? '/download/Boomelk-Setup.exe',
+    mac: webOnly ? '' : env.VITE_SITE_MAC_URL ?? '/download/Boomelk.dmg',
     api: api === 'off' ? '' : api.replace(/\/+$/, ''),
   };
   return {
-    plugins: [site(cfg, await catalogFor(cfg.api))],
+    appType: 'mpa' as const,
+    plugins: [pageRoutes(sitePath), androidPreview(webOnly), site(cfg, await catalogFor(mode === 'preview-launch' ? '' : cfg.api))],
     server: { port: 5175, strictPort: true },
     preview: { port: 4175, strictPort: true },
     build: { outDir: 'dist', emptyOutDir: true, assetsInlineLimit: 0 },
@@ -28,25 +36,46 @@ export default defineConfig(async ({ mode }) => {
 });
 
 /** پلن‌ها و قیمت‌ها از همان سروری که پنل بوملک عوضشان می‌کند؛ بی سرور (توسعه، CI) فهرست پیش‌فرض. */
-async function catalogFor(api: string): Promise<Catalog> {
-  if (!api) return DEFAULT_CATALOG;
+type SiteCatalog = Catalog & { trialDays: number };
+const offline = { ...DEFAULT_CATALOG, trialDays: TRIAL_DAYS };
+async function catalogFor(api: string, fallback = offline): Promise<SiteCatalog> {
+  if (!api) return fallback;
   try {
     const r = await fetch(`${api}/plans`, { signal: AbortSignal.timeout(4000) });
-    const c = (await r.json()) as Catalog;
-    if (r.ok && Array.isArray(c.plans) && c.plans.length && Array.isArray(c.terms) && c.terms.length) return { plans: c.plans, terms: c.terms };
+    const c = (await r.json()) as SiteCatalog;
+    if (r.ok && Array.isArray(c.plans) && c.plans.length && Array.isArray(c.terms) && c.terms.length) return { plans: c.plans, terms: c.terms, trialDays: Number.isInteger(c.trialDays) ? c.trialDays : TRIAL_DAYS };
   } catch {
     /* پایین */
   }
-  console.warn(`[site] ${api}/plans unreachable; pricing built from the default catalog`);
-  return DEFAULT_CATALOG;
+  console.warn(`[site] ${api}/plans unreachable; using the last available catalog`);
+  return fallback;
 }
 
-function site(cfg: SiteConfig, catalog: Catalog): Plugin {
-  const parts: Record<string, () => string> = { skyline, appdesk: appDesktop, heroart: heroArt, heropreload: heroPreload, iphone, desktop, qr: () => qr(`${cfg.site}/#download`), cities, offline: offlineArt, final: finalArt, faqart: faqArt, pricing: () => pricing(catalog, cfg.api), faq: faqHtml, jsonld: () => jsonLd(cfg, catalog) };
-  const vars: Record<string, string> = { cover: COVER, site: cfg.site, app: cfg.app, appHost: new URL(cfg.app).host, windows: cfg.windows, mac: cfg.mac, menu: menuIcon, trial: trialDays, year: faYear() };
+function site(cfg: SiteConfig, catalog: SiteCatalog): Plugin {
+  const parts: Record<string, () => string> = { skyline, appdesk: appDesktop, heroart: heroArt, heropreload: heroPreload, iphone, desktop, qr: () => qr(`${cfg.site}/download`), cities, offline: offlineArt, final: finalArt, faqart: faqArt, pricing: () => pricing(catalog, cfg.api), faq: faqHtml, jsonld: () => jsonLd(cfg, catalog) };
+  const vars: Record<string, string> = { cover: COVER, site: cfg.site, app: cfg.app, appHost: new URL(cfg.app).host, windows: cfg.windows, mac: cfg.mac, menu: menuIcon, year: faYear() };
   return {
     name: 'kelid-site',
     enforce: 'pre',
+    configResolved(config) {
+      // نشانی QR و فراداده حتی با اجرای هم‌زمان دو پیش‌نمایش باید پورت همان سایت را داشته باشد.
+      if (!cfg.site) {
+        const port = config.command === 'build' ? config.preview.port : config.server.port;
+        cfg.site = `http://localhost:${port}`;
+        vars.site = cfg.site;
+      }
+    },
+    configureServer(server) {
+      return () => {
+        server.middlewares.use(missingPage(async () => notFoundHtml(await server.transformIndexHtml('/index.html', readFileSync(root + 'index.html', 'utf8')))));
+      };
+    },
+    configurePreviewServer(server) {
+      const path = resolve(server.config.root, server.config.build.outDir, '404.html');
+      const handleMissing = missingPage(() => readFileSync(path, 'utf8'));
+      server.middlewares.use((req, res, next) => req.url?.split('?')[0] === '/404.html' ? handleMissing(req, res, next) : next());
+      return () => { server.middlewares.use(handleMissing); };
+    },
     // پوستهٔ تیره همان توکن‌های .app.dark در kelid.css است، این‌جا با ترجیح سیستم؛ بی اسکریپتی که کلاس بگذارد.
     transform(code, id) {
       if (!id.endsWith('/src/site.css')) return;
@@ -55,8 +84,13 @@ function site(cfg: SiteConfig, catalog: Catalog): Plugin {
       if (!dark) throw new Error('dark tokens not found in kelid.css');
       return code.replace('/*@dark*/', `@media (prefers-color-scheme: dark){.app{${dark}}}`);
     },
-    transformIndexHtml(html) {
+    async transformIndexHtml(html, ctx) {
+      // در پیش‌نمایش پنل، اولین نمایش کارت‌ها هم باید تازه باشد.
+      if (ctx.server && cfg.api.endsWith('/__demo')) catalog = await catalogFor(cfg.api, catalog);
+      vars.trial = toFaDigits(catalog.trialDays);
       return html
+        .replace(/<!--desktop-only-->([\s\S]*?)<!--\/desktop-only-->/g, cfg.windows ? '$1' : '')
+        .replace(/<!--web-only-->([\s\S]*?)<!--\/web-only-->/g, cfg.windows ? '' : '$1')
         .replace(/<!--@(\w+)-->/g, (_, k: string) => {
           const fn = parts[k];
           if (!fn) throw new Error(`unknown part: ${k}`);
@@ -86,6 +120,7 @@ function site(cfg: SiteConfig, catalog: Catalog): Plugin {
       const font = assets.find((a) => a.endsWith('.woff2'));
       if (font) html = html.replace('</title>', `</title>\n<link rel="preload" href="/assets/${font}" as="font" type="font/woff2" crossorigin>`);
       writeFileSync(htmlPath, html);
+      writeFileSync(`${out}/404.html`, notFoundHtml(html));
       writeFileSync(`${out}/robots.txt`, `User-agent: *\nAllow: /\n\nSitemap: ${cfg.site}/sitemap.xml\n`);
       const today = new Date().toISOString().slice(0, 10);
       writeFileSync(`${out}/sitemap.xml`, `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n  <url><loc>${cfg.site}/</loc><lastmod>${today}</lastmod><priority>1.0</priority></url>\n</urlset>\n`);

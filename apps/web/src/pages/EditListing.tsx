@@ -15,7 +15,7 @@ export function EditListingPage() {
   const toast = useToast();
   const data = useQuery(`file-edit:${id}`, async (s) => ({ l: await s.getListing(id) }));
 
-  if (!data) return <PageSkeleton />;
+  if (!data) return <PageSkeleton kind="form" />;
   const l = data.l;
   if (!l) {
     return (

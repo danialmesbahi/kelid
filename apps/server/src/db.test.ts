@@ -4,11 +4,11 @@ import { existsSync } from 'node:fs';
 import type { AddressInfo } from 'node:net';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { buildApp } from './app';
-import type { SmsSender } from './auth/sms';
+import { smsSender, type SmsSender } from './auth/sms';
 import { assertSafeRole, createPool, withOffice, type Pool, type Queryable } from './db';
 import { migrate, migrations } from './migrations';
 import { DEV_LICENSE_SEED, licenseKey, publicKeyOf, verifyLicense } from './billing/license';
-import { DevGateway } from './billing/gateway';
+import { DevGateway, ZarinpalGateway, type PaymentGateway } from './billing/gateway';
 import { DEFAULT_CATALOG, TRIAL_DAYS, decodeLicense, licenseInfo, priceOf, termDays } from '@kelid/core/plans';
 import { hashPassword } from './auth/password';
 import { newTotpSecret, totpAt, totpStep } from './admin/totp';
@@ -429,14 +429,55 @@ describe.skipIf(!appUrl || !ownerUrl)('database (PostgreSQL)', () => {
       await a.close();
     });
 
-    it('returns the code only when the dev console SMS is on', async () => {
-      const dev = buildApp({ db: app, logLevel: 'silent', auth: { pool: app, sms, jwtSecret: 's'.repeat(48), devCodes: true } });
+    it('rejects a failed Faraz delivery, allows a retry and verifies the accepted code once', async () => {
       const phone = freshPhone();
-      expect((await post(dev, '/auth/otp', { phone })).json().devCode).toBe(codes.get(phone));
-      await dev.close();
-      const prod = newApp();
-      expect((await post(prod, '/auth/otp', { phone: freshPhone() })).json().devCode).toBeUndefined();
-      await prod.close();
+      const sent: string[] = [];
+      const sender = smsSender({ provider: 'faraz', apiKey: 'private-test', patternCode: 'patternID', lineNumber: '90008361' }, async (_url, init) => {
+        const request = JSON.parse(String(init?.body)) as { recipient: string; attributes: { code: string } };
+        expect(request.recipient).toBe(phone);
+        sent.push(request.attributes.code);
+        if (sent.length === 1) return Response.json({ status: 'error', messages: 'private-test' });
+        return Response.json({ status: 'success', data: 101 }, { status: 201 });
+      });
+      const a = buildApp({ db: app, logLevel: 'silent', auth: { pool: app, sms: sender, jwtSecret: 's'.repeat(48) } });
+      try {
+        const denied = await post(a, '/auth/otp', { phone });
+        expect([denied.statusCode, denied.json()]).toEqual([503, { error: 'sms_failed' }]);
+        const verify = (code: string) => post(a, '/auth/verify', { phone, code, deviceName: 'گوشی' });
+        expect((await verify(sent[0]!)).statusCode).toBe(400);
+        const retry = await post(a, '/auth/otp', { phone: '+98' + phone.slice(1) });
+        expect(retry.statusCode).toBe(200);
+        expect(retry.json()).toEqual({ retryAfter: 60, expiresIn: 120 });
+        expect(sent).toHaveLength(2);
+        expect(sent[1]).toMatch(/^\d{6}$/);
+        expect((await verify(sent[1]!)).json().signupToken).toBeTruthy();
+        expect((await verify(sent[1]!)).statusCode).toBe(400);
+      } finally {
+        await a.close();
+      }
+    });
+
+    it('never returns the code, rejects pending delivery and sends once for competing requests', async () => {
+      const phone = freshPhone();
+      let release!: () => void;
+      const wait = new Promise<void>((resolve) => { release = resolve; });
+      let received!: (code: string) => void;
+      const pending = new Promise<string>((resolve) => { received = resolve; });
+      const sender: SmsSender = { sendOtp: async (_, code) => { received(code); await wait; } };
+      const a = buildApp({ db: app, logLevel: 'silent', auth: { pool: app, sms: sender, jwtSecret: 's'.repeat(48) } });
+      try {
+        const first = post(a, '/auth/otp', { phone }).then((response) => response);
+        const code = await pending;
+        const verify = () => post(a, '/auth/verify', { phone, code, deviceName: 'گوشی' });
+        expect((await verify()).statusCode).toBe(400);
+        expect((await post(a, '/auth/otp', { phone })).statusCode).toBe(429);
+        release();
+        expect((await first).json()).toEqual({ retryAfter: 60, expiresIn: 120 });
+        expect((await verify()).json().signupToken).toBeTruthy();
+      } finally {
+        release();
+        await a.close();
+      }
     });
 
     it('validates input', async () => {
@@ -485,6 +526,8 @@ describe.skipIf(!appUrl || !ownerUrl)('database (PostgreSQL)', () => {
       expect((await send(s1.accessToken, 'v2', jpeg, Buffer.from('<script>alert(1)</script>'))).json().error).toBe('bad_photo');
       expect((await send(s1.accessToken, 'v2', jpeg, mp4, 'video/mp4', jpeg.length + mp4.length)).json().error).toBe('bad_photo');
       expect((await send(undefined, 'v3', jpeg, mp4)).statusCode).toBe(401);
+      // ویدیوی مجاز می‌تواند از سقف عمومی درخواست‌های همگام‌سازی بزرگ‌تر باشد.
+      expect((await send(s1.accessToken, 'v4', jpeg, Buffer.concat([mp4, Buffer.alloc(9 * 1024 * 1024)]))).statusCode).toBe(204);
       await a.close();
     });
 
@@ -1055,7 +1098,7 @@ describe.skipIf(!appUrl || !ownerUrl)('database (PostgreSQL)', () => {
       const ok = gate.body.match(/href="([^"]+Status=OK)"/)![1]!.replace(/&#38;/g, '&');
       const paid = await get(a, local(ok));
       expect(paid.body).toContain('پرداخت انجام شد');
-      const home = `https://app.kelid.test/#/plans?pay=${web.id}`;
+      const home = `https://app.kelid.test/plans?pay=${web.id}`;
       expect(paid.body).toContain(`http-equiv="refresh" content="6;url=${home}"`);
       expect(paid.body).toContain(`href="${home}"`);
       // بی پوستهٔ برنامه، صفحه پوستهٔ سیستم را دنبال می‌کند.
@@ -1233,12 +1276,12 @@ describe.skipIf(!appUrl || !ownerUrl)('database (PostgreSQL)', () => {
 
   describe('vendor panel', () => {
     const key = licenseKey(DEV_LICENSE_SEED);
-    const vApp = () =>
+    const vApp = (gateway: PaymentGateway | null = new DevGateway()) =>
       buildApp({
         db: app,
         logLevel: 'silent',
         auth: { pool: app, sms, jwtSecret: 's'.repeat(48) },
-        billing: { licenseKey: key, gateway: new DevGateway(), publicUrl: 'http://kelid.test' },
+        billing: { licenseKey: key, gateway, publicUrl: 'http://kelid.test' },
       });
     const get = (a: ReturnType<typeof newApp>, url: string, token?: string) => a.inject({ method: 'GET', url, headers: token ? { authorization: `Bearer ${token}` } : {} });
 
@@ -1249,7 +1292,7 @@ describe.skipIf(!appUrl || !ownerUrl)('database (PostgreSQL)', () => {
         db.query('insert into vendor_admins (id, phone, name, password_hash, totp_secret) values ($1, $2, $3, $4, $5)', [
           randomUUID(),
           phone,
-          'پشتیبان کلید',
+          'پشتیبان بوملک',
           await hashPassword('vendor-pass-1'),
           secret,
         ]),
@@ -1295,7 +1338,7 @@ describe.skipIf(!appUrl || !ownerUrl)('database (PostgreSQL)', () => {
       const ok = await post(a, '/admin/login', { phone: admin.phone, password: 'vendor-pass-1', code });
       expect(ok.statusCode).toBe(200);
       const token = ok.json().token;
-      expect((await get(a, '/admin/me', token)).json().admin).toMatchObject({ phone: admin.phone, name: 'پشتیبان کلید' });
+      expect((await get(a, '/admin/me', token)).json().admin).toMatchObject({ phone: admin.phone, name: 'پشتیبان بوملک' });
       // همان کد دوباره پذیرفته نمی‌شود.
       expect((await post(a, '/admin/login', { phone: admin.phone, password: 'vendor-pass-1', code })).statusCode).toBe(401);
 
@@ -1336,7 +1379,7 @@ describe.skipIf(!appUrl || !ownerUrl)('database (PostgreSQL)', () => {
       const e = ext.json();
       expect(e.office).toMatchObject({ plan: 'pro', seats: 10, trial: false, status: 'active' });
       expect(Math.abs(Date.parse(e.office.expiresAt) - (before + 30 * 86_400_000))).toBeLessThan(60_000);
-      expect(e.notes[0]).toMatchObject({ kind: 'extend', admin: 'پشتیبان کلید' });
+      expect(e.notes[0]).toMatchObject({ kind: 'extend', admin: 'پشتیبان بوملک' });
       expect(e.notes[0].body).toContain('کارت به کارت');
       expect(decodeLicense((await get(a, '/billing', s.accessToken)).json().license)!.payload).toMatchObject({ plan: 'pro', trial: false });
 
@@ -1571,25 +1614,309 @@ describe.skipIf(!appUrl || !ownerUrl)('database (PostgreSQL)', () => {
       await a.close();
     });
 
+    it('counts only successful uses across plans per phone, including free codes and concurrent attempts', async () => {
+      const a = vApp();
+      const token = await login(a, await newAdmin());
+      const s = await signUp(a, freshPhone());
+      const other = await signUp(a, freshPhone());
+      const all = '/admin/catalog/discount';
+      const one = '/admin/plans/office/discount';
+      const code = 'SHARED50';
+      const save = (off: number, perPhone?: number | null, text?: string, url = all) =>
+        post(a, url, { kind: 'code', off, days: 7, code: text, perPhone }, token);
+      const checkout = (plan: string, text = code) => post(a, '/billing/checkout', { plan, period: 'month', code: text }, s.accessToken);
+      const check = (text = code, user = s.accessToken, plan = 'office') => post(a, '/billing/discount', { plan, code: text }, user);
+      const callback = (payUrl: string, status: string) => get(a, payUrl.replace('http://kelid.test/billing/dev-pay', '/billing/callback') + '&Status=' + status);
+      try {
+        for (const bad of [0, -1, 1.5]) expect((await save(50, bad, code)).statusCode).toBe(400);
+        const initial = await save(50, undefined, code);
+        expect(initial.json().globalCode.perPhone).toBe(1);
+        for (let i = 0; i < 2; i++) {
+          const preview = await check();
+          expect(preview.json()).toMatchObject({ discount: 50, shared: true });
+          expect(preview.body).not.toMatch(/key|hash|scrypt|usage|limit/i);
+        }
+        // هم‌زمان، حتی با انتخاب دو پلن متفاوت، فقط یک رزرو ممکن است.
+        const attempts = await Promise.all([checkout('solo'), checkout('office')]);
+        const first = attempts.find((x) => x.statusCode === 200)!.json();
+        expect(attempts.find((x) => x.statusCode === 409)!.json().error).toBe('code_pending');
+        expect((await check()).json().error).toBe('code_pending');
+        await callback(first.payUrl, 'NOK');
+        const next = (await checkout('office')).json();
+        await callback(next.payUrl, 'OK');
+        await callback(next.payUrl, 'OK');
+        expect((await check()).json().error).toBe('code_limit');
+        expect((await checkout('pro')).json().error).toBe('code_limit');
+        expect((await check(code, other.accessToken)).json().discount).toBe(50);
+        expect((await save(100, 1, 'shared۵۰')).statusCode).toBe(200);
+        expect((await check()).json().error).toBe('code_limit');
+        expect((await save(100, 2)).json().globalCode.perPhone).toBe(2);
+        expect((await checkout('pro')).json().payUrl).toBe('');
+        expect((await check()).json().error).toBe('code_limit');
+        expect((await save(100, null)).json().globalCode.perPhone).toBeNull();
+        expect((await check()).json().discount).toBe(100);
+        expect((await save(25, 1, 'REPLACED')).statusCode).toBe(200);
+        expect((await check('REPLACED')).json().discount).toBe(25);
+        expect((await save(30, 1, 'PRIVATE', one)).json().codeDiscounts.office.perPhone).toBe(1);
+        expect((await check('PRIVATE')).json().discount).toBe(30);
+        expect((await app.query('select 1 from discount_claims')).rowCount).toBe(0);
+      } finally {
+        await save(0);
+        await save(0, undefined, undefined, one);
+        await a.close();
+      }
+    });
+
+    it('releases abandoned reservations and never consumes an ineffective private code', async () => {
+      const a = vApp();
+      const token = await login(a, await newAdmin());
+      const s = await signUp(a, freshPhone());
+      const url = '/admin/plans/pro/discount';
+      const code = 'PRO-10';
+      const buy = () => post(a, '/billing/checkout', { plan: 'pro', period: 'month', code }, s.accessToken);
+      const check = () => post(a, '/billing/discount', { plan: 'pro', code }, s.accessToken);
+      try {
+        expect((await post(a, url, { kind: 'code', off: 10, days: 1, code }, token)).json().codeDiscounts.pro.perPhone).toBe(1);
+        await post(a, url, { kind: 'public', off: 25, days: 1 }, token);
+        const noSaving = (await buy()).json();
+        const stored = await withOffice(app, s.office.id, (db) => db.query('select code_key from payments where id = $1', [noSaving.id]));
+        expect(stored.rows[0].code_key).toBeNull();
+        await post(a, url, { kind: 'public', off: 0, days: 1 }, token);
+        const pending = (await buy()).json();
+        expect((await check()).json().error).toBe('code_pending');
+        await withOffice(app, s.office.id, async (db) => {
+          await db.query("select set_config('kelid.discount_key', code_key, true) from payments where id = $1", [pending.id]);
+          await db.query("update discount_claims set reserved_until = now() - interval '1 second' where payment_id = $1", [pending.id]);
+        });
+        expect((await check()).json().discount).toBe(10);
+        const retry = (await buy()).json();
+        const finish = (payUrl: string) => get(a, payUrl.replace('http://kelid.test/billing/dev-pay', '/billing/callback') + '&Status=OK');
+        await finish(pending.payUrl);
+        expect((await get(a, '/billing/payments/' + pending.id, s.accessToken)).json().status).toBe('canceled');
+        await finish(retry.payUrl);
+        expect((await check()).json().error).toBe('code_limit');
+      } finally {
+        for (const kind of ['code', 'public']) await post(a, url, { kind, off: 0, days: 1 }, token);
+        await a.close();
+      }
+    });
+
+    it('keeps all-plan discounts and shared codes separate from per-plan offers', async () => {
+      const a = vApp();
+      const token = await login(a, await newAdmin());
+      const s = await signUp(a, freshPhone());
+      const all = '/admin/catalog/discount';
+      const one = '/admin/plans/office/discount';
+      const save = (url: string, kind: 'public' | 'code', off: number, code?: string) =>
+        post(a, url, { kind, off, days: 5, code, ...(kind === 'code' ? { perPhone: 2 } : {}) }, token);
+      const check = (plan: string, code: string) => post(a, '/billing/discount', { plan, code }, s.accessToken);
+      const buy = (plan: string, amount: number, code?: string) =>
+        post(a, '/billing/checkout', { plan, period: 'month', amount, code }, s.accessToken);
+      try {
+        expect((await post(a, all, { kind: 'public', off: 10, days: 5 }, s.accessToken)).statusCode).toBe(401);
+        const write = await withOffice(app, s.office.id, (db) => db.query('update catalog_discounts set off = 0'));
+        expect(write.rowCount).toBe(0);
+        expect((await save(all, 'public', 91)).statusCode).toBe(400);
+        expect((await save(all, 'code', 25)).json().error).toBe('bad_code');
+        expect((await save(one, 'public', 20)).statusCode).toBe(200);
+        expect((await save(one, 'code', 40, 'ONLY40')).statusCode).toBe(200);
+        expect((await save(all, 'public', 15)).statusCode).toBe(200);
+        const saved = await save(all, 'code', 30, 'COMMON30');
+        expect(saved.json()).toMatchObject({ globalDiscount: { off: 15 }, globalCode: { off: 30 }, codeDiscounts: { office: { off: 40 } } });
+        expect(saved.body).not.toMatch(/COMMON30|ONLY40|code_hash|scrypt/);
+        for (const res of [await get(a, '/plans'), await get(a, '/billing', s.accessToken)]) {
+          expect(res.json().plans.map((p: { discount: number }) => p.discount)).toEqual([15, 20, 15]);
+          expect(res.body).not.toMatch(/COMMON30|ONLY40|globalCode|codeDiscounts|code_hash|scrypt/);
+        }
+        for (const plan of ['solo', 'office', 'pro']) {
+          expect((await check(plan, 'common۳۰')).json()).toMatchObject({ discount: 30, shared: true });
+        }
+        expect((await check('missing', 'COMMON30')).json().error).toBe('bad_code');
+        expect((await check('solo', 'ONLY40')).json().error).toBe('bad_code');
+        expect((await check('office', 'ONLY40')).json()).toMatchObject({ discount: 40, shared: false });
+        expect((await buy('solo', 0)).json()).toMatchObject({ error: 'price_changed', amount: 1_700_000 });
+        expect((await buy('office', 0, 'COMMON30')).json()).toMatchObject({ error: 'price_changed', amount: 3_500_000 });
+        const paid = await buy('solo', 1_400_000, 'COMMON30');
+        expect(paid.statusCode).toBe(200);
+        expect((await get(a, '/billing/payments/' + paid.json().id, s.accessToken)).json()).toMatchObject({ amount: 1_400_000, status: 'pending' });
+        expect((await save(all, 'code', 100)).statusCode).toBe(200);
+        const free = await buy('office', 0, 'COMMON30');
+        expect(free.json().payUrl).toBe('');
+        expect((await get(a, '/billing/payments/' + free.json().id, s.accessToken)).json()).toMatchObject({ amount: 0, status: 'paid' });
+        expect((await save(all, 'public', 35)).statusCode).toBe(200);
+        expect((await get(a, '/plans')).json().plans[1].discount).toBe(35);
+        expect((await save(all, 'public', 0)).statusCode).toBe(200);
+        const restored = (await get(a, '/plans')).json();
+        expect(restored.plans[1].discount).toBe(20);
+        expect(restored.plans[0].discount).toBeUndefined();
+        await withVendor(app, (db) => db.query("update catalog_discounts set ends_at = now() - interval '1 second' where kind = 'code'"));
+        expect((await buy('office', 0, 'COMMON30')).json().error).toBe('bad_code');
+        expect((await save(all, 'code', 20)).json().error).toBe('bad_code');
+        expect((await check('office', 'ONLY40')).json().discount).toBe(40);
+      } finally {
+        for (const url of [all, one]) {
+          await save(url, 'public', 0);
+          await save(url, 'code', 0);
+        }
+        await a.close();
+      }
+    });
+
+    it('accepts 1–100% codes and activates a free trial upgrade exactly once without a gateway', async () => {
+      const a = vApp(null);
+      const token = await login(a, await newAdmin());
+      const s = await signUp(a, freshPhone());
+      const url = '/admin/plans/office/discount';
+      const code = 'FREE100';
+      const buy = { plan: 'office', period: 'month', amount: 0 };
+      const checkout = () => post(a, '/billing/checkout', { ...buy, code }, s.accessToken);
+      try {
+        const trial = (await get(a, '/billing', s.accessToken)).json();
+        expect(trial).toMatchObject({ trial: true, canPay: false });
+        const office = await withOffice(app, s.office.id, (db) => db.query('select created_at from offices where id = $1', [s.office.id]));
+        expect(Date.parse(trial.expiresAt) - office.rows[0].created_at.getTime()).toBe(14 * 86_400_000);
+        expect((await post(a, url, { kind: 'public', off: 91, days: 7 }, token)).statusCode).toBe(400);
+        for (const off of [0, 101, 1.5]) {
+          expect((await post(a, url, { kind: 'code', code, off, days: 1 }, token)).statusCode).toBe(400);
+        }
+        for (const off of [1, 99, 100]) {
+          const r = await post(a, url, { kind: 'code', code, off, days: 1, perPhone: null }, token);
+          expect(r.json().codeDiscounts.office.off).toBe(off);
+          expect((await post(a, '/billing/discount', { plan: 'office', code }, s.accessToken)).json().discount).toBe(off);
+        }
+        expect((await post(a, '/billing/checkout', buy, s.accessToken)).json()).toMatchObject({ error: 'price_changed', amount: 5_000_000 });
+        const both = await Promise.all([checkout(), checkout()]);
+        expect(both.map((r) => r.statusCode).sort()).toEqual([200, 409]);
+        expect(both.find((r) => r.statusCode === 409)!.json().error).toBe('renew_early');
+        const payment = both.find((r) => r.statusCode === 200)!.json();
+        expect(payment.payUrl).toBe('');
+        const receipt = (await get(a, '/billing/payments/' + payment.id, s.accessToken)).json();
+        expect(receipt).toMatchObject({ status: 'paid', amount: 0, credit: 0, refId: null, card: null });
+        expect(verifyLicense(publicKeyOf(key), receipt.license)).toBe(true);
+        expect(Date.parse(receipt.expiresAt)).toBe(Date.parse(trial.expiresAt) + 30 * 86_400_000);
+        const current = (await get(a, '/billing', s.accessToken)).json();
+        expect(current).toMatchObject({ trial: false, expiresAt: receipt.expiresAt, dayValue: 0 });
+        expect(current.payments).toHaveLength(1);
+        const rows = await withOffice(app, s.office.id, (db) => db.query('select gateway, authority from payments'));
+        expect(rows.rows).toEqual([{ gateway: 'discount', authority: null }]);
+        await withOffice(app, s.office.id, (db) => db.query("update offices set expires_at = now() - interval '1 day' where id = $1", [s.office.id]));
+        expect((await checkout()).statusCode).toBe(200);
+        const renewed = (await get(a, '/billing', s.accessToken)).json();
+        expect(Math.abs(Date.parse(renewed.expiresAt) - Date.now() - 30 * 86_400_000)).toBeLessThan(5000);
+      } finally {
+        await post(a, url, { kind: 'code', off: 0, days: 1 }, token);
+        await a.close();
+      }
+    });
+
+    it('keeps codes private, applies only the better discount and locks gift days at checkout', async () => {
+      const calls: { amount: number; callback_url: string }[] = [];
+      const authority = randomUUID();
+      const a = vApp(new ZarinpalGateway('test', true, async (url, init) => {
+        calls.push(JSON.parse(String(init?.body)));
+        const request = String(url).endsWith('/request.json');
+        return Response.json({ data: request ? { code: 100, authority } : { code: 100, ref_id: 123456 } });
+      }));
+      const token = await login(a, await newAdmin());
+      const s = await signUp(a, freshPhone());
+      const p = { ...DEFAULT_CATALOG.plans[1]!, extra: null, hidden: false };
+      const t = { ...termOf('month'), hidden: false };
+      const code = 'PRIVATE25';
+      const buy = { plan: p.id, period: t.id };
+      try {
+        const url = '/admin/plans/office/discount';
+        expect((await post(a, url, { kind: 'public', off: 12, days: 7 }, token)).statusCode).toBe(200);
+        const saved = await post(a, url, { kind: 'code', off: 25, days: 3, code }, token);
+        expect(saved.json().codeDiscounts.office.off).toBe(25);
+        expect(saved.body).not.toContain(code);
+        expect((await post(a, '/admin/terms/month', { ...t, giftDays: 7, off: 10 }, token)).statusCode).toBe(200);
+        for (const r of [await get(a, '/plans'), await get(a, '/billing', s.accessToken)]) {
+          expect(r.body).not.toMatch(/PRIVATE25|codeOff|codeDiscounts|code_hash|scrypt/);
+          expect(r.json().plans[1].discount).toBe(12);
+          expect(r.json().terms[0].giftDays).toBe(7);
+        }
+        expect((await post(a, '/billing/discount', { plan: p.id, code })).statusCode).toBe(401);
+        expect((await post(a, '/billing/discount', { plan: 'solo', code }, s.accessToken)).json()).toEqual({ error: 'bad_code' });
+        expect((await post(a, '/billing/discount', { plan: p.id, code: 'private۲۵' }, s.accessToken)).json()).toMatchObject({ discount: 25 });
+        const checkout = (b: object) => post(a, '/billing/checkout', { ...buy, ...b }, s.accessToken);
+        expect((await checkout({ code: 'wrong' })).json()).toEqual({ error: 'bad_code' });
+        expect((await checkout({ amount: 1 })).json()).toMatchObject({ error: 'price_changed', amount: 4_400_000 });
+        expect(calls).toHaveLength(0);
+        await withOffice(app, s.office.id, (db) => db.query("update offices set expires_at = now() + interval '5 days' where id = $1", [s.office.id]));
+        const before = (await get(a, '/billing', s.accessToken)).json();
+        const paid = await checkout({ amount: 3_750_000, code });
+        expect(paid.statusCode).toBe(200);
+        const payment = await withOffice(app, s.office.id, (db) => db.query('select days from payments where id = $1', [paid.json().id]));
+        expect(payment.rows[0].days).toBe(37);
+        await withVendor(app, (db) => db.query("update plans set discount_until = now() - interval '1 second', code_until = now() - interval '1 second' where id = 'office'"));
+        expect((await get(a, '/plans')).json().plans[1].discount).toBeUndefined();
+        expect((await checkout({ code })).json()).toEqual({ error: 'bad_code' });
+        expect(calls).toHaveLength(1);
+        expect(calls[0]).toMatchObject({ currency: 'IRR', amount: 37_500_000 });
+        const callback = new URL(calls[0]!.callback_url);
+        callback.searchParams.set('Authority', authority);
+        callback.searchParams.set('Status', 'OK');
+        expect((await get(a, callback.pathname + callback.search)).statusCode).toBe(200);
+        expect(calls[1]).toMatchObject({ authority, amount: 37_500_000 });
+        const receipt = (await get(a, '/billing/payments/' + paid.json().id, s.accessToken)).json();
+        expect(receipt).toMatchObject({ status: 'paid', amount: 3_750_000, refId: '123456' });
+        expect(Date.parse(receipt.expiresAt)).toBe(Date.parse(before.expiresAt) + 37 * 86_400_000);
+        expect((await get(a, '/billing', s.accessToken)).json()).toMatchObject({ trial: false, expiresAt: receipt.expiresAt });
+      } finally {
+        for (const kind of ['public', 'code']) await post(a, '/admin/plans/office/discount', { kind, off: 0, days: 1 }, token);
+        await post(a, '/admin/terms/month', { ...t, giftDays: 0 }, token);
+        await a.close();
+      }
+    });
+
     it('lets the vendor manage plans and terms that the app, the site and the gateway then use', async () => {
       const a = vApp();
       const token = await login(a, await newAdmin());
-      // فهرست کاشته‌شده همان پیش‌فرض core است و برای همه (سایت kelid.ir) خواندنی است.
+      // فهرست کاشته‌شده همان پیش‌فرض core است و برای همه (سایت بوملک) خواندنی است.
       const pub = await get(a, '/plans');
       expect(pub.headers['access-control-allow-origin']).toBe('*');
       expect(pub.json()).toEqual({ ...DEFAULT_CATALOG, trialDays: 14 });
+      const cached = await a.inject({ method: 'GET', url: '/plans', headers: { 'if-none-match': String(pub.headers.etag) } });
+      expect(cached.statusCode).toBe(304);
+      expect(cached.body).toBe('');
 
       const s = await signUp(a, freshPhone());
       // دفتر نه پلن می‌سازد و نه بدون پرچم فروشنده چیزی عوض می‌شود.
       await expect(withOffice(app, s.office.id, (db) => db.query("update plans set monthly = 1 where id = 'solo'"))).resolves.toMatchObject({ rowCount: 0 });
-      const plan = { name: ' طلایی ', blurb: 'برای دفترهای زنجیره‌ای', seats: 20, monthly: 15_000_000, extra: { monthly: 400_000, max: 80 }, features: ['همه‌چیز', ' '], badge: 'جدید', hidden: false };
+      const plan = { icon: 'crown', name: ' طلایی ', blurb: 'برای دفترهای زنجیره‌ای', seats: 20, monthly: 15_000_000, extra: { monthly: 400_000, max: 80 }, features: ['همه‌چیز', ' '], badge: 'جدید', hidden: false };
       expect((await post(a, '/admin/plans', plan, s.accessToken)).statusCode).toBe(401);
       const bad = await post(a, '/admin/plans', { ...plan, extra: { monthly: 1, max: 20 } }, token);
       expect(bad.json()).toEqual({ error: 'bad_extra' });
-      const made = (await post(a, '/admin/plans', plan, token)).json();
+      const fourth = await post(a, '/admin/plans', plan, token);
+      expect(fourth.statusCode).toBe(409);
+      expect(fourth.json()).toEqual({ error: 'plan_limit' });
+      expect((await post(a, '/admin/plans', { ...plan, icon: '<svg>', hidden: true }, token)).statusCode).toBe(400);
+      const made = (await post(a, '/admin/plans', { ...plan, hidden: true }, token)).json();
+      expect(made.plans).toHaveLength(4);
       const gold = made.plans.at(-1);
       expect(gold).toMatchObject({ name: 'طلایی', seats: 20, monthly: 15_000_000, extra: { monthly: 400_000, max: 80 }, features: ['همه‌چیز'], badge: 'جدید' });
       expect(gold.id).toMatch(/^[a-z]{10}$/);
+      expect(gold).toMatchObject({ hidden: true, icon: 'crown' });
+      const editGold = '/admin/plans/' + gold.id;
+      expect((await post(a, editGold, plan, token)).json()).toEqual({ error: 'plan_limit' });
+      expect((await get(a, '/plans')).json()).toEqual(pub.json());
+      const solo = { ...DEFAULT_CATALOG.plans[0]!, extra: null, badge: null };
+      await post(a, '/admin/plans/solo', { ...solo, hidden: true }, token);
+      const attempts = await Promise.all([post(a, editGold, plan, token), post(a, '/admin/plans/solo', { ...solo, hidden: false }, token)]);
+      expect(attempts.map((r) => r.statusCode).sort()).toEqual([200, 409]);
+      if (attempts[1]!.statusCode === 200) {
+        await post(a, '/admin/plans/solo', { ...solo, hidden: true }, token);
+        await post(a, editGold, plan, token);
+      }
+      const updated = await get(a, '/plans');
+      expect(updated.headers.etag).not.toBe(pub.headers.etag);
+      expect(updated.json().plans.at(-1)).toMatchObject({ id: gold.id, icon: 'crown' });
+      expect((await get(a, '/billing', s.accessToken)).json().plans.at(-1)).toEqual(updated.json().plans.at(-1));
+      const officePlan = { ...DEFAULT_CATALOG.plans[1]!, extra: null };
+      await post(a, '/admin/plans/office', { ...officePlan, hidden: true }, token);
+      const signup = await signUp(a, freshPhone(), { plan: 'office' });
+      expect((await get(a, '/billing', signup.accessToken)).json()).toMatchObject({ plan: 'pro', seats: 10 });
+      await post(a, '/admin/plans/office', { ...officePlan, hidden: false }, token);
       const term = (await post(a, '/admin/terms', { name: 'سه‌ماهه', months: 3, gift: 0, off: 5, hidden: false }, token)).json().terms.at(-1);
       expect((await get(a, '/admin/plans', token)).statusCode).toBe(404);
 
@@ -1613,6 +1940,7 @@ describe.skipIf(!appUrl || !ownerUrl)('database (PostgreSQL)', () => {
 
       // پنهان: از سایت و صفحهٔ خرید می‌رود، ولی دفتری که دارد هنوز نامش را می‌بیند.
       await post(a, `/admin/plans/${gold.id}`, { ...plan, hidden: true }, token);
+      await post(a, '/admin/plans/solo', { ...solo, hidden: false }, token);
       expect((await get(a, '/plans')).json().plans.map((p: { id: string }) => p.id)).toEqual(['solo', 'office', 'pro']);
       expect((await get(a, '/billing', s.accessToken)).json().plans.at(-1)).toMatchObject({ id: gold.id, hidden: true });
       expect((await post(a, '/billing/checkout', { plan: gold.id, period: 'month' }, s.accessToken)).json().error).toBe('not_for_sale');

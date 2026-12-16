@@ -150,7 +150,7 @@ export function ShareDialog({ listing: l, office, officeCity, onClose }: { listi
           )}
           <span className="rw xs mute" style={{ gap: 6 }}>
             <Icon name="lock" size="s" />
-            {kind === 'image' ? 'عکس کاور، مشخصات اصلی و نشان بوملک؛ بدون شماره مالک و نشانی دقیق.' : 'همهٔ مشخصات، دسته‌بندی‌شده، با شماره مالک؛ بدون نشانی دقیق.'}
+            {kind === 'image' ? 'عکس کاور، مشخصات اصلی و نشان بوملک؛ بدون شماره مالک و نشانی دقیق.' : 'همه مشخصات، دسته‌بندی‌شده، با شماره مالک؛ بدون نشانی دقیق.'}
           </span>
         </div>
         <div className="vd-ft rw">

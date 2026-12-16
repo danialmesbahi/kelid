@@ -1,9 +1,10 @@
+import { writeError } from '../layout/useWrite';
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useBlocker, useNavigate, useParams } from 'react-router';
-import { Icon, Segmented, Switch, type IconName } from '@kelid/ui';
+import { Icon, Segmented, Switch, useClientForm, type ClientFormState as FormState, type IconName } from '@kelid/ui';
 import {
   bestMatches, formatToman, normalizeForSearch, normalizePhone, toEnDigits, toFaDigits,
-  type Client, type ClientDraft, type ClientTemperature, type DealType, type NewClient, type PropertyKind,
+  type Client, type ClientDraft, type ClientTemperature, type DealType, type PropertyKind,
 } from '@kelid/core';
 import { useQuery, useStore } from '../data';
 import { PageSkeleton } from '../layout/PageSkeleton';
@@ -42,17 +43,7 @@ function parseAmount(s: string): number | undefined {
   const n = Number(toEnDigits(s).replace(/[^\d]/g, ''));
   return Number.isFinite(n) && n > 0 ? n : undefined;
 }
-const parseNum = (s: string) => {
-  const d = toEnDigits(s).replace(/[^\d]/g, '');
-  return d ? Number(d) : undefined;
-};
 const numText = (n?: number) => (n === undefined ? '' : String(n));
-
-type FormState = {
-  name: string; phone: string; deal: DealType; kinds: PropertyKind[]; neighborhoods: string[];
-  areaMin: string; areaMax: string; bedroomsMin: string; budget: string; rent: string;
-  temperature: ClientTemperature; waiting: boolean; notes: string; private: boolean;
-};
 
 function toState(c?: Client): FormState {
   return {
@@ -90,24 +81,6 @@ const NAME_MSG = 'نام مشتری را بنویسید.';
 const PHONE_MSG = 'شماره باید ۱۱ رقم باشد و با ۰ شروع شود؛ مثلاً ۰۹۱۲۳۴۵۶۷۸۹.';
 const phoneOk = (p: string) => !p.trim() || /^0\d{10}$/.test(normalizePhone(p));
 
-function toClient(f: FormState): NewClient | string {
-  if (!f.name.trim()) return NAME_MSG;
-  if (!phoneOk(f.phone)) return PHONE_MSG;
-  return {
-    name: f.name.trim(),
-    phone: normalizePhone(f.phone),
-    temperature: f.temperature,
-    waitingForNews: f.waiting,
-    notes: f.notes.trim() || undefined,
-    private: f.private,
-    need: {
-      deal: f.deal, kinds: f.kinds, neighborhoods: f.neighborhoods,
-      areaMin: parseNum(f.areaMin), areaMax: parseNum(f.areaMax), bedroomsMin: parseNum(f.bedroomsMin),
-      budgetMax: parseAmount(f.budget), rentMax: f.deal === 'rent' ? parseAmount(f.rent) : undefined,
-    },
-  };
-}
-
 function AmountField({ label, value, onChange, example }: { label: string; value: string; onChange: (v: string) => void; example: string }) {
   const n = parseAmount(value);
   return (
@@ -136,8 +109,7 @@ function ClientForm({ client, onSaved }: { client?: Client; onSaved: (c: Client,
   const me = useMyId();
   const canSetPrivate = useCanSetPrivate()(client);
   const data = useQuery('client-form', async (s) => ({ clients: await s.listClients(), listings: await s.listListings() }));
-  const [f, setF] = useState(() => toState(client));
-  const [initial] = useState(() => JSON.stringify(toState(client)));
+  const { f, setF, submission, dirty } = useClientForm(client, toState);
   const [hood, setHood] = useState('');
   const [error, setError] = useState('');
   const [nameErr, setNameErr] = useState(false);
@@ -145,7 +117,6 @@ function ClientForm({ client, onSaved }: { client?: Client; onSaved: (c: Client,
   const saving = useRef(false);
   const formRef = useRef<HTMLFormElement>(null);
   const set = <K extends keyof FormState>(k: K) => (v: FormState[K]) => setF((x) => ({ ...x, [k]: v }));
-  const dirty = JSON.stringify(f) !== initial;
   const blocker = useBlocker(({ currentLocation, nextLocation }) => dirty && !saving.current && currentLocation.pathname !== nextLocation.pathname);
 
   useEffect(() => {
@@ -183,28 +154,27 @@ function ClientForm({ client, onSaved }: { client?: Client; onSaved: (c: Client,
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
-    const input = toClient(f);
-    if (typeof input === 'string') {
-      setError(input);
-      if (input === NAME_MSG || input === PHONE_MSG) {
-        if (input === NAME_MSG) setNameErr(true);
-        else setPhoneErr(true);
-        requestAnimationFrame(() => {
-          const el = formRef.current?.querySelector<HTMLInputElement>('[aria-invalid="true"]');
-          el?.focus({ preventScroll: true });
-          el?.scrollIntoView({ block: 'center', behavior: 'smooth' });
-        });
-      }
+    if (saving.current) return;
+    const { input, edited } = submission();
+    if (!input.name || !phoneOk(f.phone)) {
+      setError(!input.name ? NAME_MSG : PHONE_MSG);
+      if (!input.name) setNameErr(true);
+      else setPhoneErr(true);
+      requestAnimationFrame(() => {
+        const el = formRef.current?.querySelector<HTMLInputElement>('[aria-invalid="true"]');
+        el?.focus({ preventScroll: true });
+        el?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      });
       return;
     }
     setError('');
     saving.current = true;
     try {
-      const saved = client ? await store.updateClient(client.id, input) : await store.addClient({ ...input, createdBy: me });
+      const saved = client ? await store.updateClient(client.id, edited) : await store.addClient({ ...input, createdBy: me });
       onSaved(saved, bestMatches(data?.listings ?? [], saved.need).length);
     } catch (err) {
       saving.current = false;
-      setError(err instanceof Error ? err.message : 'ذخیره نشد؛ دوباره امتحان کنید.');
+      setError(writeError(err));
     }
   };
 
@@ -408,7 +378,7 @@ export function EditClientPage() {
   const goBack = useGoBack();
   const toast = useToast();
   const data = useQuery(`client-edit:${id}`, async (s) => ({ c: await s.getClient(id) }));
-  if (!data) return <PageSkeleton />;
+  if (!data) return <PageSkeleton kind="form" />;
   if (!data.c) {
     return (
       <FormNotFound title="این مشتری پیدا نشد" text="شاید حذف شده باشد." to="/clients" label="مشتری‌ها" />

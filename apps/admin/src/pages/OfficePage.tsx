@@ -1,10 +1,11 @@
 import { useState, type FormEvent } from 'react';
-import { Link, useParams } from 'react-router';
-import { Icon, Skeleton, Switch } from '@kelid/ui';
-import { formatGrouped, toFaDigits, type PlanId } from '@kelid/core';
+import { useParams } from 'react-router';
+import { Icon, PlanArt, Switch } from '@kelid/ui';
+import { formatGrouped, toEnDigits, toFaDigits, type PlanId } from '@kelid/core';
 import type { Note, OfficeDetail } from '../api';
 import { useAuth } from '../auth';
-import { ago, dateText, Dialog, errorText, leftText, payTag, Phone, statusTag, toman, useCatalog, useLoad, useNames, useSlow, useToast } from '../ui';
+import { DetailLoading, LoadState } from '../Loading';
+import { ago, BackButton, dateText, Dialog, errorText, leftText, payTag, Phone, statusTag, toman, useCatalog, useEnter, useLoad, useNames, useToast } from '../ui';
 
 const noteMark: Record<Note['kind'], { icon: 'msg' | 'cal' | 'lock' | 'check'; label: string }> = {
   note: { icon: 'msg', label: 'یادداشت' },
@@ -19,7 +20,7 @@ export function OfficePage() {
   const { call } = useAuth();
   const toast = useToast();
   const d = useLoad(`office:${id}`, (a, t) => a.office(t, id), id);
-  const slow = useSlow(!d.data && d.pending);
+  const enter = useEnter(`office:${id}`, 'enter');
   const [dialog, setDialog] = useState<'extend' | 'suspend' | null>(null);
   const names = useNames();
   const [busy, setBusy] = useState(false);
@@ -63,30 +64,7 @@ export function OfficePage() {
     }
   };
 
-  if (!d.data) {
-    return (
-      <div className="bd" style={{ paddingTop: 26 }}>
-        <BackLink />
-        {d.error ? (
-          <div className="card ad-empty">
-            <Icon name="warn" size="l" />
-            <span>{errorText(d.error)}</span>
-            <button type="button" className="btn btn-s" onClick={d.reload}>
-              دوباره امتحان کنید
-            </button>
-          </div>
-        ) : (
-          slow && (
-            <div className="col" style={{ gap: 18 }} aria-hidden="true">
-              <Skeleton w="40%" h={36} />
-              <Skeleton h={84} r={14} />
-              <Skeleton h={260} r={18} />
-            </div>
-          )
-        )}
-      </div>
-    );
-  }
+  if (!d.data) return <DetailLoading load={d} kind="office" back={<BackButton fallback="/" />} />;
 
   const { office: o, members, invites, payments, notes } = d.data;
   const tag = statusTag[o.status];
@@ -96,7 +74,7 @@ export function OfficePage() {
     <>
       <header className="hd ad-ohd">
         <div className="col sp ad-hd-main" style={{ gap: 6, minWidth: 0 }}>
-          <BackLink />
+          <BackButton fallback="/" />
           <span className="rw" style={{ gap: 12, flexWrap: 'wrap' }}>
             <h1 className="t1">{o.name}</h1>
             <span className={`tag ${tag.tone}`}>{tag.label}</span>
@@ -113,7 +91,7 @@ export function OfficePage() {
           </span>
         </div>
         <div className="rw ad-acts">
-          <button type="button" className="btn btn-g" onClick={togglePilot} disabled={busy} aria-pressed={o.pilot}>
+          <button type="button" className="btn btn-s" onClick={togglePilot} disabled={busy} aria-pressed={o.pilot}>
             <Icon name="spark" size="s" />
             {o.pilot ? 'بیرون از بتا' : 'افزودن به بتا'}
           </button>
@@ -123,19 +101,19 @@ export function OfficePage() {
               رفع تعلیق
             </button>
           ) : (
-            <button type="button" className="btn btn-s ad-danger" onClick={() => setDialog('suspend')}>
+            <button type="button" className="btn btn-s ad-danger" disabled={busy} onClick={() => setDialog('suspend')}>
               <Icon name="lock" size="s" />
               تعلیق
             </button>
           )}
-          <button type="button" className="btn btn-p" onClick={() => setDialog('extend')}>
+          <button type="button" className="btn btn-p" disabled={busy} onClick={() => setDialog('extend')}>
             <Icon name="cal" size="s" />
             تمدید یا تغییر پلن
           </button>
         </div>
       </header>
 
-      <div className="bd">
+      <div className={`bd ${enter}`}>
         {suspended && (
           <div className="ad-banner bad enter" role="status">
             <Icon name="lock" />
@@ -182,7 +160,7 @@ export function OfficePage() {
                 هنوز یادداشتی نیست. تماس‌ها، قول‌ها و هر چیزی که پشتیبانی بعدی باید بداند را این‌جا بنویسید.
               </p>
             ) : (
-              <ol className="ad-timeline stagger">
+              <ol className="ad-timeline">
                 {notes.map((n) => (
                   <li key={n.id} className={`k-${n.kind}`}>
                     <span className="ad-tl-ic" aria-hidden="true">
@@ -285,15 +263,6 @@ export function OfficePage() {
   );
 }
 
-function BackLink() {
-  return (
-    <Link to="/" viewTransition className="ad-back sm">
-      <Icon name="chr" size="s" />
-      همه دفترها
-    </Link>
-  );
-}
-
 function NoteBox({ officeId, onSaved }: { officeId: string; onSaved: (d: OfficeDetail) => void }) {
   const { call } = useAuth();
   const toast = useToast();
@@ -319,6 +288,7 @@ function NoteBox({ officeId, onSaved }: { officeId: string; onSaved: (d: OfficeD
         className="fld"
         rows={2}
         maxLength={2000}
+        readOnly={busy}
         value={text}
         onChange={(e) => setText(e.target.value)}
         onKeyDown={(e) => {
@@ -349,10 +319,10 @@ function ExtendDialog({ data, onClose, onDone }: { data: OfficeDetail; onClose: 
   const o = data.office;
   const used = data.members.length + data.invites.length;
   // پلن‌های پنهان هم دستی داده می‌شوند (مثلاً پلن ویژهٔ یک دفتر)؛ حذف‌شده‌ها نه.
-  const plans = (useCatalog().data?.plans ?? []).filter((p) => !p.deleted);
-  const names = useNames();
+  const catalog = useCatalog();
+  const plans = (catalog.data?.plans ?? []).filter((p) => !p.deleted);
   const [picked, setPlan] = useState<PlanId>(o.plan);
-  const plan = plans.some((p) => p.id === picked) ? picked : (plans.find((p) => !p.hidden)?.id ?? picked);
+  const selected = plans.find((p) => p.id === picked && p.seats >= used);
   const [days, setDays] = useState(30);
   const [custom, setCustom] = useState('');
   const [trial, setTrial] = useState(o.trial);
@@ -368,13 +338,15 @@ function ExtendDialog({ data, onClose, onDone }: { data: OfficeDetail; onClose: 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     if (busy) return;
+    if (!selected) return setError('یک پلن متناسب با تعداد نفرات دفتر انتخاب کنید.');
     if (!valid) return setError('تعداد روز باید بین ۱ و ۱۰۹۵ باشد.');
     if (!note.trim()) return setError('دلیل تمدید را بنویسید؛ در سابقه دفتر می‌ماند.');
     setBusy(true);
     setError('');
     try {
-      onDone(await call((a, t) => a.extend(t, o.id, { days: n, plan, trial, note: note.trim() })));
-      toast(`اعتبار «${o.name}» تا ${dateText(until!)} تمدید شد.`);
+      const updated = await call((a, t) => a.extend(t, o.id, { days: n, plan: selected.id, trial, note: note.trim() }));
+      onDone(updated);
+      toast(`اعتبار «${o.name}» تا ${dateText(updated.office.expiresAt)} تمدید شد.`);
       onClose();
     } catch (err) {
       setError(errorText(err));
@@ -387,21 +359,24 @@ function ExtendDialog({ data, onClose, onDone }: { data: OfficeDetail; onClose: 
       <form className="ad-dlg-bd" onSubmit={submit}>
         <fieldset className="ad-fs">
           <legend className="lbl">پلن</legend>
+          {!catalog.data && <LoadState load={catalog} kind="choices" />}
+          {catalog.data && !selected && <span className="sm ad-warn">یک پلن متناسب با تعداد نفرات دفتر انتخاب کنید.</span>}
           <div className="ad-plans">
             {plans.map((p) => {
               const small = p.seats < used;
               return (
-                <label key={p.id} className={`ad-plan${plan === p.id ? ' on' : ''}${small ? ' off' : ''}`}>
+                <label key={p.id} className={`ad-plan${selected?.id === p.id ? ' on' : ''}${small ? ' off' : ''}`}>
                   <input
                     type="radio"
                     name="plan"
                     value={p.id}
-                    checked={plan === p.id}
+                    checked={selected?.id === p.id}
                     disabled={small}
                     onChange={() => setPlan(p.id)}
                     className="visually-hidden"
                   />
-                  <span className="b">{p.name}</span>
+                  <span className="ad-plan-art"><PlanArt plan={p} /></span>
+                  <span className="b">{toFaDigits(p.name)}</span>
                   <span className="xs mute">
                     تا {toFaDigits(p.seats)} نفر{p.hidden ? '، پنهان' : ''}
                   </span>
@@ -437,14 +412,7 @@ function ExtendDialog({ data, onClose, onDone }: { data: OfficeDetail; onClose: 
                 placeholder="روز دلخواه"
                 aria-label="تعداد روز دلخواه"
                 value={custom}
-                onChange={(e) =>
-                  setCustom(
-                    e.target.value
-                      .replace(/[۰-۹]/g, (x) => String(x.charCodeAt(0) - 0x06f0))
-                      .replace(/\D/g, '')
-                      .slice(0, 4),
-                  )
-                }
+                onChange={(e) => setCustom(toEnDigits(e.target.value).replace(/\D/g, '').slice(0, 4))}
               />
             </label>
           </div>
@@ -474,7 +442,7 @@ function ExtendDialog({ data, onClose, onDone }: { data: OfficeDetail; onClose: 
           <span className="sm mute">اعتبار تازه</span>
           <span className="b">{until ? `تا ${dateText(until)}` : 'تعداد روز را درست وارد کنید'}</span>
           <span className="xs mute">
-            پلن {names.plan(plan)}، {o.status === 'expired' ? 'از امروز' : 'بعد از پایان اعتبار فعلی'}
+            {selected && `پلن ${selected.name}، ${Date.parse(o.expiresAt) <= Date.now() ? 'از امروز' : 'بعد از پایان اعتبار فعلی'}`}
           </span>
         </div>
 
@@ -488,7 +456,7 @@ function ExtendDialog({ data, onClose, onDone }: { data: OfficeDetail; onClose: 
           <button type="button" className="btn btn-g" onClick={onClose}>
             انصراف
           </button>
-          <button type="submit" className="btn btn-p" disabled={busy}>
+          <button type="submit" className="btn btn-p" disabled={busy || !selected}>
             {busy ? 'لحظه‌ای صبر کنید…' : 'تمدید'}
           </button>
         </div>
@@ -511,7 +479,12 @@ function SuspendDialog({ data, onClose, onDone }: { data: OfficeDetail; onClose:
     setBusy(true);
     try {
       onDone(await call((a, t) => a.suspend(t, o.id, reason.trim())));
-      toast(`«${o.name}» معلق شد.`);
+      toast(`«${o.name}» معلق شد.`, {
+        action: {
+          label: 'برگرداندن',
+          run: () => void call((a, t) => a.resume(t, o.id, '')).then(onDone, (err: unknown) => toast(errorText(err), { bad: true })),
+        },
+      });
       onClose();
     } catch (err) {
       setError(errorText(err));

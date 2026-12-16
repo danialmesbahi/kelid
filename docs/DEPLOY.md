@@ -1,95 +1,139 @@
-# راه‌اندازی روی سرور واقعی (پیش‌انتشار)
+# راه‌اندازی بوملک روی یک سرور لینوکس
 
-فهرست کامل چیزهایی که برای بالا آمدن بوملک روی سرور لازم است. متغیرها و پیش‌فرض‌هایشان در `.env.example` توضیح داده شده‌اند؛
-سرور در `NODE_ENV=production` بدون تنظیمات امن بالا نمی‌آید و می‌گوید چه چیزی کم است (`apps/server/src/config.ts`).
+## تا وقتی سرور انتخاب نشده
 
-## ۱. چیزهایی که باید تهیه شود
-| چه | برای چه | نکته |
-|---|---|---|
-| سرور لینوکس با Node 22 و PostgreSQL 16 | API و دیتابیس | سرور در ایران تا برای کاربر سریع و در دسترس باشد |
-| چهار دامنه با گواهی HTTPS | دامنهٔ اصلی سایت معرفی، `app.` برنامهٔ وب، `api.` سرور، `admin.` پنل فروشنده | مثلاً kelid.ir، app.kelid.ir، api.kelid.ir، admin.kelid.ir |
-| حساب کاوه‌نگار + یک قالب «تأیید» با یک `%token` | پیامک کد ورود | قالب باید پیش از انتشار تأیید شده باشد |
-| مرچنت زرین‌پال (با اینماد) | پرداخت اشتراک | نشانی بازگشت = `PUBLIC_URL` همان سرور |
-| فضای ذخیره‌سازی S3 (آروان، لیارا…) با سطل **خصوصی** | عکس فایل‌ها | بدون آن عکس‌ها در PostgreSQL می‌مانند؛ برای شروع هم کار می‌کند |
-| پشتیبان‌گیری روزانهٔ دیتابیس (`pg_dump`) بیرون از همان سرور | جلوگیری از گم شدن اطلاعات دفترها | بازگردانی را یک بار امتحان کنید |
-
-## ۲. دیتابیس
-1. نقش‌ها و دیتابیس را با `apps/server/db/init.sql` بسازید، ولی **رمزها را عوض کنید** (رمزهای آن فایل فقط برای توسعه‌اند).
-2. `kelid_owner` جدول‌ها را می‌سازد (migrationها هنگام بالا آمدن سرور خودکار اجرا می‌شوند) و `kelid_app` فقط ردیف می‌خواند و می‌نویسد؛ سرور با نقش superuser بالا نمی‌آید.
-
-### بازیابی دفتر آغازین
-
-اگر پشتیبان سفارشی PostgreSQL دارید، آن را پس از ساخت نقش‌ها و مجوزهای پیش‌فرض، پیش از اولین اجرای سرور، فقط در دیتابیس خالی بازیابی کنید. با نقش مالک به مقصد متصل شوید و نام و میزبان را با مقصد واقعی تطبیق دهید. رمز را در ترمینال هنگام درخواست وارد کنید.
+روی رایانهٔ توسعه با Node.js 22 به‌روز و وابستگی‌های نصب‌شده، از ریشهٔ پروژه اجرا کنید.
 
 ```sh
-pg_restore --exit-on-error --single-transaction --no-owner --no-acl -U kelid_owner -d kelid boomelk.dump
+npm run launch -- preview
 ```
 
-فایل پشتیبان حاوی اطلاعات حساب است. آن را در مخزن یا مسیر عمومی وب قرار ندهید. تاریخ انقضا هنگام انتقال عوض نمی‌شود. مدیر دفتر از «ورود با کد پیامکی» وارد می‌شود و رمز انتخاب می‌کند. برای این کار ارسال پیامک سرور باید فعال باشد.
+مسیر بسته در آخر خروجی است. این دستور از دامنهٔ آزمایشی `boomelk.example` استفاده می‌کند، به حساب سرویس‌ها نیاز ندارد و `.env.launch` را نمی‌خواند. بستهٔ `release/preview-*` برای بررسی ساخت است. نشانی ورود آن واقعی نیست و سرویس systemd به دلیل وجود `PREVIEW_ONLY` اجرایش نمی‌کند. پوشهٔ `building-*` هم می‌تواند حاصل ساخت نیمه‌تمام باشد.
 
-## ۳. سرور (`apps/server`)
+برای پایلوت، یک سرور با دسترسی مدیریتی، دو هسته، ۴ گیگابایت رم و دیسک SSD را نقطهٔ شروع تست در نظر بگیرید. این برآورد تضمین ظرفیت نیست. ذخیرهٔ فایل‌ها جدا از سرور است. پردازش گفتار روی سرویس بیرونی انجام می‌شود و GPU روی سرور لازم نیست. پیش از خرید بلندمدت، ورود کاربران با اینترنت عادی و VPN و ارتباط خروجی خود سرور با سرویس‌ها را آزمایش کنید.
+
+## دامنه و کلیدها
+
+بعد از تعیین دامنه، به‌جای `example.com` نام واقعی دامنه را با حروف کوچک و بدون پروتکل وارد کنید. یک دامنه و سه زیردامنه کافی است. رکوردهای دامنهٔ اصلی، `app`، `admin` و `api` باید به سرور برسند.
+
 ```sh
-npm ci
-npm run build -w @kelid/server
-npm run license-keys -w @kelid/server   # یک بار؛ نیمهٔ خصوصی → LICENSE_PRIVATE_KEY، نیمهٔ عمومی → VITE_KELID_LICENSE_KEY
-NODE_ENV=production node --enable-source-maps apps/server/dist/main.js   # با systemd یا pm2 همیشه روشن بماند
+npm run launch -- init example.com
 ```
-متغیرهای لازم در production:
-`DATABASE_URL`، `MIGRATION_DATABASE_URL`، `JWT_SECRET` (`openssl rand -base64 48`)، `SMS_PROVIDER=kavenegar` + `KAVENEGAR_API_KEY` + `KAVENEGAR_TEMPLATE`،
-`LICENSE_PRIVATE_KEY`، `PAYMENT_GATEWAY=zarinpal` + `ZARINPAL_MERCHANT_ID`، `PUBLIC_URL=https://api.kelid.ir`،
-`CORS_ORIGINS=https://app.kelid.ir,https://admin.kelid.ir,null` (`null` = برنامهٔ ویندوز)، `TRUST_PROXY=true` پشت nginx، و در صورت داشتن S3 هر چهار `S3_*`.
 
-سرور در production به‌طور پیش‌فرض روی هر هستهٔ پردازنده یک پروسه بالا می‌آورد (حداکثر ۸)؛ `WEB_CONCURRENCY` عددش را عوض می‌کند.
-هر پروسه تا ۱۰ اتصال دیتابیس باز می‌کند، پس `max_connections` در Postgres باید از `۱۰ × WEB_CONCURRENCY` به‌اضافهٔ چند اتصال برای خودتان بیشتر باشد (پیش‌فرض ۱۰۰ تا ۸ پروسه کافی است).
-pm2 را در حالت fork بگذارید، نه cluster؛ خود سرور پروسه‌هایش را می‌سازد.
+این دستور فقط یک بار فایل خصوصی `.env.launch` را با دسترسی ۶۰۰ می‌سازد و فایل قبلی را جایگزین نمی‌کند. رمزهای نقش‌های PostgreSQL، کلید JWT و کلید خصوصی مجوز آفلاین تصادفی هستند. یک کپی رمزگذاری‌شده و جدا از سرور نگه دارید. جایگزین کردن کلید امضا، مجوز دستگاه‌های قبلی را تحت تأثیر قرار می‌دهد. فایل را در گفتگو، گزارش خطا، مخزن یا پوشهٔ عمومی قرار ندهید.
 
-حساب پنل فروشنده فقط از خط فرمان سرور ساخته می‌شود: `npm run admin -w @kelid/server -- add --phone 09xxxxxxxxx --name "…"` (رمز و کد TOTP یک بار چاپ می‌شود).
+مقادیر خالی را در ویرایشگر محلی کامل کنید. هر متغیر در یک خط باشد. مقادیر حاوی فاصله یا `#` را داخل نقل‌قول بگذارید. بقیهٔ گزینه‌ها در [نمونهٔ تنظیمات](../.env.example) توضیح داده شده‌اند.
 
-## ۴. برنامهٔ وب و پنل فروشنده
+| کاربرد | تنظیمات |
+|---|---|
+| پیامک ورود | `SMS_PROVIDER=faraz`، کلید خصوصی `FARAZ_API_KEY`، شناسهٔ پترن تأییدشده در `FARAZ_PATTERN_CODE` و شمارهٔ خط خدماتی در `FARAZ_LINE_NUMBER` |
+| صدای فارسی | `STT_PROVIDER=avanegar` و `AVANEGAR_TOKEN` برای گفتار به متن. استخراج فیلدها با قواعد خود برنامه انجام می‌شود. برای فرستادن متن به یک مدل دیگر ابتدا مجوز و شیوهٔ حفاظت از دادهٔ مشتری را بررسی کنید. |
+| لینک آگهی | `DIVAR_API_KEY` اختیاری است. با کلید دارای مجوز خواندن آگهی، فقط مسیر رسمی کنار درخواست می‌شود. در نبود کلید، مسیر وب فعلی دیوار باقی می‌ماند. شیپور هم به دسترسی سرور به سرویس آن وابسته است. متن آگهی همیشه مسیر جایگزین است. |
+| عکس و ویدیو | سطل **خصوصی** سازگار با S3، نشانی HTTPS در `S3_ENDPOINT`، نام سطل در `S3_BUCKET`، منطقه در `S3_REGION`، کلیدهای محدود به همان سطل در `S3_ACCESS_KEY_ID` و `S3_SECRET_ACCESS_KEY` |
+| پرداخت اشتراک | `ZARINPAL_MERCHANT_ID` واقعی و `ZARINPAL_SANDBOX=false` با بازگشت به `https://api.example.com/billing/callback` |
+
+در [پنل فراز](https://panel.farazsms.com/patterns) نشانی واقعی سامانه و متن الگو را ثبت کنید. متن پیشنهادی برای کد شش‌رقمی با مهلت دو دقیقه است.
+
+```text
+کد ورود بوملک %code%
+اعتبار ۲ دقیقه. کد را به کسی ندهید.
+```
+
+پس از تأیید، شناسهٔ پترن را از پنل بردارید. شمارهٔ خط خدماتی را با پنل تطبیق دهید و موجودی را بررسی کنید. کلید فقط در تنظیمات خصوصی سرور قرار می‌گیرد. بدون سرویس در محیط توسعه درخواست پیامک خطا می‌دهد. محیط تولید تنها با سرویس پیکربندی‌شده اجرا می‌شود. در صورت رد درخواست، کدی در برنامه یا گزارش‌ها نمایش داده نمی‌شود. برای استفاده از کاوه‌نگار، `SMS_PROVIDER=kavenegar`، `KAVENEGAR_API_KEY` و `KAVENEGAR_TEMPLATE` با الگوی تأییدشدهٔ دارای یک `%token` لازم است.
+
 ```sh
-VITE_KELID_API_URL=https://api.kelid.ir VITE_KELID_LICENSE_KEY=… npm run build -w @kelid/web     # خروجی: apps/web/dist
-VITE_ADMIN_API_URL=https://api.kelid.ir npm run build -w @kelid/admin                              # خروجی: apps/admin/dist
-npm run build -w @kelid/site                                                                       # سایت معرفی kelid.ir، خروجی: apps/site/dist
+npm run launch -- check
+npm run launch -- build
 ```
-در نسخهٔ انتشار، دادهٔ نمونه وارد نمی‌شود. بدون نشانی API، برنامه فقط روی دستگاه کار می‌کند و حساب دفتر در دسترس نیست. برای iOS نیز هنگام ساخت، `EXPO_PUBLIC_KELID_API_URL` را روی نشانی API بگذارید.
 
-سایت معرفی پیش‌فرض‌هایش را دارد (`VITE_SITE_*` در `.env.example`). پلن‌ها و قیمت‌ها را موقع ساخت و در مرورگر از `GET /plans` سرور (`VITE_SITE_API_URL`) می‌خواند و پنل فروشنده عوضشان می‌کند؛ نصب‌کنندهٔ ویندوز را کنار آن در `download/Boomelk-Setup.exe` بگذارید.
-هر سه پوشه ایستا هستند و nginx همان‌ها را سرو می‌کند. برنامهٔ ویندوز هم با همین دو متغیر ساخته می‌شود (`npm run dist:win`).
+`check` ساختار و هماهنگی تنظیمات این بسته را بررسی می‌کند. اعتبار کلیدها و دسترسی شبکه باید جداگانه سنجیده شود. این بسته برای عرضهٔ همراه با پرداخت، فضای فایل و تبدیل گفتار تنظیم شده است. برای ساخت سایت، قیمت‌ها از `GET /plans` گرفته می‌شود. در اولین ساخت اگر API هنوز بالا نباشد، قیمت‌های پیش‌فرض پروژه درج می‌شوند. قیمت زنده را با پنل تطبیق دهید و برای به‌روزرسانی قیمت‌های درج‌شده در HTML دوباره بسازید.
 
-## ۵. nginx
-```nginx
-# api.kelid.ir → سرور Node
-location / {
-  proxy_pass http://127.0.0.1:3000;
-  proxy_set_header Host $host;
-  proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-  proxy_set_header X-Forwarded-Proto $scheme;
-  client_max_body_size 41m;         # ویدیوی ۴۰ مگابایتی و بندانگشتی آن؛ خود API سقف هر مسیر را جدا بررسی می‌کند
-  proxy_buffering off;              # جریان زندهٔ /sync/events و /admin/events
-  proxy_read_timeout 1h;
-}
+فقط پوشهٔ `release/server-*` چاپ‌شده در پایان همین ساخت را منتقل کنید. `client.env` حاوی آدرس‌های عمومی و کلید عمومی مجوز است. برای ساخت نسخهٔ iOS مقدار `EXPO_PUBLIC_KELID_API_URL` را از آن بردارید و بعد از افزودن ماژول ضبط، نسخهٔ بومی تازه بسازید. راه‌اندازی وب و PWA مستقل از انتشار اپ بومی است. این بسته در سایت، نسخهٔ وب را به‌جای لینک نصب‌کننده‌های منتشرنشده پیشنهاد می‌دهد. برای انتشار جداگانهٔ دسکتاپ، راهنمای امضای نسخه در [معماری](ARCHITECTURE.md) را دنبال کنید و سایت معمولی را با آدرس نصب‌کننده‌های معتبر بسازید.
 
-# app.kelid.ir → apps/web/dist
-root /srv/kelid/web;
-location = /index.html { add_header Cache-Control "no-cache"; include kelid-headers.conf; }
-location = /sw.js      { add_header Cache-Control "no-cache"; }
-location /assets/      { add_header Cache-Control "public, max-age=31536000, immutable"; }
+## نصب اولیه
+
+فرض این راهنما یک سرور تازه با PostgreSQL 16 محلی، Node.js 22 در `/usr/bin/node`، npm، Nginx، Certbot و systemd است. پورت‌های ۸۰ و ۴۴۳ برای وب کافی‌اند. SSH را برای مدیر محدود کنید. پورت‌های ۳۰۰۰ و ۵۴۳۲ را به اینترنت باز نکنید. اگر لایهٔ دیگری جلوی Nginx قرار می‌گیرد، پیش از انتشار، نشانی واقعی کاربر و محدودیت حجم آن لایه را هم بررسی کنید.
+
+بسته را از طریق SSH به پوشهٔ خصوصی کاربر استقرار منتقل کنید. فایل `.env.launch` را جداگانه با دسترسی ۶۰۰ به مسیر `$HOME/.env.launch` همان کاربر برسانید. دستورات زیر در ریشهٔ بسته روی سرور اجرا می‌شوند. کاربر و نقش‌های دیتابیس فقط در نصب اول ساخته می‌شوند.
+
+```sh
+set -eu
+test ! -e PREVIEW_ONLY
+test -f boomelk.conf
+npm ci --workspace @kelid/server --omit=dev --ignore-scripts --no-audit --no-fund
+sudo useradd --system --user-group --no-create-home --shell /usr/sbin/nologin boomelk
+sudo install -d -m 700 /etc/boomelk
+sudo install -m 600 "$HOME/.env.launch" /etc/boomelk/server.env
+sudo install -d -m 755 /srv/boomelk/releases
+release="/srv/boomelk/releases/$(date -u +%Y%m%dT%H%M%SZ)"
+sudo mkdir -m 755 "$release"
+sudo cp -R apps node_modules web admin site package*.json client.env boomelk.conf boomelk*.service boomelk*.timer backup.sh bootstrap.sql smoke.mjs "$release/"
+sudo chmod -R a+rX "$release"
+sudo ln -s "$release" /srv/boomelk/current
+sudo -u postgres psql -X -d postgres -f "$release/bootstrap.sql"
 ```
-`kelid-headers.conf` برای برنامهٔ وب (با همین سیاست امتحان شده و هیچ خطایی نداد):
-```nginx
-add_header Strict-Transport-Security "max-age=31536000" always;
-add_header X-Content-Type-Options nosniff always;
-add_header Referrer-Policy no-referrer always;
-add_header Content-Security-Policy "default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-BNMZ7lUPlOUJHuJ8Er1yCVuWDnmjct9uIuf/aNP2vag='; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; font-src 'self'; connect-src 'self' https://api.kelid.ir https://tiles.openfreemap.org; worker-src 'self' blob:; manifest-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'" always;
+
+در دو اعلان پنهان psql، ابتدا رمز `kelid_owner` از `MIGRATION_DATABASE_URL` و سپس رمز `kelid_app` از `DATABASE_URL` را وارد و هر کدام را تکرار کنید. رمز بخش بین `:` و `@` است. از فایل توسعهٔ `apps/server/db/init.sql` روی سرور واقعی استفاده نکنید. پس از تأیید انتقال، نسخهٔ موقت کلیدها را از پوشهٔ کاربر استقرار جمع کنید.
+
+```sh
+cd /srv/boomelk/current
+sudo install -m 644 boomelk.service boomelk-backup.service boomelk-backup.timer /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now boomelk.service
+curl --fail http://127.0.0.1:3000/health
+sudo /usr/bin/node --env-file=/etc/boomelk/server.env apps/server/dist/admin/cli.js add --phone 09xxxxxxxxx --name "نام مدیر"
 ```
-اگر اسکریپت کوچک داخل `apps/web/index.html` (اعمال پوسته پیش از نمایش) عوض شد، hash بالا را دوباره بسازید:
-`node -e "const s=require('fs').readFileSync('apps/web/dist/index.html','utf8').match(/<script>([\s\S]*?)<\/script>/)[1];console.log('sha256-'+require('crypto').createHash('sha256').update(s).digest('base64'))"`
 
-## ۶. برنامهٔ ویندوز
-کلید امضای به‌روزرسانی، `apps/desktop/build/update.json` (نشانی https فایل‌های نسخه) و انتشار: docs/ARCHITECTURE.md → «Releasing the Windows app».
+اگر هنگام ساخت جدول‌ها پاسخ سلامت هنوز آماده نبود، وضعیت `systemctl status boomelk` را ببینید و آزمون را تکرار کنید. حساب پنل را با شمارهٔ واقعی بسازید و رمز و کلید دومرحله‌ای آن را همان لحظه در جای امن ذخیره کنید. هر پردازه تا ۱۰ اتصال عادی دیتابیس می‌گیرد. برای دو پردازهٔ اولیه، اتصال‌های همگام‌سازی و مدیریت را هم در ظرفیت دیتابیس لحاظ کنید.
 
-## ۷. پیش از باز کردن برای دفترها
-- ثبت‌نام، ورود با رمز، ورود با کد پیامکی و «فراموش کردید؟» را با یک شمارهٔ واقعی امتحان کنید.
-- یک پرداخت واقعی کم‌مبلغ از درگاه زرین‌پال و برگشت به برنامه.
-- همگام‌سازی بین گوشی و کامپیوتر، و آمدن عکس‌ها.
-- بازگردانی یک پشتیبان دیتابیس روی یک سرور دیگر.
+## HTTPS و آزمایش
+
+در اولین نصب، میزبان HTTP پیش‌فرض Nginx باید فایل‌های مسیر `/var/www/html/.well-known/acme-challenge/` را برای هر چهار نام سرو کند. اگر مسیر گواهی متفاوت است، آن را در تنظیمات Nginx تطبیق دهید. دامنهٔ واقعی را وارد کنید.
+
+```sh
+domain=example.com
+sudo certbot certonly --webroot -w /var/www/html --cert-name "$domain" -d "$domain" -d "app.$domain" -d "admin.$domain" -d "api.$domain"
+sudo install -m 644 boomelk.conf /etc/nginx/conf.d/boomelk.conf
+sudo nginx -t && sudo systemctl reload nginx
+sudo certbot renew --dry-run
+node smoke.mjs
+```
+
+پس از تمدید موفق گواهی، بارگذاری مجدد Nginx را در hook تمدید تنظیم کنید. فایل `boomelk.conf` از [قالب](../deploy/nginx.conf.template) و هش اسکریپت‌های همان نسخه ساخته می‌شود. همراه هر نسخه آن را به‌روز کنید. سقف عمومی ۸ مگابایت است. فقط مسیر ویدیو تا ۴۲ مگابایت در پراکسی مجاز است. خود API ویدیو را به ۴۰ مگابایت و بندانگشتی را به ۲۵۶ کیلوبایت محدود می‌کند. برای جریان زنده، بافر پراکسی خاموش است. `TRUST_PROXY=true` فرض می‌کند فقط همین Nginx به API محلی متصل می‌شود.
+
+روی زیردامنهٔ `app` فقط مسیرهای برنامه مانند `/clients/new` به `index.html` می‌رسند. فایل‌های وب را از خروجی `web` بسته در ریشهٔ همین زیردامنه قرار دهید. ثبت نشانی کامل در لاگ دسترسی این میزبان غیرفعال است. اگر پراکسی دیگری جلوی آن قرار دارد، ذخیرهٔ شناسه‌ها و پارامترهای نشانی را آنجا هم غیرفعال کنید.
+
+برای زیردامنهٔ `admin` از خروجی مستقل `admin` و بخش مربوط به همان میزبان در `boomelk.conf` استفاده کنید. صفحهٔ جزئیات دفتر و تیکت باید با رفرش مستقیم باز شود. پیش از ورود فقط فرم ورود دیده می‌شود. ثبت نشانی در لاگ دسترسی پنل هم غیرفعال است.
+
+`smoke.mjs` بدون حساب، وضعیت سایت، برنامه، پنل، دیتابیس، فهرست قیمت و مجوز مرورگر برای ویدیو را بررسی می‌کند. قبل از دعوت دفترها مراحل زیر را با دادهٔ آزمایشی انجام دهید.
+
+- از اینترنت ثابت و همراه، با VPN روشن و خاموش، ثبت‌نام و ورود با رمز، ورود پیامکی و بازیابی را بررسی کنید. یک بار در میانهٔ کار شبکه را عوض کنید و همگام‌سازی مجدد را بسنجید.
+- در مرورگر و یک آیفون واقعی اجازهٔ میکروفون، لغو، رفتن به پس‌زمینه و ضبط ۵۵ ثانیه‌ای فارسی را بسنجید. صحت متراژ، مبلغ و شماره را قبل از ثبت مقایسه کنید.
+- یک لینک مجاز و فعال از هرکدام از دیوار و شیپور، یک لینک منقضی و چسباندن متن بدون شبکه را بررسی کنید. دسترسی خروجی سرور مستقل از VPN گوشی است.
+- عکس و ویدیوی بیش از ۸ و نزدیک ۴۰ مگابایت را روی دستگاه دوم بررسی کنید. فایل خصوصی نباید از حساب دفتر دیگری یا از لینک عمومی سطل قابل دریافت باشد.
+- پس از هماهنگی مالی، پرداخت کم‌مبلغ، برگشت به برنامه و فعال‌شدن مجوز اشتراک را تأیید کنید.
+
+## پشتیبان و به‌روزرسانی
+
+یک فضای مستقل رمزگذاری‌شده روی `/mnt/boomelk-backups` سوار کنید و اجازهٔ نوشتن را به کاربر `postgres` بدهید. فایل پشتیبان شامل اطلاعات دفترها است. اجرای زمان‌بندی‌شده را پس از آزمون دستی فعال کنید.
+
+```sh
+sudo systemctl start boomelk-backup.service
+sudo systemctl enable --now boomelk-backup.timer
+systemctl list-timers boomelk-backup.timer
+```
+
+هر روز ساعت ۰۱:۳۰ UTC فایل فشردهٔ PostgreSQL ساخته و فهرست آن بررسی می‌شود. اگر مقصد متصل نباشد، کار شکست می‌خورد. برای خطا، کهنگی نسخه و کمبود فضا هشدار و سیاست نگهداری تعیین کنید. برای سطل فایل‌ها نسخه‌بندی و پشتیبان مستقل بگذارید. آزمون بازگردانی را روی یک دیتابیس خالی جداگانه با نقش‌های لازم انجام دهید و عکس و ویدیو را هم از کپی مستقل بررسی کنید.
+
+```sh
+sudo -u postgres createdb --owner=kelid_owner boomelk_restore_test
+sudo -u postgres pg_restore --exit-on-error -d boomelk_restore_test /mnt/boomelk-backups/NAME.dump
+```
+
+قبل از هر به‌روزرسانی، پشتیبان تازه و نسخهٔ قبلی تنظیمات را حفظ کنید. بستهٔ جدید را در پوشه‌ای تازه زیر `releases` نصب کنید. کاربر، کلیدها و دیتابیس قبلی را نگه دارید. پیوند `current` و پیکربندی Nginx را به نسخهٔ تازه تغییر دهید، سرویس را بازراه‌اندازی و آزمون سلامت را تکرار کنید. هنگام بازگشت، سازگاری نسخهٔ قبلی با تغییرات دیتابیس را بررسی کنید. بازگردانی روی داده‌های فعال می‌تواند تغییرات جدید دفترها را از بین ببرد.
+
+## نصب برنامه برای دفترها
+
+نسخه انتشار وب و موبایل با دفتر خالی شروع می‌شود. بدون نشانی API، ورود و همگام‌سازی در دسترس نیست. داده نمونه فقط در توسعه آفلاین یا [نسخه آزمایشی اندروید](../apps/mobile/preview/README.md) فعال است. این APK را جداگانه بسازید و امضا کنید. برای انتشار ویندوز، تنظیمات امضای به‌روزرسانی و ساخت نصب‌کننده را در [راهنمای انتشار](ARCHITECTURE.md#releasing-the-windows-app) ببینید.
+
+پیش از شروع آزمایش با دفتر واقعی، ثبت‌نام، ورود پیامکی، بازیابی رمز، یک پرداخت کم‌مبلغ، بازگشت از درگاه، همگام‌سازی عکس و بازگردانی پشتیبان روی سروری جداگانه را بررسی کنید.

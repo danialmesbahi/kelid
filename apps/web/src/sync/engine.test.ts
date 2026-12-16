@@ -1,7 +1,7 @@
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import Database from 'better-sqlite3-multiple-ciphers';
 import { SqlStore, type NewListing } from '@kelid/core';
 import { nodeSqliteDriver, openEncrypted } from '@kelid/core/node';
@@ -34,6 +34,94 @@ const listing: NewListing = {
 };
 
 describe('SyncEngine', () => {
+  it('shows a browser disconnect immediately, ignores a late success and drains the queue on reconnect', async () => {
+    const a = await device();
+    const events = new EventTarget();
+    const network = { onLine: true };
+    vi.stubGlobal('navigator', network);
+    vi.stubGlobal('document', new EventTarget());
+    vi.stubGlobal('addEventListener', events.addEventListener.bind(events));
+    vi.stubGlobal('removeEventListener', events.removeEventListener.bind(events));
+    let finish!: () => void;
+    const pending = new Promise<void>((resolve) => { finish = resolve; });
+    const pull = vi.fn(async () => {
+      await pending;
+      return { entities: [], more: false, cursor: '0', hlc: null };
+    });
+    const push = vi.fn(async () => ({ hlc: null }));
+    const engine = new SyncEngine(a.target, { ...demoSyncApi(), listen: undefined, push, pull }, token, 'o1');
+    try {
+      engine.start();
+      await vi.waitFor(() => expect(pull).toHaveBeenCalledOnce());
+      network.onLine = false;
+      events.dispatchEvent(new Event('offline'));
+      expect(engine.getStatus().phase).toBe('offline');
+      const phases: string[] = [];
+      const off = engine.onStatus(() => phases.push(engine.getStatus().phase));
+      finish();
+      await vi.waitFor(() => expect(engine.getStatus().lastSync).not.toBeNull());
+      await a.sql.addListing(listing);
+      await engine.run();
+      expect(engine.getStatus()).toMatchObject({ phase: 'offline', pending: 1 });
+      expect(phases).not.toContain('idle');
+      off();
+      expect(push).not.toHaveBeenCalled();
+      network.onLine = true;
+      events.dispatchEvent(new Event('online'));
+      await vi.waitFor(() => expect(engine.getStatus()).toMatchObject({ phase: 'idle', pending: 0 }));
+      expect(push).toHaveBeenCalledOnce();
+      engine.stop();
+      network.onLine = false;
+      events.dispatchEvent(new Event('offline'));
+      expect(engine.getStatus().phase).toBe('idle');
+    } finally {
+      finish();
+      engine.stop();
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('shows a committed page when the next page fails offline', async () => {
+    const a = await device();
+    const b = await device();
+    const api = demoSyncApi();
+    await a.sql.addListing(listing);
+    await api.push('t', (await a.sql.pendingChanges(10)).changes);
+    const first = await api.pull('t', '0', 10);
+    const refresh = vi.spyOn(b.target, 'refresh');
+    vi.spyOn(api, 'pull').mockResolvedValueOnce({ ...first, more: true }).mockRejectedValueOnce(new ApiError('offline'));
+    const engine = new SyncEngine(b.target, api, token, 'o1');
+    try {
+      await engine.run();
+      expect(engine.getStatus().phase).toBe('offline');
+      expect((await b.sql.listListings()).length).toBe(1);
+      expect(refresh).toHaveBeenCalledOnce();
+    } finally {
+      engine.stop();
+    }
+  });
+
+  it('keeps the pending count and recovers after a local read failure', async () => {
+    const a = await device();
+    await a.sql.addListing(listing);
+    const api = demoSyncApi();
+    const e = new SyncEngine(a.target, api, token, 'o1');
+    const push = vi.spyOn(api, 'push').mockRejectedValueOnce(new ApiError('offline'));
+    try {
+      await e.run();
+      expect(e.getStatus()).toMatchObject({ phase: 'offline', pending: 1 });
+      const info = vi.spyOn(a.sql, 'syncInfo').mockRejectedValue(new Error('busy'));
+      await e.run();
+      expect(e.getStatus()).toMatchObject({ phase: 'error', pending: 1 });
+      expect(push).toHaveBeenCalledOnce();
+      info.mockRestore();
+      await e.run();
+      expect(e.getStatus()).toMatchObject({ phase: 'idle', pending: 0 });
+    } finally {
+      e.stop();
+    }
+  });
+
   it('moves a new listing from one device to another and settles idle', async () => {
     const api = demoSyncApi();
     const a = await device();

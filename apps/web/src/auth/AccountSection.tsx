@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { CheckBox, Icon, Skeleton } from '@kelid/ui';
 import { formatLongDate, toFaDigits } from '@kelid/core';
-import { getSyncTarget, useSlow } from '../data';
+import { clearQueries, getSyncTarget, useSlow } from '../data';
 import { useToast } from '../layout/Toasts';
 import { ConfirmDialog } from '../layout/ConfirmDialog';
 import { ApiError, type Device } from './api';
@@ -127,7 +127,17 @@ export function SignOutSection() {
   const { session, signOut } = useAuth();
   const sync = useSyncStatus();
   const [asking, setAsking] = useState(false);
+  const toast = useToast();
   const [wipe, setWipe] = useState(false);
+  const [unsentMedia, setUnsentMedia] = useState(false);
+  useEffect(() => {
+    if (!wipe) return;
+    let live = true;
+    void getSyncTarget()?.store.hasPendingUploads().then((has) => {
+      if (live) setUnsentMedia(has);
+    }, () => { if (live) setUnsentMedia(true); });
+    return () => { live = false; };
+  }, [wipe, sync?.phase]);
   if (!session) return null;
 
   const out = async () => {
@@ -136,8 +146,13 @@ export function SignOutSection() {
     // کامپیوتر مشترک: بعد از خروج هیچ اطلاعاتی از دفتر روی این دستگاه نمی‌ماند.
     const target = getSyncTarget();
     if (!target) return;
-    await target.store.resetLocalData();
-    target.refresh();
+    try {
+      await target.store.resetLocalData();
+      clearQueries();
+      target.refresh();
+    } catch {
+      toast('خارج شدید، اما پاک کردن اطلاعات روی دستگاه انجام نشد.', undefined, 'warn');
+    }
   };
 
   return (
@@ -153,6 +168,7 @@ export function SignOutSection() {
                 <CheckBox checked={wipe} onChange={setWipe} />
                 اطلاعات دفتر را هم از این دستگاه پاک کن (کامپیوتر مشترک)
               </label>
+              {wipe && unsentMedia && <span className="xs acc-wipe-warn">ارسال همه عکس‌ها و ویدیوها تأیید نشده است. پیش از پاک کردن، همگام‌سازی را کامل کنید.</span>}
               {wipe && !!sync?.pending && (
                 <span className="xs acc-wipe-warn">{toFaDigits(sync.pending)} تغییر هنوز به سرور نرسیده و با پاک کردن از بین می‌رود؛ اول «همگام‌سازی» را بزنید.</span>
               )}

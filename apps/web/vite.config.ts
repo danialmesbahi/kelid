@@ -1,6 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { defineConfig, loadEnv, type UserConfig } from 'vite';
+import { pageRoutes } from '../../scripts/pageRoutes.mts';
+import { webPath } from './src/webRoutes.ts';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
 
@@ -8,7 +10,8 @@ export default defineConfig(({ command, mode }) => {
   // نسخه‌ای که به سرور واقعی وصل است بی کلید عمومی مجوز، همهٔ دفترها را فقط‌خواندنی می‌کند؛ ساختنش را همین‌جا می‌بندیم.
   const env = loadEnv(mode, fileURLToPath(new URL('.', import.meta.url)), 'VITE_');
   const api = env.VITE_KELID_API_URL ?? '';
-  const remote = api !== '' && api !== 'demo' && !/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?(\/|$)/.test(api);
+  if (command === 'build' && api === 'demo') throw new Error('نسخهٔ قابل انتشار به سرور واقعی ورود نیاز دارد.');
+  const remote = api !== '' && !/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?(\/|$)/.test(api);
   if (command === 'build' && remote && !env.VITE_KELID_LICENSE_KEY) {
     throw new Error('VITE_KELID_LICENSE_KEY is required when VITE_KELID_API_URL points to a real server (see .env.example).');
   }
@@ -16,10 +19,12 @@ export default defineConfig(({ command, mode }) => {
 });
 
 const config = {
+  appType: 'mpa',
   // نسخهٔ برنامه برای گزارش خطا و نظر کاربر
   define: { __KELID_VERSION__: JSON.stringify((JSON.parse(readFileSync(new URL('package.json', import.meta.url), 'utf8')) as { version: string }).version) },
   plugins: [
     react(),
+    pageRoutes(webPath),
     // نصب روی گوشی و کار بدون اینترنت. Service Worker را خود برنامه فقط در وب ثبت می‌کند (main.tsx)، نه در ویندوز.
     VitePWA({
       injectRegister: false,
@@ -56,12 +61,13 @@ const config = {
         ],
         maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,
         navigateFallback: 'index.html',
+        navigateFallbackAllowlist: [new RegExp(webPath.source.slice(0, -1) + '(?:\\?.*)?$')],
         cleanupOutdatedCaches: true,
       },
     }),
   ],
-  // مسیر نسبی تا خروجی در Electron (file://) هم درست بارگذاری شود.
-  base: './',
+  // خروجی ویندوز جداگانه با --base ./ ساخته می‌شود.
+  base: '/',
   server: { port: 5173, strictPort: true },
   // فایل wasm باید همان‌طور که هست سرو شود؛ پیش‌بسته‌بندی Vite آن را خراب می‌کند.
   optimizeDeps: { exclude: ['@sqlite.org/sqlite-wasm'] },

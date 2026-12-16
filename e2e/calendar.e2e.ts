@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 
 /** تقویم: ثبت قرار برای روز انتخاب‌شده و ماندنش بعد از تازه کردن صفحه. */
 test('add a visit for a picked day and keep it after reload', async ({ page }) => {
-  await page.goto('/#/calendar');
+  await page.goto('/calendar');
   await page.getByRole('button', { name: 'ماه بعد' }).click();
   const day = page.locator('.cal-d:not(.out)').nth(9);
   await day.click();

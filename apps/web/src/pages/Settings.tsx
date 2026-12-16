@@ -1,3 +1,5 @@
+import { useWrite } from '../layout/useWrite';
+import { SectionSkeleton } from '../layout/PageSkeleton';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router';
 import { useEffect, useState, type KeyboardEvent } from 'react';
 import { Icon, Segmented } from '@kelid/ui';
@@ -29,6 +31,7 @@ export function SettingsPage() {
   const storage = useStorageInfo();
   const store = useStore();
   const toast = useToast();
+  const write = useWrite();
   const first = useFirstVisit('settings');
   const hasSample = useQuery('has-sample', (s) => s.hasSampleData());
   const [confirming, setConfirming] = useState(false);
@@ -184,7 +187,7 @@ export function SettingsPage() {
                 </span>
                 <Link viewTransition className="btn btn-s" to="/import"><Icon name="up" size="s" />انتخاب جدول</Link>
               </div>
-              {hasSample && (
+              {hasSample === undefined ? <SectionSkeleton kind="block" /> : hasSample && (
                 <div className="rw soft" style={{ gap: 12, padding: '14px 16px', borderRadius: 14, flexWrap: 'wrap' }}>
                   <span className="col sp" style={{ lineHeight: 1.6 }}>
                     <span className="sb">داده نمونه</span>
@@ -197,7 +200,7 @@ export function SettingsPage() {
                         type="button"
                         className="btn btn-d"
                         onClick={async () => {
-                          await store.clearSampleData();
+                          if (!(await write(() => store.clearSampleData()))) return;
                           setConfirming(false);
                           toast('داده نمونه پاک شد؛ فایل‌های خودتان سر جایشان هستند');
                         }}

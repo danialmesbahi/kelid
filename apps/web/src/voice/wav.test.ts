@@ -1,7 +1,24 @@
-import { describe, expect, it } from 'vitest';
-import { encodeWav } from './wav';
+import { describe, expect, it, vi } from 'vitest';
+import { encodeWav, toWav16k } from './wav';
 
 describe('encodeWav', () => {
+  it('caps a delayed background recording at 55 seconds before upload', async () => {
+    vi.stubGlobal('AudioContext', class {
+      decodeAudioData = async () => ({ duration: 75 });
+      close = async () => {};
+    });
+    vi.stubGlobal('OfflineAudioContext', class {
+      constructor(_channels: number, private length: number) {}
+      createBufferSource = () => ({ connect() {}, start() {} });
+      startRendering = async () => ({ getChannelData: () => new Float32Array(this.length) });
+    });
+    try {
+      const wav = await toWav16k(new Blob());
+      expect(wav.size).toBe(44 + 55 * 16000 * 2);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
   it('writes a 16 kHz mono 16-bit PCM header and clamps samples', async () => {
     const blob = encodeWav(new Float32Array([0, 1, -1, 2]));
     expect(blob.type).toBe('audio/wav');

@@ -6,7 +6,7 @@ import {
   toFaDigits, weekStart, weekdayIndex, type Client, type Listing, type Visit, type VisitKind,
   listingPlace,
 } from '@kelid/core';
-import { useQuery, useSlow } from '../data';
+import { useQuery } from '../data';
 import { calendarQuery } from '../queries';
 import { PageSkeleton } from '../layout/PageSkeleton';
 import { CallLink } from '../layout/CallLink';
@@ -72,7 +72,6 @@ export function CalendarPage() {
   const [shown, setShown] = useState(data);
   if (data && data !== shown) setShown(data);
   const view = data ?? shown;
-  const slow = useSlow(!view);
 
   const pick = useCallback((key: string) => setPicked(key === tehranDayKey() ? undefined : key), []);
 
@@ -95,7 +94,7 @@ export function CalendarPage() {
     return () => window.removeEventListener('keydown', onKey);
   }, [dialog]);
 
-  if (!view) return slow ? <PageSkeleton /> : null;
+  if (!view) return <PageSkeleton kind="calendar" />;
 
   const { listings, clients, byDay } = index(view);
   const list = byDay.get(day) ?? [];

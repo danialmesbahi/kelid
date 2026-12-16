@@ -9,7 +9,7 @@ every other neighborhood of the city joins the nearest seed.
 """
 import collections, glob, json, math, os, re, sys
 
-RELEASE = '2026-09-23.1'
+RELEASE = '2026-11-18.0'
 BUCKET = 'overturemaps-us-west-2/release/' + RELEASE
 BOX = (44, 63.4, 25, 39.8)  # lon/lat bbox of Iran
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -261,11 +261,12 @@ def build(work):
                 's': [[v[2].most_common(1)[0][0], *[k for k, _ in v[1].most_common(3)]] for _, v in st]}
         with open(os.path.join(OUT, key + '.json'), 'w', encoding='utf-8') as fp:
             json.dump(data, fp, ensure_ascii=False, separators=(',', ':'))
-        index.append({'k': key, 'n': name, 'p': province(c), 'pop': c['population'] or 0, 'h': len(hs), 's': len(st)})
+        center = [round(c['pt'].x, 4), round(c['pt'].y, 4)]
+        index.append({'k': key, 'n': name, 'p': province(c), 'pop': c['population'] or 0, 'h': len(hs), 's': len(st), 'center': center})
     index.sort(key=lambda c: (-c['pop'], -c['s']))
     # نام تکراری در دو استان: نام استان کنارش می‌آید تا در فهرست جدا باشند.
     dup = collections.Counter(c['n'] for c in index)
-    cities_out = [[c['k'], c['n'], c['p'], 1 if dup[c['n']] > 1 else 0] for c in index]
+    cities_out = [[c['k'], c['n'], c['p'], 1 if dup[c['n']] > 1 else 0, c['center']] for c in index]
     with open(os.path.join(os.path.dirname(OUT), 'cities.json'), 'w', encoding='utf-8') as fp:
         json.dump(cities_out, fp, ensure_ascii=False, separators=(',', ':'))
     print(len(index), 'cities')

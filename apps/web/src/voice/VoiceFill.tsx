@@ -2,13 +2,14 @@ import { useEffect, useRef, useState } from 'react';
 import { Icon, Skeleton } from '@kelid/ui';
 import { dealLabel, formatArea, formatToman, normalizeForSearch, toFaDigits, type ClientDraft, type ListingDraft, type VoiceDraft, type VoiceForm } from '@kelid/core';
 import { mergeDrafts, ruleDraft } from '@kelid/core/voiceRules';
+import { VOICE_MAX_SECONDS } from '@kelid/core/voice';
 import { jalaliOf, tehranDayKey } from '@kelid/core/jalali';
 import { useAuth } from '../auth/AuthContext';
 import { ApiError, type VoiceFill as Filled } from '../auth/api';
 import type { DraftHandle } from './revert';
-import { useQuery } from '../data';
-import type { CityRef } from '../places/places';
-import { useCities, useCityPlaces, useOfficeCity } from '../places/hooks';
+import { useQuery, useSlow } from '../data';
+import { loadCities, type CityRef } from '../places/places';
+import { useCityPlaces, useOfficeCity } from '../places/hooks';
 import { usePhone } from '../layout/usePhone';
 import { toWav16k } from './wav';
 import './voice.css';
@@ -18,8 +19,6 @@ import './voice.css';
 // «چسباندن متن» همین کار را با متن کپی‌شده (آگهی دیوار، پیام واتساپ) می‌کند؛ بی سرور و بی اینترنت هم
 // قاعده‌های خود برنامه فیلدها را پر می‌کنند.
 
-// سرویس گفتار فارسی (آوانگار) صدای کوتاه را تا ۶۰ ثانیه همان لحظه جواب می‌دهد.
-const MAX_SECONDS = 60;
 const MIMES = ['audio/webm;codecs=opus', 'audio/ogg;codecs=opus', 'audio/mp4', 'audio/webm'];
 
 const KIND: Record<string, string> = { apartment: 'آپارتمان', villa: 'ویلایی', shop: 'مغازه', office: 'دفتر کار', land: 'زمین' };
@@ -93,7 +92,7 @@ function errorText(e: unknown): string {
     if (e.code === 'not_found') return 'این آگهی پیدا نشد؛ شاید حذف یا منقضی شده باشد.';
     if (e.code === 'bad_link') return 'این لینک آگهی دیوار یا شیپور نیست؛ لینک خود آگهی را از دکمه «اشتراک‌گذاری» کپی کنید.';
     if (e.code === 'not_property') return 'این آگهی درباره ملک نیست؛ فقط لینک آگهی‌های بخش «املاک» دیوار و شیپور خوانده می‌شود.';
-    if (e.code === 'link_failed') return 'سایت آگهی جواب نداد. اگر فیلترشکن (VPN) روشن است خاموشش کنید و دوباره بزنید؛ دیوار و شیپور فقط از داخل ایران باز می‌شوند. یا متن آگهی را کپی کنید و اینجا بچسبانید.';
+    if (e.code === 'link_failed') return 'دریافت آگهی ممکن نشد. دوباره امتحان کنید یا متن آگهی را اینجا بچسبانید.';
   }
   return 'پردازش نشد؛ دوباره امتحان کنید.';
 }
@@ -162,7 +161,7 @@ export function VoiceFill<F extends VoiceForm>({ form, onDraft, withLink = true 
   // محله‌های شهر دفتر، تا محله‌ای که هنوز در فایل‌ها نیامده هم شناخته شود.
   const cityData = useCityPlaces(useOfficeCity().city);
   const places = cityData ? [...cityData.hoods, ...cityData.zones.map((z) => z.name)] : [];
-  const cities = useCities();
+  const cities = loadCities();
   const [phase, setPhase] = useState<Phase>({ s: 'idle' });
   const [text, setText] = useState('');
   // روی گوشی فقط چند مورد اول دیده می‌شود تا کارت شلوغ نشود؛ بقیه با یک لمس.
@@ -176,6 +175,7 @@ export function VoiceFill<F extends VoiceForm>({ form, onDraft, withLink = true 
   const [readUrl, setReadUrl] = useState('');
   const linkDesc = useRef('');
   const live = useRef<Live | null>(null);
+  const requesting = useRef(false);
   const bars = useRef<HTMLSpanElement>(null);
   const box = useRef<HTMLTextAreaElement>(null);
   const mounted = useRef(true);
@@ -216,18 +216,20 @@ export function VoiceFill<F extends VoiceForm>({ form, onDraft, withLink = true 
     setPhase({ s: 'done', chips });
   };
 
-  const send = async (blob: Blob, mime: string) => {
+  const send = async (blob: Blob) => {
     if (blob.size < 1000) {
       setPhase({ s: 'error', text: 'صدایی ضبط نشد؛ کمی طولانی‌تر بگویید.' });
       return;
     }
     setPhase({ s: 'work', via: 'voice' });
     try {
-      // WAV شانزده کیلوهرتز را همهٔ سرویس‌ها می‌فهمند؛ اگر مرورگر نتوانست تبدیل کند، همان ضبط اصلی می‌رود.
+      // فایل خام ممکن است بیش از سقف سرویس یا در قالب ناسازگار باشد.
       const wav = await toWav16k(blob).catch(() => null);
-      const audio = await toBase64(wav ?? blob);
-      const type = wav ? 'audio/wav' : mime.split(';')[0]!;
-      const r = await withToken((t) => api!.voiceFill(t, { form, audio, mime: type, hints: hoods ?? [], places }));
+      if (!mounted.current) return;
+      if (!wav) return setPhase({ s: 'error', text: 'مرورگر نتوانست صدا را آماده کند. دوباره ضبط کنید یا متن را بنویسید.' });
+      const audio = await toBase64(wav);
+      if (!mounted.current) return;
+      const r = await withToken((t) => api!.voiceFill(t, { form, audio, mime: 'audio/wav', hints: hoods ?? [], places }));
       if (!mounted.current) return;
       // گفته به متن اضافه می‌شود تا اگر کلمه‌ای اشتباه شنیده شد، همان‌جا درست شود.
       const said = r.transcript.trim();
@@ -303,22 +305,25 @@ export function VoiceFill<F extends VoiceForm>({ form, onDraft, withLink = true 
   };
 
   const start = async () => {
-    if (live.current) return;
+    if (live.current || requesting.current) return;
+    requesting.current = true;
+    let stream: MediaStream | undefined;
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, channelCount: 1 } });
-      if (!mounted.current) return stream.getTracks().forEach((t) => t.stop());
+      stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, channelCount: 1 } });
+      if (!mounted.current || document.hidden) return stream.getTracks().forEach((t) => t.stop());
       const mime = MIMES.find((m) => MediaRecorder.isTypeSupported(m)) ?? '';
       const rec = new MediaRecorder(stream, { ...(mime ? { mimeType: mime } : {}), audioBitsPerSecond: 32_000 });
       const chunks: Blob[] = [];
       rec.ondataavailable = (e) => e.data.size && chunks.push(e.data);
       rec.onstop = () => {
+        if (live.current?.rec !== rec) return;
         const cancelled = live.current?.cancelled ?? true;
         const peak = live.current?.peak;
         release();
         const type = rec.mimeType || mime || 'audio/webm';
         if (cancelled || !mounted.current) return;
         if (Date.now() - begun < MIN_MS || (peak !== undefined && peak < MIN_PEAK)) setPhase({ s: 'error', text: 'صدایی شنیده نشد؛ دکمه را بزنید و بلندتر بگویید.' });
-        else void send(new Blob(chunks, { type }), type);
+        else void send(new Blob(chunks, { type }));
       };
       const begun = Date.now();
       const l: Live = { rec, stream, raf: 0, timer: 0, cancelled: false };
@@ -326,6 +331,7 @@ export function VoiceFill<F extends VoiceForm>({ form, onDraft, withLink = true 
       // میله‌های صدا مستقیم با CSS variable جابه‌جا می‌شوند، بی رندر دوبارهٔ React در هر فریم.
       try {
         const ctx = new AudioContext();
+        l.ctx = ctx;
         const an = ctx.createAnalyser();
         an.fftSize = 256;
         ctx.createMediaStreamSource(stream).connect(an);
@@ -338,21 +344,23 @@ export function VoiceFill<F extends VoiceForm>({ form, onDraft, withLink = true 
           bars.current?.style.setProperty('--lvl', String(Math.min(1, peak / 64)));
           l.raf = requestAnimationFrame(tick);
         };
-        l.ctx = ctx;
         tick();
       } catch {
         // بی نمایش سطح صدا هم ضبط کار می‌کند.
       }
       l.timer = window.setInterval(() => {
         const sec = Math.floor((Date.now() - begun) / 1000);
-        if (sec >= MAX_SECONDS && rec.state === 'recording') rec.stop();
+        if (sec >= VOICE_MAX_SECONDS && rec.state === 'recording') rec.stop();
         else setPhase((p) => (p.s === 'rec' && p.sec !== sec ? { s: 'rec', sec } : p));
       }, 250);
       rec.start(1000);
       setPhase({ s: 'rec', sec: 0 });
     } catch (e) {
+      if (!live.current) stream?.getTracks().forEach((track) => track.stop());
       release();
-      setPhase({ s: 'error', text: errorText(e) });
+      if (mounted.current) setPhase({ s: 'error', text: errorText(e) });
+    } finally {
+      requesting.current = false;
     }
   };
 
@@ -361,28 +369,39 @@ export function VoiceFill<F extends VoiceForm>({ form, onDraft, withLink = true 
     if (!l) return;
     l.cancelled = cancel;
     if (l.rec.state === 'recording') l.rec.stop();
-    else release();
+    else if (cancel) release();
     if (cancel) setPhase({ s: 'idle' });
   };
 
-  // Esc ضبط را بی‌فرستادن لغو می‌کند.
+  // صدا با خروج از صفحه یا لغو کاربر فرستاده نشود.
   useEffect(() => {
     if (phase.s !== 'rec') return;
-    const onKey = (e: KeyboardEvent) => {
+    const discard = () => {
       const l = live.current;
-      if (e.key !== 'Escape' || !l) return;
-      e.preventDefault();
+      if (!l) return;
       l.cancelled = true;
-      l.rec.stop();
+      if (l.rec.state === 'recording') l.rec.stop();
       setPhase({ s: 'idle' });
     };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      e.preventDefault();
+      discard();
+    };
+    const onHide = () => { if (document.hidden) discard(); };
+    onHide();
     window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+    document.addEventListener('visibilitychange', onHide);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      document.removeEventListener('visibilitychange', onHide);
+    };
   }, [phase.s]);
 
   const canTalk = status === 'signedIn' && !!api && supported();
   const rec = phase.s === 'rec';
   const busy = phase.s === 'work';
+  const slow = useSlow(busy);
   const canFill = !!text.trim() && !busy && !rec;
   // دکمهٔ صدا همیشه دیده می‌شود؛ اگر کار نمی‌کند، زیرش می‌گوییم چرا.
   const micNote = canTalk ? null : !supported() ? 'این مرورگر ضبط صدا را پشتیبانی نمی‌کند؛ متن را بنویسید یا بچسبانید.' : 'گفتن با صدا به اینترنت و ورود به حساب بوملک نیاز دارد؛ فعلاً متن را بنویسید یا بچسبانید.';
@@ -434,7 +453,7 @@ export function VoiceFill<F extends VoiceForm>({ form, onDraft, withLink = true 
                 {busy && phase.via === 'link' ? 'در حال خواندن…' : 'خواندن آگهی'}
               </button>
             </div>
-            <span className="xs mute">مشخصات، قیمت و توضیحات آگهی خودکار در فرم می‌نشیند. فیلترشکن (VPN) باید خاموش باشد.</span>
+            <span className="xs mute">بعد از خواندن آگهی، مشخصات و قیمت را در فرم بررسی کنید.</span>
           </div>
           <div className="vf-or" aria-hidden="true"><span className="xs mute">یا</span></div>
         </>
@@ -495,13 +514,13 @@ export function VoiceFill<F extends VoiceForm>({ form, onDraft, withLink = true 
         </div>
         <span className="xs mute">
           {rec
-            ? 'هر وقت گفتن تمام شد، «تمام شد» را بزنید. حداکثر یک دقیقه.'
-            : micNote ?? (linkOn ? 'متن آگهی دیوار یا پیام واتساپ را هم می‌توانید اینجا بچسبانید.' : form === 'listing' ? 'هر چه باید عوض شود را بنویسید یا بگویید؛ بقیهٔ فایل دست نمی‌خورد.' : 'پیام واتساپ مشتری را هم می‌توانید اینجا بچسبانید.')}
+            ? `هر وقت گفتن تمام شد، «تمام شد» را بزنید. حداکثر ${toFaDigits(VOICE_MAX_SECONDS)} ثانیه.`
+            : micNote ?? (linkOn ? 'متن آگهی دیوار یا پیام واتساپ را هم می‌توانید اینجا بچسبانید.' : form === 'listing' ? 'هر چه باید عوض شود را بنویسید یا بگویید؛ بقیه فایل دست نمی‌خورد.' : 'پیام واتساپ مشتری را هم می‌توانید اینجا بچسبانید.')}
         </span>
       </div>
       <div className="vf-res" aria-live="polite">
         {busy ? (
-          <span className="vf-chips"><Skeleton w={84} h={30} /><Skeleton w={64} h={30} /><Skeleton w={96} h={30} /></span>
+          slow && <span className="vf-chips"><Skeleton w={84} h={30} /><Skeleton w={64} h={30} /><Skeleton w={96} h={30} /></span>
         ) : phase.s === 'done' && phase.chips.length > 0 ? (
           <>
             <span className="sm b vf-ok"><Icon name="check" size="s" thick />{`${toFaDigits(phase.chips.length)} مورد در فرم پر شد؛ یک نگاه بیندازید`}</span>

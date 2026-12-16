@@ -40,7 +40,7 @@
 {"form":"listing","transcript":"قدیمی ساخته","hints":"bushehr","expected":{"yearBuilt":null}}
 {"form":"listing","transcript":"صد و بیست متر مفید","hints":"bushehr","expected":{"area":120}}
 {"form":"listing","transcript":"دو خواب و یک کار","hints":"bushehr","expected":{"bedrooms":2}}
-{"form":"listing","transcript":"سه خوابه که یکیش مستره","hints":"bushehr","expected":{"bedrooms":3}}
+{"form":"listing","transcript":"سه خوابه که یکیش مستره","hints":"bushehr","expected":{"bedrooms":3,"features":["مستر"]}}
 {"form":"listing","transcript":"صد و بیست متر بنا دویست متر زمین","hints":"bushehr","expected":{"area":120}}
 {"form":"client","transcript":"حداکثر دو خواب","hints":"bushehr","expected":{"bedroomsMin":null}}
 {"form":"client","transcript":"صد متر یا بیشتر","hints":"bushehr","expected":{"areaMin":100}}

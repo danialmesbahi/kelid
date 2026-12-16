@@ -174,8 +174,13 @@ export function prefetchFullPhoto(store: KelidStore, photoId: string | undefined
 
 /** از دیتابیس محلی؛ اگر فقط بندانگشتی از دستگاه دیگر رسیده، عکس کامل همان لحظه از سرور. */
 async function loadFull(store: KelidStore, photoId: string): Promise<string | undefined> {
-  const p = (await store.getPhoto(photoId)) ?? ((await fetchFullPhoto(photoId)) ? await store.getPhoto(photoId) : undefined);
-  return p && photoUrl(photoId, 'full', p.bytes, p.mime);
+  try {
+    const p = (await store.getPhoto(photoId)) ?? ((await fetchFullPhoto(photoId)) ? await store.getPhoto(photoId) : undefined);
+    return p && photoUrl(photoId, 'full', p.bytes, p.mime);
+  } catch {
+    // اگر نسخهٔ کامل نرسید، بندانگشتی روی صفحه می‌ماند.
+    return undefined;
+  }
 }
 
 /** تصویر کوچک کاور همهٔ فایل‌ها؛ برای فهرست‌ها و کارت‌ها. */

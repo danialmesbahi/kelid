@@ -10,6 +10,9 @@ export { annotateAmounts, spokenAmounts, type SpokenAmount } from './money';
 
 export type VoiceForm = 'listing' | 'client';
 
+// آوانگار صدای زیر یک دقیقه می‌گیرد؛ برای تأخیر توقف ضبط کمی جا می‌گذاریم.
+export const VOICE_MAX_SECONDS = 55;
+
 /** پیش‌نویس فایل از روی صحبت؛ مبلغ‌ها به تومان. */
 export interface ListingDraft {
   deal?: DealType;

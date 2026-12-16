@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link, useSearchParams } from 'react-router';
+import { Link, useLocation, useOutletContext, useSearchParams } from 'react-router';
+import { takeOfficeSearch } from '../cleanPath';
 import { Icon, Skeleton } from '@kelid/ui';
 import { formatGrouped, toFaDigits } from '@kelid/core';
 import type { OfficeFilter, OfficeStatus, Stats } from '../api';
 import { useFlash } from '../live';
-import { ago, dateText, errorText, Filter, leftText, Phone, statusTag, toListTop, useEnter, useLoad, useNames, useSlow } from '../ui';
+import { LoadState } from '../Loading';
+import { ago, dateText, Filter, leftText, Phone, statusTag, toListTop, useEnter, useLoad, useNames } from '../ui';
 
 const FILTERS: Array<{ value: OfficeFilter | ''; label: string }> = [
   { value: '', label: 'همه' },
@@ -16,30 +18,39 @@ const FILTERS: Array<{ value: OfficeFilter | ''; label: string }> = [
   { value: 'pilot', label: 'بتا' },
 ];
 
-/** فهرست همهٔ دفترها با آمار بالای صفحه؛ جستجو و فیلتر در نشانی صفحه می‌ماند تا برگشتن از جزئیات همان‌جا بیاید. */
+/** وضعیت در نشانی می‌ماند و جستجو با برگشت از جزئیات دفتر بازیابی می‌شود. */
 export function Offices() {
   const [params, setParams] = useSearchParams();
-  const q = params.get('q') ?? '';
-  const status = (params.get('s') ?? '') as OfficeFilter | '';
+  const { key } = useLocation();
+  const [q, setQuery] = useOutletContext<[string, (v: string) => void]>();
+  const status = FILTERS.find((f) => f.value === params.get('s'))?.value ?? '';
   const [text, setText] = useState(q);
   const search = useRef<HTMLInputElement>(null);
   const tools = useRef<HTMLDivElement>(null);
 
+  useEffect(() => {
+    const previous = takeOfficeSearch();
+    if (previous === undefined) return;
+    setText(previous);
+    setQuery(previous);
+  }, [key, setQuery]);
+
   // تایپ کردن جستجو را با کمی مکث می‌فرستد، نه با هر حرف.
   useEffect(() => {
     if (text === q) return;
-    const t = setTimeout(
-      () => (toListTop(tools.current), setParams((p) => (text.trim() ? p.set('q', text) : p.delete('q'), p), { replace: true, preventScrollReset: true })),
-      250,
-    );
+    const t = setTimeout(() => {
+      toListTop(tools.current);
+      setQuery(text.trim() ? text : '');
+    }, 250);
     return () => clearTimeout(t);
-  }, [text, q, setParams]);
+  }, [text, q, setQuery]);
 
   // «/» یا Ctrl+K: رفتن به جستجو.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (document.querySelector('[aria-modal="true"]')) return;
       const typing = (e.target as HTMLElement).closest('input, textarea');
-      if ((e.key === '/' && !typing) || ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k')) {
+      if ((e.key === '/' && !typing) || ((e.ctrlKey || e.metaKey) && (e.key.toLowerCase() === 'k' || e.key === 'ن'))) {
         e.preventDefault();
         search.current?.focus();
       }
@@ -52,7 +63,6 @@ export function Offices() {
   const listKey = `offices:${status}:${q.trim()}`;
   const list = useLoad(listKey, (a, t) => a.offices(t, q, status || null), undefined, true);
   const enter = useEnter(listKey);
-  const slow = useSlow(!list.data && list.pending);
   const flash = useFlash();
   const names = useNames();
   const setStatus = (s: OfficeFilter | '') => (
@@ -64,17 +74,17 @@ export function Offices() {
     <>
       <header className="hd">
         <div className="col" style={{ gap: 4 }}>
-          <span className="eb">پنل فروشنده</span>
+          <span className="eb">مدیریت اشتراک</span>
           <h1 className="t1">دفترها</h1>
-          <span className="mute sm ad-sub">همه دفترهایی که با بوملک کار می‌کنند؛ برای تمدید، تعلیق یا یادداشت روی هر دفتر بزنید.</span>
+          <span className="mute sm ad-sub">برای مدیریت اشتراک، دیدن پرداخت‌ها یا ثبت یادداشت، دفتر را انتخاب کنید.</span>
         </div>
       </header>
       <div className="bd">
-        <StatsRow stats={stats.data} status={status} onPick={setStatus} />
+        <StatsRow stats={stats.data} slow={stats.slow} failed={!!stats.error} reload={stats.reload} status={status} onPick={setStatus} />
 
         <section className="col" style={{ gap: 14 }} aria-label="فهرست دفترها">
           <div className="ad-tools" ref={tools}>
-            <label className="ad-search">
+            <div className="ad-search">
               <Icon name="search" size="s" />
               <input
                 ref={search}
@@ -85,41 +95,34 @@ export function Offices() {
                 placeholder="نام دفتر یا شماره موبایل"
                 aria-label="جستجوی دفتر"
               />
-              <kbd className="kbd">/</kbd>
-            </label>
+              {text ? (
+                <button
+                  type="button"
+                  className="ib ghost ad-clear"
+                  aria-label="پاک کردن جستجو"
+                  onClick={() => {
+                    setText('');
+                    search.current?.focus();
+                  }}
+                >
+                  <Icon name="x" size="s" />
+                </button>
+              ) : (
+                <kbd className="kbd">/</kbd>
+              )}
+            </div>
             <Filter label="وضعیت" options={FILTERS.map((f) => ({ ...f, count: countOf(stats.data, f.value) }))} value={status} onChange={setStatus} />
           </div>
 
-          {list.error && !list.data ? (
-            <div className="card ad-empty">
-              <Icon name="warn" size="l" />
-              <span>{errorText(list.error)}</span>
-              <button type="button" className="btn btn-s" onClick={list.reload}>
-                دوباره امتحان کنید
-              </button>
-            </div>
-          ) : !list.data ? (
-            slow && (
-              <div className="card ad-table" aria-hidden="true">
-                {[0, 1, 2, 3, 4].map((i) => (
-                  <div key={i} className="ad-row skel-row">
-                    <Skeleton w="60%" h={18} />
-                    <Skeleton w={70} h={26} r={99} />
-                    <Skeleton w="70%" h={16} />
-                    <Skeleton w="70%" h={16} />
-                    <Skeleton w="50%" h={16} />
-                    <Skeleton w="60%" h={16} />
-                  </div>
-                ))}
-              </div>
-            )
+          {!list.data ? (
+            <LoadState load={list} kind="offices" />
           ) : list.data.length === 0 ? (
             <div className="card ad-empty">
               <Icon name="search" size="l" />
               <span>{q || status ? 'دفتری با این جستجو یا وضعیت پیدا نشد.' : 'هنوز هیچ دفتری ثبت‌نام نکرده است.'}</span>
             </div>
           ) : (
-            <div className={`card ad-table${list.stale ? ' ad-stale' : ''}`} aria-busy={list.pending}>
+            <div className={`card ad-table${list.stale ? ' ad-stale' : ''}`} aria-busy={list.pending} inert={list.stale}>
               <div className="ad-row ad-head" aria-hidden="true">
                 <span>دفتر</span>
                 <span>وضعیت</span>
@@ -162,7 +165,6 @@ export function Offices() {
                         <span className={`xs ${o.status === 'expired' ? 'ad-bad' : o.status === 'ending' ? 'ad-warn' : 'mute'}`}>{leftText(o.expiresAt)}</span>
                       </span>
                       <span className="sm mute">
-                        <span className="ad-lbl">آخرین فعالیت </span>
                         {ago(o.lastSeenAt)}
                       </span>
                       <span className="sm num">
@@ -180,7 +182,7 @@ export function Offices() {
               </div>
             </div>
           )}
-          {list.data && list.data.length > 0 && (
+          {!list.stale && list.data && list.data.length > 0 && (
             <span className="xs mute">
               {toFaDigits(list.data.length)} دفتر{list.data.length >= 300 ? '؛ برای دیدن بقیه جستجو کنید' : ''}
             </span>
@@ -201,11 +203,27 @@ function countOf(s: Stats | undefined, f: OfficeFilter | ''): number | undefined
     ending: s.ending,
     expired: s.expired,
     suspended: s.suspended,
+    pilot: s.pilot,
   };
   return map[f];
 }
 
-function StatsRow({ stats, status, onPick }: { stats: Stats | undefined; status: OfficeFilter | ''; onPick: (s: OfficeStatus | '') => void }) {
+function StatsRow({ stats, status, onPick, slow, failed, reload }: {
+  stats: Stats | undefined;
+  status: OfficeFilter | '';
+  onPick: (s: OfficeStatus | '') => void;
+  slow: boolean;
+  failed: boolean;
+  reload: () => void;
+}) {
+  if (!stats && failed) {
+    return (
+      <div className="ad-note ad-stats-error" role="alert">
+        <span className="sp">آمار دفترها بارگذاری نشد.</span>
+        <button type="button" className="btn btn-s" onClick={reload}>تلاش دوباره</button>
+      </div>
+    );
+  }
   const items: Array<{ key: OfficeStatus | ''; label: string; value: number | undefined; sub?: string; tone?: string }> = [
     { key: '', label: 'همه دفترها', value: stats?.offices, sub: stats ? `${toFaDigits(stats.fresh)} تازه در ۳۰ روز` : undefined },
     { key: 'active', label: 'اشتراک فعال', value: stats?.active, tone: 'ok' },
@@ -214,7 +232,7 @@ function StatsRow({ stats, status, onPick }: { stats: Stats | undefined; status:
     { key: 'expired', label: 'تمام شده', value: stats?.expired, sub: stats?.suspended ? `و ${toFaDigits(stats.suspended)} دفتر معلق` : undefined, tone: 'bad' },
   ];
   return (
-    <div className="ad-stats">
+    <div className="ad-stats" aria-busy={!stats} aria-label="آمار دفترها" role="group">
       {items.map((it) => (
         <button
           key={it.key}
@@ -224,19 +242,15 @@ function StatsRow({ stats, status, onPick }: { stats: Stats | undefined; status:
           onClick={() => onPick(it.key)}
         >
           <span className="sm mute">{it.label}</span>
-          {it.value === undefined ? <Skeleton w={48} h={30} /> : <span className={`ad-stat-n ${it.tone ? `ad-${it.tone}` : ''}`}>{toFaDigits(it.value)}</span>}
+          <span className={`ad-stat-n ${it.tone ? `ad-${it.tone}` : ''}`}>
+            {it.value !== undefined ? toFaDigits(it.value) : slow && <Skeleton w={48} h={28} />}
+          </span>
           <span className="xs mute">{it.sub ?? ' '}</span>
         </button>
       ))}
       <div className="deep ad-stat ad-money">
-        <span className="sm">درآمد ۳۰ روز اخیر</span>
-        {stats ? (
-          <span className="ad-stat-n">
-            {formatGrouped(stats.revenue30)} <span className="sm">تومان</span>
-          </span>
-        ) : (
-          <Skeleton w={120} h={30} />
-        )}
+        <span className="sm">درآمد ۳۰ روز اخیر (تومان)</span>
+        <span className="ad-stat-n">{stats ? formatGrouped(stats.revenue30) : slow && <Skeleton w={120} h={28} />}</span>
         <span className="xs">{stats ? `${toFaDigits(stats.payments30)} پرداخت موفق` : ' '}</span>
       </div>
     </div>

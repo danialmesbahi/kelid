@@ -9,8 +9,7 @@ import { mergeDrafts, ruleDraft } from '@kelid/core/voiceRules';
  * - openai: دو گام؛ گفتار فارسی → متن (gpt-4o-transcribe) و متن → فیلدها (خروجی ساخت‌یافتهٔ JSON Schema).
  *   هر سرویس سازگار با API اوپن‌ای‌آی کار می‌کند؛ سرور ایران به اوپن‌ای‌آی نمی‌رسد، پس آنجا درگاهی داخلی مثل AvalAI.
  * - gemini: یک گام؛ خود صدا به Gemini می‌رود و متن و فیلدها با هم برمی‌گردند.
- * - fallback: اول آوانگار، اگر خطا داد Gemini. آوانگار فقط به IP ایران و Gemini فقط به IP خارج جواب می‌دهد،
- *   پس سرور با هر IPای (یا پشت VPN) یکی از این دو را دارد.
+ * - fallback: اول آوانگار، اگر خطا داد Gemini. دسترسی هر دو سرویس را باید از شبکهٔ سرور سنجید.
  */
 export type AiConfig =
   | { provider: 'avanegar'; stt: AvanegarConfig }
@@ -46,6 +45,8 @@ export interface VoiceResult<F extends VoiceForm = VoiceForm> {
 }
 
 export interface VoiceAi {
+  /** وقتی برنامه آوانگار را انتخاب کرده، صدا نباید به سرویس جایگزین برود. */
+  readonly avanegar?: VoiceAi;
   /** hints: محله‌های خود دفتر (برای شنیدن و مدل)؛ places: همهٔ محله‌های شهر دفتر (فقط برای قاعده‌ها). */
   fill<F extends VoiceForm>(form: F, audio: Buffer, mime: string, hints: string[], places?: string[]): Promise<VoiceResult<F>>;
   /** متن نوشته یا چسبانده‌شده (مثلاً آگهی کپی‌شده از دیوار یا پیام واتساپ) → فیلدها؛ گام گفتار ندارد. */
@@ -100,7 +101,11 @@ function transcribeHint(hints: string[]): string {
 /** درخواست به سرویس؛ متن خطای سرویس فقط به لاگ سرور می‌رود، نه به کاربر. */
 async function post(fetchImpl: typeof fetch, url: string, init: RequestInit): Promise<unknown> {
   const res = await fetchImpl(url, { ...init, method: 'POST', signal: AbortSignal.timeout(60_000) });
-  if (!res.ok) throw new Error(`ai ${new URL(url).pathname} ${res.status}: ${(await res.text().catch(() => '')).slice(0, 300)}`);
+  // پاسخ خطای سرویس ممکن است بخشی از متن یا مشخصات مالک را بازتاب دهد.
+  if (!res.ok) {
+    await res.body?.cancel().catch(() => {});
+    throw new Error(`ai ${res.status}`);
+  }
   return res.json();
 }
 
@@ -127,15 +132,25 @@ export async function avanegarTranscribe(cfg: AvanegarConfig, audio: Buffer, mim
   fd.append('diarize', 'false');
   fd.append('numSpeakers', '0');
   for (const h of hints.slice(0, 40)) fd.append('hotwords[]', h);
-  const res = await fetchImpl(cfg.url, { method: 'POST', headers: { 'gateway-token': cfg.token, accept: 'application/json' }, body: fd, signal: AbortSignal.timeout(60_000) });
+  const signal = AbortSignal.timeout(60_000);
+  const send = () => fetchImpl(cfg.url, {
+    method: 'POST', redirect: 'error', headers: { 'gateway-token': cfg.token, accept: 'application/json' }, body: fd, signal,
+  });
+  // فقط اگر اتصال اصلاً برقرار نشد. بعد از تحویل صدا، تکرار درخواست ممکن است هزینهٔ دوباره داشته باشد.
+  const res = await send().catch((error: unknown) => {
+    const cause = error instanceof Error ? error.cause : null;
+    if (!signal.aborted && cause && typeof cause === 'object' && 'code' in cause && cause.code === 'UND_ERR_CONNECT_TIMEOUT') return send();
+    throw error;
+  });
   const body = (await res.json().catch(() => null)) as AvanegarBody | null;
   if (!res.ok) {
     // «فایل صوتی خالی» (2400) یعنی گفتار فارسی‌ای شنیده نشد، نه خرابی سرویس.
     if (findKey(body, 'aiStatusCode') === '2400') return '';
-    throw new Error(`ai avanegar ${res.status}: ${JSON.stringify(body).slice(0, 300)}`);
+    throw new Error(`ai avanegar ${res.status}`);
   }
   const ai = findKey(body, 'aiResponse') as { result?: { text?: unknown } } | undefined;
-  return typeof ai?.result?.text === 'string' ? ai.result.text : '';
+  if (typeof ai?.result?.text !== 'string') throw new Error('ai avanegar invalid response');
+  return ai.result.text;
 }
 
 type AvanegarBody = Record<string, unknown>;
@@ -157,6 +172,10 @@ export class OpenAiVoice implements VoiceAi {
     private readonly cfg: Extract<AiConfig, { provider: 'openai' }>,
     private readonly fetchImpl: typeof fetch = fetch,
   ) {}
+
+  get avanegar() {
+    return this.cfg.stt ? new AvanegarVoice({ provider: 'avanegar', stt: this.cfg.stt }, this.fetchImpl) : undefined;
+  }
 
   private call(path: string, init: RequestInit): Promise<unknown> {
     return post(this.fetchImpl, `${this.cfg.baseUrl}${path}`, { ...init, headers: { ...init.headers, authorization: `Bearer ${this.cfg.apiKey}` } });
@@ -269,6 +288,10 @@ export class GeminiVoice implements VoiceAi {
 
 /** آوانگار + قاعده‌ها: یک سرویس، بی هزینهٔ مدل زبانی. */
 export class AvanegarVoice implements VoiceAi {
+  get avanegar() {
+    return this;
+  }
+
   constructor(
     private readonly cfg: Extract<AiConfig, { provider: 'avanegar' }>,
     private readonly fetchImpl: typeof fetch = fetch,
@@ -297,6 +320,10 @@ export class FallbackVoice implements VoiceAi {
     private readonly now: () => number = Date.now,
     private readonly backoffMs = 10 * 60_000,
   ) {}
+
+  get avanegar(): VoiceAi | undefined {
+    return this.first.avanegar ?? this.then.avanegar;
+  }
 
   private async run<R>(go: (v: VoiceAi) => Promise<R>): Promise<R> {
     const firstDown = this.now() < this.firstDownUntil;

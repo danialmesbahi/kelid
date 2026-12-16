@@ -99,9 +99,10 @@ describe('mergeChange', () => {
 });
 
 describe('sync between two offline devices', () => {
-  it('converges after random offline edits on both', async () => {
-    // تولید عدد شبه‌تصادفی با بذر ثابت، تا هر شکست دوباره قابل تکرار باشد.
-    for (const seedValue of [1, 7, 42]) {
+  // هر بذر مهلت جدا دارد تا زمان ساخت دیتابیس‌های رمزگذاری‌شده در ویندوز روی هم جمع نشود.
+  it.each([1, 7, 42])(
+    'converges after random offline edits on both (seed %i)',
+    async (seedValue) => {
       let x = seedValue;
       const rnd = () => ((x = (x * 1103515245 + 12345) % 2147483648) / 2147483648);
       const pick = <T>(xs: T[]): T => xs[Math.floor(rnd() * xs.length)]!;
@@ -142,8 +143,8 @@ describe('sync between two offline devices', () => {
       expect(new Set(plaques).size).toBe(plaques.length);
       expect(plaques.every((p) => typeof p === 'number')).toBe(true);
       expect((await a.syncInfo()).pending).toBe(0);
-    }
-  });
+    },
+  );
 
   it('keeps an unsent local edit when the server sends an older value', async () => {
     const server = new FakeServer();

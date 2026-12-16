@@ -18,7 +18,10 @@ export interface Config {
   trustProxy: boolean;
   /** امضای توکن‌های ورود و هش کدهای پیامکی؛ حداقل ۳۲ نویسهٔ تصادفی. */
   jwtSecret: string;
-  sms: { provider: 'console' } | { provider: 'kavenegar'; apiKey: string; template: string };
+  sms:
+    | { provider: 'disabled' }
+    | { provider: 'kavenegar'; apiKey: string; template: string }
+    | { provider: 'faraz'; apiKey: string; patternCode: string; lineNumber: string };
   /** مبدأهایی که برنامهٔ وب/دسکتاپ از آن‌ها API را صدا می‌زند («null» = برنامهٔ ویندوز که از file:// باز می‌شود؛
    *  امن است چون ورود با توکن Bearer است نه کوکی). */
   corsOrigins: string[];
@@ -27,6 +30,7 @@ export interface Config {
   billing: BillingConfig;
   /** پر کردن فرم با صدا (آوانگار، اوپن‌ای‌آی یا سازگارش، جمینای، یا آوانگار با پشتیبان جمینای)؛ null = خاموش. */
   ai: AiConfig | null;
+  divarApiKey?: string;
 }
 
 export interface BillingConfig {
@@ -40,6 +44,8 @@ export interface BillingConfig {
 
 const levels = ['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'] as const;
 type LogLevel = (typeof levels)[number];
+
+export const AVANEGAR_ENDPOINT = 'https://partai.gw.isahab.ir/avanegar/v2/avanegar/request';
 
 export class ConfigError extends Error {}
 
@@ -68,20 +74,25 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   // Node فقط یک هسته را به کار می‌گیرد؛ در تست بار ۱۰ هزار کاربره همان یک هسته گلوگاه بود. production پیش‌فرض همهٔ هسته‌ها (حداکثر ۸).
   const workers = Number(env.WEB_CONCURRENCY ?? (production ? Math.min(8, availableParallelism()) : 1));
   if (!Number.isInteger(workers) || workers < 1 || workers > 64) problems.push('WEB_CONCURRENCY باید عددی بین 1 و 64 باشد');
-  const provider = env.SMS_PROVIDER ?? (production ? '' : 'console');
-  let sms: Config['sms'] = { provider: 'console' };
+  const provider = env.SMS_PROVIDER ?? (production ? '' : 'disabled');
+  let sms: Config['sms'] = { provider: 'disabled' };
   if (provider === 'kavenegar') {
     if (!env.KAVENEGAR_API_KEY || !env.KAVENEGAR_TEMPLATE) problems.push('KAVENEGAR_API_KEY و KAVENEGAR_TEMPLATE لازم‌اند');
     sms = { provider: 'kavenegar', apiKey: env.KAVENEGAR_API_KEY ?? '', template: env.KAVENEGAR_TEMPLATE ?? '' };
-  } else if (provider !== 'console') {
-    problems.push('SMS_PROVIDER باید kavenegar باشد (console فقط برای توسعه است)');
-  } else if (production) {
-    // کد ورود در لاگ = هرکس به لاگ دسترسی دارد وارد هر حسابی می‌شود.
-    problems.push('SMS_PROVIDER=console در production مجاز نیست');
+  } else if (provider === 'faraz') {
+    const apiKey = env.FARAZ_API_KEY?.trim() ?? '';
+    const patternCode = env.FARAZ_PATTERN_CODE?.trim() ?? '';
+    const lineNumber = env.FARAZ_LINE_NUMBER?.trim() ?? '';
+    if (!/^[!-~]+$/.test(apiKey)) problems.push('FARAZ_API_KEY معتبر لازم است');
+    if (!/^[A-Za-z0-9_-]+$/.test(patternCode)) problems.push('FARAZ_PATTERN_CODE باید شناسهٔ پترن تأییدشده باشد');
+    if (!/^\d+$/.test(lineNumber)) problems.push('FARAZ_LINE_NUMBER باید شمارهٔ خط خدماتی با ارقام انگلیسی باشد');
+    sms = { provider: 'faraz', apiKey, patternCode, lineNumber };
+  } else if (production || provider !== 'disabled') {
+    problems.push('SMS_PROVIDER باید faraz یا kavenegar باشد. پیامک غیرفعال در production مجاز نیست.');
   }
 
   const corsOrigins = (env.CORS_ORIGINS ?? '').split(',').map((o) => o.trim()).filter(Boolean);
-  if (corsOrigins.some((o) => o !== 'null' && !/^[a-z][a-z0-9+.-]*:\/\/[^/\s]+$/i.test(o))) problems.push('CORS_ORIGINS باید فهرست مبدأهای کامل باشد (مثلاً https://app.kelid.ir)، نه *');
+  if (corsOrigins.some((o) => o !== 'null' && !/^[a-z][a-z0-9+.-]*:\/\/[^/\s]+$/i.test(o))) problems.push('CORS_ORIGINS باید فهرست مبدأهای کامل باشد (مثلاً https://app.boomelk.example)، نه *');
 
   // نیمه‌تنظیم خطرناک‌تر از تنظیم‌نکردن است: عکس‌ها بی‌صدا جای اشتباه می‌روند.
   const s3Vars = ['S3_ENDPOINT', 'S3_BUCKET', 'S3_ACCESS_KEY_ID', 'S3_SECRET_ACCESS_KEY'] as const;
@@ -134,7 +145,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   }
   const stt = env.STT_PROVIDER || 'ai';
   if (stt === 'avanegar') {
-    const url = env.AVANEGAR_URL || 'https://partai.gw.isahab.ir/avanegar/v2/avanegar/request';
+    const url = env.AVANEGAR_URL || AVANEGAR_ENDPOINT;
     if (!env.AVANEGAR_TOKEN) problems.push('STT_PROVIDER=avanegar به AVANEGAR_TOKEN نیاز دارد');
     else if (!isWebUrl(url, production)) problems.push('AVANEGAR_URL آدرس درستی نیست');
     else if (!ai) ai = { provider: 'avanegar', stt: { provider: 'avanegar', token: env.AVANEGAR_TOKEN, url } };
@@ -144,7 +155,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   } else if (stt !== 'ai') problems.push('STT_PROVIDER باید ai یا avanegar باشد');
 
   if (problems.length) throw new ConfigError(`تنظیمات سرور ناقص است:\n- ${problems.join('\n- ')}`);
-  return { port, host: env.HOST || '127.0.0.1', workers, databaseUrl, migrationDatabaseUrl, logLevel, trustProxy: trust === 'true', jwtSecret, sms, corsOrigins, s3, billing: { licenseSeed, gateway, publicUrl }, ai };
+  return { port, host: env.HOST || '127.0.0.1', workers, databaseUrl, migrationDatabaseUrl, logLevel, trustProxy: trust === 'true', jwtSecret, sms, corsOrigins, s3, billing: { licenseSeed, gateway, publicUrl }, ai, divarApiKey: env.DIVAR_API_KEY?.trim() || undefined };
 }
 
 function isWebUrl(url: string, httpsOnly: boolean): boolean {

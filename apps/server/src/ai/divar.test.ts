@@ -78,4 +78,20 @@ describe('divar link', () => {
     expect(ok.text).toContain('در محله ونک');
     expect(ok.description).toBe('نورگیر و دنج');
   });
+
+  it('uses the approved Kenar endpoint exclusively when a key is configured', async () => {
+    const urls: string[] = [];
+    const impl: typeof fetch = async (url, options) => {
+      urls.push(String(url));
+      expect(new Headers(options?.headers).get('x-api-key')).toBe('test-key');
+      expect(options?.redirect).toBe('error');
+      return Response.json({ category: 'apartment-sell', token: 'abc12345', data: { title: 'آپارتمان', size: 120, description: 'دو خواب', private: 'hidden' } });
+    };
+    const result = await fetchDivar('abc12345', impl, 'test-key');
+    expect(result).toEqual({ text: 'فروش\nآپارتمان\n120 متر\nدو خواب', description: 'دو خواب' });
+    expect(urls).toEqual(['https://open-api.divar.ir/v1/open-platform/finder/post/abc12345']);
+    await expect(fetchDivar('abc12345', async () => Response.json({ category: 'mobile-phones' }), 'test-key')).rejects.toEqual(new DivarError('not_property'));
+    await expect(fetchDivar('abc12345', async () => new Response(null, { status: 403 }), 'test-key')).rejects.toEqual(new DivarError('link_failed'));
+    await expect(fetchDivar('abc12345', async () => new Response('آ'.repeat(1_100_000)), 'test-key')).rejects.toEqual(new DivarError('link_failed'));
+  });
 });

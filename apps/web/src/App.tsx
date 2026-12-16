@@ -1,6 +1,9 @@
 import { createContext, useContext, useEffect, useState } from 'react';
-import { createHashRouter, RouterProvider } from 'react-router';
-import { getSyncTarget, StoreProvider } from './data';
+import { prepareOffice, type OfficeState } from '@kelid/core/client';
+import { createBrowserRouter, createHashRouter, RouterProvider } from 'react-router';
+import { desktopRoutes } from './cleanPath';
+import { clearQueries, getSyncTarget, StoreProvider, useSlow } from './data';
+import { Splash } from './layout/Splash';
 import { usePrefs } from './prefs';
 import { Shell } from './layout/Shell';
 import { ScrollMemory } from './layout/ScrollMemory';
@@ -43,8 +46,9 @@ export function usePrefsContext(): Prefs {
   return p;
 }
 
-// مسیریابی با # تا در Electron (file://) و هر میزبان وبی بدون تنظیم سرور کار کند.
-const router = createHashRouter([
+// نسخهٔ ویندوز مستقیماً از فایل محلی باز می‌شود.
+const createRouter = desktopRoutes ? createHashRouter : createBrowserRouter;
+const router = createRouter([
   {
     // همهٔ صفحه‌ها زیر یک لایه تا جای اسکرول بین آن‌ها درست مدیریت شود
     element: <ScrollMemory />,
@@ -114,7 +118,7 @@ export function App() {
 
 const goPlans = (to: string) => void router.navigate(to, { viewTransition: true });
 
-type OfficeCheck = { office: string; state: 'ok' } | { office: string; state: 'other'; pending: number };
+type OfficeCheck = { office: string } & (OfficeState | { state: 'failed' });
 
 /**
  * دیتابیس این دستگاه مال همین دفتر است؟ تا جواب نیامده (چند میلی‌ثانیه) برنامه باز نمی‌شود،
@@ -125,18 +129,22 @@ function useOfficeCheck(office: string | undefined): [OfficeCheck | null, () => 
   const [round, setRound] = useState(0);
   useEffect(() => {
     const target = getSyncTarget();
+    setCheck(null);
     if (!office) return;
-    if (!target) return setCheck({ office, state: 'ok' });
+    if (!target) return setCheck({ office, state: 'failed' });
     let live = true;
-    void target.store.syncInfo().then(async (i) => {
-      let other = !!i.office && i.office !== office;
-      if (other && !i.pending && takeJoining(office)) {
-        await target.store.resetLocalData();
+    const checkOffice = async () => {
+      let result = await prepareOffice(target.store, office);
+      if (!live) return;
+      if (result.state === 'other' && !result.pending && !result.photos && takeJoining(office)) {
+        await target.store.resetLocalData(result.previous);
+        clearQueries();
         target.refresh();
-        other = false;
+        result = await prepareOffice(target.store, office);
       }
-      if (live) setCheck(other ? { office, state: 'other', pending: i.pending } : { office, state: 'ok' });
-    });
+      if (live) setCheck({ office, ...result });
+    };
+    void checkOffice().catch(() => { if (live) setCheck({ office, state: 'failed' }); });
     return () => {
       live = false;
     };
@@ -158,13 +166,17 @@ function Gate({ welcomed }: { welcomed: boolean }) {
   }, [status]);
   const showLogin = status === 'signedOut' || loginOpen;
   const ready = status === 'off' || (status === 'signedIn' && check?.state === 'ok');
+  const waiting = !showLogin && !ready && !check;
+  const slow = useSlow(waiting);
   return (
     <>
+      {waiting && slow && <Splash />}
+      {!showLogin && check?.state === 'failed' && <Splash error="بررسی دفتر انجام نشد." retry={recheck} />}
       {ready && <RouterProvider router={router} />}
       {ready && status === 'signedIn' && <SyncRunner />}
       {ready && status === 'signedIn' && <BetaRunner />}
       {ready && status === 'signedIn' && <ReadOnlyToast go={goPlans} />}
-      {status === 'signedIn' && check?.state === 'other' && !showLogin && <OfficeSwitch pending={check.pending} onCleared={recheck} />}
+      {status === 'signedIn' && check?.state === 'other' && !showLogin && <OfficeSwitch pending={check.pending} photos={check.photos} onCleared={recheck} />}
       {showLogin && (
         <Login
           onDone={(mode) => {

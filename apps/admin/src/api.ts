@@ -1,5 +1,6 @@
-import { DEFAULT_CATALOG, priceOf, type Period, type Plan, type PlanId, type Term } from '@kelid/core/plans';
-import { toEnDigits } from '@kelid/core/persian';
+import { activePlan, maxDiscount, MAX_VISIBLE_PLANS, type TimedDiscount, type CodeDiscount, type PlanIcon, priceOf, type Period, type Plan, type PlanId, type Term } from '@kelid/core/plans';
+import { normalizeForSearch, toEnDigits } from '@kelid/core/persian';
+import { demoCatalogId, demoCodeHash, readDemoCatalog, saveDemoCatalog, SHARED_CODE } from './demoCatalog';
 
 // همهٔ تماس‌های پنل با سرور (apps/server/src/admin/routes.ts). VITE_ADMIN_API_URL=demo = دادهٔ نمایشی برای پیش‌نمایش.
 
@@ -161,13 +162,25 @@ export interface ClientError {
 
 /** پلن‌ها و مدت‌های خرید از دید پنل: پنهان‌ها و حذف‌شده‌ها هم (حذف‌شده‌ها فقط برای نام پرداخت‌های قدیمی). */
 export interface AdminCatalog {
+  globalDiscount?: TimedDiscount;
+  globalCode?: CodeDiscount;
+  codeDiscounts?: Record<string, CodeDiscount>;
   plans: Array<Plan & { deleted?: boolean }>;
   terms: Array<Term & { deleted?: boolean }>;
   /** چند دفتر الان روی هر پلن‌اند. */
   offices: Record<string, number>;
 }
 
+export interface DiscountInput {
+  kind: 'public' | 'code';
+  off: number;
+  days: number;
+  code?: string;
+  perPhone?: number | null;
+}
+
 export interface PlanInput {
+  icon: PlanIcon;
   name: string;
   blurb: string;
   seats: number;
@@ -179,6 +192,7 @@ export interface PlanInput {
 }
 
 export interface TermInput {
+  giftDays: number;
   name: string;
   months: number;
   gift: number;
@@ -201,6 +215,9 @@ export type ErrorCode =
   | 'already'
   | 'bad_file'
   | 'too_big'
+  | 'plan_limit'
+  | 'bad_code'
+  | 'bad_discount'
   | 'bad_extra'
   | 'last'
   | 'no_plan'
@@ -238,6 +255,8 @@ export interface AdminApi {
   ticketFile(token: string, office: string, id: string, file: string): Promise<Blob>;
   setTicketStatus(token: string, office: string, id: string, status: TicketStatus): Promise<TicketDetail>;
   catalog(token: string): Promise<AdminCatalog>;
+  /** شناسه خالی یعنی همه پلن‌ها. */
+  saveDiscount(token: string, id: string | null, discount: DiscountInput): Promise<AdminCatalog>;
   /** id خالی = پلن تازه. */
   savePlan(token: string, id: string | null, b: PlanInput): Promise<AdminCatalog>;
   saveTerm(token: string, id: string | null, b: TermInput): Promise<AdminCatalog>;
@@ -274,7 +293,7 @@ function httpApi(base: string): AdminApi {
     if (res.status === 204) return undefined as T;
     if (res.ok) return (await res.json()) as T;
     const e = (await res.json().catch(() => ({}))) as { error?: string; retryAfter?: number };
-    const known: ErrorCode[] = ['unauthorized', 'bad_login', 'locked', 'too_many', 'too_small', 'not_found', 'already', 'bad_file', 'too_big', 'bad_extra', 'last', 'no_plan'];
+    const known: ErrorCode[] = ['unauthorized', 'bad_login', 'locked', 'too_many', 'too_small', 'not_found', 'already', 'bad_file', 'too_big', 'bad_code', 'bad_discount', 'bad_extra', 'plan_limit', 'last', 'no_plan'];
     throw new ApiError(known.includes(e.error as ErrorCode) ? (e.error as ErrorCode) : 'server', e.retryAfter ?? 0);
   }
   const qs = (o: Record<string, string | null>) => {
@@ -317,6 +336,7 @@ function httpApi(base: string): AdminApi {
     },
     setTicketStatus: (t, office, id, status) => call('POST', `/admin/tickets/${office}/${id}/status`, t, { status }),
     catalog: (t) => call('GET', '/admin/catalog', t),
+    saveDiscount: (t, id, discount) => call('POST', id ? `/admin/plans/${id}/discount` : '/admin/catalog/discount', t, discount),
     savePlan: (t, id, b) => call('POST', id ? `/admin/plans/${id}` : '/admin/plans', t, b),
     saveTerm: (t, id, b) => call('POST', id ? `/admin/terms/${id}` : '/admin/terms', t, b),
     setDeleted: (t, kind, id, deleted) => call('POST', `/admin/${kind}/${id}/${deleted ? 'delete' : 'restore'}`, t, {}),
@@ -433,7 +453,7 @@ function demoApi(): AdminApi {
     [60, false, 'solo', 1, false, -95],
     [13, true, 'office', 3, false, -1],
   ];
-  const cat: Omit<AdminCatalog, 'offices'> = structuredClone(DEFAULT_CATALOG);
+  const cat = readDemoCatalog();
   const plan = (id: string) => cat.plans.find((p) => p.id === id)!;
   const term = (id: string) => cat.terms.find((t) => t.id === id)!;
   const offices: OfficeDetail[] = shapes.map(([left, trial, planId, members, suspended, made], i) => {
@@ -624,7 +644,7 @@ function demoApi(): AdminApi {
     if (!d) throw new ApiError('not_found');
     return d;
   };
-  const wait = <T>(v: () => T, ms = 220) =>
+  const wait = <T>(v: () => T | Promise<T>, ms = 220) =>
     new Promise<T>((ok, bad) =>
       setTimeout(() => {
         try {
@@ -634,6 +654,12 @@ function demoApi(): AdminApi {
         }
       }, ms),
     );
+  // شمارنده‌های منو در پیش‌نمایش هم مثل سرور پس از تغییر تازه شوند.
+  let changed: ((ids: string[]) => void) | undefined;
+  const mutate = <T>(fn: () => T, ms?: number) => wait(fn, ms).then((value) => {
+    changed?.([]);
+    return value;
+  });
   const note = (d: OfficeDetail, kind: Note['kind'], body: string) =>
     d.notes.unshift({ id: `n${Date.now()}`, kind, body, createdAt: new Date().toISOString(), admin: me.name });
   const fa = (n: number) => String(n).replace(/\d/g, (x) => '۰۱۲۳۴۵۶۷۸۹'[Number(x)]!);
@@ -650,8 +676,12 @@ function demoApi(): AdminApi {
     // پیش‌نمایش سروری ندارد؛ اتصال «زنده» همیشه باز است و کار خود همین صفحه بی‌واسطه دیده می‌شود.
     listen: (_t, on, signal) =>
       new Promise((done) => {
+        changed = on.changed;
         on.open();
-        signal.addEventListener('abort', () => done());
+        signal.addEventListener('abort', () => {
+          changed = undefined;
+          done();
+        });
       }),
     stats: () =>
       wait(() => {
@@ -678,18 +708,18 @@ function demoApi(): AdminApi {
       }),
     offices: (_t, q, st) =>
       wait(() => {
-        const text = q.trim().replace(/[يى]/g, 'ی').replace(/ك/g, 'ک');
-        const digits = text.replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 0x06f0)).replace(/\D/g, '');
+        const text = normalizeForSearch(q);
+        const digits = text.replace(/\D/g, '');
         return offices
           .map(fresh)
           .filter((d) => !st || (st === 'pilot' ? d.office.pilot : d.office.status === st))
-          .filter((d) => !text || d.office.name.includes(text) || (digits.length >= 3 && d.members.some((m) => m.phone.includes(digits))))
+          .filter((d) => !text || normalizeForSearch(d.office.name).includes(text) || (digits.length >= 3 && d.members.some((m) => m.phone.includes(digits))))
           .sort((a, b) => Date.parse(b.office.createdAt) - Date.parse(a.office.createdAt))
           .map((d) => d.office);
       }),
     office: (_t, id) => wait(() => fresh(find(id))),
     extend: (_t, id, b) =>
-      wait(() => {
+      mutate(() => {
         const d = find(id);
         const p = cat.plans.find((x) => x.id === b.plan && !x.deleted);
         if (!p) throw new ApiError('no_plan');
@@ -704,7 +734,7 @@ function demoApi(): AdminApi {
         return fresh(d);
       }, 400),
     suspend: (_t, id, reason) =>
-      wait(() => {
+      mutate(() => {
         const d = find(id);
         if (d.office.suspendedAt) throw new ApiError('already');
         Object.assign(d.office, { suspendedAt: new Date().toISOString(), suspendReason: reason });
@@ -712,7 +742,7 @@ function demoApi(): AdminApi {
         return fresh(d);
       }, 400),
     resume: (_t, id, n) =>
-      wait(() => {
+      mutate(() => {
         const d = find(id);
         if (!d.office.suspendedAt) throw new ApiError('already');
         Object.assign(d.office, { suspendedAt: null, suspendReason: null });
@@ -733,7 +763,7 @@ function demoApi(): AdminApi {
           .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt)),
       ),
     setPilot: (_t, id, pilot) =>
-      wait(() => {
+      mutate(() => {
         const d = find(id);
         if (d.office.pilot !== pilot) note(d, 'note', pilot ? 'به دفترهای آزمایشی (بتا) اضافه شد' : 'از دفترهای آزمایشی (بتا) بیرون آمد');
         d.office.pilot = pilot;
@@ -742,14 +772,14 @@ function demoApi(): AdminApi {
       }),
     feedback: (_t, st) => wait(() => structuredClone(feedback.filter((f) => !f.doneAt === (st === 'open')))),
     markFeedback: (_t, _o, id, done) =>
-      wait(() => {
+      mutate(() => {
         const f = feedback.find((x) => x.id === id);
         if (!f) throw new ApiError('not_found');
         f.doneAt = done ? (f.doneAt ?? new Date().toISOString()) : null;
       }),
     errors: (_t, st) => wait(() => structuredClone(clientErrors.filter((e) => resolved.has(e.fingerprint) === (st === 'resolved')))),
     resolveError: (_t, fp, r) =>
-      wait(() => {
+      mutate(() => {
         if (r) resolved.add(fp);
         else resolved.delete(fp);
       }),
@@ -764,7 +794,7 @@ function demoApi(): AdminApi {
       ),
     ticket: (_t, _o, id) => wait(() => structuredClone(findTicket(id))),
     replyTicket: (_t, _o, id, body, files) =>
-      wait(() => {
+      mutate(() => {
         const x = findTicket(id);
         const at = new Date().toISOString();
         const attached = (files ?? []).map((f) => {
@@ -783,18 +813,49 @@ function demoApi(): AdminApi {
         return new Blob([Uint8Array.from(atob(data), (c) => c.charCodeAt(0))]);
       }),
     setTicketStatus: (_t, _o, id, st) =>
-      wait(() => {
+      mutate(() => {
         const x = findTicket(id);
         x.ticket = { ...x.ticket, status: st, updatedAt: new Date().toISOString() };
         return structuredClone(x);
       }),
     catalog: () => wait(catalogOut),
+    saveDiscount: (_t, id, b) =>
+      wait(async () => {
+        const p = cat.plans.find((item) => item.id === id && !item.deleted);
+        if (id !== null && !p) throw new ApiError('not_found');
+        if (!Number.isInteger(b.days) || b.days < 1 || b.days > 365) throw new ApiError('bad_discount');
+        if (!Number.isInteger(b.off) || b.off < 0 || b.off > maxDiscount(b.kind) || (!b.off && b.code)) throw new ApiError('bad_discount');
+        const until = new Date(Date.now() + b.days * 86_400_000).toISOString();
+        const key = id ?? SHARED_CODE;
+        if (b.kind === 'public') {
+          if (p) {
+            p.discount = b.off || undefined;
+            p.discountUntil = b.off ? until : undefined;
+          } else {
+            cat.globalDiscount = b.off ? { off: b.off, until } : undefined;
+          }
+        } else if (b.off) {
+          const old = cat.codes[key];
+          const hash = b.code ? await demoCodeHash(key, b.code) : old && Date.parse(old.until) > Date.now() ? old.hash : null;
+          if (!hash) throw new ApiError('bad_code');
+          if (b.perPhone != null && (!Number.isInteger(b.perPhone) || b.perPhone < 1 || b.perPhone > 2_147_483_647)) throw new ApiError('bad_discount');
+          const same = old && old.hash === hash && Date.parse(old.until) > Date.now();
+          const perPhone = b.perPhone !== undefined ? b.perPhone : same ? old.perPhone ?? null : 1;
+          const campaign = same && old.campaign ? old.campaign : crypto.randomUUID();
+          cat.codes[key] = { hash, off: b.off, until, perPhone, campaign };
+        } else {
+          delete cat.codes[key];
+        }
+        saveDemoCatalog(cat);
+        return catalogOut();
+      }),
     savePlan: (_t, id, b) =>
       wait(() => {
         if (b.extra && b.extra.max <= b.seats) throw new ApiError('bad_extra');
         const p: Plan = {
-          id: id ?? `p${Date.now().toString(36)}`,
+          id: id ?? demoCatalogId(),
           name: b.name.trim(),
+          icon: b.icon,
           blurb: b.blurb.trim(),
           seats: b.seats,
           monthly: b.monthly,
@@ -806,13 +867,13 @@ function demoApi(): AdminApi {
         const i = cat.plans.findIndex((x) => x.id === id);
         if (id && i < 0) throw new ApiError('not_found');
         const before = structuredClone(cat.plans);
-        if (i >= 0) cat.plans[i] = p;
+        if (i >= 0) cat.plans[i] = { ...p, discount: before[i]?.discount, discountUntil: before[i]?.discountUntil };
         else cat.plans.push(p);
         return guarded(() => (cat.plans = before));
       }, 350),
     saveTerm: (_t, id, b) =>
       wait(() => {
-        const t: Term = { id: id ?? `t${Date.now().toString(36)}`, name: b.name.trim(), months: b.months, gift: b.gift, off: b.off, ...(b.hidden ? { hidden: true } : {}) };
+        const t: Term = { id: id ?? demoCatalogId(), name: b.name.trim(), months: b.months, gift: b.gift, giftDays: b.giftDays, off: b.off, ...(b.hidden ? { hidden: true } : {}) };
         const i = cat.terms.findIndex((x) => x.id === id);
         if (id && i < 0) throw new ApiError('not_found');
         const before = structuredClone(cat.terms);
@@ -831,6 +892,7 @@ function demoApi(): AdminApi {
       wait(() => {
         const list = cat[kind] as Array<{ id: string }>;
         list.sort((a, b) => (ids.indexOf(a.id) + 1 || 999) - (ids.indexOf(b.id) + 1 || 999));
+        saveDemoCatalog(cat);
         return catalogOut();
       }),
   };
@@ -839,15 +901,24 @@ function demoApi(): AdminApi {
     const count: Record<string, number> = {};
     for (const d of offices) count[d.office.plan] = (count[d.office.plan] ?? 0) + 1;
     const gone = <T extends { deleted?: boolean }>(l: T[]) => [...l.filter((x) => !x.deleted), ...l.filter((x) => x.deleted)];
-    return structuredClone({ plans: gone(cat.plans), terms: gone(cat.terms), offices: count });
+    const codeDiscounts = Object.fromEntries(Object.entries(cat.codes).filter(([, c]) => Date.parse(c.until) > Date.now()).map(([id, c]) => [id, { off: c.off, until: c.until, perPhone: c.perPhone ?? null }]));
+    const globalDiscount = cat.globalDiscount && Date.parse(cat.globalDiscount.until) > Date.now() ? cat.globalDiscount : undefined;
+    const globalCode = codeDiscounts[SHARED_CODE];
+    delete codeDiscounts[SHARED_CODE];
+    return structuredClone({ globalDiscount, globalCode, codeDiscounts, plans: gone(cat.plans).map((p) => activePlan(p)), terms: gone(cat.terms), offices: count });
   }
   // مثل سرور: دست‌کم یک پلن و یک مدت فروشی می‌ماند، وگرنه تغییر برمی‌گردد.
   function guarded(undo: () => void): AdminCatalog {
     const on = <T extends { hidden?: boolean; deleted?: boolean }>(l: T[]) => l.some((x) => !x.hidden && !x.deleted);
+    if (cat.plans.filter((p) => !p.hidden && !p.deleted).length > MAX_VISIBLE_PLANS) {
+      undo();
+      throw new ApiError('plan_limit');
+    }
     if (!on(cat.plans) || !on(cat.terms)) {
       undo();
       throw new ApiError('last');
     }
+    saveDemoCatalog(cat);
     return catalogOut();
   }
 }

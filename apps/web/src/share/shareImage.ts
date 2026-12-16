@@ -291,4 +291,3 @@ export async function renderShareImage(store: KelidStore, l: Listing, office: st
   const [jpeg, png] = await Promise.all([out('image/jpeg', 0.9), out('image/png')]);
   return { jpeg, png, url: URL.createObjectURL(jpeg), name: `boomelk-${l.plaque ?? 'file'}.jpg` };
 }
-

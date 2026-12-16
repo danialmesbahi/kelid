@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Icon } from '@kelid/ui';
 import { toFaDigits } from '@kelid/core';
-import { getSyncTarget } from '../data';
+import { clearQueries, getSyncTarget } from '../data';
 import { useAuth } from './AuthContext';
 import './officeSwitch.css';
 
@@ -9,8 +9,9 @@ import './officeSwitch.css';
  * دیتابیس این دستگاه مال دفتر دیگری است. اطلاعات یک دفتر هرگز در حساب دفتر دیگر دیده یا فرستاده نمی‌شود،
  * پس تا کاربر تصمیم نگرفته خود برنامه باز نمی‌شود.
  */
-export function OfficeSwitch({ pending, onCleared }: { pending: number; onCleared: () => void }) {
+export function OfficeSwitch({ pending, photos, onCleared }: { pending: number; photos: boolean; onCleared: () => void }) {
   const { session, signOut } = useAuth();
+  const [failed, setFailed] = useState(false);
   const [busy, setBusy] = useState(false);
 
   const wipe = async () => {
@@ -19,8 +20,11 @@ export function OfficeSwitch({ pending, onCleared }: { pending: number; onCleare
     setBusy(true);
     try {
       await target.store.resetLocalData();
+      clearQueries();
       target.refresh();
       onCleared();
+    } catch {
+      setFailed(true);
     } finally {
       setBusy(false);
     }
@@ -43,6 +47,8 @@ export function OfficeSwitch({ pending, onCleared }: { pending: number; onCleare
             </span>
           </p>
         )}
+        {photos && <p role="alert" className="ofs-warn">عکس یا ویدیوی ارسال‌نشده دارید. با پاک کردن، آن را از دست می‌دهید.</p>}
+        {failed && <p role="alert" className="ofs-warn">پاک‌سازی انجام نشد. دوباره امتحان کنید.</p>}
         <div className="ofs-actions">
           <button type="button" className="btn btn-g btn-lg" onClick={() => void signOut()} disabled={busy}>خروج</button>
           <button type="button" className="btn btn-d btn-lg" onClick={() => void wipe()} disabled={busy} aria-busy={busy}>

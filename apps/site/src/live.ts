@@ -1,7 +1,10 @@
-// قیمت‌ها از سرور: پنل بوملک پلنی بسازد، عوض کند یا بردارد، کارت‌های سایت هم همان لحظه همان می‌شوند.
+// در صفحهٔ باز، تغییرات پنل بوملک با هر بررسی فهرست روی کارت‌ها می‌نشینند.
 // صفحه بی این اسکریپت هم کامل است (فهرست زمان ساخت)؛ این فقط اگر فهرست سرور فرق داشت بخش قیمت را عوض می‌کند.
-import { catalogStamp, pricingHtml } from '../build/pricing';
-import type { Catalog } from '../../../packages/core/src/plans';
+import { toFaDigits } from '../../../packages/core/src/persian';
+import { onDiscountEnd, watchCatalog } from '../../../packages/ui/src/watchCatalog';
+import { catalogOffers, catalogStamp, pricingHtml } from '../build/pricing';
+import { activePlan, type Catalog } from '../../../packages/core/src/plans';
+import { linkSections } from './sections';
 
 const box = document.getElementById('pricing-live');
 const api = box?.dataset.api;
@@ -12,15 +15,38 @@ const valid = (c: unknown): c is Catalog & { trialDays: number } => {
 };
 
 if (box && api) {
-  fetch(`${api}/plans`, { credentials: 'omit' })
-    .then((r) => (r.ok ? r.json() : null))
-    .then((c: unknown) => {
-      if (!valid(c) || !c.plans.length || !c.terms.length) return;
-      const stamp = catalogStamp({ plans: c.plans, terms: c.terms }, c.trialDays);
-      if (stamp === box.dataset.v) return;
-      const picked = box.querySelector<HTMLInputElement>('input[name="period"]:checked')?.id.slice(2);
-      box.innerHTML = pricingHtml(c, c.trialDays, picked);
-      box.dataset.v = stamp;
-    })
-    .catch(() => {});
+  let cancelExpiry: (() => void) | undefined;
+  const load = async (): Promise<unknown> => {
+    const r = await fetch(api + '/plans', { credentials: 'omit', cache: 'no-cache', signal: AbortSignal.timeout(8000) });
+    return r.ok ? r.json() : null;
+  };
+  const render = (c: unknown) => {
+    if (!valid(c) || !c.plans.length || !c.terms.length) return;
+    cancelExpiry?.();
+    const until = Math.min(...c.plans.map((p) => p.discountUntil ? Date.parse(p.discountUntil) : Infinity));
+    cancelExpiry = onDiscountEnd(until, () => render({ ...c, plans: c.plans.map((p) => activePlan(p)) }));
+    const stamp = catalogStamp({ plans: c.plans, terms: c.terms }, c.trialDays);
+    if (stamp === box.dataset.v) return;
+    const picked = box.querySelector<HTMLInputElement>('input[name="period"]:checked')?.id.slice(2);
+    const html = pricingHtml(c, c.trialDays, picked);
+    if (!html) return;
+    const days = toFaDigits(c.trialDays);
+    document.querySelectorAll('[data-trial]').forEach((el) => { el.textContent = days; });
+    const meta = document.querySelector<HTMLMetaElement>('meta[name="description"]');
+    if (meta) meta.content = meta.content.replace(/[۰-۹]+ روز رایگان/, days + ' روز رایگان');
+    const focused = box.contains(document.activeElement);
+    box.innerHTML = html;
+    linkSections(box);
+    box.dataset.v = stamp;
+    if (focused) box.querySelector<HTMLInputElement>('input:checked')?.focus({ preventScroll: true });
+    const schema = document.querySelector('script[type="application/ld+json"]');
+    if (!schema?.textContent) return;
+    const data = JSON.parse(schema.textContent.replace(/هر دفتر تازه [۰-۹]+ روز/, 'هر دفتر تازه ' + days + ' روز'));
+    const app = data['@graph']?.find((x: Record<string, unknown>) => x['@type'] === 'SoftwareApplication');
+    if (app) {
+      app.offers = catalogOffers(c);
+      schema.textContent = JSON.stringify(data);
+    }
+  };
+  watchCatalog(load, render, import.meta.env.DEV && api.endsWith('/__demo') ? 1500 : undefined);
 }

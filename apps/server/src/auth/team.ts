@@ -184,7 +184,7 @@ export function teamRoutes(app: FastifyInstance, pool: Pool, requireAuth: preHan
         );
         return null;
       });
-      // دعوت به شمارهٔ کسی که در دفتر دیگری است هم پذیرفته می‌شود؛ وگرنه از جواب معلوم می‌شد چه کسی کاربر کلید است.
+      // دعوت به شمارهٔ کسی که در دفتر دیگری است هم پذیرفته می‌شود؛ وگرنه از جواب معلوم می‌شد چه کسی کاربر بوملک است.
       if (error) return reply.status(409).send({ error });
       return reply.status(204).send();
     },

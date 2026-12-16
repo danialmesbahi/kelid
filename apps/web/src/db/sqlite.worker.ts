@@ -15,19 +15,23 @@ let db: any;
  * OPFS (حافظهٔ ماندگار مرورگر) بدون تنظیم خاص سرور کار می‌کند؛ اگر مرورگر پشتیبانی نکند،
  * دیتابیس موقت در حافظه ساخته می‌شود و به رابط کاربری خبر داده می‌شود.
  */
-const ready = (async () => {
+async function openDatabase() {
   const sqlite3 = await sqlite3InitModule();
+  let pool;
   try {
-    const pool = await sqlite3.installOpfsSAHPoolVfs({ name: 'kelid' });
-    db = new pool.OpfsSAHPoolDb('/kelid.db');
-    return { persistent: true, reason: '' };
+    pool = await sqlite3.installOpfsSAHPoolVfs({ name: 'kelid' });
   } catch (err) {
     // NoModificationAllowedError یعنی تب یا پنجرهٔ دیگری دیتابیس را باز کرده است.
     const name = err instanceof DOMException ? err.name : (err as { name?: string })?.name ?? '';
     db = new sqlite3.oo1.DB(':memory:');
     return { persistent: false, reason: /NoModificationAllowed|InvalidState/.test(String(name)) ? 'locked' : 'unsupported' };
   }
-})();
+  // خرابی فایل دفتر نباید به باز شدن یک دفتر موقت خالی منجر شود.
+  db = new pool.OpfsSAHPoolDb('/kelid.db');
+  return { persistent: true, reason: '' };
+}
+
+let ready: ReturnType<typeof openDatabase> | undefined;
 
 function all(sql: string, params?: Params) {
   return db.exec({ sql, bind: params && params.length ? params : undefined, rowMode: 'object', returnValue: 'resultRows' });
@@ -36,7 +40,7 @@ function all(sql: string, params?: Params) {
 self.onmessage = async (e: MessageEvent<Req | { id: number; op: 'init' }>) => {
   const req = e.data;
   try {
-    const info = await ready;
+    const info = await (ready ??= openDatabase());
     let result: unknown = null;
     if (req.op === 'init') result = info;
     else if (req.op === 'all') result = all(req.sql, req.params);
