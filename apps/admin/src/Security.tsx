@@ -1,5 +1,5 @@
 import { useRef, useState, type FormEvent, type Ref } from 'react';
-import { toEnDigits } from '@kelid/core';
+import { phoneDigits } from '@kelid/core';
 import { Icon } from '@kelid/ui';
 import { api, ApiError, type ManagerSetup } from './api';
 import { useAuth } from './auth';
@@ -176,10 +176,10 @@ export function FirstLogin({ initialPhone, onClose }: { initialPhone: string; on
               dir="ltr"
               type="tel"
               inputMode="numeric"
-              maxLength={11}
+              maxLength={30}
               value={phone}
               autoComplete="username"
-              onChange={(e) => setPhone(toEnDigits(e.target.value).replace(/\D/g, ''))}
+              onChange={(e) => setPhone(phoneDigits(e.target.value))}
             />
           </label>
           <Password label="رمز موقت" value={temporary} set={setTemporary} />

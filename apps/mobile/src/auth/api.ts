@@ -1,6 +1,6 @@
 import { apiRequest } from '@kelid/core/client';
 import { cleanVoiceDraft, type VoiceDraft, type VoiceForm } from '@kelid/core/voice';
-import { toEnDigits, type Period, type Plan, type PlanId, type Term } from '@kelid/core';
+import { type Period, type Plan, type PlanId, type Term } from '@kelid/core';
 
 /** نشانی سرور بوملک هنگام ساخت (EXPO_PUBLIC_KELID_API_URL)؛ حالت محلی فقط برای توسعه است. */
 export type ProfilePatch = { name?: string; officeName?: string; city?: string; rentRate?: number };
@@ -182,11 +182,4 @@ export function errorText(e: unknown): string {
   return (code && map[code]) || 'کار انجام نشد. دوباره امتحان کنید.';
 }
 
-/** فقط رقم‌های انگلیسی؛ ‎+98‎ و ‎0098‎ و ۹۱۲… هم به ۰۹… برمی‌گردند (مثل وب). */
-export function phoneDigits(input: string): string {
-  let d = toEnDigits(input).replace(/\D/g, '');
-  if (d.startsWith('0098')) d = '0' + d.slice(4);
-  else if (d.startsWith('98') && d.length >= 12) d = '0' + d.slice(2);
-  else if (d.startsWith('9')) d = '0' + d;
-  return d.slice(0, 11);
-}
+export { phoneDigits } from '@kelid/core';

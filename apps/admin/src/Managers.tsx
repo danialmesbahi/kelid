@@ -1,9 +1,5 @@
-import { useState, type FormEvent } from 'react';
 import { toEnDigits } from '@kelid/core';
-import { Skeleton } from '@kelid/ui';
 import { ApiError } from './api';
-import { useAuth } from './auth';
-import { Dialog, Phone, useLoad } from './ui';
 
 export function message(error: unknown) {
   if (error instanceof ApiError) {
@@ -13,6 +9,10 @@ export function message(error: unknown) {
       case 'locked':
       case 'too_many':
         return 'تعداد تلاش‌ها زیاد است. کمی بعد دوباره امتحان کنید.';
+      case 'stale':
+        return 'اطلاعات این مدیر تغییر کرده است. پنجره را ببندید و دوباره انتخاب کنید.';
+      case 'forbidden':
+        return 'اجازهٔ این تغییر را ندارید.';
       case 'already':
         return 'این شماره قبلاً برای مدیر دیگری ثبت شده است.';
       case 'bad_login':
@@ -51,7 +51,7 @@ export function Factor({ code, setCode }: { code: string; setCode: (value: strin
   );
 }
 
-export function Submit({ busy, error, title }: { busy: boolean; error: string; title: string }) {
+export function Submit({ busy, error, title, danger }: { busy: boolean; error: string; title: string; danger?: boolean }) {
   return (
     <>
       {error && (
@@ -60,126 +60,10 @@ export function Submit({ busy, error, title }: { busy: boolean; error: string; t
         </p>
       )}
       <div className="ad-dlg-ft">
-        <button className="btn btn-p btn-lg btn-w" type="submit" disabled={busy} aria-busy={busy}>
+        <button className={`btn ${danger ? 'ad-btn-bad' : 'btn-p'} btn-lg btn-w`} type="submit" disabled={busy} aria-busy={busy}>
           {busy ? 'در حال بررسی…' : title}
         </button>
       </div>
     </>
-  );
-}
-
-export function Managers({ onClose }: { onClose: () => void }) {
-  const { call } = useAuth();
-  const { data, slow, error: loadError, reload } = useLoad('managers', (a, t) => a.managers(t));
-  const [adding, setAdding] = useState(false);
-  const [name, setName] = useState('');
-  const [phone, setPhone] = useState('');
-  const [password, setPassword] = useState('');
-  const [error, setError] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [temporary, setTemporary] = useState('');
-  const [copied, setCopied] = useState(false);
-  async function submit(e: FormEvent) {
-    e.preventDefault();
-    if (busy) return;
-    if (!/^09\d{9}$/.test(phone)) return setError('شماره موبایل ۱۱ رقمی مدیر جدید را وارد کنید.');
-    if (!password) return setError('رمز عبور خودتان را وارد کنید.');
-    setError('');
-    setBusy(true);
-    try {
-      const r = await call((a, t) => a.createManager(t, { name: name.trim(), phone, password }));
-      setTemporary(r.temporary);
-      reload();
-    } catch (err) {
-      setError(err instanceof ApiError && err.code === 'bad_login' ? 'رمز عبور شما درست نیست.' : message(err));
-    } finally {
-      setPassword('');
-      setBusy(false);
-    }
-  }
-  async function copy() {
-    try {
-      await navigator.clipboard.writeText(temporary);
-      setCopied(true);
-      setError('');
-    } catch {
-      setError('رمز موقت را انتخاب و کپی کنید.');
-    }
-  }
-  return (
-    <Dialog title={temporary ? 'رمز موقت آماده است' : adding ? 'افزودن مدیر' : 'مدیران پنل'} onClose={onClose}>
-      {temporary ? (
-        <div className="ad-dlg-bd">
-          <p className="rw"><b>{name.trim() || 'مدیر بوملک'}</b><Phone value={phone} /></p>
-          <p className="sm mute">این رمز فقط همین‌جا نمایش داده می‌شود. آن را خصوصی به مدیر جدید بدهید. رمز یک‌بارمصرف است و ۱۵ دقیقه اعتبار دارد.</p>
-          <input className="fld num" dir="ltr" aria-label="رمز موقت" autoComplete="off" readOnly
-            onFocus={(e) => e.target.select()} value={temporary} />
-          <p className="sm mute">مدیر جدید در صفحه ورود «ورود با رمز موقت» را بزند و رمز و برنامه دومرحله‌ای خودش را تنظیم کند.</p>
-          {error && (
-            <p role="alert" className="vendor-feedback bad">
-              {error}
-            </p>
-          )}
-          <div className="ad-dlg-ft">
-            <button type="button" className="btn btn-s" onClick={onClose}>
-              بستن
-            </button>
-            <button type="button" className="btn btn-p" onClick={copy}>
-              {copied ? 'کپی شد' : 'کپی رمز موقت'}
-            </button>
-          </div>
-        </div>
-      ) : adding ? (
-        <form className="ad-dlg-bd" onSubmit={submit} noValidate>
-          <p className="sm mute">مدیر جدید به دفترها، اشتراک‌ها، پرداخت‌ها و پشتیبانی دسترسی دارد. هیچ لینک یا پیامکی ارسال نمی‌شود.</p>
-          <label className="lbl">
-            موبایل مدیر جدید
-            <input
-              className="fld num"
-              type="tel"
-              dir="ltr"
-              inputMode="numeric"
-              maxLength={11}
-              value={phone}
-              onChange={(e) => setPhone(toEnDigits(e.target.value).replace(/\D/g, ''))}
-              autoComplete="off"
-            />
-          </label>
-          <label className="lbl">
-            نام مدیر جدید (اختیاری)
-            <input className="fld" maxLength={100} value={name} onChange={(e) => setName(e.target.value)} autoComplete="off" />
-          </label>
-          <label className="lbl">
-            رمز خودتان
-            <input className="fld" type="password" dir="ltr" value={password} autoComplete="current-password" onChange={(e) => setPassword(e.target.value)} />
-          </label>
-          {data?.admins.some((a) => a.pending && a.phone === phone) && (
-            <p role="status" className="vendor-feedback">با ساخت رمز تازه، رمز موقت و راه‌اندازی قبلی این شماره باطل می‌شود.</p>
-          )}
-          <Submit busy={busy} error={error} title="ساخت رمز موقت" />
-        </form>
-      ) : (
-        <div className="ad-dlg-bd">
-          {slow && <Skeleton w="100%" h={36} />}
-          {data?.admins.map((a) => (
-            <div key={a.phone} className="rw">
-              <b className="sp ad-ell">{a.name}</b>
-              {a.pending && <span className="xs mute">در انتظار ورود</span>}
-              <Phone value={a.phone} />
-            </div>
-          ))}
-          {!!loadError && (
-            <button type="button" className="btn btn-s" onClick={() => reload()}>
-              تلاش دوباره برای دریافت مدیران
-            </button>
-          )}
-          <div className="ad-dlg-ft">
-            <button type="button" className="btn btn-p btn-w" onClick={() => setAdding(true)}>
-              افزودن مدیر
-            </button>
-          </div>
-        </div>
-      )}
-    </Dialog>
   );
 }

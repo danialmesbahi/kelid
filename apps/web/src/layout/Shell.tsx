@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useMatches, useNavigate } from 'react-router';
-import { Icon, Kbd, Logo, iconPaths, type IconName } from '@kelid/ui';
+import { DefaultAvatar, Icon, Kbd, Logo, iconPaths, type IconName } from '@kelid/ui';
 import { toFaDigits } from '@kelid/core';
 import { prefetchQuery, useQuery, useStorageInfo, useStore } from '../data';
 import { syncText, toneColor, useSyncStatus } from '../sync/state';
@@ -16,7 +16,6 @@ import { useSharperThumbs } from '../photos/sharpen';
 import { BackButton } from './BackButton';
 import { useCanGoBack } from './useGoBack';
 import { useNarrow } from './usePhone';
-import { DefaultAvatar } from './DefaultAvatar';
 import { NewFileIcon } from './NewFileIcon';
 
 const NAV: Array<{ to: string; icon: IconName; label: string }> = [

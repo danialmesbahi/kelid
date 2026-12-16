@@ -1,3 +1,4 @@
+import { hasRole } from '@kelid/core/vendorAccess';
 import { useState, type FormEvent } from 'react';
 import { useParams } from 'react-router';
 import { Icon, PlanArt, Switch } from '@kelid/ui';
@@ -5,7 +6,7 @@ import { formatGrouped, toEnDigits, toFaDigits, type PlanId } from '@kelid/core'
 import type { Note, OfficeDetail } from '../api';
 import { useAuth } from '../auth';
 import { DetailLoading, LoadState } from '../Loading';
-import { ago, BackButton, dateText, Dialog, errorText, leftText, payTag, Phone, statusTag, toman, useCatalog, useEnter, useLoad, useNames, useToast } from '../ui';
+import { ago, BackButton, dateText, Dialog, errorText, leftText, payTag, Phone, statusTag, toman, usePlanNames, useEnter, useLoad, useNames, useToast } from '../ui';
 
 const noteMark: Record<Note['kind'], { icon: 'msg' | 'cal' | 'lock' | 'check'; label: string }> = {
   note: { icon: 'msg', label: 'یادداشت' },
@@ -17,7 +18,8 @@ const noteMark: Record<Note['kind'], { icon: 'msg' | 'cal' | 'lock' | 'check'; l
 /** یک دفتر: اشتراک، همکاران، پرداخت‌ها و سابقهٔ پشتیبانی؛ تمدید، تعلیق و یادداشت از همین‌جا. */
 export function OfficePage() {
   const { id = '' } = useParams();
-  const { call } = useAuth();
+  const { call, admin } = useAuth();
+  const showPayments = admin && hasRole(admin, 'payments');
   const toast = useToast();
   const d = useLoad(`office:${id}`, (a, t) => a.office(t, id), id);
   const enter = useEnter(`office:${id}`, 'enter');
@@ -142,11 +144,11 @@ export function OfficePage() {
             </b>
             <span className="xs mute">{invites.length ? `${toFaDigits(invites.length)} دعوت در انتظار` : 'نفر'}</span>
           </div>
-          <div>
+          {showPayments && (<div>
             <small>مجموع پرداخت</small>
             <b>{formatGrouped(o.paidTotal)}</b>
             <span className="xs mute">تومان</span>
-          </div>
+          </div>)}
         </div>
 
         <div className="ad-split">
@@ -217,7 +219,7 @@ export function OfficePage() {
               </ul>
             </section>
 
-            <section className="card ad-card" aria-labelledby="ad-pays">
+            {showPayments && (<section className="card ad-card" aria-labelledby="ad-pays">
               <h2 id="ad-pays" className="t3">
                 پرداخت‌ها
               </h2>
@@ -252,7 +254,7 @@ export function OfficePage() {
                   ))}
                 </ul>
               )}
-            </section>
+            </section>)}
           </div>
         </div>
       </div>
@@ -319,7 +321,7 @@ function ExtendDialog({ data, onClose, onDone }: { data: OfficeDetail; onClose: 
   const o = data.office;
   const used = data.members.length + data.invites.length;
   // پلن‌های پنهان هم دستی داده می‌شوند (مثلاً پلن ویژهٔ یک دفتر)؛ حذف‌شده‌ها نه.
-  const catalog = useCatalog();
+  const catalog = usePlanNames();
   const plans = (catalog.data?.plans ?? []).filter((p) => !p.deleted);
   const [picked, setPlan] = useState<PlanId>(o.plan);
   const selected = plans.find((p) => p.id === picked && p.seats >= used);

@@ -15,17 +15,85 @@ async function signIn(page: Page) {
   await page.getByRole('button', { name: 'ورود', exact: true }).click();
 }
 
-test('the admin phone stays above the action buttons at desktop sidebar widths', async ({ page }) => {
+test('the account button separates the phone from menu actions and restores keyboard focus', async ({ page }) => {
   await page.setViewportSize({ width: 1024, height: 720 });
   await login(page);
-  const card = page.locator('.ad-me');
-  await expect(card.locator('.ph-n')).toBeVisible();
-  const phone = (await card.locator('.ph-n').boundingBox())!;
-  const actions = card.getByRole('button');
-  await expect(actions.first()).toBeVisible();
-  for (const button of await actions.all()) {
-    expect((await button.boundingBox())!.y).toBeGreaterThanOrEqual(phone.y + phone.height);
+  const account = page.getByRole('button', { name: 'حساب کاربری' });
+  await expect(account.locator('.ph-n')).toBeVisible();
+  await expect(account.locator('button')).toHaveCount(0);
+  await account.press('Enter');
+  const menu = page.getByRole('dialog', { name: 'حساب کاربری' });
+  await expect(menu).toBeVisible();
+  await menu.getByRole('button', { name: 'تیره' }).click();
+  await expect(page.locator('html')).toHaveClass(/dark/);
+  await page.keyboard.press('Escape');
+  await expect(account).toBeFocused();
+  await page.setViewportSize({ width: 375, height: 700 });
+  await account.click();
+  await menu.locator('.ad-identity b').evaluate((el) => { el.textContent = 'نام طولانی مدیر برای بررسی نمایش شماره موبایل در عرض کم'; });
+  expect(await menu.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+  await menu.getByRole('button', { name: 'روشن' }).click();
+  await expect(page.locator('html')).not.toHaveClass(/dark/);
+  await expect(menu.getByRole('button', { name: 'خروج از پنل' })).toBeVisible();
+});
+
+test('the five individual sections do not grant access to the members directory', async ({ page }) => {
+  await login(page, 'managers');
+  await expect(page.getByRole('heading', { name: 'دفترها', exact: true })).toBeVisible();
+  await expect(page).toHaveURL('/');
+  await expect(page.getByRole('link', { name: 'اعضا', exact: true })).toHaveCount(0);
+  await page.setViewportSize({ width: 375, height: 700 });
+  await expect(page.getByRole('link', { name: 'اعضا', exact: true })).toHaveCount(0);
+});
+
+test('unknown admin pages keep HTTP 404 and offer a safe return before and after login', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 667 });
+  const response = await page.goto('/unknown/path');
+  expect(response?.status()).toBe(404);
+  await expect(page.getByRole('heading', { name: /صفحه پیدا نشد/ })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'ورود به پنل' })).toBeVisible();
+  await page.getByRole('link', { name: 'ورود به پنل' }).click();
+  await signIn(page);
+  await expect(page.getByRole('heading', { name: 'دفترها', exact: true })).toBeVisible();
+  await page.setViewportSize({ width: 1100, height: 720 });
+  expect((await page.goto('/unknown'))?.status()).toBe(404);
+  await page.getByRole('link', { name: 'بازگشت به پنل' }).click();
+  await expect(page).toHaveURL('/');
+  await page.goto('/offices/missing');
+  await expect(page.getByRole('heading', { name: /دفتر پیدا نشد/ })).toBeVisible();
+  await page.getByRole('link', { name: 'بازگشت به دفترها' }).click();
+  await expect(page).toHaveURL('/');
+});
+
+test('office cards replace the status strip on desktop and tablet', async ({ page }) => {
+  await login(page);
+  const cards = page.getByRole('group', { name: 'آمار دفترها' });
+  for (const width of [1440, 1024, 768]) {
+    await page.setViewportSize({ width, height: 820 });
+    await expect(page.getByRole('tablist', { name: 'وضعیت' })).toHaveCount(0);
+    await expect(cards.getByRole('button')).toHaveCount(7);
+    expect(await cards.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+    for (const [name, status] of [['معلق', 'suspended'], ['بتا', 'pilot']] as const) {
+      const card = cards.getByRole('button', { name: new RegExp(name) });
+      await card.click();
+      await expect(card).toHaveAttribute('aria-pressed', 'true');
+      await expect(page).toHaveURL('/?s=' + status);
+    }
   }
+  await page.setViewportSize({ width: 375, height: 700 });
+  await expect(cards).toBeHidden();
+  await expect(page.getByRole('button', { name: 'وضعیت، بتا' })).toBeVisible();
+});
+
+test('admin phone input adds one leading zero and preserve pasted country codes', async ({ page }) => {
+  await page.goto('/');
+  const phone = page.locator('input[type=tel]');
+  await phone.pressSequentially('9123456789');
+  await expect(phone).toHaveValue('09123456789');
+  await phone.fill('+۹۸ ۹۱۲ ۳۴۵ ۶۷۸۹');
+  await expect(phone).toHaveValue('09123456789');
+  await phone.fill('٩١٢٣٤٥٦٧٨٩');
+  await expect(phone).toHaveValue('09123456789');
 });
 
 test('admin delays placeholders and restores the filtered list with its cached data', async ({ page }) => {
@@ -162,6 +230,7 @@ test('office search stays private when using a bookmark, going back and signing 
   await expect(page).toHaveURL('/offices/o1');
   await page.goBack();
   await expect(search).toHaveValue('09121000000');
+  await page.getByRole('button', { name: 'حساب کاربری' }).click();
   await page.getByRole('button', { name: 'خروج از پنل' }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'خروج', exact: true }).click();
   await signIn(page);

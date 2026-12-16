@@ -1,6 +1,6 @@
 import { newId } from '../id';
 import type { Client, Deal, Listing, Photo, Todo, Visit } from '../model';
-import { normalizeForSearch } from '../persian';
+import { completeMobile, normalizeForSearch } from '../persian';
 import type { CoverThumbs, DealPatch, KelidStore, ListingFilter, NewClient, NewDeal, NewListing, NewPhoto, NewTodo, NewVisit, PhotoThumb, SampleData } from '../store';
 import { applyDealPatch, applyListingPatch, changedClientFields, changedFields, clientSearchText, searchText } from '../store';
 import type { SqlDriver, SqlStatement, SqlValue } from './driver';
@@ -266,7 +266,7 @@ export class SqlStore implements KelidStore, Syncable {
   addListing = this.serialize(async (input: NewListing) => {
     const now = nowIso();
     const [m] = await this.db.all<{ p: number | null }>('SELECT MAX(plaque) AS p FROM listings');
-    const listing: Listing = { ...input, id: newId(), plaque: (m?.p ?? 0) + 1, createdAt: now, updatedAt: now };
+    const listing: Listing = { ...input, owner: { ...input.owner, phone: completeMobile(input.owner.phone) }, id: newId(), plaque: (m?.p ?? 0) + 1, createdAt: now, updatedAt: now };
     await this.db.transaction([
       { sql: `INSERT INTO listings (${LISTING_COLS}) VALUES (${LISTING_PH})`, params: listingValues(listing) },
       this.outbox('listing', listing.id, 'upsert', listing),
@@ -280,7 +280,7 @@ export class SqlStore implements KelidStore, Syncable {
     const now = nowIso();
     const [m] = await this.db.all<{ p: number | null }>('SELECT MAX(plaque) AS p FROM listings');
     let next = m?.p ?? 0;
-    const made = inputs.map((input): Listing => ({ ...input, id: newId(), plaque: ++next, createdAt: now, updatedAt: now }));
+    const made = inputs.map((input): Listing => ({ ...input, owner: { ...input.owner, phone: completeMobile(input.owner.phone) }, id: newId(), plaque: ++next, createdAt: now, updatedAt: now }));
     // همه با هم یا هیچ‌کدام؛ هر فایل ردیف outbox خودش را دارد تا جدا همگام شود.
     await this.db.transaction(made.flatMap((l) => [{ sql: `INSERT INTO listings (${LISTING_COLS}) VALUES (${LISTING_PH})`, params: listingValues(l) }, this.outbox('listing', l.id, 'upsert', l)]));
     this.emit();
@@ -330,7 +330,7 @@ export class SqlStore implements KelidStore, Syncable {
 
   addClient = this.serialize(async (input: NewClient) => {
     const now = nowIso();
-    const c: Client = { ...input, id: newId(), lastContactAt: now, createdAt: now };
+    const c: Client = { ...input, phone: completeMobile(input.phone), id: newId(), lastContactAt: now, createdAt: now };
     await this.db.transaction([
       {
         sql: 'INSERT INTO clients (id, name, phone, need, temperature, waiting, last_contact_at, notes, search, private, created_by, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
@@ -345,7 +345,7 @@ export class SqlStore implements KelidStore, Syncable {
   updateClient = this.serialize(async (id: string, patch: Partial<NewClient>) => {
     const cur = await this.getClient(id);
     if (!cur) throw new Error('مشتری پیدا نشد');
-    const next: Client = { ...cur, ...patch, id: cur.id, createdBy: cur.createdBy, createdAt: cur.createdAt };
+    const next: Client = { ...cur, ...patch, phone: patch.phone === undefined ? cur.phone : completeMobile(patch.phone), id: cur.id, createdBy: cur.createdBy, createdAt: cur.createdAt };
     const changed = changedClientFields(cur, next);
     if (Object.keys(changed).length === 0) return cur;
     await this.db.transaction([

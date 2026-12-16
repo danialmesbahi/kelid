@@ -1,3 +1,4 @@
+import { vendorSections, type VendorAccess, type VendorRole } from '@kelid/core/vendorAccess';
 import { activePlan, maxDiscount, MAX_VISIBLE_PLANS, type TimedDiscount, type CodeDiscount, type PlanIcon, priceOf, type Period, type Plan, type PlanId, type Term } from '@kelid/core/plans';
 import { normalizeForSearch, toEnDigits } from '@kelid/core/persian';
 import { demoCatalogId, demoCodeHash, readDemoCatalog, saveDemoCatalog, SHARED_CODE } from './demoCatalog';
@@ -7,8 +8,7 @@ import { demoCatalogId, demoCodeHash, readDemoCatalog, saveDemoCatalog, SHARED_C
 export type OfficeStatus = 'trial' | 'active' | 'ending' | 'expired' | 'suspended';
 export type PaymentStatus = 'paid' | 'pending' | 'failed' | 'canceled';
 
-export interface Admin {
-  canInvite?: boolean;
+export interface Admin extends VendorAccess {
   id: string;
   name: string;
   phone: string;
@@ -213,6 +213,8 @@ export type ErrorCode =
   | 'too_many'
   | 'too_small'
   | 'not_found'
+  | 'stale'
+  | 'forbidden'
   | 'already'
   | 'bad_file'
   | 'too_big'
@@ -236,10 +238,22 @@ export class ApiError extends Error {
   }
 }
 
-export interface Manager {
+type PlanNames = {
+  plans: Array<Pick<Plan, 'name' | 'seats' | 'id' | 'icon' | 'hidden'> & { deleted?: boolean }>;
+  terms: Array<Pick<Term, 'name' | 'id'>>;
+};
+export interface Manager extends VendorAccess {
+  revision: string;
+  pending: boolean;
+  disabled: boolean;
+  removed: boolean;
+  expired: boolean;
   name: string;
   phone: string;
 }
+
+type ManagerFields = { name: string; phone: string; roles: VendorRole[]; password: string };
+type ManagerResult = { revision: string; temporary?: string };
 
 export interface ManagerSetup {
   secret: string;
@@ -253,8 +267,11 @@ export interface AdminSession {
 }
 
 export interface AdminApi {
-  managers(token: string): Promise<{ admins: (Manager & { pending: boolean })[] }>;
-  createManager(token: string, input: Manager & { password: string }): Promise<{ temporary: string }>;
+  managers(token: string): Promise<{ admins: Manager[] }>;
+  createManager(token: string, input: ManagerFields): Promise<ManagerResult>;
+  updateManager(token: string, input: ManagerFields & { revision: string }): Promise<ManagerResult>;
+  changeManager(token: string, action: 'remove' | 'restore', input: { revision: string; password: string }): Promise<ManagerResult>;
+  planNames(token: string): Promise<PlanNames>;
   firstLogin(phone: string, password: string): Promise<ManagerSetup>;
   activateManager(input: { ticket: string; password: string; code: string }): Promise<AdminSession>;
   changePassword(token: string, current: string, password: string): Promise<void>;
@@ -320,7 +337,7 @@ function httpApi(base: string): AdminApi {
     if (res.status === 204) return undefined as T;
     if (res.ok) return (await res.json()) as T;
     const e = (await res.json().catch(() => ({}))) as { error?: string; retryAfter?: number };
-    const known: ErrorCode[] = ['unauthorized', 'bad_login', 'locked', 'too_many', 'too_small', 'not_found', 'already', 'bad_file', 'too_big', 'wrong', 'same_password', 'expired', 'bad_code', 'bad_discount', 'bad_extra', 'plan_limit', 'last', 'no_plan'];
+    const known: ErrorCode[] = ['unauthorized', 'bad_login', 'locked', 'too_many', 'too_small', 'not_found', 'stale', 'forbidden', 'already', 'bad_file', 'too_big', 'wrong', 'same_password', 'expired', 'bad_code', 'bad_discount', 'bad_extra', 'plan_limit', 'last', 'no_plan'];
     throw new ApiError(known.includes(e.error as ErrorCode) ? (e.error as ErrorCode) : 'server', e.retryAfter ?? 0);
   }
   const qs = (o: Record<string, string | null>) => {
@@ -331,6 +348,9 @@ function httpApi(base: string): AdminApi {
   };
   return {
     managers: (token) => call('GET', '/admin/managers', token),
+    updateManager: (token, input) => call('POST', '/admin/managers/update', token, input),
+    changeManager: (token, action, input) => call('POST', '/admin/managers/' + action, token, input),
+    planNames: (token) => call('GET', '/admin/plan-names', token),
     createManager: (token, input) => call('POST', '/admin/managers', token, input),
     firstLogin: (phone, password) => call('POST', '/admin/first-login', null, { phone, password }),
     activateManager: (input) => call('POST', '/admin/first-login/complete', null, input),
@@ -443,7 +463,7 @@ function demoApi(): AdminApi {
   const DAY = 86_400_000;
   const now = Date.now();
   const iso = (d: number) => new Date(now + d * DAY).toISOString();
-  const me: Admin = { id: 'a1', name: 'مهدی سعادت', phone: '09120000000' };
+  const me: Admin = { roles: [...vendorSections], id: 'a1', name: 'مهدی سعادت', phone: '09120000000' };
   const people = [
     'علی رضایی',
     'مریم احمدی',
@@ -700,6 +720,9 @@ function demoApi(): AdminApi {
 
   return {
     managers: () => Promise.reject(new ApiError('unauthorized')),
+    updateManager: () => Promise.reject(new ApiError('forbidden')),
+    changeManager: () => Promise.reject(new ApiError('forbidden')),
+    planNames: () => wait(catalogOut),
     createManager: () => Promise.reject(new ApiError('unauthorized')),
     firstLogin: () => Promise.reject(new ApiError('unauthorized')),
     activateManager: () => Promise.reject(new ApiError('unauthorized')),

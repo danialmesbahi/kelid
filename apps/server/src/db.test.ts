@@ -1330,16 +1330,18 @@ describe.skipIf(!appUrl || !ownerUrl)('database (PostgreSQL)', () => {
       });
     const get = (a: ReturnType<typeof newApp>, url: string, token?: string) => a.inject({ method: 'GET', url, headers: token ? { authorization: `Bearer ${token}` } : {} });
 
-    async function newAdmin() {
+    async function newAdmin(asOwner = false) {
       const phone = freshPhone().replace(/^0912/, '0935');
       const secret = newTotpSecret();
       await withVendor(app, async (db) =>
-        db.query('insert into vendor_admins (id, phone, name, password_hash, totp_secret) values ($1, $2, $3, $4, $5)', [
+        db.query(`insert into vendor_admins (id, phone, name, password_hash, totp_secret, created_at)
+           values ($1, $2, $3, $4, $5, case when $6 then (select coalesce(min(created_at), now()) - interval '1 second' from vendor_admins) else now() end)`, [
           randomUUID(),
           phone,
           'پشتیبان بوملک',
           await hashPassword('vendor-pass-1'),
           secret,
+          asOwner,
         ]),
       );
       return { phone, secret };
@@ -1353,13 +1355,13 @@ describe.skipIf(!appUrl || !ownerUrl)('database (PostgreSQL)', () => {
 
     it('requires the original owner, one temporary login and a personal factor before granting vendor access', async () => {
       const a = vApp();
-      const first = await newAdmin();
+      const first = await newAdmin(true);
       const other = await newAdmin();
       const step = totpStep();
       const ownerToken = await login(a, first, step);
       const staffToken = await login(a, other);
       const phone = freshPhone();
-      const input = { phone, password: 'vendor-pass-1' };
+      const input = { phone, password: 'vendor-pass-1', roles: ['tickets'] };
       const path = '/admin/managers';
       const begin = '/admin/first-login';
       const complete = begin + '/complete';
@@ -1380,13 +1382,13 @@ describe.skipIf(!appUrl || !ownerUrl)('database (PostgreSQL)', () => {
       expect((await post(a, '/admin/login', { phone: first.phone, password: input.password, code: totpAt(first.secret, step) })).statusCode).toBe(401);
       expect((await post(a, path, { ...input, phone: other.phone }, ownerToken)).statusCode).toBe(409);
       const pending = await get(a, path, ownerToken);
-      expect(pending.json().admins).toContainEqual({ phone, name: 'مدیر بوملک', pending: true });
+      expect(pending.json().admins).toContainEqual(expect.objectContaining({ phone, name: 'مدیر بوملک', pending: true, roles: input.roles }));
       expect(pending.body).not.toContain(temporary);
       expect((await post(a, '/admin/login', { phone, password: temporary, code: '123456' })).statusCode).toBe(401);
       expect((await post(a, begin, { phone, password: 'wrong' })).statusCode).toBe(401);
       const old = await post(a, begin, { phone, password: temporary });
       expect(old.statusCode).toBe(200);
-      const renew = await post(a, path, { ...input, name: 'مدیر جدید' }, ownerToken);
+      const renew = await post(a, path + '/update', { ...input, name: 'مدیر جدید', revision: issued.json().revision }, ownerToken);
       expect(renew.statusCode).toBe(200);
       const expired = { ticket: old.json().ticket, password: 'private-test-223', code: totpAt(old.json().secret, totpStep()) };
       expect((await post(a, complete, expired)).json().error).toBe('expired');
@@ -1412,6 +1414,13 @@ describe.skipIf(!appUrl || !ownerUrl)('database (PostgreSQL)', () => {
       expect(attempts.map((v) => v.statusCode).sort()).toEqual([200, 400]);
       const active = attempts.find((v) => v.statusCode === 200)!.json();
       expect(active.admin.canInvite).toBe(false);
+      expect(active.admin.roles).toEqual(['tickets']);
+      expect((await get(a, '/admin/tickets', active.token)).statusCode).toBe(200);
+      expect((await get(a, '/admin/stats', active.token)).json()).toEqual({ openTickets: expect.any(Number) });
+      for (const section of ['offices', 'payments', 'catalog', 'plan-names', 'feedback', 'errors', 'managers']) {
+        expect((await get(a, '/admin/' + section, active.token)).statusCode).toBe(403);
+      }
+      expect((await post(a, '/admin/offices/' + randomUUID() + '/resume', {}, active.token)).statusCode).toBe(403);
       expect((await get(a, '/admin/me', active.token)).statusCode).toBe(200);
       expect((await post(a, path, input, active.token)).statusCode).toBe(403);
       expect((await post(a, begin, auth)).statusCode).toBe(401);
@@ -1419,7 +1428,7 @@ describe.skipIf(!appUrl || !ownerUrl)('database (PostgreSQL)', () => {
       expect((await post(a, '/admin/login', loginInput)).statusCode).toBe(401);
       expect((await post(a, '/admin/login', { ...loginInput, code: totpAt(secret, current + 1) })).statusCode).toBe(200);
       const managers = await get(a, path, ownerToken);
-      expect(managers.json().admins).toContainEqual({ name: 'مدیر جدید', phone, pending: false });
+      expect(managers.json().admins).toContainEqual(expect.objectContaining({ name: 'مدیر جدید', phone, pending: false, roles: input.roles }));
       expect(managers.body).not.toContain(secret);
       expect(managers.body).not.toContain('password');
       await withVendor(app, (db) => db.query("update vendor_admins set locked_until=now() + interval '1 minute' where phone=$1", [first.phone]));
@@ -1427,6 +1436,77 @@ describe.skipIf(!appUrl || !ownerUrl)('database (PostgreSQL)', () => {
       await withVendor(app, (db) => db.query('update vendor_admins set locked_until=null where phone=$1', [first.phone]));
       await a.close();
     }, 15_000);
+
+    it('limits managers to assigned sections, reserves removal for the owner and invalidates stale sessions', async () => {
+      const a = vApp();
+      const owner = await newAdmin(true);
+      const member = await newAdmin();
+      const general = await newAdmin();
+      const token = await login(a, owner);
+      const step = totpStep();
+      const old = await login(a, member, step - 1);
+      const password = 'vendor-pass-1';
+      const path = '/admin/managers';
+      const directory = await get(a, path, token);
+      expect(directory.statusCode).toBe(200);
+      const list = directory.json().admins as { phone: string; revision: string }[];
+      const of = (phone: string) => ({ revision: list.find(m => m.phone === phone)!.revision, password });
+      const fields = { ...of(member.phone), name: 'تیم دفترها', phone: member.phone, roles: ['offices', 'beta'] };
+      for (const roles of [[], ['owner'], ['all', 'plans'], ['tickets', 'tickets']]) {
+        expect((await post(a, path, { phone: freshPhone(), password, roles }, token)).statusCode).toBe(400);
+      }
+      expect((await post(a, path + '/remove', of(owner.phone), token)).statusCode).toBe(403);
+      expect((await post(a, path + '/update', { ...fields, ...of(owner.phone) }, token)).statusCode).toBe(403);
+      expect((await post(a, path + '/update', { ...fields, phone: owner.phone }, token)).statusCode).toBe(409);
+      const scoped = await post(a, path + '/update', fields, token);
+      expect(scoped.statusCode).toBe(200);
+      expect((await post(a, path + '/update', fields, token)).statusCode).toBe(409);
+      expect((await get(a, '/admin/me', old)).statusCode).toBe(401);
+      const current = await login(a, member, step);
+      for (const section of ['offices', 'feedback', 'errors', 'plan-names']) {
+        expect((await get(a, '/admin/' + section, current)).statusCode).toBe(200);
+      }
+      expect((await get(a, '/admin/stats', current)).json()).not.toHaveProperty('revenueTotal');
+      expect((await get(a, '/admin/plan-names', current)).json()).not.toHaveProperty('codeDiscounts');
+      expect((await get(a, '/admin/payments', current)).statusCode).toBe(403);
+      const { office } = await signUp(a, freshPhone());
+      const offices = await get(a, '/admin/offices', current);
+      expect(offices.body).not.toContain('paidTotal');
+      const detail = await get(a, '/admin/offices/' + office.id, current);
+      expect(detail.statusCode).toBe(200);
+      expect(detail.json().payments).toEqual([]);
+      expect(detail.json().office).not.toHaveProperty('paidTotal');
+      const promoted = await post(a, path + '/update', { ...of(general.phone), name: 'مدیر کل', phone: general.phone, roles: ['all'] }, token);
+      expect(promoted.statusCode).toBe(200);
+      const full = await login(a, general);
+      for (const section of ['offices', 'payments', 'tickets', 'catalog', 'feedback', 'errors', 'managers']) {
+        expect((await get(a, '/admin/' + section, full)).statusCode).toBe(200);
+      }
+      const target = { revision: scoped.json().revision, password };
+      expect((await post(a, path + '/remove', target, full)).statusCode).toBe(403);
+      expect((await post(a, path + '/update', { ...fields, ...target, phone: freshPhone() }, full)).statusCode).toBe(403);
+      expect((await post(a, path + '/update', { ...fields, ...of(owner.phone) }, full)).statusCode).toBe(403);
+      const phone = freshPhone();
+      const created = await post(a, path, { phone, password, roles: ['payments'] }, full);
+      expect(created.statusCode).toBe(200);
+      const started = await post(a, '/admin/first-login', { phone, password: created.json().temporary });
+      expect(started.statusCode).toBe(200);
+      const cancel = await post(a, path + '/remove', { revision: created.json().revision, password }, token);
+      expect(cancel.statusCode).toBe(200);
+      const finish = { ticket: started.json().ticket, password: 'personal-test-223', code: totpAt(started.json().secret, totpStep()) };
+      expect((await post(a, '/admin/first-login/complete', finish)).json().error).toBe('expired');
+      expect((await post(a, path + '/restore', {revision: cancel.json().revision, password}, token)).json().temporary).toBeTruthy();
+      const removed = await post(a, path + '/remove', target, token);
+      expect(removed.statusCode).toBe(200);
+      expect((await get(a, '/admin/me', current)).statusCode).toBe(401);
+      const restore = { revision: removed.json().revision, password };
+      expect((await post(a, path + '/restore', restore, full)).statusCode).toBe(403);
+      expect((await post(a, path + '/restore', restore, token)).statusCode).toBe(200);
+      expect((await get(a, '/admin/me', current)).statusCode).toBe(401);
+      const restored = await login(a, member, step + 1);
+      expect((await get(a, '/admin/me', restored)).json().admin.roles).toEqual(fields.roles);
+      await a.close();
+    }, 20_000);
 
     it('rejects expired and exhausted temporary credentials and keeps pending records away from offices', async () => {
       const a = vApp();
