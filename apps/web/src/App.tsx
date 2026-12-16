@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useState } from 'react';
-import { prepareOffice, type OfficeState } from '@kelid/core/client';
+import { openOffice, type OfficeState } from '@kelid/core/client';
 import { createBrowserRouter, createHashRouter, RouterProvider } from 'react-router';
 import { desktopRoutes } from './cleanPath';
 import { clearQueries, getSyncTarget, StoreProvider, useSlow } from './data';
@@ -36,7 +36,6 @@ import { BetaRunner } from './beta/BetaRunner';
 import { Greeting } from './auth/Greeting';
 import { Login } from './auth/Login';
 import { OfficeSwitch } from './auth/OfficeSwitch';
-import { takeJoining } from './auth/storage';
 import { PlansPage } from './billing/PlansPage';
 import { ReadOnlyToast, WriteGate } from './billing/LicenseUi';
 
@@ -137,15 +136,8 @@ function useOfficeCheck(office: string | undefined): [OfficeCheck | null, () => 
     if (!target) return setCheck({ office, state: 'failed' });
     let live = true;
     const checkOffice = async () => {
-      let result = await prepareOffice(target.store, office);
-      if (!live) return;
-      if (result.state === 'other' && !result.pending && !result.photos && takeJoining(office)) {
-        await target.store.resetLocalData(result.previous);
-        clearQueries();
-        target.refresh();
-        result = await prepareOffice(target.store, office);
-      }
-      if (live) setCheck({ office, ...result });
+      const result = await openOffice(target, office, () => live, clearQueries);
+      if (live && result) setCheck({ office, ...result });
     };
     void checkOffice().catch(() => { if (live) setCheck({ office, state: 'failed' }); });
     return () => {

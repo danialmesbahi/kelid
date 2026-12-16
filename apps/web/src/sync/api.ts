@@ -6,10 +6,10 @@ import { API_URL } from '../auth/api';
 export { httpSyncApi, type LiveEvents, type PhotoPart, type PullPage, type SyncApi } from '@kelid/core/client';
 
 /** سرور خیالی پیش‌نمایش: همان ادغام سرور واقعی، در حافظهٔ همین صفحه. */
-export function demoSyncApi(): SyncApi {
+export function demoSyncApi(office = 'test'): SyncApi {
   type DemoRow = { kind: IncomingEntity['kind']; id: string; state: EntityState; version: number };
   // داده‌های سرور خیالی با تازه کردن صفحه نمی‌پرند؛ وگرنه ویرایش بعدی، فایل را تازه می‌دید و پلاکش را عوض می‌کرد.
-  const KEY = 'kelid.demo.sync';
+  const KEY = `kelid.demo.sync.${office}`;
   const saved = (() => {
     try {
       return JSON.parse(localStorage.getItem(KEY) ?? 'null') as { rows: DemoRow[]; version: number } | null;
@@ -63,7 +63,15 @@ export function demoSyncApi(): SyncApi {
   };
 }
 
-export function syncApiFromEnv(): SyncApi | null {
+// در پیش‌نمایش هم داده و عکس‌های دو دفتر نباید از یک سرور ساختگی مشترک خوانده شوند.
+const demos = new Map<string, SyncApi>();
+
+export function syncApiFromEnv(office: string): SyncApi | null {
   if (!API_URL) return null;
-  return import.meta.env.DEV && API_URL === 'demo' ? demoSyncApi() : httpSyncApi(API_URL);
+  if (import.meta.env.DEV && API_URL === 'demo') {
+    const api = demos.get(office) ?? demoSyncApi(office);
+    demos.set(office, api);
+    return api;
+  }
+  return httpSyncApi(API_URL);
 }
