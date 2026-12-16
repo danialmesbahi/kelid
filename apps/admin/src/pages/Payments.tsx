@@ -1,7 +1,7 @@
 import { OfficeLink } from '../ui';
 import { useRef } from 'react';
 import { useSearchParams } from 'react-router';
-import { Icon } from '@kelid/ui';
+import { Icon, Skeleton } from '@kelid/ui';
 import { formatGrouped, toFaDigits } from '@kelid/core';
 import type { PaymentStatus } from '../api';
 import { useFlash } from '../live';
@@ -39,7 +39,14 @@ export function Payments() {
         </div>
       </header>
       <div className="bd">
-        {stats.data?.revenueDays && <div className="card ad-card"><RevenuePanel days={stats.data.revenueDays} /></div>}
+        {stats.data?.revenueDays ? (
+          <div className="card ad-card"><RevenuePanel days={stats.data.revenueDays} /></div>
+        ) : stats.error && !list.error ? (
+          <div className="ad-note ad-stats-error" role="alert">
+            <span className="sp">نمودار درآمد بارگذاری نشد.</span>
+            <button type="button" className="btn btn-s" onClick={stats.reload}>تلاش دوباره</button>
+          </div>
+        ) : stats.slow && <Skeleton w="100%" h={320} />}
         <div className="ad-tools" ref={tools}>
           <Filter
             label="وضعیت"
