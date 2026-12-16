@@ -120,10 +120,10 @@ test('signup checks both passwords before requesting a code and only then asks a
   await start.click();
   const welcome = page.getByRole('main', { name: 'سارا جان، به بوملک خوش اومدی!' });
   await expect(welcome.getByText('«دفتر نمونه» آماده‌ست.')).toBeVisible();
-  await expect(welcome.getByRole('button', { name: 'آشنایی سریع با امکانات' })).toBeInViewport();
-  await expect(welcome.getByRole('radio')).toHaveCount(0);
+  await expect(welcome.getByRole('button', { name: 'خودکار', pressed: true })).toBeInViewport();
+  await expect(welcome.getByRole('button', { name: 'معمولی', pressed: true })).toBeInViewport();
   const enter = welcome.getByRole('button', { name: 'ورود به بوملک' });
-  await expect(enter).toBeFocused();
+  await expect(enter).toBeInViewport();
   await enter.click();
   await expect(page.getByRole('link', { name: 'ثبت اولین فایل' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'آشنایی سریع با امکانات' })).toHaveCount(0);
@@ -200,35 +200,46 @@ for (const offline of [false, true]) {
   });
 }
 
-test('optional guide links to sections and hints only appear on the first visit', async ({ page }) => {
-  await page.emulateMedia({ reducedMotion: 'reduce' });
+test('welcome previews and saves appearance and waits for explicit entry', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' });
+  await page.clock.install();
+  await page.addInitScript(() => {
+    if (localStorage.getItem('kelid.theme')) return;
+    localStorage.setItem('kelid.theme', JSON.stringify('dark'));
+    localStorage.setItem('kelid.textSize', '1');
+  });
   await page.goto('http://localhost:5277/');
   await signupOffice(page);
-  await expect(page.getByRole('heading', { name: 'خانم رضایی، به بوملک خوش اومدی!' })).toBeVisible();
-  const label = 'آشنایی سریع با امکانات';
-  await page.getByRole('button', { name: label }).click();
-  const guide = page.getByRole('region', { name: label });
-  await guide.getByRole('link', { name: /فایل‌ها/ }).click();
-  const tip = page.getByRole('complementary', { name: 'راهنمای فایل‌ها' });
-  await tip.getByRole('button', { name: 'بستن نکته' }).click();
-  await expect(tip).toHaveCount(0);
-  await page.goBack();
-  await guide.getByRole('link', { name: /تنظیمات/ }).click();
-  await page.getByRole('link', { name: label }).click();
-  await guide.getByRole('link', { name: /فایل‌ها/ }).click();
-  await expect(page.getByText('هنوز فایلی ثبت نشده')).toBeVisible();
-  await expect(tip).toHaveCount(0);
-  await page.goBack();
-  await guide.getByRole('link', { name: /مشتری‌ها/ }).click();
-  const clientTip = page.getByRole('complementary', { name: 'راهنمای مشتری‌ها' });
-  await expect(clientTip).toBeVisible();
-  await page.reload();
-  await expect(page.getByRole('heading', { name: 'مشتری‌ها', exact: true })).toBeVisible();
-  await expect(clientTip).toHaveCount(0);
-  await page.goBack();
-  await guide.getByRole('link', { name: 'بستن راهنما' }).click();
-  await expect(guide).toHaveCount(0);
+  const welcome = page.getByRole('main', { name: 'خانم رضایی، به بوملک خوش اومدی!' });
+  const themes = welcome.getByRole('group', { name: 'تم برنامه' });
+  const sizes = welcome.getByRole('group', { name: 'اندازه نوشته' });
+  await expect(themes.getByRole('button', { name: 'تیره', pressed: true })).toBeVisible();
+  await expect(sizes.getByRole('button', { name: 'درشت', exact: true, pressed: true })).toBeVisible();
+  await themes.getByRole('button', { name: 'روشن' }).click();
+  await expect(page.locator('html')).not.toHaveClass(/dark/);
+  const preview = welcome.getByRole('heading');
+  const initial = await preview.evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
+  await sizes.getByRole('button', { name: 'خیلی درشت' }).click();
+  await expect(sizes.getByRole('button', { name: 'خیلی درشت', pressed: true })).toBeVisible();
+  await expect.poll(() => preview.evaluate((el) => parseFloat(getComputedStyle(el).fontSize))).toBeGreaterThan(initial);
+  await page.clock.fastForward(10_000);
+  await expect(welcome).toBeVisible();
+  await welcome.getByRole('button', { name: 'ورود به بوملک' }).press('Enter');
+  await expect(page.getByRole('link', { name: 'ثبت اولین فایل' })).toBeVisible();
+  await expect(welcome).toHaveCount(0);
   await expect(page).toHaveURL('http://localhost:5277/');
+  await page.locator('a[href="/files"]:visible').first().click();
+  await expect(page.getByText('هنوز فایلی ثبت نشده')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'بستن نکته' })).toHaveCount(0);
+  await page.locator('a[href="/settings"]:visible').first().click();
+  await page.getByRole('tab', { name: 'برنامه' }).click();
+  await expect(page.getByRole('link', { name: 'آشنایی سریع با امکانات' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'روشن', exact: true, pressed: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'خیلی درشت', pressed: true })).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole('button', { name: 'خیلی درشت', pressed: true })).toBeVisible();
+  await expect(page.locator('html')).not.toHaveClass(/dark/);
+  expect(await page.evaluate(() => localStorage.getItem('kelid.textSize'))).toBe('2');
 });
 
 for (const days of [8, 7, 3, 0]) {

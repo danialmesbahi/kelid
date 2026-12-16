@@ -16,7 +16,6 @@ import { useSharperThumbs } from '../photos/sharpen';
 import { BackButton } from './BackButton';
 import { useCanGoBack } from './useGoBack';
 import { useNarrow } from './usePhone';
-import { SectionHelp } from '../welcome/GettingStarted';
 import { NewFileIcon } from './NewFileIcon';
 
 const NAV: Array<{ to: string; icon: IconName; label: string }> = [
@@ -214,7 +213,6 @@ export function Shell() {
         <div className="page col" style={{ flex: 1 }}>
           <LicenseBar />
           {!sectionRoot && <TopBack />}
-          {signedIn && session && sectionRoot && <SectionHelp session={session} />}
           <Outlet />
         </div>
       </main>
