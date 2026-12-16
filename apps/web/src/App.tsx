@@ -109,7 +109,6 @@ export function App() {
         <StoreProvider>
           <ToastProvider>
             <Gate welcomed={prefs.welcomed} />
-            <UpdateNotice />
             <InstallGuide />
           </ToastProvider>
         </StoreProvider>
@@ -168,6 +167,7 @@ function Gate({ welcomed }: { welcomed: boolean }) {
       {!showLogin && check?.state === 'failed' && <Splash error="بررسی دفتر انجام نشد." retry={recheck} />}
       {ready && (welcomed || status === 'off') && <RouterProvider router={router} />}
       {ready && status === 'signedIn' && <SyncRunner />}
+      {ready && status === 'signedIn' && welcomed && !showLogin && !greet && <UpdateNotice />}
       {ready && status === 'signedIn' && <BetaRunner />}
       {ready && status === 'signedIn' && <ReadOnlyToast go={goPlans} />}
       {status === 'signedIn' && check?.state === 'other' && !showLogin && <OfficeSwitch pending={check.pending} photos={check.photos} onCleared={recheck} />}

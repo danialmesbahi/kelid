@@ -398,3 +398,47 @@ test('changing a verified phone discards the old signup proof and password', asy
   await expect(confirmation).toHaveValue('');
   await expect(page.getByRole('button', { name: 'دریافت کد تأیید' })).toBeVisible();
 });
+
+test('a pending update only appears inside a signed-in office and clears on logout', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.setViewportSize({ width: 375, height: 667 });
+  await page.addInitScript(() => {
+    localStorage.setItem('kelid.welcomed', 'true');
+    localStorage.setItem('kelid.demo.accounts', JSON.stringify({ '09120000038': { name: 'سارا', office: 'دفتر نمونه', password: 'demo-login-38' } }));
+  });
+  await page.goto('http://localhost:5277/');
+  const signup = page.getByRole('button', { name: 'ثبت‌نام دفتر تازه' });
+  const update = page.getByRole('button', { name: 'به‌روزرسانی', exact: true });
+  await expect(signup).toBeVisible();
+  // در سرور توسعه سرویس‌ورکر نداریم. فقط رسیدن نسخه تازه را شبیه‌سازی می‌کنیم.
+  const sendUpdate = () =>
+    page.evaluate(async (source) => {
+      const { notifyUpdateReady } = await import(source);
+      notifyUpdateReady(() => document.documentElement.setAttribute('data-update-applied', 'yes'));
+    }, '/src/pwa.tsx');
+  await sendUpdate();
+  await expect(update).toHaveCount(0);
+  await signup.click();
+  await expect(page.getByRole('heading', { name: 'ثبت‌نام دفتر تازه' })).toBeVisible();
+  await expect(update).toHaveCount(0);
+  await page.getByRole('button', { name: 'قبلی', exact: true }).click();
+  await page.locator('input[type=tel]').fill('09120000038');
+  await page.locator('input[type=password]').fill('demo-login-38');
+  await page.getByRole('button', { name: 'ورود', exact: true }).click();
+  await expect(page.getByText('ورود موفق', { exact: true })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(update).toBeVisible();
+  await expect(page.locator('html')).not.toHaveAttribute('data-update-applied');
+  await update.click();
+  await expect(page.locator('html')).toHaveAttribute('data-update-applied', 'yes');
+  await expect(update).toHaveCount(0);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.locator('a[href="/settings"]:visible').first().click();
+  await sendUpdate();
+  await expect(update).toBeVisible();
+  await page.getByRole('button', { name: 'خروج از حساب', exact: true }).click();
+  await expect(update).toBeVisible();
+  await page.getByRole('button', { name: 'بله، خارج شو' }).click();
+  await expect(signup).toBeVisible();
+  await expect(update).toHaveCount(0, { timeout: 1000 });
+});

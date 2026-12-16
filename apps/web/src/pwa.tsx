@@ -5,16 +5,19 @@ import { useToast } from './layout/Toasts';
 let apply: (() => void) | null = null;
 const listeners = new Set<() => void>();
 
+// اگر هنوز وارد پنل نشده، نسخه آماده می‌ماند تا موقع ورود نشان داده شود.
+export function notifyUpdateReady(run: () => void) {
+  apply = run;
+  listeners.forEach((f) => f());
+}
+
 /** Service Worker فقط در وب؛ نسخهٔ ویندوز همه‌چیز را از فایل‌های خود برنامه می‌خواند. */
 export function registerPwa() {
   if (!import.meta.env.PROD || window.kelid || !('serviceWorker' in navigator)) return;
   void import('virtual:pwa-register').then(({ registerSW }) => {
     const update = registerSW({
       immediate: true,
-      onNeedRefresh: () => {
-        apply = () => void update(true);
-        listeners.forEach((f) => f());
-      },
+      onNeedRefresh: () => notifyUpdateReady(() => void update(true)),
     });
   });
 }
@@ -23,13 +26,16 @@ export function registerPwa() {
 export function UpdateNotice() {
   const toast = useToast();
   useEffect(() => {
+    let remove: (() => void) | undefined;
     const show = () => {
-      if (apply) toast('نسخه تازه بوملک آماده است', { label: 'به‌روزرسانی', run: apply });
+      remove?.();
+      if (apply) remove = toast('نسخه تازه بوملک آماده است', { label: 'به‌روزرسانی', run: apply });
     };
     show();
     listeners.add(show);
     return () => {
       listeners.delete(show);
+      remove?.();
     };
   }, [toast]);
   return null;
