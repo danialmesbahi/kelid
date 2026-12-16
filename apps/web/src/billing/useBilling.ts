@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { formatDate, toFaDigits, type LicenseInfo, type LicensePhase } from '@kelid/core';
-import { ApiError, type Billing } from '../auth/api';
+import { watchCatalog } from '@kelid/ui';
+import { API_URL, DEMO_CATALOG_URL, ApiError, type Billing } from '../auth/api';
 import { useAuth } from '../auth/AuthContext';
 import { onLiveBilling } from '../sync/state';
 import { getCatalog, keepCatalog } from './catalog';
@@ -28,7 +29,15 @@ export function useBilling(): { billing: Billing | null; failed: boolean; reload
       () => setFailed(true),
     );
   }, [api, withToken, office]);
-  useEffect(reload, [reload]);
+  useEffect(() => {
+    reload();
+    window.addEventListener('focus', reload);
+    window.addEventListener('online', reload);
+    return () => {
+      window.removeEventListener('focus', reload);
+      window.removeEventListener('online', reload);
+    };
+  }, [reload]);
   useEffect(() => {
     fresh.add(setBilling);
     return () => void fresh.delete(setBilling);
@@ -45,6 +54,7 @@ export function useLiveLicense() {
   const office = session?.office.id;
   useEffect(() => {
     if (!api || !office) return;
+    if (API_URL === 'demo' && DEMO_CATALOG_URL) return watchCatalog(() => api.plans(), keepCatalog, 1500);
     let busy = false;
     let again = false;
     const pull = () => {
@@ -142,6 +152,14 @@ export function payError(e: unknown): string {
       return 'ارتقا تا پایان اشتراک فقط با همان مدت فعلی است';
     case 'renew_early':
       return 'تمدید بعد از پایان اشتراک فعلی باز می‌شود';
+    case 'code_limit':
+      return 'تعداد مجاز استفاده از این کد برای شماره شما تمام شده است.';
+    case 'code_pending':
+      return 'یک پرداخت با این کد در انتظار تأیید است. در صورت انصراف، تا ۳۰ دقیقه دیگر دوباره امتحان کنید.';
+    case 'bad_code':
+      return 'کد تخفیف برای این پلن معتبر نیست.';
+    case 'not_for_sale':
+      return 'این پلن یا مدت دیگر برای فروش نیست. گزینه دیگری انتخاب کنید.';
     case 'price_changed':
       return 'مبلغ به‌روز شد؛ مبلغ تازه را ببینید و دوباره بزنید';
     default:

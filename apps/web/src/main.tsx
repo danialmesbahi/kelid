@@ -1,5 +1,3 @@
-// نشانی بی # را پیش از ساخته شدن روتر به ریشه برمی‌گرداند
-import './cleanPath';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 // فونت متغیر: یک فایل برای همهٔ وزن‌ها به جای پنج فایل جدا
@@ -23,7 +21,8 @@ installLatinDigits();
 registerPwa();
 
 // باز کردن دیتابیس هم‌زمان با اولین رندر شروع می‌شود، نه بعد از آن
-void openStore();
+// خطای آغاز و تلاش دوباره با StoreProvider است.
+void openStore().catch(() => {});
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

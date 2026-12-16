@@ -107,11 +107,12 @@ docs/           TECH_STACK.md, ARCHITECTURE.md, ONBOARDING.md, DEPLOY.md (produc
 ## Team workflow (two people + their agents work in parallel)
 - **First time on a machine:** `npm run setup` (installs deps, git hooks, graphify, runs checks).
 - **Tasks live in GitHub Issues** (`danialmesbahi/kelid`), grouped by phase milestones; overview + suggested split in `docs/ROADMAP.md`.
-- Project skills for Claude Code: `/kelid-task` (claim issue → branch → context), `/kelid-sync` (merge main + conflict rules), `/kelid-ship` (verify → PR). Other agents: follow the same steps from `.claude/skills/*/SKILL.md`.
+- Project skills for Claude Code: `/kelid-task` (claim issue → branch → context), `/kelid-sync` (merge develop + conflict rules), `/kelid-ship` (verify → PR). Other agents: follow the same steps from `.claude/skills/*/SKILL.md`.
+- Start task branches from an up-to-date `develop` and target `develop` in daily PRs. For releases only, apply reviewed changes to a `chore/<issue>-release-<name>` branch from `main` and open a separate PR to `main`. Keep graph and agent files on `develop`.
 - One issue = one branch `<feat|fix|chore>/<issue#>-<slug>` = one small PR with `Closes #N`. Assign the issue to yourself before starting; never take an issue assigned to someone else.
 - **Never push to `main`** (a local pre-push hook blocks it; the free plan has no branch protection). Merge = squash, after CI is green and the other person approved.
 - Commit messages: short imperative English (`feat: add listing editing`). Never commit `node_modules`, `dist*`, `release/`, `.env`, DB or key files.
-- Conflicts: migrations keep main's order and append yours after; `package-lock.json` take main's then `npm install`; `graphify-out/` take main's then `graphify update .`.
+- Conflicts: migrations keep develop's order and append yours after; `package-lock.json` take develop's then `npm install`; `graphify-out/` take develop's then `graphify update .`.
 - The design canvas (all screens incl. phone, signup, plans, admin) is linked in `docs/ROADMAP.md`; build new screens from it, not from imagination.
 
 ## Status (update when a phase item lands)

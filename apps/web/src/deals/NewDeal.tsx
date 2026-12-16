@@ -1,3 +1,4 @@
+import { useWrite } from '../layout/useWrite';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { Icon, Plaque } from '@kelid/ui';
@@ -18,6 +19,7 @@ import { listingStatusFor } from './actions';
 export function NewDealDialog({ data, listingId, onClose, onCreated }: { data: { deals: Deal[]; listings: Listing[]; clients: Client[] }; listingId?: string; onClose: () => void; onCreated: (id: string) => void }) {
   const store = useStore();
   const toast = useToast();
+  const write = useWrite();
   const [q, setQ] = useState('');
   const [pick, setPick] = useState(listingId ?? '');
   const [clientId, setClientId] = useState('');
@@ -55,11 +57,17 @@ export function NewDealDialog({ data, listingId, onClose, onCreated }: { data: {
     const price = l.deal === 'sale' ? l.price.total : l.price.deposit;
     const rent = l.deal === 'rent' ? l.price.monthlyRent : undefined;
     const c = suggestedCommission(l.deal, price, rent) || undefined;
-    const d = await store.addDeal({ listingId: l.id, clientId: clientId || undefined, stage: 'talking', price, rent, commissionBuyer: c, commissionSeller: c, checklist: [] });
     const status = listingStatusFor('talking', l.status);
-    if (status) await store.updateListing(l.id, { status });
+    let created: Deal | undefined;
+    const saved = await write(async () => {
+      created = await store.addDeal({ listingId: l.id, clientId: clientId || undefined, stage: 'talking', price, rent, commissionBuyer: c, commissionSeller: c, checklist: [] }, status);
+    });
+    if (!saved || !created) {
+      busy.current = false;
+      return;
+    }
     toast('معامله شروع شد');
-    onCreated(d.id);
+    onCreated(created.id);
   };
 
   return createPortal(

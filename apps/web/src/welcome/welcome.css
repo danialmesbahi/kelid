@@ -1,4 +1,4 @@
-/* آشنایی بار اول: سمت راست قدم‌ها با نوشتهٔ درشت، سمت چپ نمای سبز کلید با کارت‌های شناور. */
+/* آشنایی بار اول: سمت راست قدم‌ها با نوشتهٔ درشت، سمت چپ نمای سبز بوملک با کارت‌های شناور. */
 .wl { position: fixed; inset: 0; z-index: 90; display: flex; background: var(--paper); color: var(--ink); animation: kl-fadein 260ms ease both; }
 /* صفحهٔ پشت آشنایی نباید اسکرول بخورد (روی گوشی نوار اسکرولش دیده می‌شد) */
 html:has(.wl:not(.out)) { overflow: hidden; }
@@ -14,7 +14,7 @@ html:has(.wl:not(.out)) { overflow: hidden; }
 .wl-ell { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 /* ── تصویر کنار ورود و آشنایی ── */
-/* یک عکس ساخته‌شده برای کلید؛ فقط حرکت موس فریم می‌سازد و انیمیشن بی‌پایانی نیست. */
+/* یک عکس ساخته‌شده برای بوملک؛ فقط حرکت موس فریم می‌سازد و انیمیشن بی‌پایانی نیست. */
 .wl-hero {
   --mx: 0; --my: 0;
   order: 2; position: relative; flex: 0 0 44%; overflow: hidden; display: flex; flex-direction: column; justify-content: flex-end; color: #FFFFFF; isolation: isolate;

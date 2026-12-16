@@ -1,6 +1,6 @@
 import type { ExpressionSpecification, LayerSpecification, StyleSpecification } from 'maplibre-gl';
 
-// سبک نقشهٔ کلید روی کاشی‌های برداری با طرح OpenMapTiles؛ رنگ‌ها از توکن‌های --map-* در kelid.css خوانده می‌شوند
+// سبک نقشهٔ بوملک روی کاشی‌های برداری با طرح OpenMapTiles؛ رنگ‌ها از توکن‌های --map-* در kelid.css خوانده می‌شوند
 // تا نقشه با پوستهٔ روشن و تیره هم‌خانواده باشد و پین ملک تنها رنگ پررنگ صفحه بماند.
 
 /** نشانی TileJSON کاشی‌ها. پیش‌فرض: OpenFreeMap (رایگان، بی‌کلید). برای سرور خودمان: VITE_MAP_TILES. */

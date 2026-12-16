@@ -4,19 +4,47 @@ import { closeDatabase, openDatabase } from './database';
 import { registerSessionStore } from './session';
 import { startUpdater } from './updater';
 
-const DEV_URL = process.env.KELID_DEV_URL;
+const DEV_URL = app.isPackaged ? undefined : process.env.KELID_DEV_URL;
 
-// پوشهٔ اطلاعات برنامه در ویندوز: %APPDATA%\Kelid (دیتابیس رمزگذاری‌شده و کلیدش اینجاست).
-// نام برنامه «بوملک» شد، ولی این دو نام همان Kelid می‌ماند: با عوض شدنش دیتابیس و کلید نصب‌های قبلی (و Keychain مک) گم می‌شود.
+// شناسه داخلی Keychain مک و مسیر داده نصب‌های قبلی باید ثابت بمانند.
 app.setName('Kelid');
 app.setPath('userData', path.join(app.getPath('appData'), 'Kelid'));
+
+function setupMenu() {
+  if (process.platform !== 'darwin') {
+    if (!DEV_URL) Menu.setApplicationMenu(null);
+    return;
+  }
+  // عنوان‌های پیش‌فرض «درباره» و «خروج» از شناسه داخلی Electron ساخته می‌شوند.
+  app.setAboutPanelOptions({ applicationName: 'بوملک' });
+  Menu.setApplicationMenu(Menu.buildFromTemplate([
+    {
+      label: 'بوملک',
+      submenu: [
+        { role: 'about', label: 'درباره بوملک' },
+        { type: 'separator' },
+        { role: 'services', label: 'خدمات' },
+        { type: 'separator' },
+        { role: 'hide', label: 'پنهان کردن بوملک' },
+        { role: 'hideOthers', label: 'پنهان کردن سایر برنامه‌ها' },
+        { role: 'unhide', label: 'نمایش همه' },
+        { type: 'separator' },
+        { role: 'quit', label: 'خروج از بوملک' },
+      ],
+    },
+    { role: 'fileMenu', label: 'فایل' },
+    { role: 'editMenu', label: 'ویرایش' },
+    DEV_URL ? { role: 'viewMenu', label: 'نما' } : { label: 'نما', submenu: [{ role: 'togglefullscreen', label: 'تمام‌صفحه' }] },
+    { role: 'windowMenu', label: 'پنجره' },
+  ]));
+}
 
 function webEntry(): string {
   // در نسخهٔ نصب‌شده، رابط کاربری کنار برنامه در پوشهٔ resources/web است؛
   // در اجرای بدون نصب، خروجی ساخته‌شدهٔ apps/web.
   return app.isPackaged
     ? path.join(process.resourcesPath, 'web', 'index.html')
-    : path.join(__dirname, '..', '..', 'web', 'dist', 'index.html');
+    : path.join(__dirname, '..', '..', 'web', 'dist-electron', 'index.html');
 }
 
 function createWindow() {
@@ -73,7 +101,7 @@ if (!app.requestSingleInstanceLock()) {
   });
 
   app.whenReady().then(() => {
-    if (!DEV_URL) Menu.setApplicationMenu(null);
+    setupMenu();
     try {
       openDatabase();
     } catch (err) {

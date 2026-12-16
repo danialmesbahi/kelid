@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { bedroomsLabel, buildingAge, buildingAgeLabel, persianYear, pricePerMeter, featuresFor, floorLabel, formatArea, hasSpec, listingFacts, listingPlace, formatPlaque, formatToman, matchListing, fullDepositOf, rateFromOffer, rentForDeposit, normalizeForSearch, filterListings, seedListings, seedClients, newId } from './index';
+import { bedroomsLabel, buildingAge, buildingAgeLabel, persianYear, pricePerMeter, featuresFor, floorLabel, formatArea, hasSpec, listingFacts, listingPlace, formatPlaque, formatToman, matchListing, fullDepositOf, rateFromOffer, rentForDeposit, normalizeForSearch, filterListings, newId } from './index';
+import { seedListings, seedClients } from './seed';
 
 describe('persian', () => {
   it('normalizes spacing, letters and digits for search', () => {
@@ -142,6 +143,11 @@ describe('fields by property kind', () => {
   it('drops other kinds’ amenities but keeps typed and already-saved ones', () => {
     expect(featuresFor('land', ['آسانسور', 'شومینه', 'سند تک‌برگ'])).toEqual(['شومینه', 'سند تک‌برگ']);
     expect(featuresFor('apartment', ['حیاط'], ['حیاط'])).toEqual(['حیاط']);
+  });
+  it('keeps the master bedroom option only for residential properties', () => {
+    expect(featuresFor('apartment', ['مستر'])).toEqual(['مستر']);
+    expect(featuresFor('villa', ['مستر'])).toEqual(['مستر']);
+    for (const kind of ['shop', 'office', 'land'] as const) expect(featuresFor(kind, ['مستر'])).toEqual([]);
   });
   it('shows only the facts the kind has; the unit only for the office', () => {
     const l = { ...apt, floor: 3, floorsTotal: 5, unit: 9, yearBuilt: 1400, bedrooms: 2 };

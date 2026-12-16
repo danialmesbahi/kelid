@@ -1,0 +1,14 @@
+[Unit]
+Description=Boomelk daily PostgreSQL backup
+After=postgresql.service
+RequiresMountsFor=/mnt/boomelk-backups
+
+[Service]
+Type=oneshot
+User=postgres
+ExecStart=/bin/sh /usr/local/lib/boomelk/backup.sh
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ReadWritePaths=/mnt/boomelk-backups
+ProtectHome=true

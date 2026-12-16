@@ -1,3 +1,4 @@
+import { webPath } from '../webRoutes';
 import { newId } from '@kelid/core';
 import { ApiError, type AuthApi } from '../auth/api';
 import { ReadOnlyError } from '../billing/readOnly';
@@ -55,8 +56,11 @@ export function platform(): Platform {
 }
 
 /** مسیر صفحه بی شناسه‌ها (شناسهٔ فایل و مشتری به گزارش نمی‌رود). */
-export function currentPage(hash = typeof location === 'undefined' ? '' : location.hash): string {
-  return (hash.replace(/^#/, '').split('?')[0] || '/').replace(/\/(?=[^/]*\d|[^/]{20,})[^/]+/g, '/:id').slice(0, 200);
+export function currentPage(route = typeof location === 'undefined' ? '' : location.hash.startsWith('#/') ? location.hash : location.pathname): string {
+  const path = route.replace(/^#/, '').split(/[?#]/, 1)[0] || '/';
+  if (!webPath.test(path)) return '/';
+  if (path === '/clients/new') return path;
+  return path.replace(/^\/(files|clients|support)\/[^/]+/, '/$1/:id').slice(0, 200);
 }
 
 const changed = new Set<() => void>();

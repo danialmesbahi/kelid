@@ -1,7 +1,7 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
-import { Icon, type IconName } from '@kelid/ui';
-import { formatDate, formatGrouped, toFaDigits, type LicenseInfo, type Plan, type Term } from '@kelid/core';
+import { Icon, PlanArt } from '@kelid/ui';
+import { formatDate, formatGrouped, formatPlanText, planFeatures, toFaDigits, type LicenseInfo, type Plan, type Term } from '@kelid/core';
 import type { Billing } from '../auth/api';
 import { getCatalog } from './catalog';
 import { ReceiptsDialog } from './Receipts';
@@ -12,17 +12,8 @@ const DAY = 86_400_000;
 // حلقهٔ روزهای مانده: محیط دایره با شعاع ۵۲ در viewBox ۱۲۰.
 const RING = 2 * Math.PI * 52;
 
-/** امکانات مشترک همهٔ پلن‌ها؛ هر کدام با آیکون خودش تا فهرست خشک نباشد (خواست مهدی). */
-export const FEATURES: Array<{ icon: IconName; text: string }> = [
-  { icon: 'files', text: 'فایل، مشتری، بازدید و قرارداد بی‌شمار' },
-  { icon: 'sync', text: 'همگام روی کامپیوتر، گوشی و مرورگر' },
-  { icon: 'pc', text: 'کار کامل بدون اینترنت' },
-  { icon: 'shield', text: 'پشتیبان امن روی سرور دفتر' },
-  { icon: 'cam', text: 'عکس فایل‌ها با کیفیت کامل' },
-  { icon: 'download', text: 'به‌روزرسانی رایگان' },
-];
-
 interface Props {
+  codeField: ReactNode;
   /** پلن و نفرات فعلی دفتر. */
   mine: Plan;
   mineSeats: number;
@@ -42,6 +33,7 @@ interface Props {
  * و راه ارتقا به فهرست پلن‌ها که ارزش روزهای مانده را از مبلغ کم می‌کند. پشتیبانی لازم نیست.
  */
 export function MySubscription(p: Props) {
+  const features = planFeatures(p.mine);
   const [receipts, setReceipts] = useState(false);
   const now = Date.now();
   const end = Date.parse(p.expiresAt);
@@ -50,6 +42,7 @@ export function MySubscription(p: Props) {
   const receipt = last?.plan === p.mine.id && last.expiresAt && Date.parse(last.expiresAt) === end ? last : null;
   const lastTerm = getCatalog().terms.find((t) => t.id === receipt?.period);
   const start = receipt?.paidAt ? Date.parse(receipt.paidAt) : null;
+  const termName = receipt?.termName ?? lastTerm?.name;
   const daysLeft = p.lic?.daysLeft ?? Math.max(0, Math.ceil((end - now) / DAY));
   const total = start === null ? 0 : Math.max(DAY, end - start);
   const left = total ? Math.min(1, Math.max(0, (end - now) / total)) : 0;
@@ -82,12 +75,13 @@ export function MySubscription(p: Props) {
 
         <div className="col ms-main">
           <span className="rw ms-title">
-            <span className="t1">پلن {p.mine.name}</span>
+            <span className="pl-ic"><PlanArt plan={p.mine} /></span>
+            <span className="t1">پلن {formatPlanText(p.mine.name)}</span>
             <span className={`tag ${tag.tone}`}>{tag.label}</span>
           </span>
           <span className="mute">
             {p.mineSeats > 1 ? `تا ${toFaDigits(p.mineSeats)} نفر` : 'یک نفر'}
-            {receipt && (receipt.termName ?? lastTerm?.name) ? `، اشتراک ${receipt.termName ?? lastTerm?.name}` : ''}
+            {termName ? `، اشتراک ${formatPlanText(termName)}` : ''}
           </span>
           {daysLeft > 0 && usedDays !== null && (
             <span className="xs mute">
@@ -152,19 +146,21 @@ export function MySubscription(p: Props) {
         </button>
       </div>
 
-      <section className="card ms-incl" aria-labelledby="ms-incl">
-        <h2 id="ms-incl" className="sm sb">
-          در اشتراک شما
-        </h2>
-        <ul className="pl-feat">
-          {FEATURES.map((f) => (
-            <li key={f.text}>
-              <Icon name={f.icon} size="s" />
-              {f.text}
-            </li>
-          ))}
-        </ul>
-      </section>
+      {features.length > 0 && (
+        <section className="card ms-incl" aria-labelledby="ms-incl">
+          <h2 id="ms-incl" className="sm sb">
+            در اشتراک شما
+          </h2>
+          <ul className="pl-feat">
+            {features.map((f, i) => (
+              <li key={i}>
+                <Icon name="check" size="s" />
+                {formatPlanText(f)}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       <section className={`card ms-help${soon ? ' on' : ''}`} aria-labelledby="ms-help">
         <span className="ms-stat-ic" aria-hidden="true">
@@ -180,16 +176,17 @@ export function MySubscription(p: Props) {
               : p.renew?.early
                 ? `برای ارتقا، ارزش روزهای مانده از مبلغ پلن تازه کم می‌شود. تمدید همین پلن بعد از پایان اشتراک (${formatDate(new Date(end))}) از همین‌جا باز می‌شود.`
                 : p.renew
-                ? `تمدید ${p.renew.term.name} پلن ${p.mine.name}: ${formatGrouped(p.renew.amount)} تومان، اعتبار تا ${formatDate(new Date(p.renew.until))}. برای ارتقا، ارزش روزهای مانده از مبلغ پلن تازه کم می‌شود.`
+                ? `تمدید ${formatPlanText(p.renew.term.name)} پلن ${formatPlanText(p.mine.name)} ${p.renew.amount === 0 ? 'رایگان با کد تخفیف ۱۰۰٪' : `با مبلغ ${formatGrouped(p.renew.amount)} تومان`}، اعتبار تا ${formatDate(new Date(p.renew.until))}. برای ارتقا، ارزش روزهای مانده از مبلغ پلن تازه کم می‌شود.`
                 : 'پلن فعلی دیگر فروخته نمی‌شود؛ یک پلن تازه انتخاب کنید. ارزش روزهای مانده از مبلغش کم می‌شود.'}
           </p>
+          {p.codeField}
         </div>
         {p.manager && (
           <span className="rw ms-acts">
             {p.renew && !p.renew.early && (
               <button type="button" className={soon ? 'btn btn-p' : 'btn btn-s'} disabled={p.renew.busy || !p.renew.canPay} onClick={p.renew.run}>
                 <Icon name="card" size="s" />
-                {p.renew.busy ? 'در حال رفتن به بانک…' : `تمدید ${p.renew.term.name}`}
+                {p.renew.busy ? 'در حال تمدید…' : `تمدید ${formatPlanText(p.renew.term.name)}`}
               </button>
             )}
             <Link className={p.renew && !p.renew.early ? 'btn btn-g' : soon ? 'btn btn-p' : 'btn btn-s'} to="/plans?change=1" viewTransition>

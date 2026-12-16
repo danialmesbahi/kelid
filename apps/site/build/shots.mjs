@@ -9,33 +9,49 @@ import { fileURLToPath } from 'node:url';
 const app = process.env.KELID_APP_URL ?? 'http://localhost:5173';
 const out = fileURLToPath(new URL('../public/art/', import.meta.url));
 
-// نوار وضعیت آیفون در خود قاب سایت کشیده می‌شود؛ عکس گوشی از زیر آن شروع می‌شود.
+// با همین نسبتِ قاب سایت، ردیف آخر تقویم هم بالای نوار پایین گوشی جا می‌شود.
+const step = { width: 476, height: 620, scale: 2, widths: [860] };
 const SHOTS = [
   { name: 'app-desktop', width: 1280, height: 800, scale: 2, tab: 'فایل‌ها', widths: [1280, 2560] },
+  // نوار وضعیت آیفون در خود قاب سایت کشیده می‌شود؛ عکس گوشی از زیر آن شروع می‌شود.
   { name: 'app-phone', width: 390, height: 797, scale: 2, tab: 'فایل‌ها', widths: [780] },
-  // کارت‌های «چهار قدم»: هر قدم همان صفحهٔ برنامه در اندازهٔ گوشی
-  { name: 'step-add', width: 430, height: 560, scale: 2, clicks: ['ثبت فایل جدید'], widths: [860] },
-  { name: 'step-clients', width: 430, height: 560, scale: 2, tab: 'مشتری‌ها', widths: [860] },
-  { name: 'step-calendar', width: 430, height: 560, scale: 2, tab: 'تقویم', widths: [860] },
-  { name: 'step-deals', width: 430, height: 560, scale: 2, clicks: ['بیشتر', 'قراردادها'], widths: [860] },
+  { ...step, name: 'step-add', clicks: ['ثبت فایل جدید'], ready: '#vf-listing' },
+  { ...step, name: 'step-clients', tab: 'مشتری‌ها' },
+  { ...step, name: 'step-calendar', clicks: ['بخش‌ها', 'تقویم'], ready: '.cal-days' },
+  { ...step, name: 'step-deals', clicks: ['بخش‌ها', 'قراردادها'], ready: '.dl-tabs' },
 ];
 
 const browser = await chromium.launch({ channel: 'chrome' });
 for (const s of SHOTS) {
-  const ctx = await browser.newContext({ viewport: { width: s.width, height: s.height }, deviceScaleFactor: s.scale, colorScheme: 'light', locale: 'fa-IR', timezoneId: 'Asia/Tehran' });
+  const ctx = await browser.newContext({ viewport: { width: s.width, height: s.height }, deviceScaleFactor: s.scale, colorScheme: 'light', reducedMotion: 'reduce', locale: 'fa-IR', timezoneId: 'Asia/Tehran' });
   const page = await ctx.newPage();
+  if (s.name === 'app-phone') {
+    // نوار خانه را قاب آیفون روی عکس می‌کشد؛ مثل خود گوشی برای آن جا بگذاریم.
+    const session = await ctx.newCDPSession(page);
+    await session.send('Emulation.setSafeAreaInsetsOverride', { insets: { bottom: 34 } });
+  }
   await page.goto(app, { waitUntil: 'networkidle' });
   // اولین بار: آشنایی را رد می‌کنیم تا دادهٔ نمونه بماند.
   const later = page.getByText('بعداً').first();
   if (await later.count()) await later.click();
-  if (s.tab) await page.getByRole('link', { name: s.tab }).first().click();
-  // صفحه‌هایی که در نوار پایین گوشی نیستند: با همان دکمه‌هایی که کاربر می‌زند («ثبت فایل جدید»، «بیشتر»).
+  if (s.tab) await page.getByRole('navigation', { name: 'منوی اصلی' }).getByRole('link', { name: s.tab }).click();
+  // تقویم و قراردادها از «بخش‌ها» باز می‌شوند و ثبت فایل از نوار بالای گوشی.
   for (const name of s.clicks ?? []) {
-    await page.getByRole('link', { name }).or(page.getByRole('button', { name })).first().click();
-    await page.waitForTimeout(500);
+    await page.getByRole('link', { name, exact: true }).click();
   }
-  await page.waitForTimeout(1500);
-  const png = (await page.screenshot()).toString('base64');
+  // تا پایان جابه‌جایی، ممکن است هنوز تصویر صفحهٔ قبلی روی فرم یا تقویم باشد.
+  const ready = s.tab ? page.getByRole('heading', { name: s.tab, exact: true }) : page.locator(s.ready);
+  await ready.waitFor();
+  await page.evaluate(async () => {
+    await document.activeViewTransition?.finished;
+    await document.fonts.ready;
+  });
+  if (s.name === 'step-add') {
+    await ready.fill('آپارتمان فروشی در ونک، خیابان ملاصدرا، ۱۰۵ متر، دو خواب، طبقه هشتم، ۲۴ میلیارد تومان');
+    await ready.blur();
+  }
+  await page.mouse.move(0, 0);
+  const png = (await page.screenshot({ animations: 'disabled' })).toString('base64');
   for (const w of s.widths) {
     // تبدیل به WebP با خود مرورگر؛ وابستگی تازه‌ای لازم نیست.
     const webp = await page.evaluate(

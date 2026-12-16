@@ -1,8 +1,8 @@
 import { createContext, useCallback, useContext, useRef, useState, type ReactNode } from 'react';
 import { Icon } from '@kelid/ui';
 
-type Toast = { id: number; text: string; action?: { label: string; run: () => void }; leaving?: boolean };
-type Notify = (text: string, action?: { label: string; run: () => void }) => void;
+type Toast = { id: number; text: string; action?: { label: string; run: () => void }; leaving?: boolean; tone?: 'warn' };
+type Notify = (text: string, action?: { label: string; run: () => void }, tone?: 'warn') => void;
 
 const ToastContext = createContext<Notify>(() => undefined);
 
@@ -29,8 +29,8 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   }, [dismiss]);
 
   const notify = useCallback<Notify>(
-    (text, action) => {
-      const t = { id: ++seq.current, text, action };
+    (text, action, tone) => {
+      const t = { id: ++seq.current, text, action, tone };
       // قبلی‌ها کنار می‌روند؛ فقط تازه‌ترین می‌ماند
       setToasts((ts) => [...ts.filter((x) => !x.leaving).map((x) => ({ ...x, leaving: true })), t]);
       setTimeout(() => setToasts((ts) => ts.filter((x) => !x.leaving || x.id === t.id)), 220);
@@ -51,7 +51,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
             onPointerEnter={() => clearTimeout(timers.current.get(t.id))}
             onPointerLeave={() => !t.leaving && arm(t)}
           >
-            <Icon name="check" size="s" thick />
+            <Icon name={t.tone ?? 'check'} size="s" thick />
             <span className="sp sm">{t.text}</span>
             {t.action && (
               <button type="button" onClick={() => { t.action!.run(); dismiss(t.id); }}>

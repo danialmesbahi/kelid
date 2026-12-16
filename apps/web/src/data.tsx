@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
 import type { SyncTarget } from '@kelid/core/client';
-import { CachedStore, MemoryStore, SqlStore, seed, type KelidStore } from '@kelid/core';
+import { CachedStore, SqlStore, type KelidStore } from '@kelid/core';
 import { API_URL } from './auth/api';
 import { guardWrites } from './billing/readOnly';
 import { openDriver } from './db/drivers';
@@ -14,7 +14,7 @@ export type { SyncTarget };
 let opening: Promise<{ store: KelidStore; storage: StorageInfo }> | null = null;
 let syncTarget: SyncTarget | null = null;
 
-/** دیتابیس ماندگار برای همگام‌سازی؛ حافظهٔ موقت (تب قفل، مرورگر بی‌حافظه) هیچ‌وقت چیزی نمی‌فرستد. */
+/** دیتابیس دستگاه برای همگام‌سازی، پس از باز شدن موفق. */
 export function getSyncTarget(): SyncTarget | null {
   return syncTarget;
 }
@@ -24,11 +24,10 @@ export function getSyncTarget(): SyncTarget | null {
  * هم‌زمان با بالا آمدن React آماده شوند، نه بعد از آن.
  */
 export function openStore(): Promise<{ store: KelidStore; storage: StorageInfo }> {
-  // حتی اگر نشانی سرور هنگام ساخت تنظیم نشده باشد، نسخهٔ انتشار از دفتر خالی شروع می‌کند.
-  const sample = import.meta.env.DEV && !API_URL ? seed : undefined;
   opening ??= (async () => {
     try {
       const { driver, persistent, where } = await openDriver();
+      const sample = import.meta.env.DEV && !API_URL ? (await import('@kelid/core/seed')).seed : undefined;
       const sql = await SqlStore.open(driver, sample);
       const cached = new CachedStore(sql);
       // حافظهٔ موقت (مرورگر بی‌OPFS، یا تب دوم) هم همگام می‌شود: داده از سرور دفتر می‌آید و تغییرها همان لحظه می‌روند.
@@ -42,10 +41,9 @@ export function openStore(): Promise<{ store: KelidStore; storage: StorageInfo }
         },
       };
       return { store: cached, storage: { persistent, where } };
-    } catch (err) {
-      console.error(err);
-      // آخرین راه: برنامه با دادهٔ موقت باز شود تا کاربر قفل نشود.
-      return { store: new CachedStore(new MemoryStore(sample ?? { listings: [], clients: [], visits: [], todos: [], deals: [] })), storage: { persistent: false, where: 'memory' as const } };
+    } catch (error) {
+      opening = null;
+      throw error;
     }
   })();
   return opening;
@@ -54,26 +52,31 @@ export function openStore(): Promise<{ store: KelidStore; storage: StorageInfo }
 const StoreContext = createContext<{ store: KelidStore; storage: StorageInfo } | null>(null);
 
 /**
- * دیتابیس را یک بار باز می‌کند؛ تا آماده شود صفحهٔ شروع کلید نمایش داده می‌شود.
+ * دیتابیس را یک بار باز می‌کند؛ تا آماده شود صفحهٔ شروع بوملک نمایش داده می‌شود.
  * ویندوز: SQLite رمزگذاری‌شده. وب: SQLite روی حافظهٔ ماندگار مرورگر.
  */
 export function StoreProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<{ store: KelidStore; storage: StorageInfo } | { error: string }>();
 
+  const failed = !!state && 'error' in state;
   useEffect(() => {
+    if (failed) return;
     let cancelled = false;
     void openStore().then((s) => {
       // با حساب بوملک، بعد از پایان اشتراک فقط خواندن؛ بی سرور اشتراکی در کار نیست.
       if (!cancelled) setState(API_URL ? { ...s, store: guardWrites(s.store) } : s);
+    }, () => {
+      if (!cancelled) setState({ error: 'اطلاعات این دستگاه باز نشد. دوباره امتحان کنید.' });
     });
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [failed]);
 
-  if (!state) return <Splash />;
-  if ('error' in state) return <Splash error={state.error} />;
-  return <StoreContext.Provider value={state}>{children}</StoreContext.Provider>;
+  const slow = useSlow(!state);
+  if (!state) return slow ? <Splash /> : null;
+  if ('error' in state) return <Splash error={state.error} retry={() => setState(undefined)} />;
+  return <StoreContext.Provider value={state}>{children}<ReadFailure /></StoreContext.Provider>;
 }
 
 export function useStore(): KelidStore {
@@ -96,6 +99,42 @@ export function useStorageInfo(): StorageInfo {
 type Entry = { data: unknown; has: boolean; fn: (s: KelidStore) => Promise<unknown>; seq: number; warm: boolean; stale: boolean; listeners: Set<() => void> };
 const entries = new Map<string, Entry>();
 const watched = new WeakSet<KelidStore>();
+const failedReads = new Set<Entry>();
+const notices = new Set<() => void>();
+function notify() {
+  for (const fn of notices) fn();
+}
+
+export function clearQueries() {
+  for (const e of entries.values()) e.seq++;
+  entries.clear();
+  failedReads.clear();
+  notify();
+}
+
+function subscribeFailures(fn: () => void) {
+  notices.add(fn);
+  return () => { notices.delete(fn); };
+}
+
+function ReadFailure() {
+  const store = useStore();
+  const failed = useSyncExternalStore(subscribeFailures, () => failedReads.size > 0);
+  if (!failed) return null;
+  const retry = () => {
+    for (const e of failedReads) if (e.listeners.size) refresh(store, e);
+    failedReads.clear();
+    notify();
+  };
+  return (
+    <div className="toasts" role="alert">
+      <div className="toast">
+        <span className="sp sm">اطلاعات به‌روز نشد.</span>
+        <button type="button" onClick={retry}>تلاش دوباره</button>
+      </div>
+    </div>
+  );
+}
 
 /** اگر همهٔ بخش‌های نتیجه همان قبلی باشند، صفحه دوباره رندر نمی‌شود. */
 function same(a: unknown, b: unknown): boolean {
@@ -114,18 +153,26 @@ function entryFor(key: string, fn: Entry['fn']): Entry {
   return e;
 }
 
-function refresh(store: KelidStore, key: string, e: Entry) {
+function refresh(store: KelidStore, e: Entry) {
   const my = ++e.seq;
   e.stale = false;
-  e.fn(store).then(
+  Promise.resolve().then(() => e.fn(store)).then(
     (d) => {
       // جواب کهنه‌تر از درخواست بعدی دور ریخته می‌شود
-      if (my !== e.seq || (e.has && same(e.data, d))) return;
+      if (my !== e.seq) return;
+      if (failedReads.delete(e)) notify();
+      if (e.has && same(e.data, d)) return;
       e.data = d;
       e.has = true;
       for (const l of e.listeners) l();
     },
-    (err) => console.error(key, err),
+    () => {
+      if (my !== e.seq) return;
+      e.stale = true;
+      if (!e.listeners.size) return;
+      failedReads.add(e);
+      notify();
+    },
   );
 }
 
@@ -134,8 +181,8 @@ function watch(store: KelidStore) {
   if (watched.has(store)) return;
   watched.add(store);
   store.subscribe(() => {
-    for (const [key, e] of entries) {
-      if (e.listeners.size || e.warm) refresh(store, key, e);
+    for (const e of entries.values()) {
+      if (e.listeners.size || e.warm) refresh(store, e);
       else e.stale = true;
     }
   });
@@ -146,7 +193,7 @@ export function prefetchQuery(store: KelidStore, q: { key: string; fn: Entry['fn
   watch(store);
   const e = entryFor(q.key, q.fn);
   e.warm = true;
-  if (!e.has && e.seq === 0) refresh(store, q.key, e);
+  if (!e.has && e.seq === 0) refresh(store, e);
 }
 
 /** نتیجهٔ ذخیره‌شدهٔ یک کوئری، بدون خواندن دیتابیس؛ برای ساختن جانشین فوری (placeholder). */
@@ -170,9 +217,10 @@ export function useQuery<T>(key: string, fn: (s: KelidStore) => Promise<T>, plac
       // ورودی در همین رندر ساخته شده است
       const cur = entries.get(key)!;
       cur.listeners.add(cb);
-      if (cur.stale) refresh(store, key, cur);
+      if (cur.stale) refresh(store, cur);
       return () => {
         cur.listeners.delete(cb);
+        if (!cur.listeners.size && failedReads.delete(cur)) notify();
       };
     },
     [store, key],

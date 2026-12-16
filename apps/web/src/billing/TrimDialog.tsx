@@ -1,3 +1,4 @@
+import { SectionSkeleton } from '../layout/PageSkeleton';
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { CheckBox, Icon } from '@kelid/ui';
@@ -118,7 +119,7 @@ export function TrimDialog({ plan, onClose, onDone }: { plan: Plan; onClose: () 
         </p>
         {failed && <p className="xs pl-why">کار تمام نشد؛ اینترنت را بررسی کنید و دوباره امتحان کنید.</p>}
         <div className="col tr-list">
-          {!team && !failed && <span className="sm mute">در حال آوردن فهرست همکاران…</span>}
+          {!team && !failed && <SectionSkeleton kind="results" />}
           {people.map((p) => (
             <label key={p.key} className="chk tr-row">
               <CheckBox checked={picked.has(p.key)} disabled={busy} onChange={(v) => toggle(p.key, v)} />

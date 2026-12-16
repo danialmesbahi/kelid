@@ -2,8 +2,7 @@ import { useMemo, useRef, useState } from 'react';
 import { normalizeForSearch, toFaDigits } from '@kelid/core';
 import { Select, type SelectOption } from '../layout/Select';
 import { Combo, type ComboItem } from './Combo';
-import { useCities } from './hooks';
-import { indexed, match, rank, type CityRef } from './places';
+import { indexed, loadCities, match, rank, type CityRef } from './places';
 import './places.css';
 
 const collator = new Intl.Collator('fa');
@@ -21,22 +20,21 @@ export function CityField({ value, onChange, onPick, invalid, className = '', hi
   className?: string;
   hint?: string;
 }) {
-  const cities = useCities();
-  const start = useMemo(() => cities?.find((c) => c.label === value.trim()), [cities, value]);
+  const cities = loadCities();
+  const start = useMemo(() => cities.find((c) => c.label === value.trim()), [cities, value]);
   const [province, setProvince] = useState<string>();
   const [text, setText] = useState<string>();
-  // تا فهرست شهرها برسد، استان و نام از مقدار ذخیره‌شده درمی‌آید
   const prov = province ?? start?.province ?? '';
   const cityText = text ?? (start ? start.name : value);
   const cityRef = useRef<HTMLInputElement | null>(null);
 
   const provinces = useMemo<Array<SelectOption<string>>>(() => {
     const count = new Map<string, number>();
-    for (const c of cities ?? []) count.set(c.province, (count.get(c.province) ?? 0) + 1);
+    for (const c of cities) count.set(c.province, (count.get(c.province) ?? 0) + 1);
     return [...count.keys()].sort(collator.compare).map((p) => ({ value: p, label: p, hint: `${toFaDigits(count.get(p)!)} شهر` }));
   }, [cities]);
 
-  const inProv = useMemo(() => (cities ?? []).filter((c) => c.province === prov), [cities, prov]);
+  const inProv = useMemo(() => cities.filter((c) => c.province === prov), [cities, prov]);
   // نمایهٔ شهرهای استان یک بار ساخته شود، نه با هر حرف
   const index = useMemo(() => inProv.map((c) => indexed(c.name)), [inProv]);
   const find = (t: string): CityRef | undefined => {
@@ -63,7 +61,7 @@ export function CityField({ value, onChange, onPick, invalid, className = '', hi
           value={prov}
           options={provinces}
           label="استان"
-          placeholder={cities ? 'انتخاب استان' : '…'}
+          placeholder="انتخاب استان"
           popClass="loc-pop"
           className={className}
           onChange={(p) => {

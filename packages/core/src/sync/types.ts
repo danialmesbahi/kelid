@@ -30,6 +30,7 @@ export interface Syncable {
   /** خبر دادن به صفحه‌ها بعد از چند applyRemote آرام. */
   notifyChanged(): void;
   /** عکس‌هایی که بایتشان هنوز به سرور نرفته (عکس‌های دادهٔ نمونه هرگز). */
+  hasPendingUploads(): Promise<boolean>;
   photosToUpload(limit: number): Promise<PhotoBlob[]>;
   markPhotosUploaded(ids: string[]): Promise<void>;
   /** عکس‌هایی که مشخصاتشان از سرور آمده و هنوز بندانگشتی هم ندارند. */
@@ -40,7 +41,7 @@ export interface Syncable {
   fullPhotosToDownload(limit: number): Promise<string[]>;
   savePhotoFull(id: string, mime: string, bytes: Uint8Array): Promise<void>;
   /** همهٔ دادهٔ دفتر از این دستگاه پاک می‌شود (ورود دفتر دیگر، یا خروج روی کامپیوتر مشترک). */
-  resetLocalData(): Promise<void>;
+  resetLocalData(onlyIfSyncedOffice?: string): Promise<void>;
   /**
    * اجازهٔ دیدن شمارهٔ مالک‌ها که سرور با هر pull می‌گوید. گرفته شد ⇒ شماره‌های روی این دستگاه پاک می‌شوند.
    * داده شد ⇒ نشانگر دریافت صفر می‌شود و true برمی‌گردد تا همه چیز، این بار با شماره‌ها، دوباره گرفته شود.

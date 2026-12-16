@@ -1,0 +1,56 @@
+<svg class="lost-map" viewBox="0 0 1440 940" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+  <defs>
+    <pattern id="blocks" width="232" height="176" patternUnits="userSpaceOnUse">
+      <rect width="232" height="176" fill="var(--map-land)"/>
+      <path d="M3 4H150V42H3ZM160 4H229V96H160ZM3 51H70V172H3ZM80 51H150V96H80ZM80 105H229V172H80Z" fill="var(--map-build)"/>
+      <path d="M0 0H232M0 0V176M75 46V176M0 46H155M155 0V100H232M75 100H155M190 100V176" fill="none" stroke="var(--map-road)" stroke-width="5"/>
+    </pattern>
+    <path id="avenues" d="M-80 178H219Q260 178 295 212L610 525Q669 584 720 584H1500M48 970V640Q48 600 98 600H515L1060 55V-50M903 980V599Q903 520 954 469L1400 23M-50 405H510Q555 405 555 360V-30M1110 345H1550M299 -140V1080M501 912H1660M1210 248V1100"/>
+  </defs>
+  <g transform="rotate(-17 720 470)">
+    <rect x="-250" y="-220" width="1940" height="1380" fill="url(#blocks)"/>
+    <path fill="var(--map-park)" d="M-60 190H210Q245 190 278 223V393H-60ZM920 563Q920 520 966 476L1094 352H1198V570H920ZM555 780h217v122H555ZM1310 -65H1550V120H1310ZM90 106H248V160H90Z"/>
+    <path d="M-180 799C190 800 110 470 658 648S1025 758 1140 743S1370 760 1680 485" fill="none" stroke="var(--map-water)" stroke-width="44"/>
+    <g fill="none">
+      <use href="#avenues" stroke="var(--map-road-line)" stroke-width="19"/>
+      <use href="#avenues" stroke="var(--map-road)" stroke-width="16"/>
+      <path d="M-90 461C385 460 240 819 620 819S1006 177 1470 177" stroke="var(--map-major-line)" stroke-width="28"/>
+      <path d="M-90 461C385 460 240 819 620 819S1006 177 1470 177" stroke="var(--map-major)" stroke-width="24"/>
+    </g>
+  </g>
+</svg>
+<svg class="lost-number" viewBox="0 0 880 440" aria-hidden="true">
+  <defs>
+    <linearGradient id="number-face" x2=".4" y2="1">
+      <stop stop-color="var(--pri)"/>
+      <stop offset="1" stop-color="var(--pri-text)"/>
+    </linearGradient>
+    <linearGradient id="pin-face" x1=".15" x2=".85" y2=".95">
+      <stop stop-color="var(--lit)"/>
+      <stop offset=".52" stop-color="var(--brass)"/>
+      <stop offset="1" stop-color="var(--brass-text)"/>
+    </linearGradient>
+    <radialGradient id="ground">
+      <stop stop-color="var(--pri)" stop-opacity=".32"/>
+      <stop offset="1" stop-color="var(--pri)" stop-opacity="0"/>
+    </radialGradient>
+    <path id="pin" d="M440 98C381 98 338 140 338 197C338 247 382 288 429 337Q440 349 451 337C498 288 542 247 542 197C542 140 499 98 440 98Z"/>
+    <g id="fours"><text x="195" y="345">۴</text><text x="685" y="345">۴</text></g>
+  </defs>
+  <g fill="none" stroke="var(--brass)" stroke-linecap="round" stroke-width="4">
+    <path d="M-520 290C-214 184 -168 311 -120 340C-39 435 131 349 80 286C31 226 -36 359 151 384S318 335 440 359M1400 130Q1160 182 1000 90C871 31 759 150 829 179S925 12 724 58Q619 83 601 53" stroke-dasharray="5 11"/>
+    <path d="M589 42l22 22m0-22-22 22" stroke-width="7"/>
+  </g>
+  <ellipse fill="url(#ground)" cx="440" cy="359" rx="104" ry="18"/>
+  <ellipse stroke="var(--brass)" stroke-width="2" fill="none" cx="440" cy="359" rx="47" ry="9"/>
+  <g fill="var(--pri)" opacity=".10">
+    <use href="#fours" y="13" x="6"/>
+  </g>
+  <use href="#fours" fill="url(#number-face)"/>
+  <g class="lost-pin">
+    <use href="#pin" fill="var(--brass-text)" y="6"/>
+    <use href="#pin" fill="url(#pin-face)"/>
+    <circle cx="440" cy="197" r="72" fill="var(--paper2)" stroke="var(--brass-text)" stroke-width="4"/>
+    <path fill="var(--pri)" d="M399 192Q399 187 404 183L433 160Q440 154 447 160L476 183Q481 187 481 192V225Q481 235 471 235H451V211A11 11 0 0 0 429 211V235H409Q399 235 399 225Z"/>
+  </g>
+</svg>

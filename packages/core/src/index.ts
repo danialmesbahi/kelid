@@ -4,7 +4,7 @@ export * from './persian';
 export * from './format';
 export * from './match';
 export * from './store';
-export * from './seed';
+export { tehranDayKey as tehranToday } from './jalali';
 export * from './jalali';
 export * from './agenda';
 export * from './deals';

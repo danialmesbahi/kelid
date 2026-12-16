@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import { CachedStore, MemoryStore, seed } from './index';
+import { CachedStore, MemoryStore } from './index';
+import { seed } from './seed';
 
 function spied() {
   const inner = new MemoryStore(seed);

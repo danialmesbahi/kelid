@@ -26,7 +26,7 @@ export class ZarinpalGateway implements PaymentGateway {
     sandbox = false,
     private readonly fetchFn: typeof fetch = fetch,
   ) {
-    this.base = sandbox ? 'https://sandbox.zarinpal.com' : 'https://payment.zarinpal.com';
+    this.base = !process.env.BOOMELK_RELEASE && sandbox ? 'https://sandbox.zarinpal.com' : 'https://payment.zarinpal.com';
   }
 
   private async call(path: string, body: object): Promise<{ code?: number; authority?: unknown; ref_id?: unknown; card_pan?: unknown }> {

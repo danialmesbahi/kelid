@@ -1,3 +1,4 @@
+import { useWrite } from '../layout/useWrite';
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react';
 import { Icon, Logo, type IconName } from '@kelid/ui';
 import { toFaDigits } from '@kelid/core';
@@ -36,6 +37,7 @@ export function Welcome({
 }) {
   const prefs = usePrefsContext();
   const store = useStore();
+  const write = useWrite();
   const phone = usePhone();
   const hasSample = useQuery('has-sample', (s) => s.hasSampleData());
   // اشتراک آزمایشی دفتر تازه (پلنی که در ثبت‌نام انتخاب شد)؛ تا از سرور نیامده، کارتش نیست.
@@ -69,7 +71,7 @@ export function Welcome({
     prefs.setUserName(name.trim());
     prefs.setOfficeName(office.trim());
     if (city.trim()) prefs.setCity(city.trim());
-    if (hasSample && !keepSample) await store.clearSampleData();
+    if (hasSample && !keepSample && !(await write(() => store.clearSampleData()))) return;
     setLeaving(true);
     // انیمیشن کنار رفتن تمام شود، بعد برداشته شود
     setTimeout(() => {

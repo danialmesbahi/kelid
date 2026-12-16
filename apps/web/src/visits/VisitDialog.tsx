@@ -1,3 +1,5 @@
+import { writeError } from '../layout/useWrite';
+import { SectionSkeleton } from '../layout/PageSkeleton';
 import { useCallback, useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { CheckBox, Icon, Plaque, Segmented } from '@kelid/ui';
@@ -133,7 +135,7 @@ export function VisitDialog({ visit, preset, onClose }: { visit?: Visit; preset?
       else await store.addVisit(input);
     } catch (err) {
       saving.current = false;
-      setError(err instanceof Error ? err.message : 'ذخیره نشد؛ دوباره تلاش کنید.');
+      setError(writeError(err));
       return;
     }
     const when = day === today ? 'امروز' : day === addDays(today, 1) ? 'فردا' : formatJalaliDay(day);
@@ -171,21 +173,21 @@ export function VisitDialog({ visit, preset, onClose }: { visit?: Visit; preset?
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 14 }}>
               <div className="lbl">
                 <span>فایل</span>
-                <Select<string>
+                {!data ? <SectionSkeleton kind="field" /> : <Select<string>
                   label="فایل"
                   value={listingId}
                   onChange={setListingId}
-                  options={[{ value: '', label: 'بدون فایل' }, ...(data?.listings ?? []).map((l) => ({ value: l.id, label: `${listingTitle(l)}`, hint: `${formatPlaque(l.plaque)} · ${l.neighborhood}`, lead: <Plaque value={l.plaque} deal={l.deal} size="s" /> }))]}
-                />
+                  options={[{ value: '', label: 'بدون فایل' }, ...data.listings.map((l) => ({ value: l.id, label: `${listingTitle(l)}`, hint: `${formatPlaque(l.plaque)} · ${l.neighborhood}`, lead: <Plaque value={l.plaque} deal={l.deal} size="s" /> }))]}
+                />}
               </div>
               <div className="lbl">
                 <span>مشتری</span>
-                <Select<string>
+                {!data ? <SectionSkeleton kind="field" /> : <Select<string>
                   label="مشتری"
                   value={clientId}
                   onChange={setClientId}
-                  options={[{ value: '', label: 'بدون مشتری' }, ...(data?.clients ?? []).map((c) => ({ value: c.id, label: c.name, hint: toFaDigits(c.phone) }))]}
-                />
+                  options={[{ value: '', label: 'بدون مشتری' }, ...data.clients.map((c) => ({ value: c.id, label: c.name, hint: toFaDigits(c.phone) }))]}
+                />}
               </div>
             </div>
 

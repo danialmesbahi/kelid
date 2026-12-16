@@ -25,6 +25,8 @@ export interface SignInput {
   method: string;
   /** مسیر خام، با / اول؛ هر تکه جدا کدگذاری می‌شود. */
   path: string;
+  /** رشتهٔ مرتب و کدگذاری‌شده برای فهرست صفحه‌بندی‌شدهٔ بکاپ. */
+  query?: string;
   host: string;
   headers: Record<string, string>;
   payloadHash: string;
@@ -44,7 +46,7 @@ export function signV4(i: SignInput): string {
   const canonical = [
     i.method,
     i.path.split('/').map(rfc3986).join('/'),
-    '',
+    i.query ?? '',
     names.map((n) => `${n}:${all[n]}\n`).join(''),
     names.join(';'),
     i.payloadHash,

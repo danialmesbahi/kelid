@@ -1,3 +1,4 @@
+import { PageSkeleton, SectionSkeleton } from '../layout/PageSkeleton';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 import { Cover, Icon, Logo } from '@kelid/ui';
@@ -114,7 +115,7 @@ export function ShowPage() {
 
   // دفتر خالی یا پیوندی که همهٔ فایل‌هایش بایگانی شده: صفحهٔ سیاه بی‌راه برگشت نماند.
   if (!p) {
-    if (!all) return null;
+    if (!all) return <PageSkeleton kind="detail" />;
     return (
       <div className="sh-none" role="alert">
         <b>فایلی برای نمایش نیست</b>
@@ -132,7 +133,7 @@ export function ShowPage() {
     return (
       <div className="shm" ref={phoneRef}>
         <section className="shm-hero" aria-label="عکس‌ها">
-          {slides.length > 0 ? (
+          {!photos && !thumb ? <SectionSkeleton kind="media" /> : slides.length > 0 ? (
             <SwipeTrack photos={slides} pi={pi} listingId={p.id} alt={listingTitle(p)} onPick={pick} onTap={() => setViewer(true)} />
           ) : (
             <div className="shm-slide">
@@ -223,7 +224,7 @@ export function ShowPage() {
               if (x0 !== null && x1 !== undefined && Math.abs(x1 - x0) > 50) step(x1 > x0 ? 1 : -1);
             }}
           >
-            {thumb ? (
+            {!photos && !thumb ? <SectionSkeleton kind="media" /> : thumb ? (
               <>
                 <img key={`bg:${ph?.id ?? p.id}`} className="sh-bg" src={thumb} alt="" aria-hidden draggable={false} />
                 {isVideo ? (

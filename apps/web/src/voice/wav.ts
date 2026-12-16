@@ -1,6 +1,8 @@
 // سرویس‌های گفتار فارسی (آوانگار) فقط wav/mp3 می‌پذیرند و با ۱۶ کیلوهرتز تک‌کاناله بهترین نتیجه را می‌دهند؛
 // ضبط مرورگر webm/opus است، پس پیش از فرستادن همین‌جا تبدیل می‌شود.
 
+import { VOICE_MAX_SECONDS } from '@kelid/core/voice';
+
 export const WAV_RATE = 16_000;
 
 /** نمونه‌های float (‎-1..1) → فایل WAV با PCM شانزده‌بیتی. */
@@ -33,7 +35,8 @@ export async function toWav16k(blob: Blob): Promise<Blob> {
   const ctx = new AudioContext();
   try {
     const decoded = await ctx.decodeAudioData(await blob.arrayBuffer());
-    const off = new OfflineAudioContext(1, Math.max(1, Math.ceil(decoded.duration * WAV_RATE)), WAV_RATE);
+    // مرورگر می‌تواند زمان‌سنج تب پس‌زمینه را دیر اجرا کند.
+    const off = new OfflineAudioContext(1, Math.max(1, Math.ceil(Math.min(decoded.duration, VOICE_MAX_SECONDS) * WAV_RATE)), WAV_RATE);
     const src = off.createBufferSource();
     src.buffer = decoded;
     src.connect(off.destination);

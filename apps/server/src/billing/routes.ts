@@ -2,14 +2,16 @@ import { randomUUID, type KeyObject } from 'node:crypto';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { formatDate, formatGrouped } from '@kelid/core/format';
 import { toFaDigits } from '@kelid/core/persian';
-import { bestTerm, CATALOG_ID, dayValueOf, expiryAfter, forSale, isDowngrade, isEarlyRenewal, priceOf, quoteOf, seatsFor, termDays, type Period, type PlanId } from '@kelid/core/plans';
+import { sha256 } from '../auth/tokens';
+import { verifyPassword } from '../auth/password';
+import { normalizeDiscountCode, bestTerm, CATALOG_ID, dayValueOf, expiryAfter, forSale, isDowngrade, isEarlyRenewal, priceOf, quoteOf, seatsFor, termDays, type Period, type PlanId } from '@kelid/core/plans';
 import { authGuard } from '../auth/routes';
 import { liveDevices, trimDevices } from '../auth/team';
 import { RateLimiter } from '../auth/rateLimit';
 import { withOffice, type Db, type Pool } from '../db';
 import type { PaymentGateway } from './gateway';
 import { FONT_PATH, fontFile, page, type PageTheme } from './pages';
-import { live, readCatalog, type FullCatalog } from './catalog';
+import { customerPlan, live, readCatalog, type FullCatalog } from './catalog';
 import { licenseOf, readSubscription, type Subscription } from './subscription';
 
 export interface BillingOptions {
@@ -18,6 +20,7 @@ export interface BillingOptions {
   licenseKey: KeyObject;
   /** null = درگاهی تنظیم نشده؛ پرداخت خاموش است ولی وضعیت اشتراک کار می‌کند. */
   gateway: PaymentGateway | null;
+  manual?: boolean;
   /** نشانی عمومی همین سرور، برای برگشت از درگاه. */
   publicUrl: string;
   /** مبدأهای برنامهٔ وب (CORS_ORIGINS)؛ بعد از درگاه فقط به یکی از این‌ها برگردانده می‌شود. */
@@ -49,6 +52,28 @@ export interface Receipt {
 }
 
 const PENDING_MINUTES = 30;
+
+async function lockCode(db: Db, key: string) {
+  await db.query('select pg_advisory_xact_lock(hashtextextended($1, 0))', [key]);
+}
+
+async function setClaimScope(db: Db, key: string) {
+  await db.query("select set_config('kelid.discount_key', $1, true)", [key]);
+}
+
+async function codeQuota(db: Db, key: string, limit: number | null): Promise<'code_limit' | 'code_pending' | null> {
+  if (limit === null) return null;
+  await setClaimScope(db, key);
+  const { rows } = await db.query<{ paid: number; total: number }>(
+    `select count(*) filter (where status = 'paid')::int as paid, count(*)::int as total
+       from discount_claims where usage_key = $1
+        and (status = 'paid' or (status = 'pending' and reserved_until > clock_timestamp()))`,
+    [key],
+  );
+  const usage = rows[0]!;
+  return usage.paid >= limit ? 'code_limit' : usage.total >= limit ? 'code_pending' : null;
+}
+
 const idParam = { type: 'object', additionalProperties: false, required: ['id'], properties: { id: { type: 'string', format: 'uuid' } } } as const;
 const callbackQuery = {
   type: 'object',
@@ -89,6 +114,52 @@ export async function billingRoutes(app: FastifyInstance, o: BillingOptions) {
     if (req.member?.role !== 'manager') return reply.status(403).send({ error: 'forbidden' });
   };
 
+  const discountAttempts = new RateLimiter(10, 10 * 60_000);
+  const checkCode = async (office: string, user: string, id: string, code: string) => {
+    const { rows } = await withOffice(pool, office, (db) =>
+      db.query<{ code_hash: string; code_off: number; code_until: Date; code_limit: number | null; shared: boolean }>(
+        `with eligible as (select code_hash, code_off, code_until, code_limit from plans where id = $1 and not hidden and deleted_at is null)
+         select code_hash, code_off, code_until, code_limit, false as shared from eligible where code_until > now()
+         union all
+         select code_hash, off, ends_at, code_limit, true from catalog_discounts
+          where kind = 'code' and ends_at > now() and exists (select 1 from eligible)
+         order by code_off desc, code_until desc, shared desc`,
+        [id],
+      ),
+    );
+    // کد یکسان برای هر دو دامنه، فقط با بیشترین درصد معتبر محاسبه می‌شود.
+    const normalized = normalizeDiscountCode(code);
+    for (const row of rows) {
+      if (await verifyPassword(normalized, row.code_hash) && row.code_until.getTime() > Date.now()) {
+        // هر شماره در users یک شناسه ثابت دارد، حتی پس از انتقال به دفتر دیگر.
+        const key = sha256(user + ':' + row.code_hash).toString('hex');
+        return { discount: row.code_off, until: row.code_until.toISOString(), shared: row.shared, key, limit: row.code_limit, hash: row.code_hash };
+      }
+    }
+    return null;
+  };
+
+  // پیش‌نمایش کد هیچ پرداختی نمی‌سازد؛ خود کد هنگام خرید دوباره سنجیده می‌شود.
+  app.post('/billing/discount', {
+    preHandler: [requireAuth, managerOnly],
+    schema: {
+      body: {
+        type: 'object', additionalProperties: false, required: ['plan', 'code'],
+        properties: { plan: { type: 'string', pattern: CATALOG_ID.source }, code: { type: 'string', minLength: 1, maxLength: 64 } },
+      },
+    },
+  }, async (req, reply) => {
+    if (o.manual) return reply.status(403).send({ error: 'no_gateway' });
+    const wait = discountAttempts.take(req.auth!.off);
+    if (wait) return reply.status(429).header('retry-after', String(wait)).send({ error: 'too_many', retryAfter: wait });
+    const { plan, code } = req.body as { plan: string; code: string };
+    const discount = await checkCode(req.auth!.off, req.auth!.sub, plan, code);
+    if (!discount) return reply.status(400).send({ error: 'bad_code' });
+    const blocked = await withOffice(pool, req.auth!.off, (db) => codeQuota(db, discount.key, discount.limit));
+    if (blocked) return reply.status(409).send({ error: blocked });
+    return { discount: discount.discount, until: discount.until, shared: discount.shared };
+  });
+
   app.get('/billing', { preHandler: requireAuth }, async (req) => {
     const off = req.auth!.off;
     const r = await withOffice(pool, off, async (db) => {
@@ -109,9 +180,9 @@ export async function billingRoutes(app: FastifyInstance, o: BillingOptions) {
       suspended: r.sub.suspended,
       used: r.used,
       devices: r.devices,
-      plans: mine ? [...sale.plans, { ...mine, deleted: undefined, hidden: true }] : sale.plans,
+      plans: (mine ? [...sale.plans, { ...mine, deleted: undefined, hidden: true }] : sale.plans).map(customerPlan),
       terms: sale.terms,
-      canPay: !!gateway,
+      canPay: !o.manual && !!gateway,
       // ارزش هر روز مانده از اشتراک فعلی (تومان)؛ برنامه با quoteOf همان مبلغی را نشان می‌دهد که checkout می‌گیرد.
       dayValue: r.dayValue,
       // مدت خرید فعلی؛ تا پایان اشتراک ارتقا فقط با همین مدت است.
@@ -133,6 +204,7 @@ export async function billingRoutes(app: FastifyInstance, o: BillingOptions) {
           properties: {
             plan: { type: 'string', pattern: CATALOG_ID.source },
             period: { type: 'string', pattern: CATALOG_ID.source },
+            code: { type: 'string', minLength: 1, maxLength: 64 },
             seats: { type: 'integer', minimum: 1, maximum: 500 },
             /** مبلغی که کاربر دیده (تومان)؛ اگر با حساب سرور نخواند پرداختی ساخته نمی‌شود. */
             amount: { type: 'integer', minimum: 0 },
@@ -143,7 +215,9 @@ export async function billingRoutes(app: FastifyInstance, o: BillingOptions) {
       },
     },
     async (req, reply) => {
-      const body = req.body as { plan: PlanId; period: Period; seats?: number; amount?: number; back?: string; theme?: PageTheme };
+      // مدیریت دستی حتی فعال‌سازی بدون پرداخت بانکی را به پنل محدود می‌کند.
+      if (o.manual) return reply.status(403).send({ error: 'no_gateway' });
+      const body = req.body as { plan: PlanId; period: Period; code?: string; seats?: number; amount?: number; back?: string; theme?: PageTheme };
       const { off, sub, dev } = req.auth!;
       const wait = checkoutsByOffice.take(off);
       if (wait) return reply.status(429).header('retry-after', String(wait)).send({ error: 'too_many', retryAfter: wait });
@@ -152,10 +226,15 @@ export async function billingRoutes(app: FastifyInstance, o: BillingOptions) {
       const plan = sale.plans.find((p) => p.id === body.plan);
       const term = sale.terms.find((t) => t.id === body.period);
       if (!plan || !term) return reply.status(409).send({ error: 'not_for_sale' });
+      const discount = body.code ? await checkCode(off, sub, plan.id, body.code) : null;
+      if (body.code && !discount) return reply.status(400).send({ error: 'bad_code' });
       const seats = seatsFor(plan, body.seats);
       if (priceOf(plan, term, seats) <= 0) return reply.status(409).send({ error: 'not_for_sale' });
       const id = randomUUID();
+      const freeByCode = discount?.discount === 100;
       const made = await withOffice(pool, off, async (db) => {
+        // دو درخواست هم‌زمان با کد رایگان نباید یک اشتراک را دوبار تمدید کنند.
+        if (freeByCode) await db.query('select id from offices where id = $1 for update', [off]);
         const cur = await readSubscription(db, off);
         // دفتر معلق تا تصمیم پشتیبانی پرداختی نمی‌کند.
         if (!cur || cur.suspended) return 'suspended' as const;
@@ -171,19 +250,39 @@ export async function billingRoutes(app: FastifyInstance, o: BillingOptions) {
         // ارتقای وسط دوره فقط با همان مدت خرید فعلی (یک‌ساله ← یک‌ساله؛ خواست مهدی).
         const locked = !cur.trial && cur.active ? await periodOf(db, cur) : null;
         if (locked && locked !== term.id) return 'term_locked' as const;
-        const q = quoteOf(state, plan, term, Date.now(), await dayValue(db, cur, cat), seats);
+        const q = quoteOf(state, plan, term, Date.now(), await dayValue(db, cur, cat), seats, discount?.discount);
         if (body.amount !== undefined && body.amount !== q.amount) return { changed: q.amount };
-        // اعتبار کافی: بی درگاه؛ ولی درگاه خاموش جلوی پرداخت واقعی را می‌گیرد.
-        const via = q.amount === 0 ? 'credit' : gateway?.name;
+        const via = freeByCode ? 'discount' : q.amount === 0 ? 'credit' : gateway?.name;
         if (!via) return 'no_gateway' as const;
+        // کدی که قیمت را پایین نیاورده مصرف نمی‌شود. قفل تا ثبت رزرو در همین تراکنش می‌ماند.
+        let codeKey: string | null = null;
+        if (discount && q.price < priceOf(plan, term, seats)) {
+          await lockCode(db, discount.key);
+          const rule = await db.query<{ code_limit: number | null }>(
+            discount.shared
+              ? "select code_limit from catalog_discounts where kind = 'code' and code_hash = $1 and off = $2 and ends_at > clock_timestamp()"
+              : 'select code_limit from plans where code_hash = $1 and code_off = $2 and id = $3 and code_until > clock_timestamp() and not hidden and deleted_at is null',
+            discount.shared ? [discount.hash, discount.discount] : [discount.hash, discount.discount, plan.id],
+          );
+          if (!rule.rows[0]) return 'bad_code' as const;
+          const blocked = await codeQuota(db, discount.key, rule.rows[0].code_limit);
+          if (blocked) return blocked;
+          codeKey = discount.key;
+        }
         // درگاه ریال می‌گیرد.
         await db.query(
-          'insert into payments (id, plan, period, seats, amount, credit, days, gateway, created_by, device_id) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)',
-          [id, plan.id, term.id, seats, q.amount * 10, q.credit * 10, q.days, via, sub, dev],
+          'insert into payments (id, plan, period, seats, amount, credit, days, gateway, created_by, device_id, code_key) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)',
+          [id, plan.id, term.id, seats, q.amount * 10, q.credit * 10, q.days, via, sub, dev, codeKey],
         );
+        if (q.amount === 0) {
+          await applyPayment(db, off, id, null, null);
+          return { amount: 0 };
+        }
         const u = await db.query<{ phone: string }>('select phone from users where id = $1', [sub]);
         return { phone: u.rows[0]?.phone, amount: q.amount };
       });
+      if (made === 'bad_code') return reply.status(400).send({ error: made });
+      if (made === 'code_limit' || made === 'code_pending') return reply.status(409).send({ error: made });
       if (made === 'suspended') return reply.status(403).send({ error: 'suspended' });
       if (made === 'downgrade') return reply.status(409).send({ error: 'downgrade' });
       if (made === 'renew_early') return reply.status(409).send({ error: 'renew_early' });
@@ -192,10 +291,7 @@ export async function billingRoutes(app: FastifyInstance, o: BillingOptions) {
       if (!made) return reply.status(409).send({ error: 'too_small' });
       // قیمت یا اعتبار بین دیدن و زدن عوض شده (پنل فروشنده یا گذشتن یک روز): برنامه دوباره می‌خواند.
       if ('changed' in made) return reply.status(409).send({ error: 'price_changed', amount: made.changed });
-      if (made.amount === 0) {
-        await applyPayment(off, id, null, null);
-        return { id, payUrl: '' };
-      }
+      if (made.amount === 0) return { id, payUrl: '' };
       if (!gateway) return reply.status(503).send({ error: 'no_gateway' });
       const amount = made.amount * 10;
 
@@ -236,9 +332,9 @@ export async function billingRoutes(app: FastifyInstance, o: BillingOptions) {
     const q = req.query as { o: string; p: string; Authority?: string; Status?: string; b?: string; t?: PageTheme };
     const html = (status: number, body: string) => reply.status(status).header('content-type', 'text/html; charset=utf-8').send(body);
     // وب: کاربر در همان برگه به درگاه رفته و برمی‌گردد به صفحهٔ اشتراک؛ آن‌جا خودش رسید را از سرور می‌گیرد.
-    // ویندوز: درگاه در مرورگر سیستم باز شده و کلید سر جایش منتظر است؛ پیوند «برگشت» یک کلید دوم باز می‌کرد.
+    // ویندوز: درگاه در مرورگر سیستم باز شده و بوملک سر جایش منتظر است؛ پیوند «برگشت» یک پنجره دوم از بوملک باز می‌کرد.
     const back = backTo(q.b);
-    const home = back ? `${back}/#/plans?pay=${q.p}` : null;
+    const home = back ? `${back}/plans?pay=${q.p}` : null;
     const homeAction = home ? [{ label: 'بازگشت به بوملک', href: home, primary: true }] : [];
     const closeNote = home ? undefined : 'این صفحه را ببندید و به برنامه بوملک برگردید؛ اشتراک همان‌جا خودکار به‌روز می‌شود.';
     const refund = 'اگر مبلغی از حسابتان کم شده، بانک تا ۷۲ ساعت خودکار برمی‌گرداند.';
@@ -246,7 +342,7 @@ export async function billingRoutes(app: FastifyInstance, o: BillingOptions) {
     const row = await withOffice(
       pool,
       q.o,
-      async (db) => (await db.query<PaymentRow>(`select ${PAYMENT_COLS}, authority from payments where id = $1`, [q.p])).rows[0],
+      async (db) => (await db.query<PaymentRow & { code_key: string | null }>(`select ${PAYMENT_COLS}, authority, code_key from payments where id = $1`, [q.p])).rows[0],
     );
     // شناسهٔ درگاه باید همان باشد که خودمان گرفته‌ایم؛ وگرنه کسی با نشانی ساختگی به پرداخت دیگری دست می‌زند.
     if (!row || !row.authority || row.authority !== q.Authority) {
@@ -258,9 +354,25 @@ export async function billingRoutes(app: FastifyInstance, o: BillingOptions) {
 
     let status = row.status as Status;
     if (status === 'pending') {
-      if (q.Status !== 'OK') {
-        await withOffice(pool, q.o, (db) => db.query("update payments set status = 'canceled' where id = $1 and status = 'pending'", [q.p]));
-        status = 'canceled';
+      // پیش از تأیید بانک، رزرو را برای مدت تماس با درگاه نگه می‌داریم.
+      const key = row.code_key;
+      const valid = q.Status === 'OK' && (!key || await withOffice(pool, q.o, async (db) => {
+        await lockCode(db, key);
+        await setClaimScope(db, key);
+        const r = await db.query(
+          `update discount_claims set reserved_until = greatest(reserved_until, clock_timestamp() + interval '1 minute')
+            where usage_key = $1 and payment_id = $2 and status = 'pending' and reserved_until > clock_timestamp()`,
+          [key, q.p],
+        );
+        return !!r.rowCount;
+      }));
+      if (!valid) {
+        status = await withOffice(pool, q.o, async (db) => {
+          const r = await db.query<{ status: Status }>(
+            "update payments set status = case when status = 'pending' then 'canceled' else status end where id = $1 returning status", [q.p],
+          );
+          return r.rows[0]!.status;
+        });
       } else {
         let verified: Awaited<ReturnType<PaymentGateway['verify']>>;
         try {
@@ -279,7 +391,9 @@ export async function billingRoutes(app: FastifyInstance, o: BillingOptions) {
             }),
           );
         }
-        status = verified.ok ? await applyPayment(q.o, q.p, verified.refId, verified.card) : await markFailed(q.o, q.p);
+        status = verified.ok
+          ? await withOffice(pool, q.o, (db) => applyPayment(db, q.o, q.p, verified.refId, verified.card))
+          : await markFailed(q.o, q.p);
       }
     }
 
@@ -319,13 +433,13 @@ export async function billingRoutes(app: FastifyInstance, o: BillingOptions) {
   });
 
   // درگاه آزمایشی سرور محلی: به جای بانک، همین صفحه «پرداخت» یا «انصراف» را می‌پرسد.
-  if (gateway?.name === 'dev') {
+  if (!process.env.BOOMELK_RELEASE && gateway?.name === 'dev') {
     app.get('/billing/dev-pay', { schema: { querystring: callbackQuery } }, async (req, reply) => {
       const q = req.query as { o: string; p: string; Authority?: string; b?: string; t?: PageTheme };
       const row = await withOffice(
         pool,
         q.o,
-        async (db) => (await db.query<PaymentRow>(`select ${PAYMENT_COLS}, authority from payments where id = $1`, [q.p])).rows[0],
+        async (db) => (await db.query<PaymentRow & { code_key: string | null }>(`select ${PAYMENT_COLS}, authority, code_key from payments where id = $1`, [q.p])).rows[0],
       );
       const html = (status: number, body: string) => reply.status(status).header('content-type', 'text/html; charset=utf-8').send(body);
       if (!row || !row.authority || row.authority !== q.Authority || row.status !== 'pending')
@@ -350,32 +464,30 @@ export async function billingRoutes(app: FastifyInstance, o: BillingOptions) {
     });
   }
 
-  async function applyPayment(office: string, id: string, refId: string | null, card: string | null): Promise<Status> {
-    return withOffice(pool, office, async (db) => {
-      const p = await db.query<{ status: Status; plan: string; period: Period; seats: number | null; days: number | null; credit: string; device_id: string | null }>(
-        'select status, plan, period, seats, days, credit, device_id from payments where id = $1 for update',
-        [id],
-      );
-      const row = p.rows[0]!;
-      // برگشت هم‌زمان یا تکراری: فقط بار اول تمدید می‌کند.
-      if (row.status !== 'pending') return row.status;
-      const cur = await db.query<{ expires_at: Date }>('select expires_at from offices where id = $1 for update', [office]);
-      const c = cur.rows[0]!;
-      // پلن و مدت همان لحظهٔ خرید؛ پنل حذفشان کند هم ردیفشان هست. پرداخت‌های پیش از days مدت را از فهرست می‌گیرند.
-      const cat = await readCatalog(db);
-      const plan = cat.plans.find((x) => x.id === row.plan)!;
-      const term = cat.terms.find((x) => x.id === row.period);
-      const days = row.days ?? (term ? termDays(term) : 30);
-      const seats = seatsFor(plan, row.seats ?? undefined);
-      // اعتبار کم‌شده یعنی روزهای مانده خریده شد و دورهٔ تازه از امروز است؛ بی اعتبار، روزهای مانده سر جایش.
-      const until = new Date(expiryAfter(c.expires_at.toISOString(), Number(row.credit), days, Date.now()));
-      await db.query('update offices set plan = $2, trial = false, seats = $3, expires_at = $4 where id = $1', [office, plan.id, seats, until]);
-      await db.query("update payments set status = 'paid', ref_id = $2, card = $3, paid_at = now(), expires_at = $4 where id = $1", [id, refId, card, until]);
-      // پلن کوچک‌تر: دستگاه‌های اضافه همین‌جا بیرون می‌روند (صفحهٔ خرید پیش از پرداخت گفته بود).
-      // دستگاهی که پرداخت کرد همیشه می‌ماند؛ وگرنه برنامهٔ دیگری که تازه‌تر دیده شده جایش را می‌گرفت و خریدار بیرون می‌افتاد.
-      await trimDevices(db, office, seats, row.device_id);
-      return 'paid';
-    });
+  async function applyPayment(db: Db, office: string, id: string, refId: string | null, card: string | null): Promise<Status> {
+    const p = await db.query<{ status: Status; plan: string; period: Period; seats: number | null; days: number | null; credit: string; device_id: string | null }>(
+      'select status, plan, period, seats, days, credit, device_id from payments where id = $1 for update',
+      [id],
+    );
+    const row = p.rows[0]!;
+    // برگشت هم‌زمان یا تکراری: فقط بار اول تمدید می‌کند.
+    if (row.status !== 'pending') return row.status;
+    const cur = await db.query<{ expires_at: Date }>('select expires_at from offices where id = $1 for update', [office]);
+    const c = cur.rows[0]!;
+    // پلن و مدت همان لحظهٔ خرید؛ پنل حذفشان کند هم ردیفشان هست. پرداخت‌های پیش از days مدت را از فهرست می‌گیرند.
+    const cat = await readCatalog(db);
+    const plan = cat.plans.find((x) => x.id === row.plan)!;
+    const term = cat.terms.find((x) => x.id === row.period);
+    const days = row.days ?? (term ? termDays(term) : 30);
+    const seats = seatsFor(plan, row.seats ?? undefined);
+    // اعتبار کم‌شده یعنی روزهای مانده خریده شد و دورهٔ تازه از امروز است؛ بی اعتبار، روزهای مانده سر جایش.
+    const until = new Date(expiryAfter(c.expires_at.toISOString(), Number(row.credit), days, Date.now()));
+    await db.query('update offices set plan = $2, trial = false, seats = $3, expires_at = $4 where id = $1', [office, plan.id, seats, until]);
+    await db.query("update payments set status = 'paid', ref_id = $2, card = $3, paid_at = now(), expires_at = $4 where id = $1", [id, refId, card, until]);
+    // پلن کوچک‌تر: دستگاه‌های اضافه همین‌جا بیرون می‌روند (صفحهٔ خرید پیش از پرداخت گفته بود).
+    // دستگاهی که پرداخت کرد همیشه می‌ماند؛ وگرنه برنامهٔ دیگری که تازه‌تر دیده شده جایش را می‌گرفت و خریدار بیرون می‌افتاد.
+    await trimDevices(db, office, seats, row.device_id);
+    return 'paid';
   }
 
   async function markFailed(office: string, id: string): Promise<Status> {
@@ -409,8 +521,9 @@ async function dayValue(db: Db, s: Subscription, cat: FullCatalog): Promise<numb
   );
   const r = rows[0];
   if (r) return dayValueOf(Number(r.amount) / 10, Number(r.credit) / 10, r.days);
-  const plan = cat.plans.find((p) => p.id === s.plan);
-  const t = bestTerm(forSale(live(cat)).terms);
+  const active = live(cat);
+  const plan = active.plans.find((p) => p.id === s.plan) ?? cat.plans.find((p) => p.id === s.plan);
+  const t = bestTerm(forSale(active).terms);
   return plan && t ? dayValueOf(priceOf(plan, t, s.seats), 0, termDays(t)) : 0;
 }
 

@@ -11,7 +11,7 @@ const enamel = {
   support: ['var(--full)', 'var(--pri)'],
 } as const;
 
-/** نگاره‌های رنگی و چندلایهٔ کاشی‌های «بخش‌ها» در گوشی (طراحی با Codex، الهام از صفحهٔ خدمات اپ بلو؛ خواستهٔ مهدی). */
+/** نگاره‌های رنگی و چندلایهٔ کاشی‌های «بخش‌ها» در گوشی. */
 export function SectionArt({ name }: { name: SectionName }) {
   const instance = useId();
   const prefix = `section-${name}-${instance}`;

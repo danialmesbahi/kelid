@@ -13,7 +13,7 @@ export interface SyncTarget {
 
 /**
  * چیزهایی که از محیط برنامه لازم است: کی برنامه دوباره جلوی چشم آمد یا اینترنت برگشت، و آیا الان فعال است.
- * مرورگر و الکترون از document و رویداد online می‌خوانند؛ گوشی (React Native) از AppState.
+ * مرورگر و الکترون از document و رویدادهای اتصال می‌خوانند؛ گوشی (React Native) از AppState.
  */
 export interface SyncEnv {
   onWake(fn: () => void): () => void;
@@ -26,9 +26,11 @@ export const browserSyncEnv: SyncEnv = {
   onWake(fn) {
     const visible = () => document.visibilityState === 'visible' && fn();
     addEventListener('online', fn);
+    addEventListener('offline', fn);
     document.addEventListener('visibilitychange', visible);
     return () => {
       removeEventListener('online', fn);
+      removeEventListener('offline', fn);
       document.removeEventListener('visibilitychange', visible);
     };
   },
@@ -73,6 +75,7 @@ export class SyncEngine {
   private running: Promise<void> | null = null;
   private again = false;
   private applying = false;
+  private needsRefresh = false;
   private timer: ReturnType<typeof setTimeout> | undefined;
   private retry = 0;
   private stopped = false;
@@ -107,11 +110,16 @@ export class SyncEngine {
   start() {
     // نوشتن محلی ⇒ کمی صبر تا چند تغییر پشت هم یک‌جا بروند.
     this.cleanup.push(this.target.subscribe(() => !this.applying && this.schedule(DEBOUNCE_MS)));
-    this.cleanup.push(this.env.onWake(() => this.schedule(0)));
+    const wake = () => {
+      // قطع اینترنت را حتی وسط یک درخواست طولانی، بی‌درنگ نشان بده.
+      if (offlineNow() && this.status.phase !== 'blocked') this.set({ phase: 'offline' });
+      this.schedule(0);
+    };
+    this.cleanup.push(this.env.onWake(wake));
     // هر دقیقه یک سر زدن کوچک، فقط وقتی برنامه جلوی چشم است؛ پس‌زمینه هیچ پردازشی ندارد.
     const id = setInterval(() => this.env.active() && this.schedule(0), PERIODIC_MS);
     this.cleanup.push(() => clearInterval(id));
-    this.schedule(0);
+    wake();
     void this.listen();
   }
 
@@ -201,6 +209,8 @@ export class SyncEngine {
 
   private set(patch: Partial<SyncStatus>) {
     const next = { ...this.status, ...patch };
+    // پاسخ دیررسِ دور قبلی نباید نشانگر را در حالت قطع به «همگام» برگرداند.
+    if (offlineNow() && next.phase !== 'blocked') next.phase = 'offline';
     if (next.phase === this.status.phase && next.pending === this.status.pending && next.lastSync === this.status.lastSync) return;
     this.status = next;
     for (const l of this.listeners) l();
@@ -235,12 +245,13 @@ export class SyncEngine {
 
   private async cycle() {
     if (this.stopped) return;
-    const info = await this.store.syncInfo();
-    this.set({ pending: info.pending });
-    if (info.office && info.office !== this.officeId) return this.set({ phase: 'blocked' });
-    if (offlineNow()) return this.set({ phase: 'offline' });
-    this.set({ phase: 'syncing' });
     try {
+      const info = await this.store.syncInfo();
+      if (this.stopped) return;
+      this.set({ pending: info.pending });
+      if (info.office && info.office !== this.officeId) return this.set({ phase: 'blocked' });
+      if (offlineNow()) return this.set({ phase: 'offline' });
+      this.set({ phase: 'syncing' });
       await this.store.bindOffice(this.officeId);
       this.held = false;
       await this.pushAll();
@@ -254,8 +265,13 @@ export class SyncEngine {
       this.set({ phase: this.held && pending ? 'held' : 'idle', pending, lastSync: Date.now() });
       if (more) this.schedule(FULL_PAUSE_MS);
     } catch (e) {
+      if (this.stopped) return;
+      // نشانگر دریافت همراه هر دسته ثبت شده و دستهٔ موفق دیگر از سرور نمی‌آید.
+      if (this.needsRefresh) this.notify();
       const offline = e instanceof ApiError && e.code === 'offline';
-      this.set({ phase: offline ? 'offline' : 'error', pending: (await this.store.syncInfo()).pending });
+      // خودِ خواندن صف هم ممکن است موقتاً شکست بخورد. شمارش قبلی تا دور بعد معتبر می‌ماند.
+      const pending = await this.store.syncInfo().then((info) => info.pending, () => this.status.pending);
+      this.set({ phase: offline ? 'offline' : 'error', pending });
       if (e instanceof ApiError && e.code === 'unauthorized') return; // صفحهٔ ورود برمی‌گردد
       if (e instanceof ApiError && e.code === 'office_changed') return this.set({ phase: 'blocked' });
       this.schedule(jitter(RETRY_MS[Math.min(this.retry++, RETRY_MS.length - 1)]!));
@@ -277,6 +293,7 @@ export class SyncEngine {
         }
       }
       // فقط بعد از تأیید سرور پاک می‌شود؛ پاسخ گم‌شده یعنی ارسال دوباره، که سرور بی‌اثر می‌پذیرد.
+      if (this.stopped) return;
       await this.store.ackChanges(lastSeq);
       this.set({ pending: Math.max(0, this.status.pending - changes.length) });
     }
@@ -284,7 +301,6 @@ export class SyncEngine {
 
   private async pullAll() {
     let pages = 0;
-    let got = false;
     for (;;) {
       if (this.stopped) break;
       const { cursor } = await this.store.syncInfo();
@@ -299,8 +315,9 @@ export class SyncEngine {
         } finally {
           this.applying = false;
         }
+        if (this.stopped) return;
         if (again) {
-          got = true;
+          this.needsRefresh = true;
           continue;
         }
       }
@@ -311,7 +328,7 @@ export class SyncEngine {
         } finally {
           this.applying = false;
         }
-        got = true;
+        this.needsRefresh = true;
         // اولین همگام‌سازی با هزاران فایل: صفحه‌ها هر چند دسته یک بار تازه می‌شوند و بین دسته‌ها نفس می‌کشند.
         if (++pages % 6 === 0) this.notify();
         await new Promise((r) => setTimeout(r, 0));
@@ -320,7 +337,7 @@ export class SyncEngine {
       }
       if (!page.more) break;
     }
-    if (got) this.notify();
+    if (this.needsRefresh) this.notify();
   }
 
   private async photosUp() {
@@ -330,7 +347,7 @@ export class SyncEngine {
       if (!batch.length) return;
       const done: string[] = [];
       for (const p of batch) {
-        if (this.held) return;
+        if (this.stopped || this.held) return;
         try {
           await this.withToken((t) => this.api.uploadPhoto(t, p));
         } catch (e) {
@@ -343,6 +360,7 @@ export class SyncEngine {
         }
         done.push(p.id);
       }
+      if (this.stopped) return;
       await this.store.markPhotosUploaded(done);
     }
   }
@@ -359,8 +377,10 @@ export class SyncEngine {
       for (const id of ids) {
         tried.add(id);
         const thumb = await this.withToken((t) => this.api.downloadPhoto(t, id, 'thumb'));
+        if (this.stopped) return;
         if (!thumb) continue;
         await this.store.savePhotoThumb(id, thumb.bytes);
+        this.needsRefresh = true;
         // هر چند عکس یک بار صفحه تازه شود، نه با هر عکس.
         if (++got % PHOTO_BATCH === 0) this.notify();
       }
@@ -384,6 +404,7 @@ export class SyncEngine {
     if (!p) {
       p = this.withToken((t) => this.api.downloadPhoto(t, id, 'full'))
         .then(async (r) => {
+          if (this.stopped) return false;
           if (!r) {
             this.missing.add(id);
             return false;
@@ -404,6 +425,7 @@ export class SyncEngine {
   }
 
   private notify() {
+    this.needsRefresh = false;
     this.applying = true;
     try {
       this.target.refresh();

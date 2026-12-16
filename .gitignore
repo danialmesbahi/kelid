@@ -1,6 +1,7 @@
 node_modules/
 dist/
 dist-electron/
+dist-e2e/
 release/
 *.log
 .DS_Store
@@ -10,20 +11,12 @@ release/
 coverage/
 *.tsbuildinfo
 
-# graphify: commit graph.json, graph.html, GRAPH_REPORT.md; keep machine-specific files local
-graphify-out/cache/
-graphify-out/.graphify_*
-graphify-out/cost.json
-graphify-out/manifest.json
-
-# local DB files and agent-local settings
+# local databases and backups
+*.dump
 *.db
 *.db-wal
 *.db-shm
 *.key
-.claude/settings.local.json
-!graphify-out/.graphify_labels.json
-graphify-out/[0-9][0-9][0-9][0-9]-*/
 
 # Expo (apps/mobile): cache and generated native projects
 .expo/
@@ -34,3 +27,26 @@ apps/mobile/android/
 test-results/
 playwright-report/
 blob-report/
+
+# Private backup data and local credentials
+*.dump.enc
+*.enc
+*.p8
+*.jks
+*.keystore
+.ssh/
+.aws/
+credentials.json
+*.partial
+*.pem
+*.pfx
+*.p12
+*.mobileprovision
+*.sqlite
+*.sqlite3
+archives/
+**/backup.env
+**/server.env
+**/delivery.env
+__pycache__/
+*.pyc

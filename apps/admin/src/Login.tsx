@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { Icon, Logo } from '@kelid/ui';
-import { toFaDigits } from '@kelid/core';
+import { toEnDigits, toFaDigits } from '@kelid/core';
 import { api, ApiError, DEMO } from './api';
 import { useAuth } from './auth';
 
@@ -13,11 +13,9 @@ function loginError(e: unknown): string {
   return 'ورود انجام نشد؛ دوباره امتحان کنید.';
 }
 
-const digits = (s: string) => s.replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 0x06f0)).replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660));
-
 /** شمارهٔ موبایل: فقط رقم، حداکثر ۱۱ رقم؛ «۹۱۲…» بی صفر اول، خودش صفر می‌گیرد. */
 const phoneDigits = (s: string) => {
-  const d = digits(s).replace(/\D/g, '');
+  const d = toEnDigits(s).replace(/\D/g, '');
   return (d.startsWith('9') ? `0${d}` : d).slice(0, 11);
 };
 const phoneOk = (s: string) => /^09\d{9}$/.test(s);
@@ -63,7 +61,7 @@ export function Login() {
           <Logo size={44} />
           <span className="col">
             <h1 id="ad-login-title" className="t2">
-              پنل فروشنده
+              پنل بوملک
             </h1>
             <span className="sm mute">فقط برای تیم بوملک</span>
           </span>
@@ -134,7 +132,7 @@ export function Login() {
                 maxLength={6}
                 placeholder="کد شش‌رقمی"
                 value={code}
-                onChange={(e) => setCode(digits(e.target.value).replace(/\D/g, '').slice(0, 6))}
+                onChange={(e) => setCode(toEnDigits(e.target.value).replace(/\D/g, '').slice(0, 6))}
               />
               <span className="hint">عدد شش‌رقمی برنامه Google Authenticator یا برنامه مشابه روی گوشی‌تان.</span>
             </label>

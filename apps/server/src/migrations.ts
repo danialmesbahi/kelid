@@ -175,7 +175,7 @@ export const migrations: readonly string[] = [
     using (office_id = kelid_office())
     with check (office_id = kelid_office());
   `,
-  // 9: پنل فروشنده (تیم کلید). حساب‌های مدیر فروشنده جدا از کاربران دفترهاست و با رمز + کد دومرحله‌ای وارد می‌شود.
+  // 9: پنل فروشنده (تیم بوملک). حساب‌های مدیر فروشنده جدا از کاربران دفترهاست و با رمز + کد دومرحله‌ای وارد می‌شود.
   // دسترسی فروشنده به همهٔ دفترها فقط در تراکنشی است که withVendor (db.ts) پرچم kelid.vendor را برایش روشن کرده؛
   // سیاست‌های تازه کنار office_isolation می‌نشینند و جای آن را نمی‌گیرند. از جدول‌های دادهٔ دفتر (entities، عکس‌ها)
   // چیزی به فروشنده نمی‌رسد. vendor_notes یادداشت‌های پشتیبانی و سابقهٔ تمدید و تعلیق هر دفتر است و دفترها آن را نمی‌بینند.
@@ -343,8 +343,8 @@ export const migrations: readonly string[] = [
    where r.id = d.id and r.n > r.seats;
   select set_config('kelid.vendor', '', true);
   `,
-  // 14: پشتیبانی تیکتی. هر تیکت یک موضوع و رشته‌ای از پیام‌ها بین کاربر و تیم کلید است؛ مال دفتر (RLS) و پنل فروشنده
-  // با kelid_vendor پاسخ می‌دهد. unread = پاسخی از تیم کلید که کاربر هنوز ندیده (نشانِ کنار «پشتیبانی»).
+  // 14: پشتیبانی تیکتی. هر تیکت یک موضوع و رشته‌ای از پیام‌ها بین کاربر و تیم بوملک است؛ مال دفتر (RLS) و پنل فروشنده
+  // با kelid_vendor پاسخ می‌دهد. unread = پاسخی از تیم بوملک که کاربر هنوز ندیده (نشانِ کنار «پشتیبانی»).
   `
   create table support_tickets (
     office_id uuid not null default kelid_office() references offices (id),
@@ -520,6 +520,81 @@ export const migrations: readonly string[] = [
   alter table payments add constraint payments_gateway_check check (gateway in ('zarinpal', 'dev', 'credit'));
   alter table payments drop constraint payments_days_check;
   alter table payments add constraint payments_days_check check (days between 1 and 20000);
+  `,
+  `
+  -- نقش‌های قدیمی مطابق نام و ظرفیت به‌صورت خودکار نمایش داده می‌شوند.
+  alter table plans add column icon text not null default 'auto'
+    check (icon in ('auto','solo','office','large','home','key','crown','gem','towers','pin','briefcase','star','shield','rocket','shop','garden'));
+  select set_config('kelid.vendor', 'on', true);
+  update plans set hidden = true where id in (
+    select id from plans where not hidden and deleted_at is null order by sort, created_at, id offset 3
+  );
+  select set_config('kelid.vendor', '', true);
+  `,
+  `
+  alter table terms add column gift_days int not null default 0 check (gift_days between 0 and 365);
+  alter table plans
+    add column discount int not null default 0 check (discount between 0 and 90),
+    add column code_off int not null default 0 check (code_off between 0 and 90),
+    add column discount_until timestamptz,
+    add column code_until timestamptz,
+    add column code_hash text,
+    add constraint discount_deadline check ((discount = 0) = (discount_until is null)),
+    add constraint code_deadline check ((code_off = 0) = (code_until is null)),
+    add constraint discount_code_pair check ((code_off = 0) = (code_hash is null));
+  `,
+  `
+  alter table plans drop constraint plans_code_off_check;
+  alter table plans add constraint plans_code_off_check check (code_off between 0 and 100);
+  alter table payments drop constraint payments_gateway_check;
+  alter table payments add constraint payments_gateway_check check (gateway in ('zarinpal', 'dev', 'credit', 'discount'));
+  `,
+  // دو پیشنهاد سراسری مستقل از ردیف‌های پلن، شامل پلن‌های بعدی هم می‌شوند.
+  `
+  create table catalog_discounts (
+    kind text primary key check (kind in ('public', 'code')),
+    off int not null default 0 check (off between 0 and case when kind = 'code' then 100 else 90 end),
+    ends_at timestamptz,
+    code_hash text,
+    check ((off = 0) = (ends_at is null)),
+    check ((kind = 'code' and off > 0) = (code_hash is not null))
+  );
+  insert into catalog_discounts (kind) values ('public'), ('code');
+  alter table catalog_discounts enable row level security;
+  alter table catalog_discounts force row level security;
+  create policy catalog_read on catalog_discounts for select using (kind = 'public' or kelid_office() is not null);
+  create policy vendor_write on catalog_discounts using (kelid_vendor()) with check (kelid_vendor());
+  `,
+  // کدهای قدیمی محدودیتی نداشتند. برای کد جدید پیش‌فرض پنل یک خرید است.
+  `
+  alter table plans add column code_limit int check (code_limit > 0);
+  alter table catalog_discounts add column code_limit int check (kind = 'code' and code_limit > 0 or code_limit is null);
+  alter table payments add column code_key text;
+  -- کلید وابسته به شماره و نوبت صدور کد است. تغییر دفتر نباید به شماره سهمیه تازه بدهد.
+  create table discount_claims (
+    usage_key text not null,
+    payment_id uuid not null,
+    status text not null check (status in ('pending','paid','failed','canceled')),
+    reserved_until timestamptz not null,
+    primary key (usage_key, payment_id)
+  );
+  alter table discount_claims enable row level security;
+  alter table discount_claims force row level security;
+  create policy discount_scope on discount_claims
+    using (kelid_office() is not null and usage_key = current_setting('kelid.discount_key', true))
+    with check (kelid_office() is not null and usage_key = current_setting('kelid.discount_key', true));
+
+  -- تغییر وضعیت پرداخت و رزرو همیشه در یک تراکنش انجام می‌شود، حتی برای خرید رایگان.
+  create function sync_discount_claim() returns trigger language plpgsql as $$
+  begin
+    perform set_config('kelid.discount_key', new.code_key, true);
+    insert into discount_claims (usage_key, payment_id, status, reserved_until)
+      values (new.code_key, new.id, new.status, new.created_at + interval '30 minutes')
+      on conflict (usage_key, payment_id) do update set status = excluded.status;
+    return new;
+  end $$;
+  create trigger payment_discount after insert or update of status on payments
+    for each row when (new.code_key is not null) execute function sync_discount_claim();
   `,
 ];
 

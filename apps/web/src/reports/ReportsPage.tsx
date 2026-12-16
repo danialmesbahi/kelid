@@ -5,7 +5,7 @@ import {
   formatJalaliDay, formatPlaque, formatToman, jalaliOf, JALALI_MONTHS, listingTitle, officeReport, toFaDigits,
   type DealType, type Listing, type OfficeReport, type PropertyKind, type ReportPeriod,
 } from '@kelid/core';
-import { useQuery, useSlow } from '../data';
+import { useQuery } from '../data';
 import { reportsQuery } from '../queries';
 import { PageSkeleton } from '../layout/PageSkeleton';
 import { useAuth, useMember } from '../auth/AuthContext';
@@ -46,18 +46,21 @@ function prevLabel(period: ReportPeriod, from: string): string {
 }
 
 /** نام همکاران از سرور؛ فقط برای مدیر و فقط وقتی وارد حساب دفتر شده. یک بار در هر اجرای برنامه. */
-let teamCache: Map<string, string> | undefined;
+let teamCache: { office: string; names: Map<string, string> } | undefined;
 function useTeamNames(): Map<string, string> | undefined {
-  const { status, api, withToken } = useAuth();
+  const { status, api, session, withToken } = useAuth();
   const { manager } = useMember();
-  const [names, setNames] = useState(teamCache);
+  const office = session?.office.id;
+  const [team, setTeam] = useState(teamCache);
+  const names = team?.office === office ? team?.names : undefined;
   useEffect(() => {
-    if (names || status !== 'signedIn' || !api || !manager) return;
+    if (!office || names || status !== 'signedIn' || !api || !manager) return;
     let live = true;
     withToken((t) => api.team(t)).then(
       (t) => {
-        teamCache = new Map(t.members.map((m) => [m.id, m.name]));
-        if (live) setNames(teamCache);
+        if (!live) return;
+        teamCache = { office, names: new Map(t.members.map((m) => [m.id, m.name])) };
+        setTeam(teamCache);
       },
       () => {
         /* بی‌اینترنت: بخش همکاران نشان داده نمی‌شود */
@@ -66,13 +69,12 @@ function useTeamNames(): Map<string, string> | undefined {
     return () => {
       live = false;
     };
-  }, [names, status, api, manager, withToken]);
+  }, [office, names, status, api, manager, withToken]);
   return manager ? names : undefined;
 }
 
 export function ReportsPage() {
   const data = useQuery(reportsQuery.key, reportsQuery.fn);
-  const slow = useSlow(!data);
   const [period, setPeriodState] = useState<ReportPeriod>(savedPeriod);
   const r = useMemo(() => (data ? officeReport(data, period) : undefined), [data, period]);
   const team = useTeamNames();
@@ -87,7 +89,7 @@ export function ReportsPage() {
     }
   };
 
-  if (!data || !r) return slow ? <PageSkeleton /> : null;
+  if (!data || !r) return <PageSkeleton kind="reports" />;
 
   const listings = new Map<string, Listing>(data.listings.map((l) => [l.id, l]));
   const vs = prevLabel(period, r.from);

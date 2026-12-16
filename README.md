@@ -5,26 +5,25 @@
 | سند | برای |
 |---|---|
 | [docs/ONBOARDING.md](docs/ONBOARDING.md) | هم‌تیمی تازه: نصب، اجرا، روند کار تیمی، مشکلات رایج |
-| [AGENTS.md](AGENTS.md) | قوانین پروژه برای ایجنت‌های هوش مصنوعی و آدم‌ها (Claude Code از راه [CLAUDE.md](CLAUDE.md)) |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | جریان داده، نقشهٔ ماژول‌ها، مسیرها، دستورالعمل افزودن صفحه و فیلد |
 | [docs/TECH_STACK.md](docs/TECH_STACK.md) | دلیل انتخاب هر فناوری و نقشهٔ فازها |
-| [graphify-out/GRAPH_REPORT.md](graphify-out/GRAPH_REPORT.md) | گراف دانش پروژه (نودها، گروه‌ها، ارتباط‌ها) |
 | [docs/ROADMAP.md](docs/ROADMAP.md) | فازها، کارهای باز و تقسیم کار بین هم‌تیمی‌ها |
 
-## شروع سریع با Claude Code
+## انتشار و توسعه
 
-پیش‌نیاز: Node 22+، Git و GitHub CLI که با `gh auth login` وارد حساب دارای دسترسی به این مخزن شده باشد. این متن را به Claude Code بدهید:
+`main` نسخهٔ انتشار است. بازخورد دفترها و تغییرات بعدی از شاخه‌های مبتنی بر `develop` با بازبینی وارد `develop` می‌شوند. برای انتشار، تغییرات تأییدشده را در شاخه‌ای به شکل `chore/<issue>-release-<name>` روی آخرین `main` آماده کنید. ادغام در `main` پس از بازبینی هم‌تیمی و موفقیت CI انجام می‌شود.
 
-> Clone https://github.com/danialmesbahi/kelid into this folder, open it, run `npm run setup`, then read AGENTS.md and docs/ROADMAP.md and show me the open Phase 1 issues so I can pick one with /kelid-task.
-
-بعد از آن روند هر کار: `/kelid-task` ← کد ← `/kelid-ship`. اگر هم‌تیمی چیزی merge کرد: `/kelid-sync`.
+برای ساخت نسخهٔ متصل به حساب‌های دفتر و بازیابی پشتیبان، [راهنمای استقرار](docs/DEPLOY.md) را بخوانید. ساخت وب برای انتشار به `VITE_KELID_API_URL` با HTTPS و `VITE_KELID_LICENSE_KEY` عمومی نیاز دارد. برای کار محلی از `npm run dev` و برای بررسی بسته بدون کلیدهای واقعی از `npm run launch -- preview` استفاده کنید.
 
 ## ساختار
 
 ```
 apps/web       رابط کاربری (React + Vite) — مشترک بین وب، گوشی و ویندوز
 apps/desktop   پوستهٔ ویندوز (Electron) و ساخت فایل نصب
-apps/server    سرور فاز ۲ (Fastify + PostgreSQL، جداسازی دفترها با RLS)
+apps/mobile    برنامهٔ iOS با Expo
+apps/admin     پنل مدیریت اشتراک و پشتیبانی
+apps/site      سایت معرفی
+apps/server    سرور (Fastify + PostgreSQL، جداسازی دفترها با RLS)
 packages/core  مدل داده، جستجوی فارسی، تطبیق مشتری و فایل، لایهٔ داده
 packages/ui    سیستم طراحی (توکن‌های رنگ، پلاک، آیکون‌ها، اجزا)
 ```
@@ -67,11 +66,11 @@ npm run dist:win
 | ویندوز | SQLite رمزگذاری‌شده (SQLCipher v4، AES-256)؛ کلیدش با DPAPI ویندوز محافظت می‌شود | `%APPDATA%\Kelid\kelid.db` |
 | وب و گوشی | SQLite WASM روی حافظهٔ ماندگار مرورگر (OPFS) در یک Worker | حافظهٔ همان مرورگر |
 
-- هر تغییر در جدول `outbox` هم ثبت می‌شود تا در فاز ۲ با سرور همگام شود.
+- هر تغییر در جدول `outbox` هم ثبت می‌شود تا با سرور همگام شود.
 - ساختار دیتابیس با مهاجرت‌های شماره‌دار در `packages/core/src/sql/schema.ts` تعریف می‌شود. مهاجرت قبلی را هرگز ویرایش نکنید؛ همیشه مهاجرت تازه اضافه کنید.
-- دادهٔ نمونه فقط در اولین اجرا وارد می‌شود و از «تنظیمات» پاک می‌شود.
+- نصب تازهٔ نسخهٔ انتشار خالی است. دادهٔ نمونه فقط هنگام توسعهٔ محلی بدون سرور وارد می‌شود.
 - بوملک در هر لحظه فقط در یک تب مرورگر می‌تواند به دیتابیس وصل شود. تب‌های دیگر پیام می‌دهند.
 
 ## وضعیت
 
-فاز ۰ تمام شده است. در فاز ۱ دیتابیس ماندگار، حرکت‌ها و فایل نصب آماده‌اند. باقی‌ماندهٔ فاز ۱: عکس‌ها، ویرایش فایل و ثبت مشتری.
+بازخوردها از بخش «پشتیبانی» برنامه به پنل مدیریت می‌رسند.

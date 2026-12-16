@@ -14,7 +14,11 @@ const VENDOR_BATCH_MS = 50;
 interface Message {
   o?: string; // دفتری که داده‌اش عوض شد
   d?: string; // دستگاهی که عوضش کرد (یا باید بیرون بیفتد)
-  k?: 'kick' | 'billing';
+  k?: 'kick' | 'billing' | 'catalog';
+}
+
+export async function announceCatalog(db: Queryable): Promise<void> {
+  await db.query('select pg_notify($1, $2)', [LIVE_CHANNEL, JSON.stringify({ k: 'catalog' } satisfies Message)]);
 }
 
 /**
@@ -179,6 +183,11 @@ export class LiveHub {
     try {
       m = JSON.parse(payload ?? '') as Message;
     } catch {
+      return;
+    }
+    if (m.k === 'catalog') {
+      for (const listeners of this.offices.values()) for (const listener of listeners) listener.billing();
+      for (const vendor of this.vendors) vendor.changed(['catalog']);
       return;
     }
     if (m.k === 'kick') {

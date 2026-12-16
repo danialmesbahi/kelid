@@ -1,26 +1,16 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
 import { Icon } from '@kelid/ui';
 import { normalizeForSearch, toEnDigits, toFaDigits, type DealType, type GeoPoint } from '@kelid/core';
 import { useSlow } from '../data';
 import type { KelidMap } from './engine';
 import { useCityPlaces } from '../places/hooks';
+import { loadCities } from '../places/places';
+import { mapView } from './view';
 import { canonical, fullAddress, sameName, type Spot } from './near';
 import './map.css';
 
 // جای ملک روی نقشه: پین وسط نقشه ثابت است و مشاور نقشه را زیرش می‌کشد (مثل اسنپ)؛ برای دست لرزان و
 // انگشت روی گوشی از «کشیدن پین» ساده‌تر است. رنگ پین همان رنگ پلاک نوع معامله است.
-
-const TEHRAN = { center: [51.389, 35.6892] as [number, number], zoom: 11 };
-const LAST = 'kelid.map.last';
-
-/** فایل بعدی همان‌جا باز شود که فایل قبلی علامت خورد؛ دفترها معمولاً در چند محلهٔ نزدیک کار می‌کنند. */
-function lastView(): { center: [number, number]; zoom: number } {
-  try {
-    const v = JSON.parse(localStorage.getItem(LAST) ?? 'null') as { center: [number, number]; zoom: number } | null;
-    if (v && Number.isFinite(v.center[0]) && Number.isFinite(v.center[1]) && Number.isFinite(v.zoom)) return v;
-  } catch { /* حافظهٔ مرورگر در دسترس نیست */ }
-  return TEHRAN;
-}
 
 const round = (n: number) => Math.round(n * 1e6) / 1e6;
 
@@ -49,8 +39,12 @@ export function LocationPick({ city: cityName, value, onChange, deal, hood, stre
   const [raw, setRaw] = useState<Spot | null>(null);
   const city = useCityPlaces(cityName);
   const spot = useMemo(() => (raw ? canonical(raw, city) : null), [raw, city]);
-  // فقط نقطهٔ شروع؛ بعد از آن خود نقشه جای پین است
-  const [start] = useState(() => (value ? { center: [value.lng, value.lat] as [number, number], zoom: 16 } : lastView()));
+  const cities = loadCities();
+  const view = useMemo(() => mapView(cityName, cities, value), [cityName, cities, value]);
+  const canOpen = !!view;
+  // ممکن است کاربر در زمان بارگیری موتور نقشه شهر را عوض کند.
+  const currentView = useEffectEvent(() => view);
+  const went = useRef('');
 
   useEffect(() => {
     const on = () => { setOnline(true); setFailed(false); };
@@ -61,7 +55,7 @@ export function LocationPick({ city: cityName, value, onChange, deal, hood, stre
   }, []);
 
   useEffect(() => {
-    if (!online) return;
+    if (!online || !canOpen) return;
     let map: KelidMap | undefined;
     let dead = false;
     let theme: MutationObserver | undefined;
@@ -69,8 +63,9 @@ export function LocationPick({ city: cityName, value, onChange, deal, hood, stre
       .then(({ openMap, restyle, spotNear }) => {
         const el = box.current;
         if (dead || !el) return;
-        const c = mapRef.current?.getCenter();
-        map = openMap(el, c ? [c.lng, c.lat] : start.center, mapRef.current?.getZoom() ?? start.zoom);
+        const start = currentView();
+        if (!start) return;
+        map = openMap(el, start.center, start.zoom);
         mapRef.current = map;
         const m = map;
         let gotTile = false;
@@ -101,31 +96,36 @@ export function LocationPick({ city: cityName, value, onChange, deal, hood, stre
           pick.current({ lat: round(p.lat), lng: round(p.lng) });
           want = true;
           m.triggerRepaint();
-          try { localStorage.setItem(LAST, JSON.stringify({ center: [p.lng, p.lat], zoom: m.getZoom() })); } catch { /* اختیاری */ }
         });
         theme = new MutationObserver(() => restyle(m, el));
         theme.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
       })
-      .catch(() => setFailed(true));
+      .catch(() => { if (!dead) setFailed(true); });
     return () => {
       dead = true;
       theme?.disconnect();
+      mapRef.current = null;
+      went.current = '';
       map?.remove();
       setReady(false);
     };
-  }, [online, retry, start]);
+  }, [online, retry, canOpen]);
 
-  // پین از جای دیگری (مثلاً لینک آگهی) پر شد: نقشه همان‌جا برود
+  // با تغییر شهر یا پاک شدن پین، بدون ثبت مختصات برای ملک به مرکز شهر برگردیم.
   useEffect(() => {
     const m = mapRef.current;
-    if (!m || !value) return;
+    if (!m || !view) return;
+    if (!value) {
+      went.current = '';
+      m.jumpTo(view);
+      return;
+    }
     const c = m.getCenter();
-    if (Math.abs(c.lat - value.lat) > 1e-5 || Math.abs(c.lng - value.lng) > 1e-5) m.jumpTo({ center: [value.lng, value.lat], zoom: Math.max(m.getZoom(), 15) });
-  }, [value, ready]);
+    if (Math.abs(c.lat - value.lat) > 1e-5 || Math.abs(c.lng - value.lng) > 1e-5) m.jumpTo({ center: view.center, zoom: Math.max(m.getZoom(), 15) });
+  }, [value, view]);
 
   // محله یا خیابان در فرم نوشته شد و پین هنوز نخورده: نقشه همان‌جا برود تا مشاور فقط کمی جابه‌جایش کند.
   // جای محله از فهرست شهر دفتر است؛ خیابان روی کاشی‌های دور محله‌اش (یا محله‌های خود خیابان) پیدا می‌شود.
-  const went = useRef('');
   useEffect(() => {
     const m = mapRef.current;
     if (!m || !ready || value || !city) return;
