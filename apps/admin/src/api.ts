@@ -4,7 +4,7 @@ import { activePlan, maxDiscount, MAX_VISIBLE_PLANS, type TimedDiscount, type Co
 import { normalizeForSearch, toEnDigits } from '@kelid/core/persian';
 import { demoCatalogId, demoCodeHash, readDemoCatalog, saveDemoCatalog, SHARED_CODE } from './demoCatalog';
 
-// همهٔ تماس‌های پنل با سرور (apps/server/src/admin/routes.ts). VITE_ADMIN_API_URL=demo = دادهٔ نمایشی برای پیش‌نمایش.
+// همه تماس‌های پنل با سرور (apps/server/src/admin/routes.ts). VITE_ADMIN_API_URL=demo = داده نمایشی برای پیش‌نمایش.
 
 export type OfficeStatus = 'trial' | 'active' | 'ending' | 'expired' | 'suspended';
 export type PaymentStatus = 'paid' | 'pending' | 'failed' | 'canceled';
@@ -154,7 +154,7 @@ export interface TicketDetail {
   messages: Array<{ id: string; body: string; from: 'user' | 'support'; author: string; createdAt: string; files: TicketFile[] }>;
 }
 
-/** یک باگ در همهٔ دفترها (با اثرانگشت یکی شده). */
+/** یک باگ در همه دفترها (با اثرانگشت یکی شده). */
 export interface ClientError {
   fingerprint: string;
   count: number;
@@ -316,7 +316,7 @@ export interface AdminApi {
   setDeleted(token: string, kind: CatalogKind, id: string, deleted: boolean): Promise<AdminCatalog>;
   order(token: string, kind: CatalogKind, ids: string[]): Promise<AdminCatalog>;
   /**
-   * اتصال زنده: changed با شناسهٔ دفترهایی که عوض شدند (فهرست خالی = همه‌چیز را تازه کن). تا بسته شدن اتصال
+   * اتصال زنده: changed با شناسه دفترهایی که عوض شدند (فهرست خالی = همه‌چیز را تازه کن). تا بسته شدن اتصال
    * باز می‌ماند؛ قطع شدنش با ApiError می‌آید تا دوباره وصل شود.
    */
   listen(token: string, on: { open(): void; changed(offices: string[]): void }, signal: AbortSignal): Promise<void>;
@@ -465,7 +465,7 @@ function httpApi(base: string): AdminApi {
 
 export const api: AdminApi | null = DEMO ? demoApi() : URL_ ? httpApi(URL_.replace(/\/+$/, '')) : null;
 
-/* ---------- دادهٔ نمایشی: همان رفتار سرور، در حافظه ---------- */
+/* ---------- داده نمایشی: همان رفتار سرور، در حافظه ---------- */
 
 function demoApi(): AdminApi {
   const DAY = 86_400_000;

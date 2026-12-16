@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 
 export type Theme = 'light' | 'dark' | 'auto';
 
-// همان کلید برنامهٔ اصلی؛ index.html پیش از اولین نقاشی اعمالش می‌کند.
+// همان کلید برنامه اصلی؛ index.html پیش از اولین نقاشی اعمالش می‌کند.
 function read(): Theme {
   try {
     const t = JSON.parse(localStorage.getItem('kelid.theme') ?? '"auto"') as Theme;

@@ -10,7 +10,7 @@ import { adminPath } from './src/adminRoutes.ts';
 import { demoCodeHash, SHARED_CODE, type DemoCodes } from './src/demoCatalog.ts';
 import { forSale, DEFAULT_CATALOG, TRIAL_DAYS, type Catalog } from '../../packages/core/src/plans.ts';
 
-// فقط برای صفحهٔ گمشده، قالب خود پنل را با همان پاسخ ۴۰۴ برمی‌گردانیم.
+// فقط برای صفحه گمشده، قالب خود پنل را با همان پاسخ ۴۰۴ برمی‌گردانیم.
 const adminMissing: Plugin = {
   name: 'boomelk-admin-missing',
   configureServer(server) {
@@ -85,7 +85,7 @@ const demoPlans: Plugin = {
   },
 };
 
-// پنل فروشنده جدا از برنامهٔ دفترها ساخته و منتشر می‌شود (نشانی خودش، مثلاً admin.boomelk.example) تا هیچ‌چیزش در برنامهٔ مشتری نباشد.
+// پنل فروشنده جدا از برنامه دفترها ساخته و منتشر می‌شود (نشانی خودش، مثلاً admin.boomelk.example) تا هیچ‌چیزش در برنامه مشتری نباشد.
 export default defineConfig(({ command, mode }) => {
   if (command === 'build') {
     const env = loadEnv(mode, fileURLToPath(new URL('.', import.meta.url)), 'VITE_');

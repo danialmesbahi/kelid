@@ -17,7 +17,7 @@ function loginError(e: unknown): string {
 
 const phoneOk = (s: string) => /^09\d{9}$/.test(s);
 
-/** ورود تیم بوملک: شماره، رمز و کد شش‌رقمی برنامهٔ دومرحله‌ای. */
+/** ورود تیم بوملک: شماره، رمز و کد شش‌رقمی برنامه دومرحله‌ای. */
 export function Login() {
   useTheme();
   const otp = useRef<HTMLInputElement>(null);
@@ -168,7 +168,7 @@ export function Login() {
                 }}
               />
               <span id="totp-hint" className="hint">
-                کد شش‌رقمی برنامهٔ Google Authenticator یا برنامهٔ مشابه.
+                کد شش‌رقمی برنامه Google Authenticator یا برنامه مشابه.
                 {!DEMO && ' اگر رمز موقت دارید، این فیلد را خالی بگذارید.'}
               </span>
             </label>

@@ -14,7 +14,7 @@ import { Plans } from './pages/Plans';
 import { Beta } from './pages/Beta';
 import { TicketPage, Tickets } from './pages/Tickets';
 
-/** بی ورود فقط صفحهٔ ورود؛ هیچ داده‌ای پیش از آن از سرور خواسته نمی‌شود. */
+/** بی ورود فقط صفحه ورود؛ هیچ داده‌ای پیش از آن از سرور خواسته نمی‌شود. */
 function Gate() {
   const { admin } = useAuth();
   const { pathname } = useLocation();
