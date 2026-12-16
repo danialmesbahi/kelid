@@ -418,3 +418,22 @@ test('a shared coupon defaults to one completed purchase per phone across plans'
   await apply();
   await expect(web.locator('dd.pl-lines-total')).toContainText('بدون پرداخت');
 });
+
+test('admin two-factor field and validation remain visible with cosmetic filters', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 667 });
+  await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
+  await page.goto('/');
+  await page.addStyleTag({ content: '.ad-code,.ad-note{display:none!important}' });
+  await expect(page.locator('html')).toHaveClass(/dark/);
+  const otp = page.getByLabel('کد دومرحله‌ای', { exact: true });
+  await expect(otp).toBeVisible();
+  await page.emulateMedia({ colorScheme: 'light' });
+  await expect(page.locator('html')).not.toHaveClass(/dark/);
+  await page.getByLabel('شماره موبایل').fill('۰۹۱۲۰۰۰۰۰۰۰');
+  await page.locator('input[autocomplete="current-password"]').fill('12345678');
+  await page.getByRole('button', { name: 'ورود', exact: true }).click();
+  await expect(page.getByRole('alert')).toContainText('شش‌رقمی');
+  await expect(otp).toBeFocused();
+  await signIn(page);
+  await expect(page.locator('a.ad-orow').first()).toBeVisible();
+});

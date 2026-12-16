@@ -23,6 +23,7 @@ export function useTheme(): [Theme, (t: Theme) => void] {
     } catch {
       /* فقط تا بستن صفحه */
     }
+    if (theme !== 'auto') return;
     mq.addEventListener('change', apply);
     return () => mq.removeEventListener('change', apply);
   }, [theme]);

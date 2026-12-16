@@ -111,46 +111,48 @@
 }
 
 /* ورود */
-.ad-login {
+.vendor-login {
   min-height: 100dvh;
   display: grid;
   place-items: center;
   padding: 24px 16px;
   background: var(--bg);
 }
-.ad-login-card {
+.vendor-login-card {
   width: min(420px, 100%);
+  min-width: 0;
   padding: 30px 28px;
   display: flex;
   flex-direction: column;
   gap: 18px;
   box-shadow: var(--sh-lg);
 }
-.ad-pass {
+.vendor-pass {
   position: relative;
   display: block;
 }
-.ad-pass .fld {
+.vendor-pass .fld {
   padding-left: 52px;
 }
-.ad-pass .ib {
+.vendor-pass .ib {
   position: absolute;
   left: 4px;
   top: 3px;
 }
-.ad-code {
+.vendor-otp {
   font-size: 22px;
   letter-spacing: 0.35em;
   text-align: center;
 }
 /* راهنمای خالی فیلد کد: نوشتهٔ آرام فارسی، نه شش صفرِ فاصله‌دار */
-.ad-code::placeholder {
+.vendor-otp::placeholder {
   direction: rtl;
   font-size: 15px;
   font-weight: 400;
   letter-spacing: 0;
   color: var(--faint);
 }
+.vendor-feedback,
 .ad-note {
   display: flex;
   align-items: flex-start;
@@ -163,9 +165,11 @@
   font-size: 14px;
   line-height: 1.8;
 }
+.vendor-feedback .ic,
 .ad-note .ic {
   margin-top: 4px;
 }
+.vendor-feedback.bad,
 .ad-note.bad {
   background: var(--bad-tint);
   color: var(--bad);

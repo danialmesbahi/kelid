@@ -8,6 +8,7 @@ export type OfficeStatus = 'trial' | 'active' | 'ending' | 'expired' | 'suspende
 export type PaymentStatus = 'paid' | 'pending' | 'failed' | 'canceled';
 
 export interface Admin {
+  canInvite?: boolean;
   id: string;
   name: string;
   phone: string;
@@ -232,7 +233,21 @@ export class ApiError extends Error {
   }
 }
 
+export interface Manager {
+  name: string;
+  phone: string;
+}
+
+export interface ManagerSetup extends Manager {
+  secret: string;
+  nonce: string;
+}
+
 export interface AdminApi {
+  managers(token: string): Promise<{ admins: Manager[] }>;
+  inviteManager(token: string, input: Manager & { password: string; code: string }): Promise<{ invite: string }>;
+  setupManager(invite: string): Promise<ManagerSetup>;
+  activateManager(input: { invite: string; nonce: string; password: string; code: string }): Promise<void>;
   login(phone: string, password: string, code: string): Promise<{ token: string; expiresIn: number; admin: Admin }>;
   me(token: string): Promise<Admin>;
   stats(token: string): Promise<Stats>;
@@ -303,6 +318,10 @@ function httpApi(base: string): AdminApi {
     return s ? `?${s}` : '';
   };
   return {
+    managers: (token) => call('GET', '/admin/managers', token),
+    inviteManager: (token, input) => call('POST', '/admin/invitations', token, input),
+    setupManager: (invite) => call('POST', '/admin/invitations/setup', null, { invite }),
+    activateManager: (input) => call('POST', '/admin/invitations/accept', null, input),
     login: (phone, password, code) => call('POST', '/admin/login', null, { phone, password, code }),
     me: async (t) => (await call<{ admin: Admin }>('GET', '/admin/me', t)).admin,
     stats: (t) => call('GET', '/admin/stats', t),
@@ -665,6 +684,10 @@ function demoApi(): AdminApi {
   const fa = (n: number) => String(n).replace(/\d/g, (x) => '۰۱۲۳۴۵۶۷۸۹'[Number(x)]!);
 
   return {
+    managers: () => Promise.reject(new ApiError('unauthorized')),
+    inviteManager: () => Promise.reject(new ApiError('unauthorized')),
+    setupManager: () => Promise.reject(new ApiError('unauthorized')),
+    activateManager: () => Promise.reject(new ApiError('unauthorized')),
     login: (phone, password, code) =>
       wait(() => {
         // صفحه‌کلید فارسی هم باید کار کند: ۰۹۱۲… و ۱۲۳۴۵۶ همان ارقام انگلیسی‌اند.

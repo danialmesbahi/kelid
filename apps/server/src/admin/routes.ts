@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { CATALOG_ID, type PlanId } from '@kelid/core/plans';
-import { toFaDigits } from '@kelid/core/persian';
+import { toEnDigits, toFaDigits } from '@kelid/core/persian';
 import { withVendor, type Db, type Pool } from '../db';
 import { PASSWORD_MAX, verifyPassword } from '../auth/password';
 import { normalizePhone } from '../auth/phone';
@@ -14,9 +14,10 @@ import { seatsUsed } from '../billing/routes';
 import { readCatalog } from '../billing/catalog';
 import { adminCatalogRoutes } from './catalog';
 import { checkTotp } from './totp';
+import { invitationRoutes, ownerColumn } from './invitations';
 
 // پنل فروشنده: تیم بوملک دفترها، اشتراک‌ها و پرداخت‌ها را می‌بیند، تمدید یا معلق می‌کند و یادداشت پشتیبانی می‌گذارد.
-// ورودش از دفترها جداست (جدول vendor_admins، کلید امضای جدا، رمز + کد دومرحله‌ای) و حساب فقط با خط فرمان ساخته می‌شود (admin/cli.ts).
+// ورودش از دفترها جداست (جدول vendor_admins، کلید امضای جدا، رمز + کد دومرحله‌ای) و اولین حساب را خط فرمان می‌سازد.
 
 export const VENDOR_TTL = 8 * 60 * 60;
 const MAX_FAILS = 5;
@@ -27,6 +28,7 @@ export interface VendorAdmin {
   id: string;
   name: string;
   phone: string;
+  canInvite: boolean;
 }
 
 declare module 'fastify' {
@@ -58,6 +60,48 @@ const UUID_PATTERN = '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{
 const idParams = { params: { type: 'object', required: ['id'], properties: { id: { type: 'string', pattern: UUID_PATTERN } } } } as const;
 const body = (props: Record<string, object>, required: string[]) => ({ type: 'object', additionalProperties: false, required, properties: props }) as const;
 
+// ورود و ساخت دعوت باید قفل حساب و آخرین گام کد دومرحله‌ای را مشترک نگه دارند.
+async function authenticate(db: Db, phone: string | null, password: string, code: string) {
+  const { rows } = await db.query<{
+    id: string;
+    name: string;
+    phone: string;
+    canInvite: boolean;
+    password_hash: string;
+    totp_secret: string;
+    totp_last_step: string;
+    locked: number;
+  }>(
+    `select id, name, phone, ${ownerColumn}, password_hash, totp_secret, totp_last_step,
+            greatest(0, ceil(extract(epoch from locked_until - now())))::int as locked
+       from vendor_admins where phone = $1 and disabled_at is null for update`,
+    [phone ?? ''],
+  );
+  const a = rows[0];
+  // شماره‌ای که حساب ندارد هم همان‌قدر وقت می‌برد تا از زمان پاسخ چیزی معلوم نشود.
+  if (!a) {
+    await verifyPassword(password, null);
+    return { error: 'bad_login' as const };
+  }
+  if (a.locked > 0) return { error: 'locked' as const, retryAfter: a.locked };
+  const passOk = await verifyPassword(password, a.password_hash);
+  const step = passOk ? checkTotp(a.totp_secret, code, Number(a.totp_last_step)) : null;
+  if (step === null) {
+    await db.query(
+      `update vendor_admins set failed_logins = failed_logins + 1,
+              locked_until = case when failed_logins + 1 >= $2 then now() + make_interval(mins => $3) end
+        where id = $1`,
+      [a.id, MAX_FAILS, LOCK_MINUTES],
+    );
+    return { error: 'bad_login' as const };
+  }
+  await db.query('update vendor_admins set failed_logins = 0, locked_until = null, totp_last_step = $2, last_login_at = now() where id = $1', [
+    a.id,
+    step,
+  ]);
+  return { admin: { id: a.id, name: a.name, phone: a.phone, canInvite: a.canInvite } };
+}
+
 export async function adminRoutes(app: FastifyInstance, { pool, jwtSecret, hub, files }: AdminOptions) {
   const key = deriveKey(jwtSecret, 'vendor');
   const loginByIp = new RateLimiter(10, 10 * 60_000);
@@ -69,7 +113,7 @@ export async function adminRoutes(app: FastifyInstance, { pool, jwtSecret, hub, 
     const id = p.sub;
     // حسابی که غیرفعال شد همان لحظه بیرون می‌افتد، نه بعد از پایان عمر توکن.
     const admin = await withVendor(pool, async (db) => {
-      const { rows } = await db.query<VendorAdmin>('select id, name, phone from vendor_admins where id = $1 and disabled_at is null', [id]);
+      const { rows } = await db.query<VendorAdmin>(`select id, name, phone, ${ownerColumn} from vendor_admins where id = $1 and disabled_at is null`, [id]);
       return rows[0];
     });
     if (!admin) return reply.status(401).send({ error: 'unauthorized' });
@@ -77,6 +121,7 @@ export async function adminRoutes(app: FastifyInstance, { pool, jwtSecret, hub, 
   };
 
   adminCatalogRoutes(app, pool, requireVendor);
+  invitationRoutes(app, pool, jwtSecret, requireVendor, authenticate);
 
   app.post(
     '/admin/login',
@@ -93,47 +138,9 @@ export async function adminRoutes(app: FastifyInstance, { pool, jwtSecret, hub, 
       if (wait) return reply.status(429).header('retry-after', String(wait)).send({ error: 'too_many', retryAfter: wait });
       const b = req.body as { phone: string; password: string; code: string };
       const phone = normalizePhone(b.phone);
-      const code = b.code.replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 0x06f0)).replace(/\s/g, '');
+      const code = toEnDigits(b.code).replace(/\s/g, '');
 
-      const out = await withVendor(pool, async (db) => {
-        const { rows } = await db.query<{
-          id: string;
-          name: string;
-          phone: string;
-          password_hash: string;
-          totp_secret: string;
-          totp_last_step: string;
-          locked: number;
-        }>(
-          `select id, name, phone, password_hash, totp_secret, totp_last_step,
-                  greatest(0, ceil(extract(epoch from locked_until - now())))::int as locked
-             from vendor_admins where phone = $1 and disabled_at is null for update`,
-          [phone ?? ''],
-        );
-        const a = rows[0];
-        // شماره‌ای که حساب ندارد هم همان‌قدر وقت می‌برد تا از زمان پاسخ چیزی معلوم نشود.
-        if (!a) {
-          await verifyPassword(b.password, null);
-          return { error: 'bad_login' as const };
-        }
-        if (a.locked > 0) return { error: 'locked' as const, retryAfter: a.locked };
-        const passOk = await verifyPassword(b.password, a.password_hash);
-        const step = passOk ? checkTotp(a.totp_secret, code, Number(a.totp_last_step)) : null;
-        if (step === null) {
-          await db.query(
-            `update vendor_admins set failed_logins = failed_logins + 1,
-                    locked_until = case when failed_logins + 1 >= $2 then now() + make_interval(mins => $3) end
-              where id = $1`,
-            [a.id, MAX_FAILS, LOCK_MINUTES],
-          );
-          return { error: 'bad_login' as const };
-        }
-        await db.query('update vendor_admins set failed_logins = 0, locked_until = null, totp_last_step = $2, last_login_at = now() where id = $1', [
-          a.id,
-          step,
-        ]);
-        return { admin: { id: a.id, name: a.name, phone: a.phone } };
-      });
+      const out = await withVendor(pool, (db) => authenticate(db, phone, b.password, code));
 
       if ('admin' in out && out.admin) {
         req.log.info({ admin: out.admin.id }, 'vendor login');

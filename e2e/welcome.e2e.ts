@@ -11,6 +11,7 @@ test('first run welcome saves the name and greets on Today', async ({ page }) =>
   await page.getByLabel('نام شما').fill('علی رضایی');
   await page.getByLabel('نام دفتر').fill('املاک پارسا');
   await page.getByRole('button', { name: /^بعدی/ }).click();
+  await expect(page.getByRole('radio', { name: /خودکار/ })).toHaveAttribute('aria-checked', 'true');
   await page.getByRole('radio', { name: 'نوشته درشت', exact: true }).click();
   await page.getByRole('button', { name: /^بعدی/ }).click();
   await page.getByRole('button', { name: 'ورود به بوملک' }).click();
