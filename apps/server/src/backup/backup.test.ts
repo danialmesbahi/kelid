@@ -116,6 +116,27 @@ describe('پشتیبان رمزگذاری‌شده', () => {
 
 describe('فضای پشتیبان لیارا', () => {
   const config = { endpoint: 'https://storage.iran.liara.site', bucket: 'fake', region: 'default', accessKeyId: 'test', secretAccessKey: 'test' };
+  it('reads Liara numeric quotes and signs If-Match with the decoded ETag', async () => {
+    const listing = (etag: string) =>
+      new Response(
+        `<ListBucketResult><IsTruncated>false</IsTruncated><KeyCount>1</KeyCount><Contents><Key>office%2Fname</Key><ETag>${etag}</ETag><Size>5</Size></Contents></ListBucketResult>`,
+      );
+    const api = vi
+      .fn()
+      .mockResolvedValueOnce(listing('&#34;abc-2&#34;'))
+      .mockResolvedValueOnce(new Response('photo'))
+      .mockResolvedValueOnce(listing('&amp;#34;abc-2&amp;#34;'))
+      .mockResolvedValueOnce(listing('&#34;abc&#10;bad&#34;'));
+    vi.stubGlobal('fetch', api);
+    const store = new LiaraStore(config, true);
+    const [entry] = await store.list('');
+    expect(entry?.etag).toBe('"abc-2"');
+    await store.read(entry!);
+    expect(api.mock.calls[1]![1].headers['if-match']).toBe('"abc-2"');
+    expect(api.mock.calls[1]![1].headers.authorization).toContain('if-match');
+    await expect(store.list('')).rejects.toThrow();
+    await expect(store.list('')).rejects.toThrow();
+  });
   it('uses signed paginated listings with no redirects and rejects truncated XML', async () => {
     const api = vi
       .fn()
