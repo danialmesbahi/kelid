@@ -1,3 +1,4 @@
+import { addDays, tehranDayKey } from '@kelid/core/jalali';
 import { vendorSections, type VendorAccess, type VendorRole } from '@kelid/core/vendorAccess';
 import { activePlan, maxDiscount, MAX_VISIBLE_PLANS, type TimedDiscount, type CodeDiscount, type PlanIcon, priceOf, type Period, type Plan, type PlanId, type Term } from '@kelid/core/plans';
 import { normalizeForSearch, toEnDigits } from '@kelid/core/persian';
@@ -73,6 +74,12 @@ export interface OfficeDetail {
   notes: Note[];
 }
 
+export interface RevenueDay {
+  day: string;
+  revenue: number;
+  count: number;
+}
+
 export interface Stats {
   offices: number;
   trial: number;
@@ -82,6 +89,7 @@ export interface Stats {
   suspended: number;
   fresh: number;
   /** تومان، ۳۰ روز اخیر */
+  revenueDays?: RevenueDay[];
   revenue30: number;
   payments30: number;
   revenueTotal: number;
@@ -752,7 +760,17 @@ function demoApi(): AdminApi {
         const all = offices.map((d) => status(d.office));
         const count = (s: OfficeStatus) => all.filter((x) => x === s).length;
         const paid = offices.flatMap((d) => d.payments).filter((p) => p.status === 'paid');
-        const recent = paid.filter((p) => Date.parse(p.paidAt!) > Date.now() - 30 * DAY);
+        const today = tehranDayKey();
+        const revenueDays = Array.from({ length: 30 }, (_, i) => ({ day: addDays(today, i - 29), count: 0, revenue: 0 }));
+        const byDay = new Map(revenueDays.map((d) => [d.day, d]));
+        for (const p of paid) {
+          if (!p.paidAt || Date.parse(p.paidAt) > Date.now()) continue;
+          const day = byDay.get(tehranDayKey(new Date(p.paidAt)));
+          if (day) {
+            day.count++;
+            day.revenue += p.amount;
+          }
+        }
         return {
           offices: offices.length,
           trial: count('trial'),
@@ -761,8 +779,9 @@ function demoApi(): AdminApi {
           expired: count('expired'),
           suspended: count('suspended'),
           fresh: offices.filter((d) => Date.parse(d.office.createdAt) > Date.now() - 30 * DAY).length,
-          revenue30: recent.reduce((s, p) => s + p.amount, 0),
-          payments30: recent.length,
+          revenueDays,
+          revenue30: revenueDays.reduce((s, d) => s + d.revenue, 0),
+          payments30: revenueDays.reduce((s, d) => s + d.count, 0),
           revenueTotal: paid.reduce((s, p) => s + p.amount, 0),
           pilot: offices.filter((d) => d.office.pilot).length,
           openFeedback: feedback.filter((f) => !f.doneAt).length,

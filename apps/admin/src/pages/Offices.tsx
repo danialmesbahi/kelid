@@ -7,6 +7,7 @@ import { Icon, Skeleton } from '@kelid/ui';
 import { formatGrouped, toFaDigits } from '@kelid/core';
 import type { OfficeFilter, Stats } from '../api';
 import { useFlash } from '../live';
+import { RevenueCard } from '../Revenue';
 import { LoadState } from '../Loading';
 import { ago, dateText, Filter, leftText, Phone, statusTag, toListTop, useEnter, useLoad, useNames } from '../ui';
 
@@ -255,11 +256,7 @@ function StatsRow({ stats, status, onPick, slow, failed, reload }: {
           <span className="xs mute">{it.sub ?? ' '}</span>
         </button>
       ))}
-      {admin && hasRole(admin, 'payments') && <div className="deep ad-stat ad-money">
-        <span className="sm">درآمد ۳۰ روز اخیر (تومان)</span>
-        <span className="ad-stat-n">{stats ? formatGrouped(stats.revenue30) : slow && <Skeleton w="85%" h={28} />}</span>
-        <span className="xs">{stats ? `${toFaDigits(stats.payments30)} پرداخت موفق` : ' '}</span>
-      </div>}
+      {admin && hasRole(admin, 'payments') && <RevenueCard days={stats?.revenueDays} slow={slow} />}
     </div>
   );
 }

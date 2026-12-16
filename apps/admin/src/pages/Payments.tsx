@@ -5,6 +5,7 @@ import { Icon } from '@kelid/ui';
 import { formatGrouped, toFaDigits } from '@kelid/core';
 import type { PaymentStatus } from '../api';
 import { useFlash } from '../live';
+import { RevenuePanel } from '../Revenue';
 import { LoadState } from '../Loading';
 import { dateText, Filter, payTag, toListTop, useEnter, useLoad, useNames } from '../ui';
 
@@ -25,6 +26,7 @@ export function Payments() {
   const enter = useEnter(`payments:${status}`);
   const flash = useFlash();
   const names = useNames();
+  const stats = useLoad('stats', (a, t) => a.stats(t));
   const paid = list.data?.filter((p) => p.status === 'paid') ?? [];
 
   return (
@@ -37,6 +39,7 @@ export function Payments() {
         </div>
       </header>
       <div className="bd">
+        {stats.data?.revenueDays && <div className="card ad-card"><RevenuePanel days={stats.data.revenueDays} /></div>}
         <div className="ad-tools" ref={tools}>
           <Filter
             label="وضعیت"
