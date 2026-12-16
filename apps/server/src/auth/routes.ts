@@ -28,8 +28,6 @@ export interface AuthOptions {
   pool: Pool;
   sms: SmsSender;
   jwtSecret: string;
-  /** فقط توسعه با پیامک console: کد در پاسخ هم می‌آید تا پیش‌نمایش بی‌پیامک کار کند. config در production اجازه نمی‌دهد. */
-  devCodes?: boolean;
   /** امضای مجوز اشتراک که با هر ورود و تمدید به دستگاه می‌رسد؛ بی آن (تست‌های قدیمی) مجوزی فرستاده نمی‌شود. */
   licenseKey?: KeyObject;
 }
@@ -94,7 +92,7 @@ export function authGuard(pool: Pool, jwtSecret: string) {
   };
 }
 
-export async function authRoutes(app: FastifyInstance, { pool, sms, jwtSecret, devCodes = false, licenseKey }: AuthOptions) {
+export async function authRoutes(app: FastifyInstance, { pool, sms, jwtSecret, licenseKey }: AuthOptions) {
   const accessKey = deriveKey(jwtSecret, 'access');
   const otpKey = deriveKey(jwtSecret, 'otp');
   const otpByIp = new RateLimiter(10, 10 * 60_000);
@@ -113,7 +111,9 @@ export async function authRoutes(app: FastifyInstance, { pool, sms, jwtSecret, d
     if (ipWait) return limited(reply, ipWait);
 
     const code = otpCode();
-    const wait = await tx(pool, async (db) => {
+    const reservation = await tx(pool, async (db) => {
+      // برای اولین درخواست هنوز ردیفی نیست که FOR UPDATE بتواند قفل کند.
+      await db.query("select pg_advisory_xact_lock(hashtext('kelid:otp'), hashtext($1))", [phone]);
       const { rows } = await db.query<{ resend: number; window_left: number; sent_count: number }>(
         `select greatest(0, ceil(extract(epoch from last_sent_at + make_interval(secs => $2) - now())))::int as resend,
                 greatest(0, ceil(extract(epoch from window_start + interval '1 hour' - now())))::int as window_left,
@@ -124,29 +124,39 @@ export async function authRoutes(app: FastifyInstance, { pool, sms, jwtSecret, d
       const r = rows[0];
       if (r && r.resend > 0) return r.resend;
       if (r && r.window_left > 0 && r.sent_count >= MAX_SENDS_PER_HOUR) return r.window_left;
-      await db.query(
+      const reserved = await db.query<{ stamp: string }>(
         `insert into otp_codes (phone, code_hash, expires_at, attempts, sent_count, window_start, last_sent_at)
-         values ($1, $2, now() + make_interval(secs => $3), 0, 1, now(), now())
+         values ($1, null, now() + make_interval(secs => $2), 0, 1, now(), now())
          on conflict (phone) do update set
            code_hash = excluded.code_hash, expires_at = excluded.expires_at, attempts = 0, last_sent_at = now(),
            sent_count = case when otp_codes.window_start > now() - interval '1 hour' then otp_codes.sent_count + 1 else 1 end,
-           window_start = case when otp_codes.window_start > now() - interval '1 hour' then otp_codes.window_start else now() end`,
-        [phone, otpHash(otpKey, phone, code), OTP_TTL],
+           window_start = case when otp_codes.window_start > now() - interval '1 hour' then otp_codes.window_start else now() end
+         returning last_sent_at::text as stamp`,
+        [phone, OTP_TTL],
       );
-      return 0;
+      return reserved.rows[0]!.stamp;
     });
-    if (wait) return limited(reply, wait);
+    if (typeof reservation === 'number') return limited(reply, reservation);
 
     try {
       await sms.sendOtp(phone, code);
-    } catch (e) {
-      req.log.error({ err: e }, 'sms send failed');
-      // کدی که نرسید نباید جلوی درخواست دوباره را بگیرد.
-      await pool.query(`update otp_codes set code_hash = null, last_sent_at = now() - make_interval(secs => $2) where phone = $1`, [phone, RESEND_AFTER]);
+    } catch {
+      req.log.error('sms send failed');
+      // خطای درخواست قبلی نباید ارسال تازه را باطل کند.
+      await pool.query(
+        'update otp_codes set last_sent_at = now() - make_interval(secs => $2) where phone = $1 and last_sent_at = $3::timestamptz',
+        [phone, RESEND_AFTER, reservation],
+      );
       return reply.status(503).send({ error: 'sms_failed' });
     }
+    // فقط پس از پذیرش پیامک، هش همان درخواست قابل بررسی می‌شود.
+    const issued = await pool.query(
+      'update otp_codes set code_hash = $2, expires_at = now() + make_interval(secs => $3) where phone = $1 and last_sent_at = $4::timestamptz',
+      [phone, otpHash(otpKey, phone, code), OTP_TTL, reservation],
+    );
+    if (!issued.rowCount) return reply.status(503).send({ error: 'sms_failed' });
     // پاسخ برای شمارهٔ تازه و قدیمی یکی است تا نشود فهمید چه کسی کاربر بوملک است.
-    return { retryAfter: RESEND_AFTER, expiresIn: OTP_TTL, ...(devCodes ? { devCode: code } : {}) };
+    return { retryAfter: RESEND_AFTER, expiresIn: OTP_TTL };
   });
 
   app.post(

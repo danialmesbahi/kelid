@@ -20,8 +20,8 @@ function run() {
   const env = preview
     ? {
         ...parseEnv(initialSettings('boomelk.example')),
-        KAVENEGAR_API_KEY: 'preview',
-        KAVENEGAR_TEMPLATE: 'preview',
+        FARAZ_API_KEY: 'preview',
+        FARAZ_PATTERN_CODE: 'preview',
         AVANEGAR_TOKEN: 'preview',
         S3_ENDPOINT: 'https://storage.example',
         S3_BUCKET: 'preview',

@@ -18,6 +18,8 @@ test('forgotten password can be replaced after SMS verification and used to sign
   await phone.fill('09120000003');
   await page.getByRole('button', { name: 'فراموش کردید؟' }).click();
   await page.getByRole('button', { name: 'دریافت کد', exact: true }).click();
+  await expect(page.getByLabel('کد شش‌رقمی')).toBeVisible();
+  await expect(page.getByText(/نسخه آزمایشی|پیامک واقعی فرستاده نمی‌شود|۱۲۳۴۵۶|123456/)).toHaveCount(0);
   await page.getByLabel('کد شش‌رقمی').fill('۱۲۳۴۵۶');
   await expect(page.getByRole('heading', { name: 'رمز تازه بگذارید' })).toBeVisible();
   await password.fill('test-new-2');

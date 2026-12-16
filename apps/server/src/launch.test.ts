@@ -7,8 +7,8 @@ import { licenseKey, publicKeyOf } from './billing/license';
 function settings(): NodeJS.ProcessEnv {
   return {
     ...parseEnv(initialSettings('boomelk.example')),
-    KAVENEGAR_API_KEY: 'sms-test-key',
-    KAVENEGAR_TEMPLATE: 'app',
+    FARAZ_API_KEY: 'sms-test-key',
+    FARAZ_PATTERN_CODE: 'testPattern',
     AVANEGAR_TOKEN: 'speech-test',
     DIVAR_API_KEY: 'ad-test-key',
     S3_ENDPOINT: 'https://s3.example',
@@ -25,6 +25,8 @@ describe('بستهٔ استقرار', () => {
     const env = settings();
     const { domain, vite } = launchSettings(env);
     expect(domain).toBe('boomelk.example');
+    expect(env.SMS_PROVIDER).toBe('faraz');
+    expect(env.FARAZ_LINE_NUMBER).toBe('90008361');
     expect(env.JWT_SECRET).not.toBe(settings().JWT_SECRET);
     expect(new URL(env.DATABASE_URL!).password).not.toBe(new URL(env.MIGRATION_DATABASE_URL!).password);
     expect(vite.VITE_KELID_LICENSE_KEY).toBe(publicKeyOf(licenseKey(env.LICENSE_PRIVATE_KEY!)));
@@ -34,11 +36,17 @@ describe('بستهٔ استقرار', () => {
       'LICENSE_PRIVATE_KEY',
       'S3_SECRET_ACCESS_KEY',
       'AVANEGAR_TOKEN',
-      'KAVENEGAR_API_KEY',
+      'FARAZ_API_KEY',
+      'FARAZ_PATTERN_CODE',
       'DIVAR_API_KEY',
       'ZARINPAL_MERCHANT_ID',
     ])
       expect(JSON.stringify(vite)).not.toContain(env[key]);
+  });
+  it('keeps existing Kavenegar launch configurations working without exposing the key', () => {
+    const env = { ...settings(), SMS_PROVIDER: 'kavenegar', KAVENEGAR_API_KEY: 'old-key', KAVENEGAR_TEMPLATE: 'boomelklogin' };
+    const { vite } = launchSettings({ ...env, FARAZ_API_KEY: '', FARAZ_PATTERN_CODE: '', FARAZ_LINE_NUMBER: '' });
+    expect(JSON.stringify(vite)).not.toContain(env.KAVENEGAR_API_KEY);
   });
   it.each(['app', 'https://bad.net', 'evil.net/path', '*.ir', '-bad.org', 'evil.net\nHOST=localhost', '1.2.3.4'])('rejects invalid domain %s', (domain) => {
     expect(() => initialSettings(domain)).toThrow();

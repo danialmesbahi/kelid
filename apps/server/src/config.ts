@@ -18,7 +18,10 @@ export interface Config {
   trustProxy: boolean;
   /** امضای توکن‌های ورود و هش کدهای پیامکی؛ حداقل ۳۲ نویسهٔ تصادفی. */
   jwtSecret: string;
-  sms: { provider: 'console' } | { provider: 'kavenegar'; apiKey: string; template: string };
+  sms:
+    | { provider: 'disabled' }
+    | { provider: 'kavenegar'; apiKey: string; template: string }
+    | { provider: 'faraz'; apiKey: string; patternCode: string; lineNumber: string };
   /** مبدأهایی که برنامهٔ وب/دسکتاپ از آن‌ها API را صدا می‌زند («null» = برنامهٔ ویندوز که از file:// باز می‌شود؛
    *  امن است چون ورود با توکن Bearer است نه کوکی). */
   corsOrigins: string[];
@@ -71,16 +74,21 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   // Node فقط یک هسته را به کار می‌گیرد؛ در تست بار ۱۰ هزار کاربره همان یک هسته گلوگاه بود. production پیش‌فرض همهٔ هسته‌ها (حداکثر ۸).
   const workers = Number(env.WEB_CONCURRENCY ?? (production ? Math.min(8, availableParallelism()) : 1));
   if (!Number.isInteger(workers) || workers < 1 || workers > 64) problems.push('WEB_CONCURRENCY باید عددی بین 1 و 64 باشد');
-  const provider = env.SMS_PROVIDER ?? (production ? '' : 'console');
-  let sms: Config['sms'] = { provider: 'console' };
+  const provider = env.SMS_PROVIDER ?? (production ? '' : 'disabled');
+  let sms: Config['sms'] = { provider: 'disabled' };
   if (provider === 'kavenegar') {
     if (!env.KAVENEGAR_API_KEY || !env.KAVENEGAR_TEMPLATE) problems.push('KAVENEGAR_API_KEY و KAVENEGAR_TEMPLATE لازم‌اند');
     sms = { provider: 'kavenegar', apiKey: env.KAVENEGAR_API_KEY ?? '', template: env.KAVENEGAR_TEMPLATE ?? '' };
-  } else if (provider !== 'console') {
-    problems.push('SMS_PROVIDER باید kavenegar باشد (console فقط برای توسعه است)');
-  } else if (production) {
-    // کد ورود در لاگ = هرکس به لاگ دسترسی دارد وارد هر حسابی می‌شود.
-    problems.push('SMS_PROVIDER=console در production مجاز نیست');
+  } else if (provider === 'faraz') {
+    const apiKey = env.FARAZ_API_KEY?.trim() ?? '';
+    const patternCode = env.FARAZ_PATTERN_CODE?.trim() ?? '';
+    const lineNumber = env.FARAZ_LINE_NUMBER?.trim() ?? '';
+    if (!/^[!-~]+$/.test(apiKey)) problems.push('FARAZ_API_KEY معتبر لازم است');
+    if (!/^[A-Za-z0-9_-]+$/.test(patternCode)) problems.push('FARAZ_PATTERN_CODE باید شناسهٔ پترن تأییدشده باشد');
+    if (!/^\d+$/.test(lineNumber)) problems.push('FARAZ_LINE_NUMBER باید شمارهٔ خط خدماتی با ارقام انگلیسی باشد');
+    sms = { provider: 'faraz', apiKey, patternCode, lineNumber };
+  } else if (production || provider !== 'disabled') {
+    problems.push('SMS_PROVIDER باید faraz یا kavenegar باشد. پیامک غیرفعال در production مجاز نیست.');
   }
 
   const corsOrigins = (env.CORS_ORIGINS ?? '').split(',').map((o) => o.trim()).filter(Boolean);

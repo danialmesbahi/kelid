@@ -18,7 +18,7 @@ describe('loadConfig', () => {
       logLevel: 'info',
       trustProxy: false,
       jwtSecret: 'j'.repeat(40),
-      sms: { provider: 'console' },
+      sms: { provider: 'disabled' },
       corsOrigins: [],
       s3: null,
       billing: { licenseSeed: DEV_LICENSE_SEED, gateway: { provider: 'dev' }, publicUrl: 'http://localhost:3000' },
@@ -91,12 +91,24 @@ describe('loadConfig', () => {
     expect(() => loadConfig({ DATABASE_URL: url, JWT_SECRET: 'short' })).toThrow(/JWT_SECRET/);
   });
 
-  it('never allows the console SMS adapter in production', () => {
+  it('never allows the console adapter or a disabled production sender', () => {
     expect(() => loadConfig({ ...base, NODE_ENV: 'production' })).toThrow(/SMS_PROVIDER/);
-    expect(() => loadConfig({ ...base, NODE_ENV: 'production', SMS_PROVIDER: 'console' })).toThrow(/production/);
+    expect(() => loadConfig({ ...base, SMS_PROVIDER: 'console' })).toThrow(/SMS_PROVIDER/);
+    expect(() => loadConfig({ ...base, ...prodBilling, NODE_ENV: 'production', SMS_PROVIDER: 'disabled' })).toThrow(/SMS_PROVIDER/);
     expect(() => loadConfig({ ...base, NODE_ENV: 'production', SMS_PROVIDER: 'kavenegar' })).toThrow(/KAVENEGAR/);
     const ok = loadConfig({ ...base, ...prodBilling, NODE_ENV: 'production', SMS_PROVIDER: 'kavenegar', KAVENEGAR_API_KEY: 'k', KAVENEGAR_TEMPLATE: 't' });
     expect(ok.sms).toEqual({ provider: 'kavenegar', apiKey: 'k', template: 't' });
+  });
+
+  it('requires an explicit Faraz choice, a valid key, a pattern ID and a service line', () => {
+    const faraz = { FARAZ_API_KEY: 'test-key', FARAZ_PATTERN_CODE: 'testPattern', FARAZ_LINE_NUMBER: '90008361' };
+    expect(loadConfig({ ...base, ...faraz }).sms.provider).toBe('disabled');
+    const env = { ...base, ...prodBilling, ...faraz, NODE_ENV: 'production', SMS_PROVIDER: 'faraz' };
+    expect(loadConfig(env).sms).toEqual({ provider: 'faraz', apiKey: 'test-key', patternCode: 'testPattern', lineNumber: '90008361' });
+    expect(() => loadConfig({ ...env, FARAZ_PATTERN_CODE: '%code%' })).toThrow(/FARAZ_PATTERN_CODE/);
+    expect(() => loadConfig({ ...env, FARAZ_LINE_NUMBER: '+989123' })).toThrow(/FARAZ_LINE_NUMBER/);
+    expect(() => loadConfig({ ...env, FARAZ_API_KEY: 'key\r\nAuthorization: bad' })).toThrow(/FARAZ_API_KEY/);
+    expect(() => loadConfig({ ...env, FARAZ_API_KEY: '  ', KAVENEGAR_API_KEY: 'other' })).toThrow(/FARAZ_API_KEY/);
   });
 
   it('takes photo storage only when fully and safely configured', () => {

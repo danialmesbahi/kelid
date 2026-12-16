@@ -96,7 +96,6 @@ export function Login({ onDone }: { onDone: (mode: AuthMode) => void }) {
   // ورود با کد انجام شد و حالا رمز تازه می‌گذارد؛ نشست تا آن موقع کنار نگه داشته می‌شود.
   const [pending, setPending] = useState<Session | null>(null);
   // فقط سرور توسعه: کدی که به‌جای پیامک روی صفحه می‌آید.
-  const [devCode, setDevCode] = useState('');
   const [dir, setDir] = useState(1);
   const [phone, setPhone] = useState('');
   const [code, setCode] = useState('');
@@ -228,8 +227,7 @@ export function Login({ onDone }: { onDone: (mode: AuthMode) => void }) {
     setBusy(true);
     setError('');
     try {
-      const { retryAfter, devCode: dev } = await api.requestOtp(phone);
-      setDevCode(dev ?? '');
+      const { retryAfter } = await api.requestOtp(phone);
       setResendAt(Date.now() + retryAfter * 1000);
       setNow(Date.now());
       setCode('');
@@ -686,7 +684,6 @@ export function Login({ onDone }: { onDone: (mode: AuthMode) => void }) {
                   </button>
                 )}
               </Message>
-              {(devCode || api?.demoCode) && <span className="lg-demo">نسخه آزمایشی (پیامک واقعی فرستاده نمی‌شود): کد <b className="lg-num">{toFaDigits(devCode || api?.demoCode || '')}</b></span>}
             </>
           )}
 
@@ -831,7 +828,6 @@ export function Login({ onDone }: { onDone: (mode: AuthMode) => void }) {
               دفترتان هنوز در بوملک حساب ندارد؟
               <button type="button" className="lnk lg-link" onClick={() => switchTo('signup')}>ثبت‌نام دفتر تازه</button>
             </p>
-            {api?.demoCode && <span className="lg-demo">پیش‌نمایش: شماره <b className="lg-num" dir="ltr">{formatPhone('09120000000')}</b> با رمز <b className="lg-num">۱۲۳۴۵۶۷۸</b></span>}
           </div>
         ) : step === 'otp' ? (
           <div key="after-otp" className="wl-after">

@@ -4,7 +4,7 @@ import { existsSync } from 'node:fs';
 import type { AddressInfo } from 'node:net';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { buildApp } from './app';
-import type { SmsSender } from './auth/sms';
+import { smsSender, type SmsSender } from './auth/sms';
 import { assertSafeRole, createPool, withOffice, type Pool, type Queryable } from './db';
 import { migrate, migrations } from './migrations';
 import { DEV_LICENSE_SEED, licenseKey, publicKeyOf, verifyLicense } from './billing/license';
@@ -429,14 +429,55 @@ describe.skipIf(!appUrl || !ownerUrl)('database (PostgreSQL)', () => {
       await a.close();
     });
 
-    it('returns the code only when the dev console SMS is on', async () => {
-      const dev = buildApp({ db: app, logLevel: 'silent', auth: { pool: app, sms, jwtSecret: 's'.repeat(48), devCodes: true } });
+    it('rejects a failed Faraz delivery, allows a retry and verifies the accepted code once', async () => {
       const phone = freshPhone();
-      expect((await post(dev, '/auth/otp', { phone })).json().devCode).toBe(codes.get(phone));
-      await dev.close();
-      const prod = newApp();
-      expect((await post(prod, '/auth/otp', { phone: freshPhone() })).json().devCode).toBeUndefined();
-      await prod.close();
+      const sent: string[] = [];
+      const sender = smsSender({ provider: 'faraz', apiKey: 'private-test', patternCode: 'patternID', lineNumber: '90008361' }, async (_url, init) => {
+        const request = JSON.parse(String(init?.body)) as { recipient: string; attributes: { code: string } };
+        expect(request.recipient).toBe(phone);
+        sent.push(request.attributes.code);
+        if (sent.length === 1) return Response.json({ status: 'error', messages: 'private-test' });
+        return Response.json({ status: 'success', data: 101 }, { status: 201 });
+      });
+      const a = buildApp({ db: app, logLevel: 'silent', auth: { pool: app, sms: sender, jwtSecret: 's'.repeat(48) } });
+      try {
+        const denied = await post(a, '/auth/otp', { phone });
+        expect([denied.statusCode, denied.json()]).toEqual([503, { error: 'sms_failed' }]);
+        const verify = (code: string) => post(a, '/auth/verify', { phone, code, deviceName: 'گوشی' });
+        expect((await verify(sent[0]!)).statusCode).toBe(400);
+        const retry = await post(a, '/auth/otp', { phone: '+98' + phone.slice(1) });
+        expect(retry.statusCode).toBe(200);
+        expect(retry.json()).toEqual({ retryAfter: 60, expiresIn: 120 });
+        expect(sent).toHaveLength(2);
+        expect(sent[1]).toMatch(/^\d{6}$/);
+        expect((await verify(sent[1]!)).json().signupToken).toBeTruthy();
+        expect((await verify(sent[1]!)).statusCode).toBe(400);
+      } finally {
+        await a.close();
+      }
+    });
+
+    it('never returns the code, rejects pending delivery and sends once for competing requests', async () => {
+      const phone = freshPhone();
+      let release!: () => void;
+      const wait = new Promise<void>((resolve) => { release = resolve; });
+      let received!: (code: string) => void;
+      const pending = new Promise<string>((resolve) => { received = resolve; });
+      const sender: SmsSender = { sendOtp: async (_, code) => { received(code); await wait; } };
+      const a = buildApp({ db: app, logLevel: 'silent', auth: { pool: app, sms: sender, jwtSecret: 's'.repeat(48) } });
+      try {
+        const first = post(a, '/auth/otp', { phone }).then((response) => response);
+        const code = await pending;
+        const verify = () => post(a, '/auth/verify', { phone, code, deviceName: 'گوشی' });
+        expect((await verify()).statusCode).toBe(400);
+        expect((await post(a, '/auth/otp', { phone })).statusCode).toBe(429);
+        release();
+        expect((await first).json()).toEqual({ retryAfter: 60, expiresIn: 120 });
+        expect((await verify()).json().signupToken).toBeTruthy();
+      } finally {
+        release();
+        await a.close();
+      }
     });
 
     it('validates input', async () => {

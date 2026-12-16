@@ -213,10 +213,7 @@ export interface NewTicket {
 export type VerifyResult = { session: Session } | { signupToken: string; invite: InviteInfo | null };
 
 export interface AuthApi {
-  /** فقط پیش‌نمایش: کد آزمایشی که روی صفحه نشان داده می‌شود. */
-  demoCode?: string;
-  /** devCode فقط وقتی سرور توسعه پیامک واقعی نمی‌فرستد (کد روی صفحه نشان داده می‌شود). */
-  requestOtp(phone: string): Promise<{ retryAfter: number; devCode?: string }>;
+  requestOtp(phone: string): Promise<{ retryAfter: number }>;
   /** ورود اصلی: شماره و رمز عبور. شمارهٔ بی‌حساب و رمز اشتباه هر دو `wrong` می‌دهند. */
   login(phone: string, password: string, deviceName: string): Promise<Session>;
   verify(phone: string, code: string, deviceName: string): Promise<VerifyResult>;
@@ -395,9 +392,10 @@ export function httpApi(base: string): AuthApi {
 
 /**
  * سرور خیالی برای پیش‌نمایش و آزمایش رابط، بدون اینترنت (VITE_KELID_API_URL=demo).
- * کد همیشه ۱۲۳۴۵۶ است؛ شمارهٔ ۰۹۱۲۰۰۰۰۰۰۰ با رمز ۱۲۳۴۵۶۷۸ از قبل حساب دارد و هر شماره‌ای که ثبت‌نام کند در همین مرورگر به یاد می‌ماند.
+ * پیامک فقط در آزمون مرورگر شبیه‌سازی می‌شود. شمارهٔ ۰۹۱۲۰۰۰۰۰۰۰ با رمز ۱۲۳۴۵۶۷۸ از قبل حساب دارد و هر شماره‌ای که ثبت‌نام کند در همین مرورگر به یاد می‌ماند.
  */
-export function demoApi(): AuthApi {
+function demoApi(): AuthApi {
+  const testOtp = import.meta.env.DEV && import.meta.env.VITE_E2E_OTP;
   let catalog = DEFAULT_CATALOG;
   const loadPlans = async () => {
     if (DEMO_CATALOG_URL) {
@@ -569,7 +567,6 @@ export function demoApi(): AuthApi {
   };
 
   return {
-    demoCode: '123456',
     async login(phone, password) {
       await wait(450);
       if (!/^09\d{9}$/.test(phone)) throw new ApiError('bad_phone');
@@ -584,6 +581,7 @@ export function demoApi(): AuthApi {
       return session(phone);
     },
     async requestOtp(phone) {
+      if (!testOtp) throw new ApiError('sms_failed');
       await wait(500);
       if (!/^09\d{9}$/.test(phone)) throw new ApiError('bad_phone');
       tries = 0;
@@ -591,7 +589,7 @@ export function demoApi(): AuthApi {
     },
     async verify(phone, code) {
       await wait(450);
-      if (code !== '123456') {
+      if (!testOtp || code !== testOtp) {
         tries++;
         if (tries >= 5) throw new ApiError('expired');
         throw new ApiError('wrong', undefined, 5 - tries);
@@ -945,7 +943,7 @@ export const API_URL = (import.meta.env.VITE_KELID_API_URL as string | undefined
 export function apiFromEnv(): AuthApi | null {
   const url = API_URL;
   if (!url) return null;
-  return url === 'demo' ? demoApi() : httpApi(url);
+  return import.meta.env.DEV && url === 'demo' ? demoApi() : httpApi(url);
 }
 
 /** نامی که در فهرست «دستگاه‌های وارد شده» دیده می‌شود. */
