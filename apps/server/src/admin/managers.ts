@@ -1,8 +1,8 @@
-import { randomBytes } from 'node:crypto';
+import { createHmac, randomUUID } from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
 import { canEditManager, validRoles, vendorSections, type VendorRole } from '@kelid/core/vendorAccess';
 import { withVendor, type Db, type Pool } from '../db';
-import { hashPassword, PASSWORD_MAX } from '../auth/password';
+import { hashPassword, PASSWORD_MAX, verifyPassword } from '../auth/password';
 import { normalizePhone } from '../auth/phone';
 import { RateLimiter } from '../auth/rateLimit';
 import { kickVendor } from '../sync/live';
@@ -12,7 +12,7 @@ import type { VendorAdmin } from './routes';
 type Confirm = (db: Db, actor: VendorAdmin, version: number, password: string) => Promise<'bad_login' | 'locked' | 'forbidden' | null>;
 type Change = { phone: string; name?: string; password: string; roles: VendorRole[]; revision?: string };
 type Target = VendorAdmin & { revision: string; disabled: boolean; removed: boolean; pending: boolean };
-type Result = { error: string } | { temporary?: string; revision: string };
+type Result = { error: string } | { temporary?: string; revision: string; temporaryUntil?: Date };
 
 const password = str(PASSWORD_MAX);
 const revision = { type: 'string', format: 'uuid' };
@@ -40,26 +40,33 @@ async function find(db: Db, key: string) {
   return pending.rows[0];
 }
 
-async function issue(db: Db, actor: VendorAdmin, phone: string, name: string, roles: VendorRole[], previous?: Target): Promise<Result> {
-  const temporary = randomBytes(12).toString('base64url');
-  const values = [phone, name, actor.id, await hashPassword(temporary), roles];
-  // هر ویرایش دعوت، حتی بعد از مصرف رمز، بلیت و عامل دوم قبلی را باطل می‌کند.
-  const saved = previous
-    ? await db.query<{ revision: string }>(
-        `update vendor_enrollments set phone=$1, name=$2, issuer=$3, temporary_hash=$4,
-        roles=$5, setup_hash=null, attempts=0, expires_at=now() + interval '15 minutes', removed_by_owner=false,
-        revision=gen_random_uuid() where revision=$6 returning revision`,
-        [...values, previous.revision],
-      )
-    : await db.query<{ revision: string }>(
-        `insert into vendor_enrollments(phone,name,issuer,temporary_hash,roles,expires_at)
-        values ($1,$2,$3,$4,$5,now() + interval '15 minutes') on conflict do nothing returning revision`,
-        values,
-      );
-  return saved.rows[0] ? { temporary, revision: saved.rows[0].revision } : { error: 'already' };
+// هر صدور شناسه تصادفی تازه دارد. برای بازخوانی فقط کلید مستقل سرور و هش ثبت‌شده لازم است.
+function temporaryFor(key: Buffer, id: string, phone: string) {
+  return createHmac('sha256', key).update(`${id}:${phone}`).digest().subarray(0, 12).toString('base64url');
 }
 
-async function changeManager(db: Db, actor: VendorAdmin, action: string, body: Change): Promise<Result> {
+async function issue(db: Db, key: Buffer, actor: VendorAdmin, phone: string, name: string, roles: VendorRole[], previous?: Target): Promise<Result> {
+  const id = randomUUID();
+  const temporary = temporaryFor(key, id, phone);
+  const values = [phone, name, actor.id, await hashPassword(temporary), roles, id];
+  // هر ویرایش دعوت، حتی بعد از مصرف رمز، بلیت و عامل دوم قبلی را باطل می‌کند.
+  const saved = previous
+    ? await db.query<{ revision: string; temporaryUntil: Date }>(
+        `update vendor_enrollments set phone=$1, name=$2, issuer=$3, temporary_hash=$4,
+        roles=$5, setup_hash=null, attempts=0, expires_at=clock_timestamp() + interval '24 hours', removed_by_owner=false,
+        revision=$6 where revision=$7 returning revision, expires_at as "temporaryUntil"`,
+        [...values, previous.revision],
+      )
+    : await db.query<{ revision: string; temporaryUntil: Date }>(
+        `insert into vendor_enrollments(phone,name,issuer,temporary_hash,roles,revision,expires_at)
+        values ($1,$2,$3,$4,$5,$6,clock_timestamp() + interval '24 hours')
+        on conflict do nothing returning revision, expires_at as "temporaryUntil"`,
+        values,
+      );
+  return saved.rows[0] ? { temporary, ...saved.rows[0] } : { error: 'already' };
+}
+
+async function changeManager(db: Db, key: Buffer, actor: VendorAdmin, action: string, body: Change): Promise<Result> {
   const target = action !== 'create' && body.revision ? await find(db, body.revision) : undefined;
   if (action !== 'create') {
     if (!target) return { error: 'stale' };
@@ -89,7 +96,7 @@ async function changeManager(db: Db, actor: VendorAdmin, action: string, body: C
     );
     if (duplicate.rowCount) return { error: 'already' };
   }
-  if (!target || target.pending) return issue(db, actor, phone, name, roles, target);
+  if (!target || target.pending) return issue(db, key, actor, phone, name, roles, target);
   const removing = action === 'remove';
   const { rows } = await db.query<{ revision: string }>(
     `update vendor_admins set name=$1, phone=$2, roles=$3,
@@ -106,7 +113,8 @@ async function changeManager(db: Db, actor: VendorAdmin, action: string, body: C
   return rows[0]!;
 }
 
-export function managerRoutes(app: FastifyInstance, pool: Pool, requireVendor: Guard, confirm: Confirm) {
+export function managerRoutes(app: FastifyInstance, pool: Pool, requireVendor: Guard, confirm: Confirm, key: Buffer) {
+  const reads = new RateLimiter(30, 60_000);
   const requests = new RateLimiter(24, 10 * 60_000);
   app.get('/admin/managers', { preHandler: requireVendor }, async (req) => {
     const admins = await withVendor(
@@ -115,16 +123,51 @@ export function managerRoutes(app: FastifyInstance, pool: Pool, requireVendor: G
         (
           await db.query(
             `select name, phone, roles, revision, ${ownerColumn}, false as pending,
-         disabled_at is not null as disabled, false as expired, removed_by_owner as removed
+         disabled_at is not null as disabled, false as expired, removed_by_owner as removed,
+         false as "settingUp", null::timestamptz as "temporaryUntil"
        from vendor_admins
        union all select name, phone, roles, revision, false, true, removed_by_owner,
-         expires_at <= now() or attempts>=5, removed_by_owner
+         expires_at <= now() or attempts>=5, removed_by_owner, setup_hash is not null,
+         case when ($1::boolean or issuer=$2) and not removed_by_owner and setup_hash is null
+           and expires_at>now() and attempts<5 then expires_at end
        from vendor_enrollments e where not exists(select 1 from vendor_admins a where a.phone=e.phone)
        order by disabled, "canInvite" desc, pending, name`,
+            [req.vendor!.canInvite, req.vendor!.id],
           )
         ).rows,
     );
     return { admins: req.vendor!.canInvite ? admins : admins.filter((a) => !a.disabled) };
+  });
+  // درخواست یک عضو فقط هنگام نمایش یا کپی. هیچ رمزی به فهرست و حافظه مشترک پنل نمی‌رود.
+  app.post('/admin/managers/temporary', { preHandler: requireVendor, schema: schema({ revision }) }, async (req, reply) => {
+    const actor = req.vendor!;
+    if (reads.take(actor.id)) return reply.code(429).send({ error: 'too_many' });
+    const { revision: id } = req.body as { revision: string };
+    const result = await withVendor(pool, async (db) => {
+      const { rows } = await db.query<{ phone: string; revision: string; temporary_hash: string; expires_at: Date }>(
+        `select e.phone, e.revision, e.temporary_hash, e.expires_at from vendor_enrollments e
+           join vendor_admins issuer on issuer.id=e.issuer
+           join vendor_admins viewer on viewer.id=$2
+          where e.revision=$1 and not e.removed_by_owner and e.setup_hash is null
+            and e.expires_at>clock_timestamp() and e.attempts<5
+            and not exists(select 1 from vendor_admins a where a.phone=e.phone)
+            and issuer.disabled_at is null and viewer.disabled_at is null and viewer.session_version=$3
+            and (issuer.id=(select id from vendor_admins order by created_at, id limit 1) or 'all'=any(issuer.roles))
+            and (viewer.id=(select id from vendor_admins order by created_at, id limit 1) or viewer.id=e.issuer)
+          for share of e, issuer, viewer`,
+        [id, actor.id, req.vendorVersion],
+      );
+      const row = rows[0];
+      if (!row) return null;
+      const temporary = temporaryFor(key, row.revision, row.phone);
+      // رمزهای ساخته‌شده پیش از این نسخه یا با کلید قبلی قابل بازخوانی نیستند.
+      if (!(await verifyPassword(temporary, row.temporary_hash))) return null;
+      if (row.expires_at.getTime() <= Date.now()) return null;
+      return { temporary, temporaryUntil: row.expires_at };
+    });
+    if (!result) return reply.code(409).send({ error: 'stale' });
+    req.log.info({ admin: actor.id }, 'vendor temporary password viewed');
+    return result;
   });
   const create = schema(fields);
   create.body.required = ['phone', 'password', 'roles'];
@@ -141,7 +184,7 @@ export function managerRoutes(app: FastifyInstance, pool: Pool, requireVendor: G
         await db.query("select pg_advisory_xact_lock(hashtext('kelid:vendor-managers'))");
         const error = await confirm(db, actor, req.vendorVersion, b.password);
         if (error) return { error };
-        return changeManager(db, actor, action, b);
+        return changeManager(db, key, actor, action, b);
       });
       if ('error' in result) {
         const code = result.error === 'locked' ? 429 : result.error === 'invalid' ? 400 : ['already', 'stale'].includes(result.error) ? 409 : 403;

@@ -1,5 +1,5 @@
-import { useRef, useState, type FormEvent } from 'react';
-import { normalizeForSearch, phoneDigits, toFaDigits } from '@kelid/core';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { formatDate, formatTime, normalizeForSearch, phoneDigits, toFaDigits } from '@kelid/core';
 import { canEditManager, vendorSections, type VendorRole } from '@kelid/core/vendorAccess';
 import { CheckBox, Icon, Skeleton, useConfirm, type IconName } from '@kelid/ui';
 import { ApiError, type Manager } from './api';
@@ -25,13 +25,15 @@ type Task = { action: 'create' } | { action: 'update' | 'remove' | 'restore'; ma
 function status(m: Manager) {
   if (m.disabled) return m.removed ? 'حذف شده' : 'غیرفعال';
   if (!m.pending) return 'فعال';
-  return m.expired ? 'رمز منقضی شده' : 'در انتظار ورود';
+  if (m.expired) return 'رمز منقضی شده';
+  return m.settingUp ? 'در حال تکمیل ورود' : 'در انتظار ورود';
 }
 
 export function Managers() {
   const { admin } = useAuth();
   const { data, slow, error, reload } = useLoad('managers', (a, t) => a.managers(t));
-  const [details, setDetails] = useState<Manager | null>(null);
+  const [revision, setDetails] = useState<string | null>(null);
+  const details = data?.admins.find((m) => m.revision === revision);
   const [task, setTask] = useState<Task | null>(null);
   const [confirm, confirmation] = useConfirm();
   const [search, setSearch] = useState('');
@@ -116,7 +118,15 @@ export function Managers() {
                 <ul className="manager-rows">
                   {rows.map((m) => (
                     <li key={m.revision}>
-                      <button type="button" className="manager-line manager-open" aria-haspopup="dialog" onClick={() => setDetails(m)}>
+                      <button
+                        type="button"
+                        className="manager-line manager-open"
+                        aria-haspopup="dialog"
+                        onClick={() => {
+                          setDetails(m.revision);
+                          if (m.pending) reload();
+                        }}
+                      >
                         <span className="col ad-identity">
                           <span className="sm ad-ell">
                             <b>{toFaDigits(m.name)}</b>
@@ -149,6 +159,12 @@ export function Managers() {
               </span>
               <span className="sm mute">{status(details)}</span>
             </div>
+            {details.pending && !details.disabled && !details.expired && !details.settingUp && details.temporaryUntil && (
+              <PendingPassword key={details.revision} revision={details.revision} until={details.temporaryUntil} reload={reload} />
+            )}
+            {details.pending && !details.disabled && details.expired && canEditManager(admin, details) && (
+              <span className="sm mute">برای ساخت رمز موقت تازه، «ویرایش» را بزنید.</span>
+            )}
             <div className="col manager-permissions">
               <b className="sm">{details.canInvite || details.roles.includes('all') ? roleSummary(details) : 'بخش‌های مجاز'}</b>
               {details.canInvite || details.roles.includes('all') ? (
@@ -223,6 +239,125 @@ export function Managers() {
   );
 }
 
+type PasswordProps = { revision: string; until: string; reload: () => void };
+
+function PendingPassword(props: PasswordProps) {
+  const [value, show] = useState('');
+  return <TemporaryPassword {...props} value={value} show={show} />;
+}
+
+function TemporaryPassword({ revision, until, reload, value, show }: PasswordProps & { value: string; show: (value: string) => void }) {
+  const { call } = useAuth();
+  const field = useRef<HTMLInputElement>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [copied, setCopied] = useState(false);
+  const [expired, setExpired] = useState(() => Date.parse(until) <= Date.now());
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      show('');
+      setExpired(true);
+      reload();
+    }, Math.max(0, Date.parse(until) - Date.now()));
+    return () => clearTimeout(timer);
+  }, [until, reload, show]);
+  useEffect(() => {
+    if (!value) return;
+    const timer = setTimeout(() => show(''), 30_000);
+    return () => clearTimeout(timer);
+  }, [value, show]);
+  useEffect(() => {
+    if (!copied) return;
+    const timer = setTimeout(() => setCopied(false), 2500);
+    return () => clearTimeout(timer);
+  }, [copied]);
+
+  async function read(copy: boolean) {
+    if (busy) return;
+    setBusy(true);
+    setCopied(false);
+    setError('');
+    // حتی برای کپی رمز نمایان، مصرف شدن یا لغو آن را دوباره بررسی می‌کنیم.
+    const request = call((a, t) => a.readTemporary(t, revision)).then((result) => {
+      if (!field.current || Date.parse(result.temporaryUntil) <= Date.now()) throw new ApiError('stale');
+      return result.temporary;
+    });
+    try {
+      if (!copy) {
+        show(await request);
+        return;
+      }
+      try {
+        // سافاری باید درخواست کپی را در همان رویداد کلیک دریافت کند.
+        if (navigator.clipboard?.write && typeof ClipboardItem !== 'undefined') {
+          const text = request.then((secret) => new Blob([secret], { type: 'text/plain' }));
+          const write = async () => navigator.clipboard.write([new ClipboardItem({ 'text/plain': text })]);
+          await Promise.all([text, write()]);
+        } else {
+          const secret = await request;
+          await navigator.clipboard.writeText(secret);
+        }
+        setCopied(true);
+      } catch {
+        const secret = await request;
+        if (!field.current) return;
+        show(secret);
+        setError('کپی خودکار انجام نشد. رمز را انتخاب و کپی کنید.');
+      }
+    } catch (err) {
+      if (!field.current) return;
+      show('');
+      if (err instanceof ApiError && err.code === 'stale') {
+        setError('رمز دیگر قابل نمایش نیست. برای ساخت رمز تازه از «ویرایش» استفاده کنید.');
+        reload();
+      } else setError(message(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (expired) return <span className="sm mute">اعتبار رمز موقت تمام شده است.</span>;
+  return (
+    <div className="col manager-temporary">
+      <div className="rw">
+        <b className="sm sp">رمز موقت</b>
+        <button type="button" className="btn btn-s" disabled={busy} onClick={() => void read(true)} aria-live="polite">
+          {copied ? 'کپی شد' : 'کپی رمز موقت'}
+        </button>
+      </div>
+      <div className="vendor-pass">
+        <input
+          ref={field}
+          className="fld num"
+          dir="ltr"
+          aria-label="رمز موقت"
+          autoComplete="off"
+          readOnly
+          onFocus={(e) => e.target.select()}
+          value={value}
+          placeholder="••••••••••••••••"
+        />
+        <button
+          type="button"
+          className="ib ghost"
+          aria-label={value ? 'پنهان کردن رمز موقت' : 'نمایش رمز موقت'}
+          aria-pressed={!!value}
+          disabled={busy}
+          onClick={() => (value ? show('') : void read(false))}
+        >
+          <Icon name={value ? 'eyeOff' : 'eye'} size="s" />
+        </button>
+      </div>
+      <span className="xs mute">معتبر تا {formatDate(new Date(until))}، ساعت {formatTime(until)}</span>
+      {error && (
+        <span className="sm ad-bad" role="alert">
+          {error}
+        </span>
+      )}
+    </div>
+  );
+}
+
 function RolePicker({ selected, select, disabled }: { selected: VendorRole[]; select: (r: VendorRole[]) => void; disabled: boolean }) {
   const all = selected.includes('all');
   const options: VendorRole[] = ['all', ...vendorSections];
@@ -261,6 +396,7 @@ function RolePicker({ selected, select, disabled }: { selected: VendorRole[]; se
 
 function duplicateMessage(member: Manager) {
   if (member.removed) return 'این عضو حذف شده است. او را از بخش «غیرفعال‌ها» بازگردانید.';
+  if (member.temporaryUntil) return 'این عضو در انتظار ورود است. برای کپی رمز موقت روی نام عضو بزنید.';
   if (member.pending) return 'این عضو قبلاً اضافه شده است. برای ساخت رمز تازه، در مشخصات عضو «ویرایش» را بزنید.';
   return 'این شماره قبلاً در فهرست اعضا ثبت شده است.';
 }
@@ -285,8 +421,8 @@ function ManagerDialog({ task, members, close, reload, showNewMember, undo }: {
   const passwordField = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const [temporary, setTemporary] = useState('');
-  const [copied, setCopied] = useState(false);
+  const [temporary, setTemporary] = useState<{ revision: string; until: string }>();
+  const [issuedPassword, showIssuedPassword] = useState('');
   const [mobile] = useState(() => matchMedia('(max-width: 767px)').matches);
   const [review, setReview] = useState(false);
   const details = mobile && editing && !review;
@@ -325,9 +461,10 @@ function ManagerDialog({ task, members, close, reload, showNewMember, undo }: {
             : a.changeManager(t, task.action, { password, revision: task.manager.revision }),
       );
       reload();
-      if (result.temporary) {
+      if (result.temporary && result.temporaryUntil) {
         if (action === 'create') showNewMember();
-        setTemporary(result.temporary);
+        showIssuedPassword(result.temporary);
+        setTemporary({ revision: result.revision, until: result.temporaryUntil });
         return;
       }
       if (newPassword) {
@@ -344,15 +481,6 @@ function ManagerDialog({ task, members, close, reload, showNewMember, undo }: {
     } finally {
       if (field) field.value = '';
       setBusy(false);
-    }
-  }
-  async function copy() {
-    try {
-      await navigator.clipboard.writeText(temporary);
-      setCopied(true);
-      setError('');
-    } catch {
-      setError('رمز موقت را انتخاب و کپی کنید.');
     }
   }
   return (
@@ -375,20 +503,12 @@ function ManagerDialog({ task, members, close, reload, showNewMember, undo }: {
             <b className="ad-ell">{toFaDigits(name.trim()) || 'عضو بوملک'}</b>
             <Phone value={phone} />
           </div>
-          <p className="sm mute">این رمز یک بار نمایش داده می‌شود و ۱۵ دقیقه اعتبار دارد. آن را فقط به خود عضو بدهید.</p>
-          <input className="fld num" dir="ltr" aria-label="رمز موقت" autoComplete="off" readOnly onFocus={(e) => e.target.select()} value={temporary} />
+          <TemporaryPassword {...temporary} reload={reload} value={issuedPassword} show={showIssuedPassword} />
+          <p className="sm mute">این رمز تا ۲۴ ساعت و فقط برای اولین ورود معتبر است. آن را فقط به خود عضو بدهید.</p>
           <p className="sm mute">عضو جدید شماره و این رمز را وارد می‌کند، کد دومرحله‌ای را خالی می‌گذارد و «ورود» را می‌زند. سپس رمز شخصی و تأیید دومرحله‌ای خودش را تنظیم می‌کند.</p>
-          {error && (
-            <p role="alert" className="vendor-feedback bad">
-              {error}
-            </p>
-          )}
           <div className="ad-dlg-ft">
             <button type="button" className="btn btn-s" onClick={close}>
               بستن
-            </button>
-            <button type="button" className="btn btn-p" onClick={copy}>
-              {copied ? 'کپی شد' : 'کپی رمز موقت'}
             </button>
           </div>
         </div>

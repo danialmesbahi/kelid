@@ -192,7 +192,7 @@ export async function adminRoutes(app: FastifyInstance, { pool, jwtSecret, hub, 
 
   adminCatalogRoutes(app, pool, requireVendor);
   securityRoutes(app, pool, jwtSecret, requireVendor, authenticate);
-  managerRoutes(app, pool, requireVendor, confirmManager);
+  managerRoutes(app, pool, requireVendor, confirmManager, deriveKey(jwtSecret, 'vendor-temporary'));
   invitationRoutes(app, pool, jwtSecret, session);
 
   app.post(

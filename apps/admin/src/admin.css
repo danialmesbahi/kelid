@@ -1714,6 +1714,9 @@ html:has(.ld-ov) {
 .manager-open > .ic { justify-self: center; color: var(--mute); }
 .manager-summary { color: var(--ink2); }
 .manager-status { justify-self: start; }
+.manager-temporary { gap: var(--space-2); }
+.manager-temporary .fld { text-align: center; }
+.manager-temporary .btn { padding-inline: calc(1.5 * var(--space-2)); }
 .manager-permissions {
   gap: calc(1.5 * var(--space-2));
   border-top: 1px solid var(--line);

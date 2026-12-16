@@ -256,12 +256,15 @@ export interface Manager extends VendorAccess {
   disabled: boolean;
   removed: boolean;
   expired: boolean;
+  settingUp: boolean;
+  temporaryUntil: string | null;
   name: string;
   phone: string;
 }
 
 type ManagerFields = { name: string; phone: string; roles: VendorRole[]; password: string };
-type ManagerResult = { revision: string; temporary?: string };
+type Temporary = { temporary: string; temporaryUntil: string };
+type ManagerResult = { revision: string } & Partial<Temporary>;
 
 export interface ManagerSetup {
   secret: string;
@@ -276,6 +279,7 @@ export interface AdminSession {
 
 export interface AdminApi {
   managers(token: string): Promise<{ admins: Manager[] }>;
+  readTemporary(token: string, revision: string): Promise<Temporary>;
   createManager(token: string, input: ManagerFields): Promise<ManagerResult>;
   updateManager(token: string, input: ManagerFields & { revision: string }): Promise<ManagerResult>;
   changeManager(token: string, action: 'remove' | 'restore', input: { revision: string; password: string }): Promise<ManagerResult>;
@@ -356,6 +360,7 @@ function httpApi(base: string): AdminApi {
   };
   return {
     managers: (token) => call('GET', '/admin/managers', token),
+    readTemporary: (token, revision) => call('POST', '/admin/managers/temporary', token, { revision }),
     updateManager: (token, input) => call('POST', '/admin/managers/update', token, input),
     changeManager: (token, action, input) => call('POST', '/admin/managers/' + action, token, input),
     planNames: (token) => call('GET', '/admin/plan-names', token),
@@ -728,6 +733,7 @@ function demoApi(): AdminApi {
 
   return {
     managers: () => Promise.reject(new ApiError('unauthorized')),
+    readTemporary: () => Promise.reject(new ApiError('forbidden')),
     updateManager: () => Promise.reject(new ApiError('forbidden')),
     changeManager: () => Promise.reject(new ApiError('forbidden')),
     planNames: () => wait(catalogOut),
