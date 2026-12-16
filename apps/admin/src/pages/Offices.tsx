@@ -197,7 +197,7 @@ export function Offices() {
   );
 }
 
-/** تعداد هر وضعیت از آمار بالای صفحه، برای برگهٔ فیلتر گوشی (که کاشی‌های آمار را ندارد). */
+/** تعداد هر وضعیت از آمار بالای صفحه، برای برگه فیلتر گوشی (که کاشی‌های آمار را ندارد). */
 function countOf(s: Stats | undefined, f: OfficeFilter | ''): number | undefined {
   if (!s) return undefined;
   const map: Partial<Record<OfficeFilter | '', number>> = {

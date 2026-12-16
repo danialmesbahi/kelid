@@ -117,7 +117,7 @@ function Enroll({ setup, confirm, first }: { setup: ManagerSetup; confirm: (code
   }
   return (
     <form className="ad-dlg-bd" onSubmit={submit} noValidate>
-      <p className="sm mute">در Google Authenticator، گزینهٔ «وارد کردن کلید راه‌اندازی» را بزنید. نام حساب را بوملک و نوع کلید را زمان‌دار بگذارید.</p>
+      <p className="sm mute">در Google Authenticator، گزینه «وارد کردن کلید راه‌اندازی» را بزنید. نام حساب را بوملک و نوع کلید را زمان‌دار بگذارید.</p>
       <label className="lbl">
         کلید شخصی شما
         <input className="fld num vendor-secret" dir="ltr" value={setup.secret} readOnly autoComplete="off" onFocus={(e) => e.target.select()} />

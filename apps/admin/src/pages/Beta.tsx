@@ -17,7 +17,7 @@ const KIND: Record<FeedbackKind, { label: string; tone: '' | 'ok' | 'warn' }> = 
 };
 const PLATFORM: Record<string, string> = { web: 'مرورگر', pwa: 'گوشی', desktop: 'ویندوز', '': 'نامعلوم' };
 
-/** دورهٔ بتا: نظر کاربرها و خطاهای برنامه، هر دو زنده؛ هر هفته باز‌ها را می‌بینیم و رسیدگی‌شده می‌زنیم. */
+/** دوره بتا: نظر کاربرها و خطاهای برنامه، هر دو زنده؛ هر هفته باز‌ها را می‌بینیم و رسیدگی‌شده می‌زنیم. */
 export function Beta() {
   const [params, setParams] = useSearchParams();
   const tools = useRef<HTMLDivElement>(null);

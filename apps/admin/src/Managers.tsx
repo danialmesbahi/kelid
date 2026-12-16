@@ -12,7 +12,7 @@ export function message(error: unknown) {
       case 'stale':
         return 'اطلاعات این عضو تغییر کرده است. پنجره را ببندید و دوباره انتخاب کنید.';
       case 'forbidden':
-        return 'اجازهٔ این تغییر را ندارید.';
+        return 'اجازه این تغییر را ندارید.';
       case 'already':
         return 'این شماره قبلاً برای عضو دیگری ثبت شده است.';
       case 'bad_login':

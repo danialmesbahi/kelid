@@ -50,7 +50,7 @@ export function ago(iso: string | null): string {
   return dateText(iso);
 }
 
-/** شمارهٔ موبایل خوانا: ۰۹۱۲ ۱۲۳ ۴۵۶۷ (همیشه چپ‌به‌راست). */
+/** شماره موبایل خوانا: ۰۹۱۲ ۱۲۳ ۴۵۶۷ (همیشه چپ‌به‌راست). */
 export function Phone({ value }: { value: string }) {
   const s = value.length === 11 ? `${value.slice(0, 4)} ${value.slice(4, 7)} ${value.slice(7)}` : value;
   return (
@@ -191,7 +191,7 @@ export function BackButton({ fallback }: { fallback: string }) {
   );
 }
 
-/** صفحهٔ لمسی (گوشی، آیپد): فیلدها خودبه‌خود فوکوس نمی‌گیرند تا صفحه‌کلید ناخواسته باز نشود و صفحه نپرد. */
+/** صفحه لمسی (گوشی، آیپد): فیلدها خودبه‌خود فوکوس نمی‌گیرند تا صفحه‌کلید ناخواسته باز نشود و صفحه نپرد. */
 export const isTouch = () => typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
 
 /** Esc و Tab داخل پنجره. هیچ فیلدی خودبه‌خود فوکوس نمی‌گیرد (خواست مهدی)؛ فقط خود پنجره، تا Tab از داخلش شروع شود. */
@@ -221,7 +221,7 @@ export function useTrap(ref: RefObject<HTMLDivElement | null>, onClose: () => vo
       }
     };
     document.addEventListener('keydown', onKey);
-    // صفحهٔ زیر پنجره تکان نخورد
+    // صفحه زیر پنجره تکان نخورد
     document.documentElement.classList.add('ad-lock');
     return () => {
       document.removeEventListener('keydown', onKey);
@@ -231,8 +231,8 @@ export function useTrap(ref: RefObject<HTMLDivElement | null>, onClose: () => vo
   }, [ref]);
 }
 
-/** پنجرهٔ روی صفحه: Esc و کلیک بیرون می‌بندند، فوکوس داخلش می‌ماند و بعد از بستن برمی‌گردد.
- *  روی گوشی فرم‌ها تمام‌صفحه‌اند با دکمهٔ «برگشت»؛ small (مثل تأیید خروج) برگهٔ کوچک پایین می‌ماند. */
+/** پنجره روی صفحه: Esc و کلیک بیرون می‌بندند، فوکوس داخلش می‌ماند و بعد از بستن برمی‌گردد.
+ *  روی گوشی فرم‌ها تمام‌صفحه‌اند با دکمه «برگشت»؛ small (مثل تأیید خروج) برگه کوچک پایین می‌ماند. */
 export function Dialog({
   title,
   onClose,
@@ -278,7 +278,7 @@ export function Dialog({
   );
 }
 
-/** برگهٔ پایین صفحه برای فهرست گزینه‌ها (مثل iOS): با کشیدن دستگیره یا عنوان به پایین بسته می‌شود. */
+/** برگه پایین صفحه برای فهرست گزینه‌ها (مثل iOS): با کشیدن دستگیره یا عنوان به پایین بسته می‌شود. */
 export function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
   const drag = useRef<{ y: number; dy: number } | null>(null);
@@ -323,7 +323,7 @@ export function Sheet({ title, onClose, children }: { title: string; onClose: ()
 
 export type FilterOption<T extends string> = { value: T; label: string; count?: number };
 
-/** فیلتر فهرست: روی کامپیوتر دکمه‌های کنار هم؛ روی گوشی یک دکمهٔ کوچک که برگهٔ گزینه‌ها را باز می‌کند (بی اسکرول افقی). */
+/** فیلتر فهرست: روی کامپیوتر دکمه‌های کنار هم؛ روی گوشی یک دکمه کوچک که برگه گزینه‌ها را باز می‌کند (بی اسکرول افقی). */
 export function Filter<T extends string>({
   label,
   options,

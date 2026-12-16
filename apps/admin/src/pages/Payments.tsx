@@ -17,7 +17,7 @@ const FILTERS: Array<{ value: PaymentStatus | ''; label: string }> = [
   { value: 'canceled', label: 'لغو شده' },
 ];
 
-/** همهٔ پرداخت‌های درگاه، تازه‌ترین بالا؛ برای پیگیری با بانک کد پیگیری و کارت هم هست. */
+/** همه پرداخت‌های درگاه، تازه‌ترین بالا؛ برای پیگیری با بانک کد پیگیری و کارت هم هست. */
 export function Payments() {
   const [params, setParams] = useSearchParams();
   const tools = useRef<HTMLDivElement>(null);

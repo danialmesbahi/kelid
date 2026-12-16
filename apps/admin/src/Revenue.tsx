@@ -25,14 +25,14 @@ function ChartIcon({ kind }: { kind: Kind }) {
   );
 }
 
-// فاصلهٔ خطوط راهنما را به یک عدد خوانا گرد می‌کنیم.
+// فاصله خطوط راهنما را به یک عدد خوانا گرد می‌کنیم.
 function tickSize(peak: number) {
   const raw = Math.max(peak / 3, 1);
   const unit = 10 ** Math.floor(Math.log10(raw));
   return ([1, 2, 2.5, 5, 10].find((n) => n * unit >= raw) ?? 10) * unit;
 }
 
-// شیب در قله‌ها و کف‌ها صفر است؛ منحنی بین دو روز از محدودهٔ همان دو مبلغ بیرون نمی‌رود.
+// شیب در قله‌ها و کف‌ها صفر است؛ منحنی بین دو روز از محدوده همان دو مبلغ بیرون نمی‌رود.
 function curve(ys: number[]) {
   const slope = ys.map((y, i) => {
     const left = y - (ys[i - 1] ?? y);
@@ -106,7 +106,7 @@ export function RevenuePanel({ days }: { days: RevenueDay[] }) {
           </strong>
         </div>
         <div className="rw revenue-options">
-          <div className="seg" role="group" aria-label="بازهٔ درآمد">
+          <div className="seg" role="group" aria-label="بازه درآمد">
             {[7, 30].map((n) => (
               <button
                 key={n}

@@ -199,7 +199,7 @@
   letter-spacing: 0.35em;
   text-align: center;
 }
-/* راهنمای خالی فیلد کد: نوشتهٔ آرام فارسی، نه شش صفرِ فاصله‌دار */
+/* راهنمای خالی فیلد کد: نوشته آرام فارسی، نه شش صفرِ فاصله‌دار */
 .vendor-otp::placeholder {
   direction: rtl;
   font-size: 15px;
@@ -392,7 +392,7 @@ a.ad-row:focus-visible {
   text-align: center;
 }
 
-/* صفحهٔ دفتر */
+/* صفحه دفتر */
 .ad-back {
   align-self: flex-start;
 }
@@ -401,7 +401,7 @@ a.ad-row:focus-visible {
   flex-wrap: wrap;
   align-items: center;
 }
-/* جداکننده نقطهٔ گرد، نه «·» که کنار رقم فارسی شبیه صفر است. */
+/* جداکننده نقطه گرد، نه «·» که کنار رقم فارسی شبیه صفر است. */
 .ad-facts-line > * + *::before {
   content: '';
   display: inline-block;
@@ -416,7 +416,7 @@ a.ad-row:focus-visible {
   gap: 10px;
   flex-wrap: wrap;
 }
-/* سرِ صفحهٔ دفتر و تیکت: اگر جا تنگ شد دکمه‌ها به خط بعد می‌روند، نه این‌که عنوان باریک شود */
+/* سرِ صفحه دفتر و تیکت: اگر جا تنگ شد دکمه‌ها به خط بعد می‌روند، نه این‌که عنوان باریک شود */
 .hd > .ad-hd-main {
   flex: 1 1 340px;
 }
@@ -671,7 +671,7 @@ a.ad-row:focus-visible {
     display: none;
   }
 }
-/* ── گوشی (زیر ۷۶۸ پیکسل؛ همان مرز برنامهٔ اصلی) ── */
+/* ── گوشی (زیر ۷۶۸ پیکسل؛ همان مرز برنامه اصلی) ── */
 @media (max-width: 767px) {
   .ad-shell {
     display: block;
@@ -752,7 +752,7 @@ a.ad-row:focus-visible {
   .hd > .ad-hd-main {
     flex-basis: 100%;
   }
-  /* روی گوشی هر نکته خط خودش را دارد؛ نقطهٔ جداکننده سرِ خطِ شکسته زشت می‌افتاد */
+  /* روی گوشی هر نکته خط خودش را دارد؛ نقطه جداکننده سرِ خطِ شکسته زشت می‌افتاد */
   .ad-facts-line {
     flex-direction: column;
     align-items: flex-start;
@@ -1287,7 +1287,7 @@ a.ad-row:focus-visible {
 .ad-err {
   color: var(--bad);
 }
-/* قفل روی ریشه می‌ماند؛ اسکرول جداگانهٔ بدنه، ستون و سربرگ چسبان را جابه‌جا می‌کند. */
+/* قفل روی ریشه می‌ماند؛ اسکرول جداگانه بدنه، ستون و سربرگ چسبان را جابه‌جا می‌کند. */
 html.ad-lock,
 html:has(.ld-ov) {
   overflow: hidden;
@@ -1305,7 +1305,7 @@ html:has(.ld-ov) {
   a {
     touch-action: manipulation;
   }
-  /* روی صفحهٔ لمسی «هاور» بعد از لمس می‌ماند و ردیف بی‌دلیل انتخاب‌شده دیده می‌شد */
+  /* روی صفحه لمسی «هاور» بعد از لمس می‌ماند و ردیف بی‌دلیل انتخاب‌شده دیده می‌شد */
   .hov:hover {
     background: none;
   }
@@ -1320,7 +1320,7 @@ html:has(.ld-ov) {
   }
 }
 
-/* برگهٔ گزینه‌ها از پایین (فیلترهای گوشی) */
+/* برگه گزینه‌ها از پایین (فیلترهای گوشی) */
 .ad-ov.ad-sheet-ov {
   align-items: flex-end;
   padding: 0;
@@ -1398,7 +1398,7 @@ html:has(.ld-ov) {
 }
 
 @media (max-width: 767px) {
-  /* فیلتر: یک دکمهٔ کوچک به جای ردیف دکمه‌هایی که به پهلو اسکرول می‌خورد */
+  /* فیلتر: یک دکمه کوچک به جای ردیف دکمه‌هایی که به پهلو اسکرول می‌خورد */
   .ad-fseg {
     display: none;
   }
@@ -1605,7 +1605,7 @@ html:has(.ld-ov) {
     display: none;
   }
 
-  /* صفحهٔ دفتر: بالا فقط مدیر؛ دو نکتهٔ اصلی (پلن و اعتبار)؛ بقیه در بخش‌های پایین */
+  /* صفحه دفتر: بالا فقط مدیر؛ دو نکته اصلی (پلن و اعتبار)؛ بقیه در بخش‌های پایین */
   .ad-ohd .ad-facts-line > :not(:nth-child(2)) {
     display: none;
   }
@@ -1926,7 +1926,7 @@ html:has(.ld-ov) {
   padding: 0;
   border: 0;
 }
-/* مرکز هر پلهٔ لغزنده با مرکز ستون همان روز هم‌راستاست. */
+/* مرکز هر پله لغزنده با مرکز ستون همان روز هم‌راستاست. */
 .revenue-plot input::-webkit-slider-thumb { appearance: none; width: var(--day-width); height: 100%; }
 .revenue-plot input::-moz-range-thumb { width: var(--day-width); border: 0; }
 .revenue-plot:has(input:focus-visible) { outline: 2px solid var(--pri-text); outline-offset: 2px; }

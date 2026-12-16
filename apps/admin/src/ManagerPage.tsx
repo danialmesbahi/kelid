@@ -47,11 +47,11 @@ export function Managers() {
         title: 'این عضو حذف شود؟',
         text: (
           <>
-            {toFaDigits(manager.name)} با شمارهٔ <Phone value={manager.phone} /> دیگر به پنل دسترسی نخواهد داشت. سوابق او باقی می‌ماند.
+            {toFaDigits(manager.name)} با شماره <Phone value={manager.phone} /> دیگر به پنل دسترسی نخواهد داشت. سوابق او باقی می‌ماند.
           </>
         ),
         danger: true,
-        yes: 'ادامهٔ حذف',
+        yes: 'ادامه حذف',
       })
     )
       setTask({ action: 'remove', manager });
@@ -152,7 +152,7 @@ export function Managers() {
             <div className="col manager-permissions">
               <b className="sm">{details.canInvite || details.roles.includes('all') ? roleSummary(details) : 'بخش‌های مجاز'}</b>
               {details.canInvite || details.roles.includes('all') ? (
-                <span className="sm mute">{details.canInvite ? 'همهٔ بخش‌ها و مدیریت کامل تیم' : 'همهٔ بخش‌ها، افزودن عضو و ویرایش اعضای بخش‌ها'}</span>
+                <span className="sm mute">{details.canInvite ? 'همه بخش‌ها و مدیریت کامل تیم' : 'همه بخش‌ها، افزودن عضو و ویرایش اعضای بخش‌ها'}</span>
               ) : (
                 details.roles.map((r) => (
                   <span className="rw sm" key={r}>
@@ -236,7 +236,7 @@ function RolePicker({ selected, select, disabled }: { selected: VendorRole[]; se
   return (
     <fieldset className="ad-fs" disabled={disabled}>
       <legend className="lbl">سطح دسترسی</legend>
-      <p className="xs mute">{all ? 'همهٔ بخش‌ها و مدیریت تیم به‌جز اختیارات مدیر اصلی' : 'یک یا چند بخش را انتخاب کنید.'}</p>
+      <p className="xs mute">{all ? 'همه بخش‌ها و مدیریت تیم به‌جز اختیارات مدیر اصلی' : 'یک یا چند بخش را انتخاب کنید.'}</p>
       <div className="manager-choices">
         {options.map((r) => {
           const locked = all && r !== 'all';

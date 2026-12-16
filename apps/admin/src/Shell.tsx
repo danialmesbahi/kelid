@@ -50,17 +50,17 @@ function AccountMenu({ appearance, close, secure, leave }: { appearance: ReturnT
 export function Shell() {
   const { admin, signOut } = useAuth();
   const appearance = useTheme();
-  // نام یا شمارهٔ جستجوشده فقط در حافظهٔ همین ورود بماند.
+  // نام یا شماره جستجوشده فقط در حافظه همین ورود بماند.
   const officeSearch = useState('');
   const [security, setSecurity] = useState(false);
   const [account, setAccount] = useState(false);
   const [leaving, setLeaving] = useState(false);
   const live = useLiveState();
-  // صفحهٔ یک دفتر هم زیر «دفترها» است
+  // صفحه یک دفتر هم زیر «دفترها» است
   const { pathname } = useLocation();
   const section = pathname.startsWith('/offices/') ? '/' : '/' + pathname.split('/')[1];
   useLiveConnection();
-  // نظرها و خطاهای باز، زنده؛ همان آماری که صفحهٔ دفترها دارد (یک درخواست مشترک در حافظه).
+  // نظرها و خطاهای باز، زنده؛ همان آماری که صفحه دفترها دارد (یک درخواست مشترک در حافظه).
   const stats = useLoad('stats', (a, t) => a.stats(t)).data;
   const open = (stats?.openFeedback ?? 0) + (stats?.openErrors ?? 0);
   const tickets = stats?.openTickets ?? 0;
@@ -144,7 +144,7 @@ export function Shell() {
         </div>
         <Outlet key={pathname} context={officeSearch} />
       </main>
-      {/* صفحهٔ تازه از بالا باز می‌شود و «برگشت» همان‌جای قبلی فهرست برمی‌گردد */}
+      {/* صفحه تازه از بالا باز می‌شود و «برگشت» همان‌جای قبلی فهرست برمی‌گردد */}
       <ScrollRestoration />
       <nav className="mtab ad-tabs" aria-label="منوی پنل">
         {nav.filter((n) => n.role !== 'all').map((n) => (

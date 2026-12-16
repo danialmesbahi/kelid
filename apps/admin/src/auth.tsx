@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { validRoles } from '@kelid/core/vendorAccess';
 import { api, ApiError, type Admin, type AdminApi, type AdminSession } from './api';
 
-// ورود روی همین دستگاه می‌ماند (localStorage) تا بستن و باز کردن برنامهٔ گوشی دوباره رمز نخواهد (خواست مهدی)؛
+// ورود روی همین دستگاه می‌ماند (localStorage) تا بستن و باز کردن برنامه گوشی دوباره رمز نخواهد (خواست مهدی)؛
 // عمر توکن را سرور می‌دهد (هشت ساعت) و بعدش، یا با «خروج»، دوباره رمز و کد لازم است.
 const KEY = 'kelid.admin.session';
 
@@ -17,7 +17,7 @@ interface AuthValue {
   admin: Admin | null;
   queries: Map<string, unknown>;
   seen: Set<string>;
-  /** چرا بیرون آمد (زمان ورود تمام شد)، برای پیام صفحهٔ ورود */
+  /** چرا بیرون آمد (زمان ورود تمام شد)، برای پیام صفحه ورود */
   reason: string | null;
   startSession: (r: AdminSession) => void;
   signIn: (phone: string, password: string, code: string) => Promise<void>;
@@ -47,13 +47,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     try {
       localStorage.removeItem(KEY);
     } catch {
-      /* حافظهٔ مرورگر در دسترس نیست */
+      /* حافظه مرورگر در دسترس نیست */
     }
     setSession(null);
     setReason(why ?? null);
   }, []);
 
-  // پایان عمر توکن: بی‌صدا بیرون، با پیام روشن روی صفحهٔ ورود.
+  // پایان عمر توکن: بی‌صدا بیرون، با پیام روشن روی صفحه ورود.
   useEffect(() => {
     if (!session) return;
     const t = setTimeout(() => signOut('زمان ورود تمام شد؛ دوباره وارد شوید.'), Math.max(0, session.exp - Date.now()));
@@ -89,7 +89,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [session, signOut],
   );
 
-  // دادهٔ دفترها و نتیجهٔ درخواست‌های دیررس بین دو ورود مشترک نیست.
+  // داده دفترها و نتیجه درخواست‌های دیررس بین دو ورود مشترک نیست.
   const value = useMemo<AuthValue>(
     () => ({ queries: new Map(), seen: new Set(), admin: session?.admin ?? null, reason, startSession, signIn, signOut, call }),
     [session, reason, startSession, signIn, signOut, call],

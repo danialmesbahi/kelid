@@ -25,7 +25,7 @@ export function adminBookmark({ pathname, hash, search }: Pick<Location, 'pathna
   if (route === '/beta' && params.get('t') === 'errors') safe.set('t', 'errors');
   if (status && statuses[route]?.includes(status)) safe.set('s', status);
   const url = route + (safe.size ? '?' + safe.toString() : '');
-  // شماره یا نام دفتر در نشانی و تاریخچهٔ تازه ذخیره نشود.
+  // شماره یا نام دفتر در نشانی و تاریخچه تازه ذخیره نشود.
   const query = route === '/' ? (params.get('q') ?? '') : '';
   return { url, query };
 }

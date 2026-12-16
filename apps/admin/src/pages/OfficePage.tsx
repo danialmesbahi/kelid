@@ -15,7 +15,7 @@ const noteMark: Record<Note['kind'], { icon: 'msg' | 'cal' | 'lock' | 'check'; l
   resume: { icon: 'check', label: 'رفع تعلیق' },
 };
 
-/** یک دفتر: اشتراک، همکاران، پرداخت‌ها و سابقهٔ پشتیبانی؛ تمدید، تعلیق و یادداشت از همین‌جا. */
+/** یک دفتر: اشتراک، همکاران، پرداخت‌ها و سابقه پشتیبانی؛ تمدید، تعلیق و یادداشت از همین‌جا. */
 export function OfficePage() {
   const { id = '' } = useParams();
   const { call, admin } = useAuth();
@@ -314,13 +314,13 @@ const DAY_CHOICES = [
   { days: 365, label: '۱ سال' },
 ];
 
-/** تمدید دستی (مثلاً پرداخت کارت‌به‌کارت یا هدیهٔ پشتیبانی) و تغییر پلن؛ دلیلش در سابقهٔ دفتر می‌ماند. */
+/** تمدید دستی (مثلاً پرداخت کارت‌به‌کارت یا هدیه پشتیبانی) و تغییر پلن؛ دلیلش در سابقه دفتر می‌ماند. */
 function ExtendDialog({ data, onClose, onDone }: { data: OfficeDetail; onClose: () => void; onDone: (d: OfficeDetail) => void }) {
   const { call } = useAuth();
   const toast = useToast();
   const o = data.office;
   const used = data.members.length + data.invites.length;
-  // پلن‌های پنهان هم دستی داده می‌شوند (مثلاً پلن ویژهٔ یک دفتر)؛ حذف‌شده‌ها نه.
+  // پلن‌های پنهان هم دستی داده می‌شوند (مثلاً پلن ویژه یک دفتر)؛ حذف‌شده‌ها نه.
   const catalog = usePlanNames();
   const plans = (catalog.data?.plans ?? []).filter((p) => !p.deleted);
   const [picked, setPlan] = useState<PlanId>(o.plan);
