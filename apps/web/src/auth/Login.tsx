@@ -163,12 +163,33 @@ export function Login({ onDone }: { onDone: (mode: AuthMode) => void }) {
     const footer = form.querySelector<HTMLElement>('.wl-ft');
     const after = form.querySelector<HTMLElement>('.wl-after');
     const lastField = confirmationRef.current?.closest<HTMLElement>('.lg-field');
-    const viewport = window.visualViewport;
+    // کیبورد گاهی فقط بخش دیدنی صفحه و گاهی خود فرم را هم کوتاه می‌کند.
+    let baseWidth = form.clientWidth;
+    let baseHeight = form.clientHeight;
+    let keyboard = false;
+    let settle: number | undefined;
     const measure = () => {
+      window.clearTimeout(settle);
+      const width = form.clientWidth;
+      const height = form.clientHeight;
+      const typing = isPhone && !!form.querySelector('input:focus, textarea:focus');
+      if (width === baseWidth && height < baseHeight && (typing || keyboard)) {
+        keyboard = true;
+        // فوکوس پیش از پایان حرکت کیبورد از دست می‌رود. اگر نوار مرورگر هم تغییر کرد، ارتفاع نهایی را بگیر.
+        if (!typing) settle = window.setTimeout(() => {
+          keyboard = false;
+          measure();
+        }, 200);
+        return;
+      }
+      keyboard = false;
+      if (!typing || width !== baseWidth) {
+        baseWidth = width;
+        baseHeight = height;
+      }
       heading.removeAttribute('data-inline');
       // offset با حرکت ورود فرم و اسکرول تغییر نمی‌کند. دور کادر فعال هم کمی جا لازم است.
       const needed = lastField ? lastField.offsetTop + lastField.offsetHeight + 5 : body.scrollHeight;
-      const height = Math.min(form.clientHeight, viewport?.height ?? form.clientHeight);
       const available = height - body.offsetTop - (footer?.offsetHeight ?? 0) - (after?.offsetHeight ?? 0);
       heading.toggleAttribute('data-inline', needed > Math.min(body.clientHeight, available));
     };
@@ -177,10 +198,9 @@ export function Login({ onDone }: { onDone: (mode: AuthMode) => void }) {
     const observer = new ResizeObserver(measure);
     observer.observe(form, { box: 'border-box' });
     form.querySelectorAll('.wl-top, .wl-prog, .lg-field, .wl-ft, .wl-after').forEach((el) => observer.observe(el, { box: 'border-box' }));
-    viewport?.addEventListener('resize', measure);
     return () => {
+      window.clearTimeout(settle);
       observer.disconnect();
-      viewport?.removeEventListener('resize', measure);
     };
   }, [flow, step, isPhone, invite, showPrices]);
 

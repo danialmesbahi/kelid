@@ -308,6 +308,55 @@ test('an existing number is identified below the phone only after a valid code',
   await expect(notice).toHaveCount(0);
 });
 
+test('signup keeps the back button in place while the mobile keyboard opens, switches fields and closes', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('http://localhost:5277/');
+  await page.getByRole('button', { name: 'ثبت‌نام دفتر تازه' }).click();
+  const heading = page.locator('.lg-heading');
+  const phone = page.locator('input[type=tel]');
+  const password = page.getByLabel('رمز عبور جدید', { exact: true });
+  const confirmation = page.getByLabel('تکرار رمز عبور', { exact: true });
+  await expect(heading).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+  const above = async () => {
+    await page.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+    const title = await heading.getByRole('heading').boundingBox();
+    const back = await heading.getByRole('button').boundingBox();
+    expect(back!.y + back!.height).toBeLessThanOrEqual(title!.y);
+  };
+  const visibleHeight = (height: number) =>
+    page.evaluate((value) => {
+      const viewport = window.visualViewport!;
+      Object.defineProperty(viewport, 'height', { configurable: true, value });
+      viewport.dispatchEvent(new Event('resize'));
+    }, height);
+
+  await above();
+  await phone.focus();
+  await visibleHeight(540);
+  await above();
+  await password.focus();
+  await visibleHeight(480);
+  await above();
+  await password.blur();
+  await visibleHeight(844);
+  await above();
+
+  // بعضی مرورگرها همراه کیبورد خود فرم را هم کوتاه می‌کنند.
+  await phone.focus();
+  await page.setViewportSize({ width: 390, height: 520 });
+  await above();
+  await confirmation.focus();
+  await page.setViewportSize({ width: 390, height: 480 });
+  await above();
+  await confirmation.blur();
+  await page.setViewportSize({ width: 390, height: 550 });
+  await above();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await above();
+});
+
 test('changing a verified phone discards the old signup proof and password', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 568 });
   await page.emulateMedia({ reducedMotion: 'reduce' });
