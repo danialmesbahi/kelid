@@ -123,10 +123,26 @@ test('changing a verified phone discards the old signup proof and password', asy
   await page.locator('input[type=tel]').fill('09120000029');
   const password = page.getByLabel('رمز عبور جدید', { exact: true });
   const confirmation = page.getByLabel('تکرار رمز عبور', { exact: true });
-  const title = await page.getByRole('heading', { name: 'ثبت‌نام دفتر تازه' }).boundingBox();
-  const back = await page.getByRole('button', { name: 'قبلی', exact: true }).boundingBox();
-  expect(back!.x).toBeGreaterThanOrEqual(title!.x + title!.width);
-  expect(Math.abs(back!.y + back!.height / 2 - title!.y - title!.height / 2)).toBeLessThan(2);
+  const placement = async () => {
+    const title = await page.getByRole('heading', { name: 'ثبت‌نام دفتر تازه' }).boundingBox();
+    const back = await page.getByRole('button', { name: 'قبلی', exact: true }).boundingBox();
+    if (!title || !back) return 'missing';
+    if (back.y + back.height <= title.y) return 'above';
+    if (back.x >= title.x + title.width && Math.abs(back.y + back.height / 2 - title.y - title.height / 2) < 2) return 'beside';
+    return 'overlap';
+  };
+  await expect.poll(placement).toBe('beside');
+  await page.setViewportSize({ width: 320, height: 760 });
+  await expect.poll(placement).toBe('above');
+  // همان ارتفاع با فضای کمتر برای فیلدها، مثلاً بعد از درشت‌شدن نوشته‌های برنامه.
+  const extraSpace = await page.addStyleTag({ content: '.lg-field { padding-block: 30px; }' });
+  await expect.poll(placement).toBe('beside');
+  await expect(confirmation).toBeInViewport({ ratio: 1 });
+  await extraSpace.evaluate((el) => el.remove());
+  await expect.poll(placement).toBe('above');
+  await page.setViewportSize({ width: 320, height: 568 });
+  await expect.poll(placement).toBe('beside');
+  await expect(page.locator('input[type=tel]')).toHaveValue('0912 000 0029');
   for (const field of [page.locator('input[type=tel]'), password, confirmation]) {
     await expect(field).toBeInViewport({ ratio: 1 });
   }
