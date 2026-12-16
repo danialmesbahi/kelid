@@ -1,75 +1,83 @@
-import { useState, type CSSProperties } from 'react';
+import { useId, useState, type CSSProperties } from 'react';
 import { formatDate, formatGrouped, formatToman, toFaDigits } from '@kelid/core';
-import { Icon, Skeleton } from '@kelid/ui';
+import { Icon } from '@kelid/ui';
 import type { RevenueDay } from './api';
-import { Dialog } from './ui';
 
 const dateText = (day: string) => formatDate(new Date(day + 'T12:00:00Z'));
-const total = (days: RevenueDay[]) => days.reduce((sum, d) => sum + d.revenue, 0);
-const count = (days: RevenueDay[]) => days.reduce((sum, d) => sum + d.count, 0);
+const axisDate = new Intl.DateTimeFormat('fa-IR-u-ca-persian', { day: 'numeric', month: 'long', timeZone: 'Asia/Tehran' });
+const preference = 'kelid.admin.revenue.chart';
+type Kind = 'line' | 'bar';
 
-function Bars({ days, focus }: { days: RevenueDay[]; focus?: number }) {
-  const max = Math.max(1, ...days.map((d) => d.revenue));
+function readKind(): Kind {
+  try {
+    return localStorage.getItem(preference) === 'bar' ? 'bar' : 'line';
+  } catch {
+    return 'line';
+  }
+}
+
+function ChartIcon({ kind }: { kind: Kind }) {
+  if (kind === 'bar') return <Icon name="chart" size="s" />;
   return (
-    <span className="revenue-bars" dir="ltr" aria-hidden="true">
-      {days.map((d, i) => (
-        <span key={d.day} className={i === focus ? 'selected' : ''}>
-          <i style={{ height: d.revenue ? `max(2px, ${(d.revenue / max) * 100}%)` : '0' }} />
-        </span>
-      ))}
-    </span>
+    <svg className="ic s" viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M3 3v18h18M6 15l5-6 4 3 6-8" />
+    </svg>
   );
 }
 
-export function RevenueCard({ days, slow }: { days?: RevenueDay[]; slow: boolean }) {
-  const [open, setOpen] = useState(false);
-  const amount = total(days ?? []);
+// فاصلهٔ خطوط راهنما را به یک عدد خوانا گرد می‌کنیم.
+function tickSize(peak: number) {
+  const raw = Math.max(peak / 3, 1);
+  const unit = 10 ** Math.floor(Math.log10(raw));
+  return ([1, 2, 2.5, 5, 10].find((n) => n * unit >= raw) ?? 10) * unit;
+}
+
+// شیب در قله‌ها و کف‌ها صفر است؛ منحنی بین دو روز از محدودهٔ همان دو مبلغ بیرون نمی‌رود.
+function curve(ys: number[]) {
+  const slope = ys.map((y, i) => {
+    const left = y - (ys[i - 1] ?? y);
+    const right = (ys[i + 1] ?? y) - y;
+    return left * right > 0 ? (2 * left * right) / (left + right) : 0;
+  });
+  let path = `M.5 ${ys[0]}`;
+  for (let i = 1; i < ys.length; i++) {
+    const x = i + 0.5;
+    path += ` C${x - 2 / 3} ${ys[i - 1]! + slope[i - 1]! / 3} ${x - 1 / 3} ${ys[i]! - slope[i]! / 3} ${x} ${ys[i]}`;
+  }
+  return path;
+}
+
+function Series({ values, kind, index }: { values: number[]; kind: Kind; index: number }) {
+  const gradient = useId();
+  if (kind === 'bar')
+    return (
+      <div className="revenue-bars" aria-hidden="true">
+        {values.map((height, i) => (
+          <span key={i} className={i === index ? 'selected' : ''}>
+            <i style={{ height: height ? `max(2px, ${height}%)` : '0' }} />
+          </span>
+        ))}
+      </div>
+    );
+  const line = curve(values.map((h) => 100 - h));
   return (
-    <>
-      <button
-        type="button"
-        className="deep ad-stat ad-money"
-        aria-label="نمودار درآمد ۳۰ روز اخیر"
-        aria-haspopup="dialog"
-        disabled={!days?.length}
-        onClick={() => setOpen(true)}
-      >
-        <span className="rw sm">
-          درآمد ۳۰ روز اخیر
-          <Icon name="expand" size="s" />
-        </span>
-        <span className="ad-stat-n">
-          {days ? (
-            <>
-              {formatToman(amount)} <span className="xs">تومان</span>
-            </>
-          ) : (
-            slow && <Skeleton w="85%" h={24} />
-          )}
-        </span>
-        {days &&
-          (count(days) ? (
-            <Bars days={days} />
-          ) : (
-            <span className="xs rw revenue-zero">
-              <Icon name="chart" size="s" />
-              مشاهدهٔ نمودار
-            </span>
-          ))}
-      </button>
-      {open && days?.length ? (
-        <Dialog title="نمودار درآمد" onClose={() => setOpen(false)} wide>
-          <div className="ad-dlg-bd">
-            <RevenuePanel days={days} />
-          </div>
-        </Dialog>
-      ) : null}
-    </>
+    <svg className="revenue-line" viewBox={`0 0 ${values.length} 100`} preserveAspectRatio="none" aria-hidden="true">
+      <defs>
+        <linearGradient id={gradient} x1="0" x2="0" y1="0" y2="1">
+          <stop stopColor="currentColor" stopOpacity=".28" />
+          <stop offset=".65" stopColor="currentColor" stopOpacity=".09" />
+          <stop offset="1" stopColor="currentColor" stopOpacity=".01" />
+        </linearGradient>
+      </defs>
+      <path d={`${line} V100 H.5 Z`} fill={`url(#${gradient})`} />
+      <path d={line} fill="none" stroke="currentColor" strokeWidth="2.75" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+    </svg>
   );
 }
 
 export function RevenuePanel({ days }: { days: RevenueDay[] }) {
   const [period, setPeriod] = useState(30);
+  const [kind, setKind] = useState<Kind>(readKind);
   const [selected, setSelected] = useState<string>();
   const series = days.slice(-period);
   const last = series.length - 1;
@@ -78,75 +86,136 @@ export function RevenuePanel({ days }: { days: RevenueDay[] }) {
   const current = series[index];
   if (!current) return null;
   const peak = Math.max(...series.map((d) => d.revenue));
-  const payments = count(series);
-  const label = `${dateText(current.day)}، ${formatGrouped(current.revenue)} تومان، ${toFaDigits(current.count)} پرداخت موفق`;
+  const payments = series.reduce((sum, d) => sum + d.count, 0);
+  const total = series.reduce((sum, d) => sum + d.revenue, 0);
+  const tick = tickSize(peak);
+  const values = series.map((d) => (d.revenue * 100) / (3 * tick));
+  const x = (i: number) => `${((i + 0.5) * 100) / series.length}%`;
+  const amount = `${formatGrouped(current.revenue)} تومان`;
+  const ticks = Array.from({ length: 5 }, (_, i) => Math.round((i * last) / 4));
   return (
     <section className="revenue-panel" aria-label="درآمد روزانه">
-      <div className="rw revenue-top">
-        <div className="col">
-          <span className="sm mute">درآمد {toFaDigits(period)} روز اخیر</span>
-          <strong className="t2">
-            {formatGrouped(total(series))} <span className="sm">تومان</span>
+      <div className="revenue-top">
+        <div className="col revenue-summary">
+          <div className="rw sm mute">
+            درآمد {toFaDigits(period)} روز اخیر
+            <span className="tag xs">{toFaDigits(payments)} پرداخت موفق</span>
+          </div>
+          <strong className="num">
+            {formatGrouped(total)} <span className="sm mute">تومان</span>
           </strong>
-          <span className="xs mute">{toFaDigits(payments)} پرداخت موفق</span>
         </div>
-        <div className="seg" role="group" aria-label="بازهٔ درآمد">
-          {[7, 30].map((n) => (
-            <button
-              key={n}
-              type="button"
-              aria-pressed={period === n}
-              onClick={() => {
-                setPeriod(n);
-                setSelected(undefined);
-              }}
-            >
-              {toFaDigits(n)} روز
-            </button>
+        <div className="rw revenue-options">
+          <div className="seg" role="group" aria-label="بازهٔ درآمد">
+            {[7, 30].map((n) => (
+              <button
+                key={n}
+                type="button"
+                aria-pressed={period === n}
+                onClick={() => {
+                  setPeriod(n);
+                  setSelected(undefined);
+                }}
+              >
+                {toFaDigits(n)} روز
+              </button>
+            ))}
+          </div>
+          <div className="seg" role="group" aria-label="نوع نمودار">
+            {(['line', 'bar'] as const).map((mode) => {
+              const text = mode === 'line' ? 'خطی' : 'ستونی';
+              return (
+                <button
+                  type="button"
+                  key={mode}
+                  aria-label={text}
+                  title={text}
+                  aria-pressed={kind === mode}
+                  onClick={() => {
+                    setKind(mode);
+                    try {
+                      localStorage.setItem(preference, mode);
+                    } catch {
+                      /* انتخاب همین صفحه حفظ می‌شود */
+                    }
+                  }}
+                >
+                  <ChartIcon kind={mode} />
+                  <span>{text}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+      <div className="revenue-grid" dir="ltr">
+        <div className="revenue-scale xs mute" aria-hidden="true">
+          {peak > 0 &&
+            [3, 2, 1, 0].map((n) => (
+              <span key={n} dir="rtl">
+                {formatToman(n * tick)}
+              </span>
+            ))}
+        </div>
+        <div
+          className="revenue-plot"
+          style={{ '--day-width': `${100 / series.length}%`, '--day-x': x(index), '--day-y': `${values[index]}%` } as CSSProperties}
+        >
+          <div className="revenue-rules" aria-hidden="true">
+            <i />
+            <i />
+            <i />
+            <i />
+          </div>
+          <Series values={values} kind={kind} index={index} />
+          <span className="revenue-cross" aria-hidden="true" />
+          <span className="revenue-point" aria-hidden="true" />
+          {payments ? (
+            <span dir="rtl" className={`revenue-value num xs${values[index]! > 60 ? ' below' : ''}`}>
+              {amount}
+            </span>
+          ) : (
+            <span className="revenue-empty sm mute" dir="rtl">
+              <ChartIcon kind={kind} />
+              در این بازه پرداخت موفقی ثبت نشده است.
+            </span>
+          )}
+          <input
+            type="range"
+            min={0}
+            max={last}
+            value={index}
+            aria-label="روز درآمد"
+            aria-valuetext={`${dateText(current.day)}، ${amount}، ${toFaDigits(current.count)} پرداخت موفق`}
+            onChange={(e) => setSelected(series[e.currentTarget.valueAsNumber]?.day)}
+            onPointerMove={(e) => {
+              if (e.pointerType !== 'mouse' || e.buttons) return;
+              const box = e.currentTarget.getBoundingClientRect();
+              const hovered = Math.floor(((e.clientX - box.left) * series.length) / box.width);
+              if (hovered >= 0 && hovered <= last) setSelected(series[hovered]!.day);
+            }}
+          />
+        </div>
+        <div className="revenue-axis xs mute" aria-hidden="true">
+          {ticks.map((i) => (
+            <span dir="rtl" key={i} style={{ left: i > 0 && i < last ? x(i) : undefined }}>
+              {i === last ? 'امروز' : axisDate.format(new Date(series[i]!.day + 'T12:00:00Z'))}
+            </span>
           ))}
         </div>
       </div>
-      <div className="revenue-plot" dir="ltr">
-        <span className="xs mute revenue-peak" dir="rtl">
-          {peak ? formatToman(peak) + ' تومان' : '۰'}
-        </span>
-        <Bars days={series} focus={index} />
-        {!payments && (
-          <span className="sm mute revenue-empty" dir="rtl">
-            در این بازه پرداخت موفقی ثبت نشده است.
-          </span>
-        )}
-        <input
-          type="range"
-          style={{ '--day-width': `${100 / series.length}%` } as CSSProperties}
-          min={0}
-          max={last}
-          value={index}
-          aria-label="روز درآمد"
-          aria-valuetext={label}
-          onChange={(e) => setSelected(series[e.currentTarget.valueAsNumber]?.day)}
-          onPointerMove={(e) => {
-            if (e.pointerType !== 'mouse' || e.buttons) return;
-            const box = e.currentTarget.getBoundingClientRect();
-            const hovered = Math.floor(((e.clientX - box.left) * series.length) / box.width);
-            if (hovered >= 0 && hovered <= last) setSelected(series[hovered]!.day);
-          }}
-        />
-      </div>
-      <div className="rw revenue-axis xs mute" dir="ltr">
-        <span dir="rtl">{dateText(series[0]!.day)}</span>
-        <span dir="rtl">امروز</span>
-      </div>
-      <div className="soft revenue-detail">
-        <button className="ib ghost" type="button" aria-label="روز بعد" disabled={index === last} onClick={() => setSelected(series[index + 1]?.day)}>
+      <div className="revenue-detail">
+        <button className="ib" type="button" aria-label="روز بعد" disabled={index === last} onClick={() => setSelected(series[index + 1]?.day)}>
           <Icon name="chr" size="s" />
         </button>
-        <div className="col">
-          <b className="sm">{dateText(current.day)}</b>
-          <span className="xs mute">{toFaDigits(current.count)} پرداخت موفق</span>
+        <div className="revenue-selected">
+          <div className="rw">
+            <b className="sm">{dateText(current.day)}</b>
+            <span className="xs mute">{toFaDigits(current.count)} پرداخت موفق</span>
+          </div>
+          <strong className="sm num">{amount}</strong>
         </div>
-        <strong className="sm">{formatGrouped(current.revenue)} تومان</strong>
-        <button className="ib ghost" type="button" aria-label="روز قبل" disabled={index === 0} onClick={() => setSelected(series[index - 1]?.day)}>
+        <button className="ib" type="button" aria-label="روز قبل" disabled={index === 0} onClick={() => setSelected(series[index - 1]?.day)}>
           <Icon name="chl" size="s" />
         </button>
       </div>

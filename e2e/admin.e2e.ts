@@ -37,6 +37,29 @@ test('the account button separates the phone from menu actions and restores keyb
   await expect(menu.getByRole('button', { name: 'خروج از پنل' })).toBeVisible();
 });
 
+test('the account menu stays next to its trigger on a scrolled page', async ({ page }) => {
+  await login(page);
+  const account = page.getByRole('button', { name: 'حساب کاربری' });
+  const menu = page.getByRole('dialog', { name: 'حساب کاربری' });
+  await expect(page.locator('a.ad-orow').first()).toBeVisible();
+  for (const width of [1280, 820, 375]) {
+    await page.setViewportSize({ width, height: 610 });
+    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+    await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(100);
+    const top = await account.evaluate((el) => el.getBoundingClientRect().top);
+    await account.click();
+    await expect(menu).toBeInViewport({ ratio: 0.99 });
+    await expect(account).toBeInViewport({ ratio: 0.99 });
+    const box = await account.boundingBox();
+    expect(Math.abs(box!.y - top)).toBeLessThan(2);
+    const gap = await menu.evaluate((el, rect) => (innerWidth < 768 ? el.offsetTop - rect.y - rect.height : rect.y - el.offsetTop - el.offsetHeight), box!);
+    expect(gap).toBeGreaterThanOrEqual(0);
+    expect(gap).toBeLessThan(24);
+    await page.keyboard.press('Escape');
+    await expect(menu).toHaveCount(0);
+  }
+});
+
 test('the five individual sections do not grant access to the members directory', async ({ page }) => {
   await login(page, 'managers');
   await expect(page.getByRole('heading', { name: 'دفترها', exact: true })).toBeVisible();
@@ -85,32 +108,45 @@ test('office cards replace the status strip on desktop and tablet', async ({ pag
   await expect(page.getByRole('button', { name: 'وضعیت، بتا' })).toBeVisible();
 });
 
-test('revenue chart switches periods and supports keyboard and phone navigation', async ({ page }) => {
+test('only payments shows a chart, with a line by default and a saved bar option', async ({ page }) => {
   await login(page);
-  const open = page.getByRole('button', { name: 'نمودار درآمد ۳۰ روز اخیر' });
-  await expect(open).toBeEnabled();
-  await open.click();
-  const dialog = page.getByRole('dialog', { name: 'نمودار درآمد' });
-  const day = dialog.getByRole('slider', { name: 'روز درآمد' });
+  const chart = page.getByRole('region', { name: 'درآمد روزانه' });
+  await expect(page.locator('a.ad-orow').first()).toBeVisible();
+  await expect(chart).toHaveCount(0);
+  await expect(page.getByText('درآمد ۳۰ روز اخیر')).toHaveCount(0);
+  const payments = page.getByRole('link', { name: 'پرداخت‌ها', exact: true });
+  await payments.click();
+  const line = chart.getByRole('button', { name: 'خطی' });
+  const bars = chart.getByRole('button', { name: 'ستونی' });
+  await expect(line).toHaveAttribute('aria-pressed', 'true');
+  await expect(chart.locator('.revenue-line')).toBeVisible();
+  const day = chart.getByRole('slider', { name: 'روز درآمد' });
   await expect(day).toHaveValue('29');
   await day.press('ArrowLeft');
   await expect(day).toHaveValue('28');
   await expect(day).toHaveAttribute('aria-valuetext', /تومان.*پرداخت موفق/);
-  await dialog.getByRole('button', { name: '۷ روز' }).click();
+  const value = await day.getAttribute('aria-valuetext');
+  await bars.click();
+  await expect(chart.locator('.revenue-bars > span')).toHaveCount(30);
+  expect(await day.getAttribute('aria-valuetext')).toBe(value);
+  await chart.getByRole('button', { name: '۷ روز' }).click();
   await expect(day).toHaveValue('6');
   const width = await day.evaluate((el) => el.clientWidth);
   await day.hover({ position: { x: width / 14, y: 40 } });
   await expect(day).toHaveValue('0');
   await day.click({ position: { x: width * 3 / 14, y: 40 } });
   await expect(day).toHaveValue('1');
-  await page.keyboard.press('Escape');
+  await page.getByRole('link', { name: 'دفترها', exact: true }).click();
+  await expect(chart).toHaveCount(0);
   await page.setViewportSize({ width: 375, height: 667 });
-  await open.click();
-  await dialog.getByRole('button', { name: 'روز قبل' }).click();
+  await payments.click();
+  await expect(bars).toHaveAttribute('aria-pressed', 'true');
+  await line.click();
+  await chart.getByRole('button', { name: 'روز قبل' }).click();
   await expect(day).toHaveValue('28');
-  await dialog.getByRole('button', { name: 'روز بعد' }).click();
+  await chart.getByRole('button', { name: 'روز بعد' }).click();
   await expect(day).toHaveValue('29');
-  expect(await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+  expect(await chart.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
 });
 
 test('admin phone input adds one leading zero and preserve pasted country codes', async ({ page }) => {

@@ -7,7 +7,6 @@ import { Icon, Skeleton } from '@kelid/ui';
 import { formatGrouped, toFaDigits } from '@kelid/core';
 import type { OfficeFilter, Stats } from '../api';
 import { useFlash } from '../live';
-import { RevenueCard } from '../Revenue';
 import { LoadState } from '../Loading';
 import { ago, dateText, Filter, leftText, Phone, statusTag, toListTop, useEnter, useLoad, useNames } from '../ui';
 
@@ -221,7 +220,6 @@ function StatsRow({ stats, status, onPick, slow, failed, reload }: {
   failed: boolean;
   reload: () => void;
 }) {
-  const { admin } = useAuth();
   if (!stats && failed) {
     return (
       <div className="ad-note ad-stats-error" role="alert">
@@ -256,7 +254,6 @@ function StatsRow({ stats, status, onPick, slow, failed, reload }: {
           <span className="xs mute">{it.sub ?? ' '}</span>
         </button>
       ))}
-      {admin && hasRole(admin, 'payments') && <RevenueCard days={stats?.revenueDays} slow={slow} />}
     </div>
   );
 }
