@@ -139,20 +139,71 @@ test('signup checks both passwords before requesting a code and only then asks a
   await expect(welcome).toHaveCount(0);
 });
 
-test('optional guide links to sections and hints only appear on the first visit', async ({ page }) => {
-  await page.emulateMedia({ reducedMotion: 'reduce' });
-  await page.goto('http://localhost:5277/');
+async function signupOffice(page: Page, phone = '09120000029', office = 'املاک نمونه') {
   await page.getByRole('button', { name: 'ثبت‌نام دفتر تازه' }).click();
-  await page.locator('input[type=tel]').fill('09120000029');
+  await page.locator('input[type=tel]').fill(phone);
   await page.getByLabel('رمز عبور جدید', { exact: true }).fill('sample-test-29');
   await page.getByLabel('تکرار رمز عبور', { exact: true }).fill('sample-test-29');
   await page.getByRole('button', { name: 'دریافت کد تأیید' }).click();
   await page.getByLabel('کد شش‌رقمی').fill('123456');
   await page.getByLabel('نام شما').fill('خانم رضایی');
-  await page.getByLabel('نام دفتر').fill('املاک نمونه');
+  await page.getByLabel('نام دفتر').fill(office);
   await chooseCity(page);
   await page.locator('button[type=submit]').click();
   await page.getByRole('button', { name: 'شروع رایگان', exact: true }).click();
+}
+
+for (const offline of [false, true]) {
+  test(`signup on a used device ${offline ? 'preserves unsent work' : 'silently switches a synced office'}`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.goto('http://localhost:5277/');
+    const logout = async () => {
+      await page.locator('a[href="/settings"]:visible').first().click();
+      await page.getByRole('button', { name: 'خروج از حساب', exact: true }).click();
+      await page.getByRole('button', { name: 'بله، خارج شو' }).click();
+      await expect(page.getByRole('button', { name: 'ثبت‌نام دفتر تازه' })).toBeVisible();
+    };
+    await signupOffice(page, '09120000030', 'دفتر اول');
+    await page.getByRole('button', { name: 'ورود به بوملک' }).click();
+    const synced = page.getByText('همگام با دفتر', { exact: true });
+    await expect(synced).toBeVisible();
+    if (offline) await page.context().setOffline(true);
+    const todo = page.getByLabel('کار تازه', { exact: true });
+    const task = 'بازدید مخصوص دفتر اول';
+    await todo.fill(task);
+    await todo.press('Enter');
+    await expect(page.getByText(task, { exact: true })).toBeVisible();
+    if (!offline) {
+      await expect.poll(() => page.evaluate(() => localStorage.getItem('kelid.demo.sync.o09120000030') ?? '')).toContain(task);
+      await expect(synced).toBeVisible();
+    }
+    await logout();
+    await page.context().setOffline(false);
+    await signupOffice(page);
+    const warning = page.getByRole('dialog', { name: 'این دستگاه اطلاعات دفتر دیگری را دارد' });
+    if (offline) {
+      await expect(warning.getByRole('alert')).toContainText('تغییر از دفتر قبلی');
+      await expect(page.getByText(task, { exact: true })).toHaveCount(0);
+      await warning.getByRole('button', { name: 'خروج', exact: true }).click();
+    } else {
+      await page.getByRole('button', { name: 'ورود به بوملک' }).click();
+      await expect(synced).toBeVisible();
+      await expect(warning).toHaveCount(0);
+      await expect(page.getByText(task, { exact: true })).toHaveCount(0);
+      await logout();
+    }
+    await page.locator('input[type=tel]').fill('09120000030');
+    await page.locator('input[type=password]').fill('sample-test-29');
+    await page.locator('button[type=submit]').click();
+    await expect(page.getByText(task, { exact: true })).toBeVisible();
+    await expect(warning).toHaveCount(0);
+  });
+}
+
+test('optional guide links to sections and hints only appear on the first visit', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('http://localhost:5277/');
+  await signupOffice(page);
   await expect(page.getByRole('heading', { name: 'خانم رضایی، به بوملک خوش اومدی!' })).toBeVisible();
   const label = 'آشنایی سریع با امکانات';
   await page.getByRole('button', { name: label }).click();

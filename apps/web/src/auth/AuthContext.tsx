@@ -3,7 +3,7 @@ import { ApiError, apiFromEnv, type AuthApi, type Session } from './api';
 import { clearProfileQueue } from './profile';
 import { clearBetaQueues } from '../beta/beta';
 import { adoptLicense, bindLicense, clearLicense } from '../billing/license';
-import { clearSession, loadSession, markJoining, pendingLogouts, saveSession, setPendingLogouts, type SavedSession } from './storage';
+import { clearSession, loadSession, pendingLogouts, saveSession, setPendingLogouts, type SavedSession } from './storage';
 
 export type AuthStatus = 'off' | 'loading' | 'signedOut' | 'signedIn';
 
@@ -179,7 +179,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         const token = a && a.exp - 30_000 > Date.now() ? a.token : await refresh();
         const run = (async () => {
           const s = await API.acceptInvite(token);
-          markJoining(s.office.id);
           await adopt(s);
           return s.accessToken;
         })();
