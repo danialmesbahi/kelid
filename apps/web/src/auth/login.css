@@ -1,6 +1,10 @@
 /* ورود با موبایل؛ چیدمان و صحنه از welcome.css می‌آید، این‌جا فقط فیلد شماره، خانه‌های کد و پیام‌ها. */
 
 .lg-field { max-width: 440px; }
+.lg-heading { display: flex; align-items: center; gap: 12px; }
+.lg-heading .wl-back { flex: none; }
+.lg-heading .wl-h { min-width: 0; overflow-wrap: anywhere; }
+.lg-existing { color: var(--pri-text); font-weight: 600; }
 .lg-one { grid-template-columns: minmax(0, 1fr); max-width: 440px; }
 .lg-phone {
   position: relative; display: flex; align-items: center; gap: 12px; height: 56px; padding: 0 16px;
@@ -43,26 +47,32 @@ html[dir="rtl"] .lg-otp { justify-content: end; }
 .lg-msg { display: flex; align-items: flex-start; gap: 8px; min-height: 26px; margin: 0; max-width: 520px; font-size: 14.5px; line-height: 1.8; color: var(--mute); }
 .lg-msg > .ic { flex: none; margin-top: 4px; }
 .lg-msg.err { color: var(--bad); font-weight: 600; animation: kl-fadein 200ms ease both; }
-.lg-phone.done { border-color: color-mix(in srgb, var(--ok) 45%, var(--line2)); color: var(--ok); background: color-mix(in srgb, var(--pri-tint) 35%, var(--paper)); }
+.lg .wl-body:has(.loc-pc) { gap: 14px; }
+.lg .wl-body:has(.loc-pc) :is(.wl-fields, .loc-pc) { width: 100%; }
+@media (max-width: 767px) and (max-height: 720px) {
+  .lg .wl-body:has(.loc-pc) { gap: 10px; padding-block: 4px; }
+  .lg .wl-body:has(.loc-pc) .wl-fields { gap: 10px; }
+}
 .lg-switch { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 6px 0 0; font-size: 14.5px; color: var(--mute); }
 .lg-switch .lg-link { font-weight: 700; }
 /* رمز عبور: همان قاب شماره، نوشتهٔ کوچک‌تر و دکمهٔ نمایش ته فیلد. */
 .lg-lblrow { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
-.lg-lblrow .lg-link { font-size: 13.5px; font-weight: 600; }
 .lg-pass { padding-inline-end: 8px; }
 .lg-pass .lg-input { font-size: 16px; letter-spacing: 0; font-weight: 500; }
 .lg-pass .lg-input[type="password"] { letter-spacing: 2px; }
 .lg-eye { flex: none; color: var(--mute); }
-/* راه دوم ورود: یک ردیف آرام زیر رمز، نه دکمهٔ هم‌وزن «ورود». */
-.lg-alt {
-  display: flex; align-items: center; gap: 10px; width: 100%; max-width: 440px; padding: 12px 16px;
-  border: 1px dashed var(--line2); border-radius: 14px; background: none; color: var(--mute); font-size: 14.5px; text-align: start; cursor: pointer;
-  transition: border-color var(--t-fast) ease, background-color var(--t-fast) ease, color var(--t-fast) ease;
+.lg-options {
+  width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  flex-wrap: wrap; font-size: 14px; font-weight: 600;
 }
-.lg-alt > span { flex: 1; min-width: 0; }
-.lg-alt b { color: var(--pri-text); font-weight: 700; }
-.lg-alt:hover { border-style: solid; border-color: color-mix(in srgb, var(--pri-text) 40%, var(--line2)); background: color-mix(in srgb, var(--pri-tint) 35%, transparent); color: var(--ink); }
-.lg-alt:focus-visible { outline: 2px solid var(--pri-text); outline-offset: 2px; }
+.lg-options .lg-link { min-height: 44px; }
+.lg .wl-after:has(.lg-options) { padding-top: 4px; gap: 6px; }
+.lg .wl-body:has([name="passwordConfirmation"]) { gap: 14px; }
+@media (max-width: 767px) and (max-height: 720px) {
+  .lg .wl-body:has([name="passwordConfirmation"]) { gap: 10px; padding-block: 4px; }
+  .lg .wl-main:has([name="passwordConfirmation"]) .wl-after { padding-top: 4px; }
+}
+.lg .wl-lead { overflow-wrap: anywhere; }
 .lg-demo { align-self: flex-start; padding: 6px 12px; border-radius: 10px; background: var(--warn-tint); color: var(--warn); font-size: 13.5px; }
 /* سقف دستگاه: دستگاه‌های وارد شدهٔ دفتر، یکی انتخاب می‌شود تا خارج شود. همان قاب فیلد شماره. */
 .lg-devs { display: flex; flex-direction: column; gap: 10px; max-width: 440px; }
@@ -118,7 +128,7 @@ html[dir="rtl"] .lg-otp { justify-content: end; }
 
 @media (prefers-reduced-motion: reduce) {
   .lg-otp.shake, .lg-phone.shake { animation: none; }
-  .lg-cell, .lg-alt, .lg-dev, .lg-dev-ok { transition: none; }
+  .lg-cell, .lg-dev, .lg-dev-ok { transition: none; }
 }
 
 @media (max-width: 767px) {
@@ -155,9 +165,20 @@ html[dir="rtl"] .lg-otp { justify-content: end; }
 }
 /* گوشی‌های خیلی کوتاه و لپ‌تاپ‌های کم‌ارتفاع: کارت‌ها باریک‌تر و جملهٔ تکراری کارت رایگان می‌رود */
 @media (max-width: 767px) and (max-height: 660px) {
+  .lg .wl-main:has(.wl-prog) { overflow-y: auto; }
+  .lg .wl-main:has(.wl-prog) > * { flex-shrink: 0; }
+  .lg .lg-heading .wl-h { font-size: 21px; }
+  .lg .wl-body:has([name="passwordConfirmation"]) { gap: 8px; }
   .lg-trial { padding: 10px 12px; }
   .lg-trial-n { font-size: 36px; }
   .lg-plan { padding-block: 6px; }
+}
+@media (max-width: 767px) and (max-height: 600px) {
+  .lg .wl-main:has(.wl-prog) .wl-body { margin-top: 4px; }
+  .lg .wl-body:has(.lg-plans) { gap: 6px; padding-block: 0; }
+  .lg .lg-plans { gap: 5px; }
+  .lg .lg-plan { padding-block: 4px; }
+  .lg-trial { padding-block: 6px; }
 }
 @media (min-width: 768px) and (max-height: 700px) {
   .lg-plan-blurb, .lg-trial-dup { display: none; }

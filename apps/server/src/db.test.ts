@@ -153,6 +153,50 @@ describe.skipIf(!appUrl || !ownerUrl)('database (PostgreSQL)', () => {
   }
 
   describe('phone login', () => {
+    it('reveals an existing signup only after verification and never adds a session', async () => {
+      const a = newApp();
+      const phone = freshPhone();
+      const registered = await signUp(a, phone);
+      await allowResend(phone);
+      const known = await post(a, '/auth/otp', { phone });
+      const fresh = await post(a, '/auth/otp', { phone: freshPhone() });
+      expect(known.json()).toEqual(fresh.json());
+      const code = codes.get(phone)!;
+      const verify = (value: string) => post(a, '/auth/verify', { phone, code: value, deviceName: 'وب', intent: 'signup' });
+      const wrong = await verify(code === '123456' ? '654321' : '123456');
+      expect(wrong.json()).toEqual({ error: 'wrong', attemptsLeft: 4 });
+      const checked = await verify(code);
+      expect(checked.statusCode).toBe(200);
+      expect(checked.json()).toEqual({ existing: true });
+      expect((await verify(code)).json().error).toBe('expired');
+      expect((await owner.query('select 1 from devices where user_id = $1', [registered.user.id])).rowCount).toBe(1);
+      expect((await owner.query('select 1 from signup_tickets where phone = $1', [phone])).rowCount).toBe(0);
+      const login = await post(a, '/auth/login', { phone, password: 'parsa-1404', deviceName: 'وب' });
+      expect(login.json().user.id).toBe(registered.user.id);
+      await a.close();
+    });
+
+    it('allows only one signup when two verified tabs finish with the same phone', async () => {
+      const a = newApp();
+      const phone = freshPhone();
+      async function ticket() {
+        await allowResend(phone);
+        await post(a, '/auth/otp', { phone });
+        const r = await post(a, '/auth/verify', { phone, code: codes.get(phone), deviceName: 'وب', intent: 'signup' });
+        expect(r.json().signupToken).toBeTruthy();
+        return r.json().signupToken as string;
+      }
+      const tickets = [await ticket(), await ticket()];
+      const attempts = await Promise.all(tickets.map((signupToken, index) =>
+        post(a, '/auth/signup', { signupToken, name: 'سارا', officeName: 'دفتر', city: 'تهران', deviceName: 'وب', password: 'unique-password-' + index }),
+      ));
+      expect(attempts.map((r) => r.statusCode).sort()).toEqual([200, 409]);
+      expect(attempts.find((r) => r.statusCode === 409)?.json()).toEqual({ error: 'account_exists' });
+      const user = attempts.find((r) => r.statusCode === 200)!.json().user;
+      expect((await owner.query('select 1 from devices where user_id = $1', [user.id])).rowCount).toBe(1);
+      await a.close();
+    });
+
     it('starts the free trial on the plan picked at signup', async () => {
       const a = newApp();
       const sub = async (office: string) =>
