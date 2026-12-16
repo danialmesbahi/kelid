@@ -76,7 +76,7 @@ async function changeManager(db: Db, actor: VendorAdmin, action: string, body: C
   }
   const editing = action === 'create' || action === 'update';
   const phone = editing ? normalizePhone(body.phone) : target!.phone;
-  const name = editing ? body.name?.trim() || 'مدیر بوملک' : target!.name;
+  const name = editing ? body.name?.trim() || 'عضو بوملک' : target!.name;
   const roles = editing ? body.roles : target!.roles;
   if (!phone || !validRoles(roles)) return { error: 'invalid' };
   // عوض کردن شماره هم می‌تواند مدیر را از ورود محروم کند.
