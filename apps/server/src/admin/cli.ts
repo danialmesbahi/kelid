@@ -84,7 +84,7 @@ async function main() {
       const done = await withVendor(pool, async (db) => {
         const r = await db.query(
           `update vendor_admins set password_hash = $2, totp_secret = $3, totp_last_step = 0, failed_logins = 0,
-                  locked_until = null, disabled_at = null where phone = $1`,
+                  locked_until = null, disabled_at = null, session_version = session_version + 1 where phone = $1`,
           [phone, hash, secret],
         );
         return r.rowCount === 1;
@@ -98,7 +98,7 @@ async function main() {
       const done = await withVendor(
         pool,
         async (db) => {
-          const r = await db.query<{ id: string }>('update vendor_admins set disabled_at = now() where phone = $1 returning id', [phone]);
+          const r = await db.query<{ id: string }>('update vendor_admins set disabled_at = now(), session_version = session_version + 1 where phone = $1 returning id', [phone]);
           // پنجره‌های باز پنل همان لحظه بسته می‌شوند.
           if (r.rows[0]) await kickVendor(db, r.rows[0].id);
           return r.rowCount === 1;

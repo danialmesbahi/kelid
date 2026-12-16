@@ -3,7 +3,7 @@ import { Icon, Logo } from '@kelid/ui';
 import { toEnDigits, toFaDigits } from '@kelid/core';
 import { api, ApiError, DEMO } from './api';
 import { useAuth } from './auth';
-import { AcceptInvite } from './Managers';
+import { FirstLogin } from './Security';
 import { useTheme } from './theme';
 
 function loginError(e: unknown): string {
@@ -156,8 +156,13 @@ export function Login() {
               {busy ? 'لحظه‌ای صبر کنید…' : 'ورود'}
             </button>
             {!DEMO && (
-              <button type="button" className="btn btn-s btn-w" onClick={() => setJoining(true)}>
-                دعوت‌نامه مدیریت دارم
+              <button type="button" className="btn btn-s btn-w" onClick={() => {
+                setPassword('');
+                setCode('');
+                setError('');
+                setJoining(true);
+              }}>
+                ورود با رمز موقت
               </button>
             )}
             {DEMO && (
@@ -168,14 +173,7 @@ export function Login() {
           </>
         )}
       </form>
-      {joining && <AcceptInvite onClose={() => setJoining(false)} onDone={(number) => {
-        setPhone(number);
-        setPassword('');
-        setCode('');
-        setError('');
-        setPhoneBad(false);
-        setJoining(false);
-      }} />}
+      {joining && <FirstLogin initialPhone={phone} onClose={() => setJoining(false)} />}
     </div>
   );
 }

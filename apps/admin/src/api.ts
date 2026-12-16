@@ -217,6 +217,9 @@ export type ErrorCode =
   | 'bad_file'
   | 'too_big'
   | 'plan_limit'
+  | 'wrong'
+  | 'same_password'
+  | 'expired'
   | 'bad_code'
   | 'bad_discount'
   | 'bad_extra'
@@ -238,17 +241,26 @@ export interface Manager {
   phone: string;
 }
 
-export interface ManagerSetup extends Manager {
+export interface ManagerSetup {
   secret: string;
-  nonce: string;
+  ticket: string;
+}
+
+export interface AdminSession {
+  token: string;
+  expiresIn: number;
+  admin: Admin;
 }
 
 export interface AdminApi {
-  managers(token: string): Promise<{ admins: Manager[] }>;
-  inviteManager(token: string, input: Manager & { password: string; code: string }): Promise<{ invite: string }>;
-  setupManager(invite: string): Promise<ManagerSetup>;
-  activateManager(input: { invite: string; nonce: string; password: string; code: string }): Promise<void>;
-  login(phone: string, password: string, code: string): Promise<{ token: string; expiresIn: number; admin: Admin }>;
+  managers(token: string): Promise<{ admins: (Manager & { pending: boolean })[] }>;
+  createManager(token: string, input: Manager & { password: string; code: string }): Promise<{ temporary: string }>;
+  firstLogin(phone: string, password: string): Promise<ManagerSetup>;
+  activateManager(input: { ticket: string; password: string; code: string }): Promise<AdminSession>;
+  changePassword(token: string, current: string, password: string): Promise<void>;
+  setupFactor(token: string, password: string, code: string): Promise<ManagerSetup>;
+  confirmFactor(token: string, ticket: string, code: string): Promise<void>;
+  login(phone: string, password: string, code: string): Promise<AdminSession>;
   me(token: string): Promise<Admin>;
   stats(token: string): Promise<Stats>;
   offices(token: string, q: string, status: OfficeFilter | null): Promise<Office[]>;
@@ -308,7 +320,7 @@ function httpApi(base: string): AdminApi {
     if (res.status === 204) return undefined as T;
     if (res.ok) return (await res.json()) as T;
     const e = (await res.json().catch(() => ({}))) as { error?: string; retryAfter?: number };
-    const known: ErrorCode[] = ['unauthorized', 'bad_login', 'locked', 'too_many', 'too_small', 'not_found', 'already', 'bad_file', 'too_big', 'bad_code', 'bad_discount', 'bad_extra', 'plan_limit', 'last', 'no_plan'];
+    const known: ErrorCode[] = ['unauthorized', 'bad_login', 'locked', 'too_many', 'too_small', 'not_found', 'already', 'bad_file', 'too_big', 'wrong', 'same_password', 'expired', 'bad_code', 'bad_discount', 'bad_extra', 'plan_limit', 'last', 'no_plan'];
     throw new ApiError(known.includes(e.error as ErrorCode) ? (e.error as ErrorCode) : 'server', e.retryAfter ?? 0);
   }
   const qs = (o: Record<string, string | null>) => {
@@ -319,9 +331,12 @@ function httpApi(base: string): AdminApi {
   };
   return {
     managers: (token) => call('GET', '/admin/managers', token),
-    inviteManager: (token, input) => call('POST', '/admin/invitations', token, input),
-    setupManager: (invite) => call('POST', '/admin/invitations/setup', null, { invite }),
-    activateManager: (input) => call('POST', '/admin/invitations/accept', null, input),
+    createManager: (token, input) => call('POST', '/admin/managers', token, input),
+    firstLogin: (phone, password) => call('POST', '/admin/first-login', null, { phone, password }),
+    activateManager: (input) => call('POST', '/admin/first-login/complete', null, input),
+    changePassword: (token, current, password) => call('POST', '/admin/password', token, { current, password }),
+    setupFactor: (token, password, code) => call('POST', '/admin/factor/setup', token, { password, code }),
+    confirmFactor: (token, ticket, code) => call('POST', '/admin/factor/confirm', token, { ticket, code }),
     login: (phone, password, code) => call('POST', '/admin/login', null, { phone, password, code }),
     me: async (t) => (await call<{ admin: Admin }>('GET', '/admin/me', t)).admin,
     stats: (t) => call('GET', '/admin/stats', t),
@@ -685,9 +700,12 @@ function demoApi(): AdminApi {
 
   return {
     managers: () => Promise.reject(new ApiError('unauthorized')),
-    inviteManager: () => Promise.reject(new ApiError('unauthorized')),
-    setupManager: () => Promise.reject(new ApiError('unauthorized')),
+    createManager: () => Promise.reject(new ApiError('unauthorized')),
+    firstLogin: () => Promise.reject(new ApiError('unauthorized')),
     activateManager: () => Promise.reject(new ApiError('unauthorized')),
+    changePassword: () => Promise.reject(new ApiError('unauthorized')),
+    setupFactor: () => Promise.reject(new ApiError('unauthorized')),
+    confirmFactor: () => Promise.reject(new ApiError('unauthorized')),
     login: (phone, password, code) =>
       wait(() => {
         // صفحه‌کلید فارسی هم باید کار کند: ۰۹۱۲… و ۱۲۳۴۵۶ همان ارقام انگلیسی‌اند.

@@ -13,6 +13,7 @@ import { FILES_BODY_LIMIT, filesSchema, parseFiles, type FileIn, type SupportFil
 import { seatsUsed } from '../billing/routes';
 import { readCatalog } from '../billing/catalog';
 import { adminCatalogRoutes } from './catalog';
+import { securityRoutes } from './security';
 import { checkTotp } from './totp';
 import { invitationRoutes, ownerColumn } from './invitations';
 
@@ -34,6 +35,7 @@ export interface VendorAdmin {
 declare module 'fastify' {
   interface FastifyRequest {
     vendor: VendorAdmin | null;
+    vendorVersion: number;
   }
 }
 
@@ -67,12 +69,13 @@ async function authenticate(db: Db, phone: string | null, password: string, code
     name: string;
     phone: string;
     canInvite: boolean;
+    session_version: number;
     password_hash: string;
     totp_secret: string;
     totp_last_step: string;
     locked: number;
   }>(
-    `select id, name, phone, ${ownerColumn}, password_hash, totp_secret, totp_last_step,
+    `select id, name, phone, ${ownerColumn}, session_version, password_hash, totp_secret, totp_last_step,
             greatest(0, ceil(extract(epoch from locked_until - now())))::int as locked
        from vendor_admins where phone = $1 and disabled_at is null for update`,
     [phone ?? ''],
@@ -99,29 +102,39 @@ async function authenticate(db: Db, phone: string | null, password: string, code
     a.id,
     step,
   ]);
-  return { admin: { id: a.id, name: a.name, phone: a.phone, canInvite: a.canInvite } };
+  return { version: a.session_version, admin: { id: a.id, name: a.name, phone: a.phone, canInvite: a.canInvite } };
 }
 
 export async function adminRoutes(app: FastifyInstance, { pool, jwtSecret, hub, files }: AdminOptions) {
   const key = deriveKey(jwtSecret, 'vendor');
   const loginByIp = new RateLimiter(10, 10 * 60_000);
 
+  const session = (admin: VendorAdmin, version: number) => ({
+    token: signToken(key, { sub: admin.id, typ: 'vendor', ver: String(version) }, VENDOR_TTL),
+    expiresIn: VENDOR_TTL,
+    admin,
+  });
+
   const requireVendor = async (req: FastifyRequest, reply: FastifyReply) => {
     const h = req.headers.authorization;
     const p = h?.startsWith('Bearer ') ? readToken(key, h.slice(7)) : null;
     if (!p || p.typ !== 'vendor' || typeof p.sub !== 'string') return reply.status(401).send({ error: 'unauthorized' });
     const id = p.sub;
+    const version = Number(p.ver ?? 0);
+    if (!Number.isSafeInteger(version)) return reply.status(401).send({ error: 'unauthorized' });
     // حسابی که غیرفعال شد همان لحظه بیرون می‌افتد، نه بعد از پایان عمر توکن.
     const admin = await withVendor(pool, async (db) => {
-      const { rows } = await db.query<VendorAdmin>(`select id, name, phone, ${ownerColumn} from vendor_admins where id = $1 and disabled_at is null`, [id]);
+      const { rows } = await db.query<VendorAdmin>(`select id, name, phone, ${ownerColumn} from vendor_admins where id = $1 and disabled_at is null and session_version = $2`, [id, version]);
       return rows[0];
     });
     if (!admin) return reply.status(401).send({ error: 'unauthorized' });
     req.vendor = admin;
+    req.vendorVersion = version;
   };
 
   adminCatalogRoutes(app, pool, requireVendor);
-  invitationRoutes(app, pool, jwtSecret, requireVendor, authenticate);
+  securityRoutes(app, pool, jwtSecret, requireVendor, authenticate);
+  invitationRoutes(app, pool, jwtSecret, requireVendor, authenticate, session);
 
   app.post(
     '/admin/login',
@@ -144,7 +157,7 @@ export async function adminRoutes(app: FastifyInstance, { pool, jwtSecret, hub, 
 
       if ('admin' in out && out.admin) {
         req.log.info({ admin: out.admin.id }, 'vendor login');
-        return { token: signToken(key, { sub: out.admin.id, typ: 'vendor' }, VENDOR_TTL), expiresIn: VENDOR_TTL, admin: out.admin };
+        return session(out.admin, out.version);
       }
       if (out.error === 'locked') return reply.status(429).header('retry-after', String(out.retryAfter)).send({ error: 'locked', retryAfter: out.retryAfter });
       return reply.status(401).send({ error: 'bad_login' });
@@ -184,7 +197,7 @@ export async function adminRoutes(app: FastifyInstance, { pool, jwtSecret, hub, 
     const beat = setInterval(() => {
       if (!open) return;
       res.write(': \n\n');
-      withVendor(pool, (db) => db.query('select 1 from vendor_admins where id = $1 and disabled_at is null', [admin])).then(
+      withVendor(pool, (db) => db.query('select 1 from vendor_admins where id = $1 and disabled_at is null and session_version = $2', [admin, req.vendorVersion])).then(
         (r) => r.rowCount || close(),
         () => {},
       );

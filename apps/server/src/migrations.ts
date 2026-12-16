@@ -596,6 +596,22 @@ export const migrations: readonly string[] = [
   create trigger payment_discount after insert or update of status on payments
     for each row when (new.code_key is not null) execute function sync_discount_claim();
   `,
+  // فعال‌سازی مدیر جداست تا رمز موقت هرگز مجوز دسترسی به پنل نباشد.
+  `
+  alter table vendor_admins add column session_version integer not null default 0;
+  create table vendor_enrollments (
+    phone text primary key check (phone ~ '^09[0-9]{9}$'),
+    name text not null check (length(name) between 1 and 100),
+    issuer uuid not null references vendor_admins(id),
+    temporary_hash text not null,
+    setup_hash bytea unique,
+    attempts int not null default 0,
+    expires_at timestamptz not null
+  );
+  alter table vendor_enrollments enable row level security;
+  alter table vendor_enrollments force row level security;
+  create policy vendor_only on vendor_enrollments using (kelid_vendor()) with check (kelid_vendor());
+  `,
 ];
 
 /** migrationهای اجرانشده را در یک تراکنش اجرا می‌کند؛ قفل advisory دو نمونهٔ هم‌زمان سرور را پشت هم می‌گذارد. */

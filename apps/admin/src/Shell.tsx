@@ -4,6 +4,7 @@ import { Icon, Logo, type IconName } from '@kelid/ui';
 import { toFaDigits } from '@kelid/core';
 import { DEMO } from './api';
 import { useAuth } from './auth';
+import { Security } from './Security';
 import { Managers } from './Managers';
 import { useTheme } from './theme';
 import { useLiveConnection, useLiveState } from './live';
@@ -19,6 +20,7 @@ export function Shell() {
   const [theme, setTheme] = useTheme();
   // نام یا شمارهٔ جستجوشده فقط در حافظهٔ همین ورود بماند.
   const officeSearch = useState('');
+  const [security, setSecurity] = useState(false);
   const [managing, setManaging] = useState(false);
   const [leaving, setLeaving] = useState(false);
   const live = useLiveState();
@@ -47,6 +49,11 @@ export function Shell() {
       onClick={() => setTheme(themeNext[theme])}
     >
       <Icon name={theme === 'dark' ? 'moon' : theme === 'light' ? 'today' : 'pc'} />
+    </button>
+  );
+  const securityButton = !DEMO && (
+    <button type="button" className="ib ghost" aria-label="تنظیمات امنیتی" title="تنظیمات امنیتی" onClick={() => setSecurity(true)}>
+      <Icon name="lock" />
     </button>
   );
   const outBtn = (
@@ -104,6 +111,7 @@ export function Shell() {
             <span className="b sm ad-ell">{admin?.name}</span>
             <span className="xs mute">{admin && <Phone value={admin.phone} />}</span>
           </span>
+          {securityButton}
           {themeBtn}
           {outBtn}
         </div>
@@ -121,6 +129,7 @@ export function Shell() {
               <Icon name="users" />
             </button>
           )}
+          {securityButton}
           {themeBtn}
           {outBtn}
         </div>
@@ -143,6 +152,7 @@ export function Shell() {
           </Link>
         ))}
       </nav>
+      {security && <Security onClose={() => setSecurity(false)} />}
       {managing && admin?.canInvite && <Managers onClose={() => setManaging(false)} />}
       {leaving && (
         <Dialog title="از پنل خارج می‌شوید؟" onClose={() => setLeaving(false)} small>
