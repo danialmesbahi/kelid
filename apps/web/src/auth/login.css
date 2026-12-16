@@ -1,7 +1,9 @@
 /* ورود با موبایل؛ چیدمان و صحنه از welcome.css می‌آید، این‌جا فقط فیلد شماره، خانه‌های کد و پیام‌ها. */
 
 .lg-field { max-width: 440px; }
-.lg-heading { display: flex; align-items: center; gap: 12px; }
+.lg .wl-main:has(.lg-heading), .lg .wl-body:has(.lg-heading) { position: relative; }
+.lg-heading { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; flex: none; }
+.lg-heading[data-inline] { flex-direction: row; align-items: center; gap: 12px; }
 .lg-heading .wl-back { flex: none; }
 .lg-heading .wl-h { min-width: 0; overflow-wrap: anywhere; }
 .lg-existing { color: var(--pri-text); font-weight: 600; }

@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode, type RefObject } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode, type RefObject } from 'react';
 import { Icon, Logo } from '@kelid/ui';
 import { PlanArt, watchCatalog } from '@kelid/ui';
 import { perMonthOf, forSale, formatDate, formatGrouped, toEnDigits, toFaDigits, TRIAL_DAYS, TRIAL_PLAN, type Plan, type PlanId } from '@kelid/core';
@@ -154,6 +154,36 @@ export function Login({ onDone }: { onDone: (mode: AuthMode) => void }) {
     if (step === 'phone' && existing) passRef.current?.focus();
     else bodyRef.current?.querySelector<HTMLInputElement>('input:not([readonly])')?.focus();
   }, [step, flow, isPhone, existing]);
+
+  // همیشه چیدمان با ردیف جدا را می‌سنجیم تا جابه‌جایی دکمه خودش تصمیم را برنگرداند.
+  useLayoutEffect(() => {
+    const body = bodyRef.current;
+    const form = body?.closest('form');
+    const heading = body?.querySelector<HTMLElement>('.lg-heading');
+    if (!body || !form || !heading) return;
+    const footer = form.querySelector<HTMLElement>('.wl-ft');
+    const after = form.querySelector<HTMLElement>('.wl-after');
+    const lastField = confirmationRef.current?.closest<HTMLElement>('.lg-field');
+    const viewport = window.visualViewport;
+    const measure = () => {
+      heading.removeAttribute('data-inline');
+      // offset با حرکت ورود فرم و اسکرول تغییر نمی‌کند. دور کادر فعال هم کمی جا لازم است.
+      const needed = lastField ? lastField.offsetTop + lastField.offsetHeight + 5 : body.scrollHeight;
+      const height = Math.min(form.clientHeight, viewport?.height ?? form.clientHeight);
+      const available = height - body.offsetTop - (footer?.offsetHeight ?? 0) - (after?.offsetHeight ?? 0);
+      heading.toggleAttribute('data-inline', needed > Math.min(body.clientHeight, available));
+    };
+    measure();
+    // خود عنوان با تغییر چیدمان اندازه عوض می‌کند و نباید دوباره اندازه‌گیری را فعال کند.
+    const observer = new ResizeObserver(measure);
+    observer.observe(form, { box: 'border-box' });
+    form.querySelectorAll('.wl-top, .wl-prog, .lg-field, .wl-ft, .wl-after').forEach((el) => observer.observe(el, { box: 'border-box' }));
+    viewport?.addEventListener('resize', measure);
+    return () => {
+      observer.disconnect();
+      viewport?.removeEventListener('resize', measure);
+    };
+  }, [flow, step, isPhone, invite]);
 
   // شمارش معکوس فقط تا وقتی لازم است؛ بعدش هیچ تایمری نمی‌ماند.
   const left = Math.max(0, Math.ceil((resendAt - now) / 1000));
@@ -493,9 +523,10 @@ export function Login({ onDone }: { onDone: (mode: AuthMode) => void }) {
       <Icon name="back" />
     </button>
   );
+  const adaptiveBack = isPhone || (flow === 'signup' && step === 'otp');
   const heading = (title: string) => {
     const h = <h1 id="lg-title" className={step === 'plan' ? 'wl-h lg-plan-h' : 'wl-h'}>{title}</h1>;
-    return isPhone && backButton ? <div className="lg-heading">{backButton}{h}</div> : h;
+    return adaptiveBack && backButton ? <div className="lg-heading">{backButton}{h}</div> : h;
   };
   const isMobile = (n: string) => /گوشی|آیفون|تبلت|آیپد/.test(n);
 
@@ -584,7 +615,7 @@ export function Login({ onDone }: { onDone: (mode: AuthMode) => void }) {
           <span className="sp" />
         </header>
         {steps.length > 0 && <StepBar at={idx} total={steps.length} label={step === 'otp' && flow === 'signup' ? 'شماره و رمز عبور' : STEP_LABEL[step]} />}
-        {!isPhone && backButton && <div className="wl-backrow">{backButton}</div>}
+        {!adaptiveBack && backButton && <div className="wl-backrow">{backButton}</div>}
 
         <div ref={bodyRef} key={`${flow}-${step}`} className={`wl-body ${dir > 0 ? 'fwd' : 'back'}`}>
           {step === 'phone' && (
