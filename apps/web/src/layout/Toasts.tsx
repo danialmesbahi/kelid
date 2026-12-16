@@ -2,9 +2,9 @@ import { createContext, useCallback, useContext, useRef, useState, type ReactNod
 import { Icon } from '@kelid/ui';
 
 type Toast = { id: number; text: string; action?: { label: string; run: () => void }; leaving?: boolean; tone?: 'warn' };
-type Notify = (text: string, action?: { label: string; run: () => void }, tone?: 'warn') => void;
+type Notify = (text: string, action?: { label: string; run: () => void }, tone?: 'warn') => () => void;
 
-const ToastContext = createContext<Notify>(() => undefined);
+const ToastContext = createContext<Notify>(() => () => undefined);
 
 /**
  * اعلان کوچک پایین صفحه، مثل «فایل ثبت شد» با دکمهٔ «برگرداندن».
@@ -16,11 +16,13 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const seq = useRef(0);
   const timers = useRef(new Map<number, ReturnType<typeof setTimeout>>());
 
-  const dismiss = useCallback((id: number) => {
+  const dismiss = useCallback((id: number, immediate = false) => {
     clearTimeout(timers.current.get(id));
     timers.current.delete(id);
+    const remove = () => setToasts((ts) => ts.filter((t) => t.id !== id));
+    if (immediate) return remove();
     setToasts((ts) => ts.map((t) => (t.id === id ? { ...t, leaving: true } : t)));
-    setTimeout(() => setToasts((ts) => ts.filter((t) => t.id !== id)), 220);
+    setTimeout(remove, 220);
   }, []);
 
   const arm = useCallback((t: Toast) => {
@@ -36,8 +38,10 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       setTimeout(() => setToasts((ts) => ts.filter((x) => !x.leaving || x.id === t.id)), 220);
       for (const [id, h] of timers.current) if (id !== t.id) { clearTimeout(h); timers.current.delete(id); }
       arm(t);
+      // موقع خروج از حساب فقط اعلان متعلق به همان بخش را برداریم.
+      return () => dismiss(t.id, true);
     },
-    [arm],
+    [arm, dismiss],
   );
 
   return (
