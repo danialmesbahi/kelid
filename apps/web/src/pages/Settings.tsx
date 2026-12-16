@@ -159,10 +159,17 @@ export function SettingsPage() {
                   />
                 </div>
               </div>
-              <button type="button" className="lnk sm" style={{ alignSelf: 'flex-start', border: 0, background: 'none', padding: '4px 0', display: 'inline-flex', alignItems: 'center', gap: 6 }} onClick={() => setWelcomed(false)}>
-                <Icon name="spark" size="s" />
-                نمایش دوباره آشنایی با بوملک
-              </button>
+              {status === 'signedIn' ? (
+                <Link viewTransition className="lnk sm rw" style={{ alignSelf: 'flex-start', gap: 6, minHeight: 44 }} to="/?guide=1">
+                  <Icon name="spark" size="s" />
+                  آشنایی سریع با امکانات
+                </Link>
+              ) : (
+                <button type="button" className="lnk sm" style={{ alignSelf: 'flex-start', border: 0, background: 'none', padding: '4px 0', display: 'inline-flex', alignItems: 'center', gap: 6 }} onClick={() => setWelcomed(false)}>
+                  <Icon name="spark" size="s" />
+                  نمایش دوباره آشنایی با بوملک
+                </button>
+              )}
             </section>
 
             <UpdateSection />

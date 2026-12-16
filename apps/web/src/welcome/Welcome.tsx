@@ -1,7 +1,6 @@
 import { useWrite } from '../layout/useWrite';
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react';
 import { Icon, Logo, type IconName } from '@kelid/ui';
-import { toFaDigits } from '@kelid/core';
 import { usePrefsContext } from '../App';
 import { CityField } from '../places/CityField';
 import { useQuery, useStore } from '../data';
@@ -9,42 +8,20 @@ import { usePhone } from '../layout/usePhone';
 import { callName, greetingNow, type TextSize, type ThemePref } from '../prefs';
 import { WelcomeHero } from './WelcomeHero';
 import { StepBar } from './StepBar';
-import { useLicense } from '../billing/license';
-import { untilText } from '../billing/useBilling';
 import './welcome.css';
 
 const STEPS = ['خوش آمدید', 'نام شما و دفتر', 'نوشته و رنگ صفحه', 'شروع کار'] as const;
-// بعد از ثبت‌نام نام و دفتر را صفحهٔ ثبت‌نام گرفته؛ خوش‌آمد کوتاه (دفتر ساخته شد + دورهٔ رایگان)، راحتی چشم، شروع. قدم نام‌ها جا می‌افتد.
-const SIGNUP_STEPS = [0, 2, 3];
 const SIZE_LABEL = ['معمولی', 'درشت', 'خیلی درشت'] as const;
 const THEMES: Array<[ThemePref, string]> = [['light', 'تم روشن'], ['dark', 'تم تیره'], ['auto', 'تم خودکار']];
 
-/**
- * آشنایی بار اول: چهار قدم کوتاه با نوشتهٔ درشت و دکمه‌های بزرگ، برای کسی که اولین بار برنامه را باز می‌کند.
- * هر تغییری (اندازهٔ نوشته، پوسته) همان لحظه روی خود برنامه دیده می‌شود. همه‌جا «بعداً» هست.
- */
-export function Welcome({
-  continued = false,
-  signedUp = false,
-  onStart,
-}: {
-  /** همین الان از صفحهٔ ثبت‌نام آمده؛ صحنه دوباره بازی نمی‌شود. */
-  continued?: boolean;
-  /** دفتر با ثبت‌نام ساخته شده؛ نام و دفتر دیگر پرسیده نمی‌شوند و به جای نمونه‌ها، دورهٔ رایگان دفتر نشان داده می‌شود. */
-  signedUp?: boolean;
-  /** آخر آشنایی: کجا برود (ثبت اولین فایل یا صفحهٔ امروز). */
-  onStart?: (to: '/' | '/add') => void;
-}) {
+/** راه‌اندازی نسخه آفلاین با امکان انتخاب داده‌های نمونه. */
+export function Welcome() {
   const prefs = usePrefsContext();
   const store = useStore();
   const write = useWrite();
   const phone = usePhone();
   const hasSample = useQuery('has-sample', (s) => s.hasSampleData());
-  // دوره رایگان دفتر تازه؛ تا از سرور نیامده، کارتش نیست.
-  const lic = useLicense();
-  const order = signedUp ? SIGNUP_STEPS : [0, 1, 2, 3];
   const [step, setStep] = useState(0);
-  const [startTo, setStartTo] = useState<'/' | '/add'>('/add');
   const [dir, setDir] = useState(1);
   const [name, setName] = useState(prefs.userName);
   const [office, setOffice] = useState(prefs.officeName);
@@ -76,16 +53,12 @@ export function Welcome({
     // انیمیشن کنار رفتن تمام شود، بعد برداشته شود
     setTimeout(() => {
       prefs.setWelcomed(true);
-      if (signedUp) onStart?.(startTo);
     }, matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 520);
   };
 
-  const at = order.indexOf(step);
-  // بعد از ثبت‌نام فقط قدم اول «بعداً» دارد؛ آشنایی معمولی در همهٔ قدم‌ها
-  const canSkip = !signedUp || at === 0;
   const next = (e?: FormEvent) => {
     e?.preventDefault();
-    if (at < order.length - 1) go(order[at + 1]!);
+    if (step < STEPS.length - 1) go(step + 1);
     else void finish();
   };
 
@@ -106,7 +79,7 @@ export function Welcome({
   };
 
   return (
-    <div ref={rootRef} className={`wl${continued ? ' cont' : ''}${leaving ? ' out' : ''}`} role="dialog" aria-modal="true" aria-labelledby="wl-title">
+    <div ref={rootRef} className={`wl${leaving ? ' out' : ''}`} role="dialog" aria-modal="true" aria-labelledby="wl-title">
       <WelcomeHero office={office} />
 
       <form className="wl-main" onSubmit={next}>
@@ -115,44 +88,21 @@ export function Welcome({
           <header className="wl-top">
             <Logo size={34} word className="lg-brand" />
             <span className="sp" />
-            {canSkip && <button type="button" className="btn btn-s" onClick={skip}>بعداً</button>}
+            <button type="button" className="btn btn-s" onClick={skip}>بعداً</button>
           </header>
         )}
-        <StepBar at={at} total={order.length} label={STEPS[step] ?? ''} aside={phone && canSkip && <button type="button" className="wl-skip" onClick={skip}>بعداً</button>} />
+        <StepBar at={step} total={STEPS.length} label={STEPS[step] ?? ''} aside={phone && <button type="button" className="wl-skip" onClick={skip}>بعداً</button>} />
         {/* قدم قبلی: فقط یک فلش زیر خط پیشرفت، جدا از دکمهٔ اصلی پایین (خواست مهدی) */}
-        {at > 0 && (
+        {step > 0 && (
           <div className="wl-backrow">
-            <button type="button" className="ib wl-back" onClick={() => go(order[at - 1]!)} aria-label="قبلی" title="قبلی">
+            <button type="button" className="ib wl-back" onClick={() => go(step - 1)} aria-label="قبلی" title="قبلی">
               <Icon name="back" />
             </button>
           </div>
         )}
 
         <div ref={bodyRef} key={step} className={`wl-body ${dir > 0 ? 'fwd' : 'back'}`}>
-          {step === 0 && signedUp && (
-            <>
-              <span className="wl-done pop-in" aria-hidden="true"><Icon name="check" size="l" thick /></span>
-              <h1 id="wl-title" className="wl-h">{who ? `${who}، خوش آمدید` : 'به بوملک خوش آمدید'}</h1>
-              <p className="wl-lead">
-                دفتر <b>«{office.trim() || 'شما'}»</b> ساخته شد و آماده است.
-              </p>
-              {lic?.trial && lic.daysLeft > 0 && (
-                <div className="wl-trial">
-                  <span className="wl-trial-ic" aria-hidden="true"><Icon name="gem" /></span>
-                  <span className="col" style={{ minWidth: 0 }}>
-                    <b>{toFaDigits(lic.daysLeft)} روز رایگان</b>
-                    <span className="mute">تا {untilText(lic.expiresAt)} از امکانات بوملک استفاده کنید.</span>
-                  </span>
-                </div>
-              )}
-              <p className="wl-note">
-                <Icon name="mobile" size="s" />
-                <span>روی گوشی یا کامپیوتر دیگر هم با همین شماره و رمز وارد شوید.</span>
-              </p>
-            </>
-          )}
-
-          {step === 0 && !signedUp && (
+          {step === 0 && (
             <>
               <span className="eb">آشنایی کوتاه · کمتر از یک دقیقه</span>
               <h1 id="wl-title" className="wl-h">به بوملک خوش آمدید</h1>
@@ -187,7 +137,7 @@ export function Welcome({
 
           {step === 2 && (
             <>
-              <span className="eb">{signedUp ? 'یک تنظیم کوچک' : 'راحتی چشم'}</span>
+              <span className="eb">راحتی چشم</span>
               <h1 id="wl-title" className="wl-h">اندازه نوشته و رنگ صفحه</h1>
               {!phone && <p className="wl-lead">هر کدام را بزنید، همین حالا روی کل برنامه دیده می‌شود. بعداً از تنظیمات هم عوض می‌شود.</p>}
               <span className="wl-gl" id="wl-gl-size">اندازه نوشته</span>
@@ -217,19 +167,7 @@ export function Welcome({
             <>
               <span className="eb">آماده‌اید</span>
               <h1 id="wl-title" className="wl-h">{who ? `${who}، از کجا شروع کنیم؟` : 'از کجا شروع کنیم؟'}</h1>
-              {signedUp ? (
-                <>
-                  <p className="wl-lead">دفترتان خالی و آماده است. هر چه ثبت کنید همان لحظه ذخیره می‌شود.</p>
-                  <div className="wl-choices two" role="radiogroup" aria-label="شروع">
-                    <Choice on={startTo === '/add'} onClick={() => setStartTo('/add')} label="ثبت اولین فایل" hint="کمتر از یک دقیقه؛ بقیه را بعداً کامل کنید.">
-                      <Icon name="plus" size="l" />
-                    </Choice>
-                    <Choice on={startTo === '/'} onClick={() => setStartTo('/')} label="اول نگاهی به برنامه" hint="صفحه «امروز» و منوها را ببینید.">
-                      <Icon name="today" size="l" />
-                    </Choice>
-                  </div>
-                </>
-              ) : hasSample ? (
+              {hasSample ? (
                 <>
                   <p className="wl-lead">چند فایل و مشتری نمونه گذاشته‌ایم تا برنامه را بی‌دغدغه امتحان کنید.</p>
                   <div className="wl-choices two" role="radiogroup" aria-label="داده نمونه">
@@ -257,7 +195,7 @@ export function Welcome({
 
         <footer className="wl-ft">
           <button type="submit" className="btn btn-p btn-lg wl-primary">
-            {step === 0 && !signedUp ? 'شروع آشنایی' : at === order.length - 1 ? (signedUp && startTo === '/add' ? 'ثبت اولین فایل' : 'ورود به بوملک') : 'بعدی'}
+            {step === 0 ? 'شروع آشنایی' : step === STEPS.length - 1 ? 'ورود به بوملک' : 'بعدی'}
           </button>
         </footer>
       </form>
