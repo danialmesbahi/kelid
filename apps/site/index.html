@@ -82,7 +82,7 @@
       <a class="btn btn-lg btn-gold os-win" href="{{windows}}" download>{{brand:win}}دانلود رایگان برای ویندوز</a>
       <a class="btn btn-lg btn-gold os-mac" href="{{mac}}" download>{{brand:mac}}دانلود رایگان برای مک</a>
       <!--/desktop-only-->
-      <!--web-only--><a class="btn btn-lg btn-gold os-win" href="{{app}}">شروع رایگان در مرورگر</a><a class="btn btn-lg btn-gold os-mac" href="{{app}}">شروع رایگان در مرورگر</a><!--/web-only-->
+      <!--web-only--><a class="btn btn-lg btn-gold os-win" href="{{app}}/?install=windows">{{brand:win}}نصب روی ویندوز</a><a class="btn btn-lg btn-gold os-mac" href="{{app}}/?install=mac">{{brand:mac}}نصب روی مک</a><!--/web-only-->
       <a class="btn btn-lg btn-gold os-phone" href="#download-phone">نصب رایگان روی گوشی</a>
       <a class="btn btn-lg btn-gold os-ios" href="#download-phone" data-dev="ios">{{brand:mac}}نصب رایگان نسخه PWA</a>
       <a class="btn btn-lg btn-gold os-and" href="{{android}}">{{brand:and}}{{androidLabel}}</a>
@@ -248,9 +248,12 @@
         </div>
         <!--/desktop-only-->
         <!--web-only-->
-        <p>روی ویندوز و مک، با مرورگر وارد بوملک شوید.</p>
+        <p>نسخهٔ وب بوملک را از مرورگر نصب کنید تا در پنجرهٔ خودش باز شود.</p>
         <ul class="dlc-pts"><li>{{icon:cloud s}}دسترسی آفلاین به فایل‌های ذخیره‌شده</li><li>{{icon:sync s}}همگام‌سازی با گوشی بعد از اتصال</li></ul>
-        <div class="dlc-acts"><a class="btn btn-lg btn-p" href="{{app}}">ورود به نسخه وب</a></div>
+        <div class="dlc-acts">
+          <a class="btn btn-lg btn-s dl-win" href="{{app}}/?install=windows">{{brand:win}}نصب روی ویندوز</a>
+          <a class="btn btn-lg btn-s dl-mac" href="{{app}}/?install=mac">{{brand:mac}}نصب روی مک</a>
+        </div>
         <!--/web-only-->
       </div>
     </article>
@@ -325,7 +328,7 @@
       <a class="btn btn-lg btn-gold os-win" href="{{windows}}" download>{{brand:win}}دانلود رایگان برای ویندوز</a>
       <a class="btn btn-lg btn-gold os-mac" href="{{mac}}" download>{{brand:mac}}دانلود رایگان برای مک</a>
       <!--/desktop-only-->
-      <!--web-only--><a class="btn btn-lg btn-gold os-win" href="{{app}}">شروع رایگان در مرورگر</a><a class="btn btn-lg btn-gold os-mac" href="{{app}}">شروع رایگان در مرورگر</a><!--/web-only-->
+      <!--web-only--><a class="btn btn-lg btn-gold os-win" href="{{app}}/?install=windows">{{brand:win}}نصب روی ویندوز</a><a class="btn btn-lg btn-gold os-mac" href="{{app}}/?install=mac">{{brand:mac}}نصب روی مک</a><!--/web-only-->
       <a class="btn btn-lg btn-gold os-phone" href="#download-phone">نصب رایگان روی گوشی</a>
       <a class="btn btn-lg btn-gold os-ios" href="#download-phone" data-dev="ios">{{brand:mac}}نصب رایگان نسخه PWA</a>
       <a class="btn btn-lg btn-gold os-and" href="{{android}}">{{brand:and}}{{androidLabel}}</a>
@@ -354,6 +357,10 @@
         <a href="{{windows}}" download>بوملک برای ویندوز</a>
         <a href="{{mac}}" download>بوملک برای مک</a>
         <!--/desktop-only-->
+        <!--web-only-->
+        <a href="{{app}}/?install=windows">نصب روی ویندوز</a>
+        <a href="{{app}}/?install=mac">نصب روی مک</a>
+        <!--/web-only-->
         <a href="#download-phone">نسخه PWA و اندروید</a>
         <a href="{{app}}" rel="noopener">نسخه وب</a>
       </nav>
@@ -369,6 +376,10 @@
         <a href="{{windows}}" download>{{brand:win}}ویندوز</a>
         <a href="{{mac}}" download>{{brand:mac}}مک</a>
         <!--/desktop-only-->
+        <!--web-only-->
+        <a href="{{app}}/?install=windows">{{brand:win}}ویندوز</a>
+        <a href="{{app}}/?install=mac">{{brand:mac}}مک</a>
+        <!--/web-only-->
         <a href="#download-phone" data-dev="ios">{{brand:mac}}نسخه PWA</a>
         <a href="{{android}}">{{brand:and}}{{androidLabel}}</a>
       </div>

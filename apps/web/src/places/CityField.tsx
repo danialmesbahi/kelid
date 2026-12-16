@@ -11,7 +11,7 @@ const collator = new Intl.Collator('fa');
  * استان و شهر دفتر. اول استان (از فهرست)، بعد شهر همان استان: تایپ با پیشنهاد، یا هر نامی که در فهرست نیست.
  * مقدار بیرونی همان برچسب شهر است («بوشهر»، یا «کنگان (بوشهر)» برای نام‌های تکراری) که loadCity می‌شناسد.
  */
-export function CityField({ value, onChange, onPick, invalid, className = '', hint }: {
+export function CityField({ value, onChange, onPick, invalid, className = '', hint, compact }: {
   value: string;
   onChange: (label: string) => void;
   /** شهر از فهرست انتخاب شد (برای ذخیرهٔ بی‌دکمه در تنظیمات). */
@@ -19,6 +19,7 @@ export function CityField({ value, onChange, onPick, invalid, className = '', hi
   invalid?: boolean;
   className?: string;
   hint?: string;
+  compact?: boolean;
 }) {
   const cities = loadCities();
   const start = useMemo(() => cities.find((c) => c.label === value.trim()), [cities, value]);
@@ -61,7 +62,7 @@ export function CityField({ value, onChange, onPick, invalid, className = '', hi
           value={prov}
           options={provinces}
           label="استان"
-          placeholder="انتخاب استان"
+          placeholder={compact ? 'انتخاب' : 'انتخاب استان'}
           popClass="loc-pop"
           className={className}
           onChange={(p) => {
@@ -87,7 +88,7 @@ export function CityField({ value, onChange, onPick, invalid, className = '', hi
           items={items}
           label="شهر"
           disabled={!prov}
-          placeholder={prov ? 'نام شهر را بنویسید' : 'اول استان را انتخاب کنید'}
+          placeholder={compact ? (prov ? 'نام شهر' : 'اول استان') : prov ? 'نام شهر را بنویسید' : 'اول استان را انتخاب کنید'}
           inputRef={cityRef}
           invalid={invalid}
           className={className}

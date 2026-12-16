@@ -26,7 +26,7 @@ describe('landing page downloads', () => {
     const html = androidLinks(template, false);
     expect(html).not.toContain('.apk');
     expect(html).not.toContain('{{android');
-    expect(html).toContain('dl-and" href="{{app}}">{{brand:and}}نسخه وب اندروید');
+    expect(html).toContain('dl-and" href="{{app}}/?install=android">{{brand:and}}نصب نسخه وب اندروید');
   });
 });
 

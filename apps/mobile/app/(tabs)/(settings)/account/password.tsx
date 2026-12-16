@@ -22,12 +22,18 @@ export default function PasswordScreen() {
   const [current, setCurrent] = useState('');
   const [next, setNext] = useState('');
   const [again, setAgain] = useState('');
-  const { scrollRef, field, focus } = useFieldFocus<'next' | 'again'>();
+  const { scrollRef, field, focus } = useFieldFocus<'current' | 'next' | 'again'>();
+  const [currentError, setCurrentError] = useState('');
   const [nextError, setNextError] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
   const save = async () => {
+    if (busy) return;
+    if (has && !current) {
+      setCurrentError('رمز عبور فعلی را وارد کنید.');
+      return focus('current');
+    }
     const short = next.length < MIN;
     setNextError(short ? `رمز تازه دست‌کم ${toFaDigits(MIN)} نویسه باشد.` : '');
     setError(!again ? 'رمز تازه را تکرار کنید.' : next !== again ? 'دو رمز یکی نیستند.' : '');
@@ -40,7 +46,12 @@ export default function PasswordScreen() {
       toast('رمز عبور ذخیره شد');
     } catch (e) {
       setBusy(false);
-      setError(errorText(e));
+      const message = errorText(e);
+      if (has && (e as { code?: string })?.code === 'wrong') {
+        setCurrentError(message);
+        return focus('current');
+      }
+      setError(message);
     }
   };
 
@@ -55,9 +66,9 @@ export default function PasswordScreen() {
         <BackButton to="/settings" />
         <T color={c.mute}>با رمز عبور بدون پیامک وارد می‌شوید. رمز را جایی ننویسید و به کسی ندهید.</T>
         <Group title="رمز عبور">
-          {has && <Field label="رمز فعلی" value={current} onChange={setCurrent} secure note="اگر رمزی نگذاشته بودید خالی بگذارید." />}
-          <Field inputRef={field('next')} label="رمز تازه" value={next} onChange={(v) => { setNext(v); setNextError(''); setError(''); }} secure req error={nextError || undefined} />
-          <Field inputRef={field('again')} label="تکرار رمز تازه" value={again} onChange={(v) => { setAgain(v); setError(''); }} secure req error={error || undefined} />
+          {has && <Field inputRef={field('current')} label="رمز عبور فعلی" value={current} onChange={(v) => { setCurrent(v); setCurrentError(''); }} secure req error={currentError || undefined} />}
+          <Field inputRef={field('next')} label="رمز عبور جدید" value={next} onChange={(v) => { setNext(v); setNextError(''); setError(''); }} secure req error={nextError || undefined} />
+          <Field inputRef={field('again')} label="تکرار رمز عبور جدید" value={again} onChange={(v) => { setAgain(v); setError(''); }} secure req error={error || undefined} />
         </Group>
         <Button title={busy ? 'در حال ذخیره…' : 'ذخیره رمز'} icon="lock" onPress={() => void save()} disabled={busy} />
       </ScrollView>

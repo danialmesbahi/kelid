@@ -527,7 +527,6 @@ export function Login() {
                   onChange={(v) => (setPassword(v), error && setError(''))}
                   bad={passBad}
                   onSubmit={() => void login()}
-                  aside={<Link text="فراموش کردید؟" onPress={() => switchTo('code', true)} />}
                 />
                 {!!error && !phoneBad && <Message error={error} />}
                 <Pressable
@@ -794,6 +793,11 @@ export function Login() {
               </T>
             </Pressable>
           </View>
+          {step === 'phone' && (
+            <View style={{ minHeight: 44, alignItems: 'center', justifyContent: 'center' }}>
+              <Link text="فراموشی رمز عبور" onPress={() => switchTo('code', true)} disabled={busy} />
+            </View>
+          )}
         </View>
       </ScrollView>
     </KeyboardAvoidingView>

@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
-import { useNavigate } from 'react-router';
+import { hasRole } from '@kelid/core/vendorAccess';
+import { Link, useNavigate } from 'react-router';
 import { Icon } from '@kelid/ui';
 import { DEFAULT_CATALOG, formatDate, formatGrouped, tehranDayKey, toFaDigits } from '@kelid/core';
 import { ApiError, type OfficeStatus, type PaymentStatus } from './api';
@@ -49,7 +50,7 @@ export function ago(iso: string | null): string {
   return dateText(iso);
 }
 
-/** شمارهٔ موبایل خوانا: ۰۹۱۲ ۱۲۳ ۴۵۶۷ (همیشه چپ‌به‌راست). */
+/** شماره موبایل خوانا: ۰۹۱۲ ۱۲۳ ۴۵۶۷ (همیشه چپ‌به‌راست). */
 export function Phone({ value }: { value: string }) {
   const s = value.length === 11 ? `${value.slice(0, 4)} ${value.slice(4, 7)} ${value.slice(7)}` : value;
   return (
@@ -132,8 +133,21 @@ export function useCatalog() {
 }
 
 /** نام پلن و مدت برای فهرست‌ها و سابقه. */
+export function usePlanNames() {
+  return useLoad('plan-names', (a, t) => a.planNames(t), 'catalog');
+}
+
+export function OfficeLink({ to, children, className }: { to: string; children: ReactNode; className?: string }) {
+  const { admin } = useAuth();
+  return admin && hasRole(admin, 'offices') ? (
+    <Link to={to} viewTransition className={className}>{children}</Link>
+  ) : (
+    <div className={className?.replace(' hov', '')}>{children}</div>
+  );
+}
+
 export function useNames() {
-  const cat = useCatalog().data ?? DEFAULT_CATALOG;
+  const cat = usePlanNames().data ?? DEFAULT_CATALOG;
   return {
     plan: (id: string) => cat.plans.find((p) => p.id === id)?.name ?? id,
     term: (id: string) => cat.terms.find((t) => t.id === id)?.name ?? id,
@@ -177,11 +191,11 @@ export function BackButton({ fallback }: { fallback: string }) {
   );
 }
 
-/** صفحهٔ لمسی (گوشی، آیپد): فیلدها خودبه‌خود فوکوس نمی‌گیرند تا صفحه‌کلید ناخواسته باز نشود و صفحه نپرد. */
+/** صفحه لمسی (گوشی، آیپد): فیلدها خودبه‌خود فوکوس نمی‌گیرند تا صفحه‌کلید ناخواسته باز نشود و صفحه نپرد. */
 export const isTouch = () => typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
 
 /** Esc و Tab داخل پنجره. هیچ فیلدی خودبه‌خود فوکوس نمی‌گیرد (خواست مهدی)؛ فقط خود پنجره، تا Tab از داخلش شروع شود. */
-function useTrap(ref: RefObject<HTMLDivElement | null>, onClose: () => void) {
+export function useTrap(ref: RefObject<HTMLDivElement | null>, onClose: () => void) {
   // تابع بستن تازه، بی آن‌که فوکوس با هر بار رندر دوباره جابه‌جا شود
   const close = useRef(onClose);
   close.current = onClose;
@@ -207,7 +221,7 @@ function useTrap(ref: RefObject<HTMLDivElement | null>, onClose: () => void) {
       }
     };
     document.addEventListener('keydown', onKey);
-    // صفحهٔ زیر پنجره تکان نخورد
+    // صفحه زیر پنجره تکان نخورد
     document.documentElement.classList.add('ad-lock');
     return () => {
       document.removeEventListener('keydown', onKey);
@@ -217,25 +231,27 @@ function useTrap(ref: RefObject<HTMLDivElement | null>, onClose: () => void) {
   }, [ref]);
 }
 
-/** پنجرهٔ روی صفحه: Esc و کلیک بیرون می‌بندند، فوکوس داخلش می‌ماند و بعد از بستن برمی‌گردد.
- *  روی گوشی فرم‌ها تمام‌صفحه‌اند با دکمهٔ «برگشت»؛ small (مثل تأیید خروج) برگهٔ کوچک پایین می‌ماند. */
+/** پنجره روی صفحه: Esc و کلیک بیرون می‌بندند، فوکوس داخلش می‌ماند و بعد از بستن برمی‌گردد.
+ *  روی گوشی فرم‌ها تمام‌صفحه‌اند با دکمه «برگشت»؛ small (مثل تأیید خروج) برگه کوچک پایین می‌ماند. */
 export function Dialog({
   title,
   onClose,
   children,
   wide = false,
   small = false,
+  dismissOnBackdrop = true,
 }: {
   title: string;
   onClose: () => void;
   children: ReactNode;
   wide?: boolean;
   small?: boolean;
+  dismissOnBackdrop?: boolean;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   useTrap(ref, onClose);
   return createPortal(
-    <div className={`overlay ad-ov${small ? ' small' : ''}`} onMouseDown={onClose}>
+    <div className={`overlay ad-ov${small ? ' small' : ''}`} onMouseDown={dismissOnBackdrop ? onClose : undefined}>
       <div
         ref={ref}
         role="dialog"
@@ -262,7 +278,7 @@ export function Dialog({
   );
 }
 
-/** برگهٔ پایین صفحه برای فهرست گزینه‌ها (مثل iOS): با کشیدن دستگیره یا عنوان به پایین بسته می‌شود. */
+/** برگه پایین صفحه برای فهرست گزینه‌ها (مثل iOS): با کشیدن دستگیره یا عنوان به پایین بسته می‌شود. */
 export function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
   const drag = useRef<{ y: number; dy: number } | null>(null);
@@ -307,7 +323,7 @@ export function Sheet({ title, onClose, children }: { title: string; onClose: ()
 
 export type FilterOption<T extends string> = { value: T; label: string; count?: number };
 
-/** فیلتر فهرست: روی کامپیوتر دکمه‌های کنار هم؛ روی گوشی یک دکمهٔ کوچک که برگهٔ گزینه‌ها را باز می‌کند (بی اسکرول افقی). */
+/** فیلتر فهرست: روی کامپیوتر دکمه‌های کنار هم؛ روی گوشی یک دکمه کوچک که برگه گزینه‌ها را باز می‌کند (بی اسکرول افقی). */
 export function Filter<T extends string>({
   label,
   options,

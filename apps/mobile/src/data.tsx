@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useState, useSyncExt
 import { View } from 'react-native';
 import { showMessage } from './messages';
 import { CachedStore, SqlStore, type KelidStore } from '@kelid/core';
-import { prepareOffice, type OfficeState, type SyncTarget } from '@kelid/core/client';
+import { openOffice, type SyncTarget } from '@kelid/core/client';
 import { useAuth } from './auth/AuthContext';
 import { API_URL } from './auth/api';
 import { openDriver } from './db';
@@ -47,9 +47,7 @@ export function StoreProvider({ children, fallback }: { children: ReactNode; fal
   const c = useColors();
   const { session, signOut } = useAuth();
   const office = session?.office.id;
-  const [other, setOther] = useState<Extract<OfficeState, { state: 'other' }>>();
-  const [round, setRound] = useState(0);
-  const [busy, setBusy] = useState(false);
+  const [other, setOther] = useState(false);
   const [store, setStore] = useState<KelidStore>();
   const [failed, setFailed] = useState(false);
   useEffect(() => {
@@ -60,9 +58,9 @@ export function StoreProvider({ children, fallback }: { children: ReactNode; fal
       if (cancelled) return;
       if (API_URL) {
         if (!office || !syncTarget) throw new Error('دفتر مشخص نیست');
-        const result = await prepareOffice(syncTarget.store, office);
-        if (cancelled) return;
-        if (result.state === 'other') return setOther(result);
+        const result = await openOffice(syncTarget, office, () => !cancelled, () => entries.clear());
+        if (cancelled || !result) return;
+        if (result.state === 'other') return setOther(true);
       }
       setStore(opened);
     };
@@ -70,32 +68,14 @@ export function StoreProvider({ children, fallback }: { children: ReactNode; fal
     return () => {
       cancelled = true;
     };
-  }, [failed, office, round]);
+  }, [failed, office]);
 
   if (other) {
-    const pending = !!other.pending || other.photos;
-    const clear = () => showMessage('تعویض دفتر', 'نسخه محلی اطلاعات دفتر قبلی از این دستگاه پاک می‌شود. ادامه می‌دهید؟', [
-      { text: 'انصراف', style: 'cancel' },
-      { text: 'پاک کردن و ادامه', style: 'destructive', onPress: async () => {
-        if (!syncTarget || busy) return;
-        setBusy(true);
-        try {
-          await syncTarget.store.resetLocalData(other.previous);
-          entries.clear();
-          syncTarget.refresh();
-          setOther(undefined);
-          setRound((n) => n + 1);
-        } finally {
-          setBusy(false);
-        }
-      } },
-    ]);
     return (
       <View style={{ flex: 1, backgroundColor: c.bg, justifyContent: 'center', gap: 16, padding: 24 }}>
-        <T w="bold">این دستگاه اطلاعات دفتر دیگری را دارد.</T>
-        <T>{pending ? 'تغییرات یا عکس‌هایی هنوز ارسال نشده‌اند. برای همگام‌سازی، ابتدا به حساب دفتر قبلی برگردید.' : 'برای ادامه در دفتر جدید باید نسخه محلی دفتر قبلی از این دستگاه پاک شود.'}</T>
-        <Button title="خروج از حساب" disabled={busy} onPress={() => void signOut()} />
-        {!pending && <Button title="تعویض دفتر" disabled={busy} kind="ghost" onPress={clear} />}
+        <T w="bold">اطلاعات دفتر قبلی هنوز کامل ارسال نشده.</T>
+        <T>برای همگام‌سازی تغییرات، عکس‌ها یا ویدیوها، اول به حساب دفتر قبلی برگردید.</T>
+        <Button title="خروج از حساب" onPress={() => void signOut()} />
       </View>
     );
   }

@@ -1,4 +1,4 @@
-import { bestTerm, cleanVoiceDraft, DEFAULT_CATALOG, encodeLicense, expiryAfter, isDowngrade, isEarlyRenewal, priceOf, quoteOf, seatsFor, termDays, TRIAL_DAYS, type Catalog, type Period, type Plan, type PlanId, type Term, type VoiceDraft, type VoiceForm } from '@kelid/core';
+import { bestTerm, cleanVoiceDraft, DEFAULT_CATALOG, encodeLicense, expiryAfter, isDowngrade, isEarlyRenewal, priceOf, quoteOf, seatsFor, termDays, TRIAL_DAYS, TRIAL_PLAN, forSale, type Catalog, type Period, type Plan, type PlanId, type Term, type VoiceDraft, type VoiceForm } from '@kelid/core';
 import { ruleDraft } from '@kelid/core/voiceRules';
 import { jalaliOf, tehranDayKey } from '@kelid/core/jalali';
 import { ApiError as BaseApiError } from '@kelid/core/client';
@@ -122,7 +122,7 @@ export interface Device {
 }
 
 export type ApiErrorCode =
-  | 'bad_phone' | 'bad_code' | 'bad_name' | 'bad_password' | 'wrong' | 'expired' | 'too_many' | 'sms_failed' | 'unauthorized' | 'not_found' | 'bad_photo'
+  | 'account_exists' | 'bad_phone' | 'bad_code' | 'bad_name' | 'bad_password' | 'wrong' | 'expired' | 'too_many' | 'sms_failed' | 'unauthorized' | 'not_found' | 'bad_photo'
   | 'forbidden' | 'no_seat' | 'member' | 'last_manager' | 'self' | 'not_alone'
   | 'subscription' | 'too_small' | 'no_gateway' | 'gateway'
   // پلن ارزان‌تر وسط دوره؛ مبلغ از وقتی کاربر دید عوض شده (برنامه دوباره می‌خواند).
@@ -210,18 +210,18 @@ export interface NewTicket {
   files?: NewTicketFile[];
 }
 
-export type VerifyResult = { session: Session } | { signupToken: string; invite: InviteInfo | null };
+export type VerifyResult = { existing: true } | { session: Session } | { signupToken: string; invite: InviteInfo | null };
 
 export interface AuthApi {
   requestOtp(phone: string): Promise<{ retryAfter: number }>;
   /** ورود اصلی: شماره و رمز عبور. شمارهٔ بی‌حساب و رمز اشتباه هر دو `wrong` می‌دهند. */
   login(phone: string, password: string, deviceName: string): Promise<Session>;
-  verify(phone: string, code: string, deviceName: string): Promise<VerifyResult>;
+  verify(phone: string, code: string, deviceName: string, intent?: 'signup'): Promise<VerifyResult>;
   /** ورودی که به سقف دستگاه خورد: دستگاه انتخاب‌شده بیرون می‌رود و همین دستگاه وارد می‌شود. */
   replaceDevice(ticket: string, deviceId: string): Promise<Session>;
-  /** plan: پلنی که دورهٔ آزمایشی دفتر با آن شروع می‌شود؛ خالی یا ناموجود = پیش‌فرض سرور. */
-  signup(signupToken: string, name: string, officeName: string, city: string, password: string, deviceName: string, plan?: PlanId): Promise<Session>;
-  /** پلن‌ها و مدت‌های فروشی؛ عمومی، پیش از ورود هم (برای انتخاب پلن در ثبت‌نام). */
+  /** دفتر تازه با دوره رایگان پیش‌فرض سرور شروع می‌کند. */
+  signup(signupToken: string, name: string, officeName: string, city: string, password: string, deviceName: string): Promise<Session>;
+  /** پلن‌ها و مدت‌های فروشی؛ عمومی، پیش از ورود هم (برای نمایش اختیاری قیمت‌ها). */
   plans(): Promise<Catalog>;
   /** رمز تازه؛ `current` لازم نیست اگر این دستگاه همین چند دقیقه پیش با کد پیامکی وارد شده باشد. */
   setPassword(accessToken: string, password: string, current?: string): Promise<void>;
@@ -284,7 +284,7 @@ export interface VoiceFill<F extends VoiceForm = VoiceForm> {
 }
 
 const CODES: readonly string[] = [
-  'bad_phone', 'bad_code', 'bad_name', 'bad_password', 'wrong', 'expired', 'too_many', 'sms_failed', 'unauthorized', 'not_found', 'bad_photo',
+  'account_exists', 'bad_phone', 'bad_code', 'bad_name', 'bad_password', 'wrong', 'expired', 'too_many', 'sms_failed', 'unauthorized', 'not_found', 'bad_photo',
   'forbidden', 'no_seat', 'member', 'last_manager', 'self', 'not_alone',
   'subscription', 'too_small', 'no_gateway', 'gateway', 'code_limit', 'code_pending', 'not_for_sale', 'downgrade', 'price_changed', 'renew_early', 'term_locked', 'device_limit', 'no_ai', 'ai_failed', 'bad_audio', 'bad_text', 'bad_link', 'link_failed', 'not_property', 'closed', 'bad_file', 'too_big', 'quota',
 ];
@@ -321,13 +321,14 @@ export function httpApi(base: string): AuthApi {
   return {
     login: (phone, password, deviceName) => call('POST', '/auth/login', { phone, password, deviceName }),
     requestOtp: (phone) => call('POST', '/auth/otp', { phone }),
-    verify: async (phone, code, deviceName) => {
-      const r = await call<Session | { signupToken: string; invite?: InviteInfo | null }>('POST', '/auth/verify', { phone, code, deviceName });
+    verify: async (phone, code, deviceName, intent) => {
+      const r = await call<Session | { existing: true } | { signupToken: string; invite?: InviteInfo | null }>('POST', '/auth/verify', { phone, code, deviceName, intent });
+      if ('existing' in r) return r;
       return 'signupToken' in r ? { signupToken: r.signupToken, invite: r.invite ?? null } : { session: r };
     },
     replaceDevice: (ticket, deviceId) => call('POST', '/auth/devices/replace', { ticket, deviceId }),
-    signup: (signupToken, name, officeName, city, password, deviceName, plan) =>
-      call('POST', '/auth/signup', { signupToken, name, officeName, ...(city ? { city } : {}), ...(plan ? { plan } : {}), password, deviceName }),
+    signup: (signupToken, name, officeName, city, password, deviceName) =>
+      call('POST', '/auth/signup', { signupToken, name, officeName, ...(city ? { city } : {}), password, deviceName }),
     plans: () => call('GET', '/plans'),
     setPassword: (token, password, current) => call('POST', '/auth/password', { password, ...(current ? { current } : {}) }, token),
     refresh: (refreshToken) => call('POST', '/auth/refresh', { refreshToken }),
@@ -584,31 +585,36 @@ function demoApi(): AuthApi {
       if (!testOtp) throw new ApiError('sms_failed');
       await wait(500);
       if (!/^09\d{9}$/.test(phone)) throw new ApiError('bad_phone');
+      verified = '';
       tries = 0;
       return { retryAfter: 60 };
     },
-    async verify(phone, code) {
+    async verify(phone, code, _deviceName, intent) {
       await wait(450);
       if (!testOtp || code !== testOtp) {
         tries++;
         if (tries >= 5) throw new ApiError('expired');
         throw new ApiError('wrong', undefined, 5 - tries);
       }
-      verified = phone;
       if (accounts()[phone]) {
+        if (intent === 'signup') return { existing: true };
         freeDevice(phone);
         return { session: session(phone) };
       }
+      verified = phone;
       const found = inviteFor(phone);
       const office = found ? (found.office === 'o1' ? 'املاک پارسا' : (Object.values(accounts()).find((a) => a.officeId === found.office)?.office ?? '')) : '';
       return { signupToken: 'demo-ticket', invite: found ? { officeName: office, invitedBy: found.invite.invitedBy, name: found.invite.name, role: found.invite.role } : null };
     },
-    async signup(_t, name, officeName, city, password, _d, plan) {
+    async signup(_t, name, officeName, city, password) {
       await wait(500);
       if (!verified) throw new ApiError('expired');
+      if (accounts()[verified]) throw new ApiError('account_exists');
       if (password.length < 8) throw new ApiError('bad_password');
+      const { plans } = forSale(catalog);
+      const p = plans.find((item) => item.id === TRIAL_PLAN) ?? plans[0];
+      if (!p) throw new ApiError('server');
       remember(verified, { name, office: officeName, city, password });
-      const p = demoPlan(plan ?? 'office');
       saveSub(officeOf(verified), { plan: p.id, trial: true, expiresAt: new Date(Date.now() + (catalog.trialDays ?? TRIAL_DAYS) * DAY).toISOString(), seats: p.seats, payments: [] });
       return session(verified);
     },

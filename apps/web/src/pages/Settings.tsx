@@ -13,6 +13,7 @@ import { AccountSection, SignOutSection } from '../auth/AccountSection';
 import { useAuth, useMember } from '../auth/AuthContext';
 import { TeamSection } from '../auth/TeamSection';
 import { flushProfile, queueProfile } from '../auth/profile';
+import { TrialStatus } from '../billing/LicenseUi';
 import { UpdateSection } from '../updates';
 import { CityField } from '../places/CityField';
 import { useOfficeCity } from '../places/hooks';
@@ -52,6 +53,7 @@ export function SettingsPage() {
   return (
     <div className={first ? 'bd set-page enter' : 'bd set-page'} style={{ paddingTop: 26 }}>
       <h1 className="t1">تنظیمات</h1>
+      <TrialStatus />
 
       {/* بخش‌ها: حساب من | دفتر و همکاران | اشتراک | قواعد کار | برنامه. هر بخش حداکثر یک دکمهٔ اصلی دارد؛
           روی کامپیوتر فهرست بخش‌ها سمت راست و محتوا سمت چپ است. */}
@@ -157,10 +159,12 @@ export function SettingsPage() {
                   />
                 </div>
               </div>
-              <button type="button" className="lnk sm" style={{ alignSelf: 'flex-start', border: 0, background: 'none', padding: '4px 0', display: 'inline-flex', alignItems: 'center', gap: 6 }} onClick={() => setWelcomed(false)}>
-                <Icon name="spark" size="s" />
-                نمایش دوباره آشنایی با بوملک
-              </button>
+              {status === 'off' && (
+                <button type="button" className="lnk sm" style={{ alignSelf: 'flex-start', border: 0, background: 'none', padding: '4px 0', display: 'inline-flex', alignItems: 'center', gap: 6 }} onClick={() => setWelcomed(false)}>
+                  <Icon name="spark" size="s" />
+                  نمایش دوباره آشنایی با بوملک
+                </button>
+              )}
             </section>
 
             <UpdateSection />

@@ -10,7 +10,7 @@ function upgradeBookmark() {
   history.replaceState({ ...history.state, key: newId() }, '', bookmark.url);
 }
 
-// لینک قدیمی ممکن است در برگهٔ باز فقط بخش # را عوض کند.
+// لینک قدیمی ممکن است در برگه باز فقط بخش # را عوض کند.
 upgradeBookmark();
 window.addEventListener('popstate', upgradeBookmark);
 if (import.meta.hot) import.meta.hot.dispose(() => window.removeEventListener('popstate', upgradeBookmark));

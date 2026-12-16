@@ -7,6 +7,7 @@ import { useToast } from '../layout/Toasts';
 import { useLicense } from './license';
 import { onBlockedWrite } from './readOnly';
 import { useCanGoBack, useGoBack } from '../layout/useGoBack';
+import { TrialPrices } from './TrialPrices';
 import { useCatalog } from './catalog';
 import { daysLeftText, planName, untilText, useLicenseWatch, useLiveLicense } from './useBilling';
 import './billing.css';
@@ -14,13 +15,19 @@ import './billing.css';
 /** چرا ثبت بسته است، به زبان کاربر. */
 function blockedText(l: LicenseInfo, manager: boolean): string {
   if (l.phase === 'suspended') return 'حساب دفتر موقتاً بسته شده است. برای باز شدنش با پشتیبانی بوملک تماس بگیرید.';
+  if (l.trial) {
+    return manager
+      ? 'دوره رایگان تمام شد. اطلاعات دفتر همچنان قابل مشاهده است. برای ثبت و ویرایش، اشتراک را فعال کنید.'
+      : 'دوره رایگان تمام شد. اطلاعات دفتر قابل مشاهده است. برای فعال کردن اشتراک به مدیر دفتر اطلاع دهید.';
+  }
   return manager
     ? 'اشتراک دفتر تمام شده است. اطلاعات‌تان سر جایش است و دیده می‌شود؛ برای ثبت و ویرایش، اشتراک را تمدید کنید.'
     : 'اشتراک دفتر تمام شده است. اطلاعات‌تان سر جایش است و دیده می‌شود؛ برای ثبت و ویرایش، مدیر دفتر باید تمدید کند.';
 }
 
 const DISMISS = 'kelid.licenseBar';
-const today = () => new Date().toDateString();
+const dayInTehran = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Tehran' });
+const today = () => dayInTehran.format(new Date());
 
 /**
  * یادآوری چند روز مانده به پایان فقط در «امروز» (قابل بستن برای امروز)؛ بعد از پایان، توضیح فقط‌خواندنی بالای همهٔ صفحه‌ها (بسته نمی‌شود).
@@ -31,30 +38,50 @@ export function LicenseBar() {
   const lic = useLicense();
   const { manager } = useMember();
   const { pathname } = useLocation();
-  const [hidden, setHidden] = useState(() => {
+  const { session } = useAuth();
+  const key = `${DISMISS}.${session?.office.id ?? ''}`;
+  const [dismissed, setDismissed] = useState(() => {
     try {
-      return localStorage.getItem(DISMISS) === today();
+      return localStorage.getItem(key);
     } catch {
-      return false;
+      return null;
     }
   });
+  const stamp = `${lic?.expiresAt}:${today()}`;
+  const hidden = dismissed === stamp;
+  useEffect(() => {
+    if (!hidden) return;
+    const day = today();
+    const timer = setInterval(() => {
+      if (day !== today()) setDismissed(null);
+    }, 60_000);
+    return () => clearInterval(timer);
+  }, [hidden]);
   useLicenseWatch(!!lic?.readOnly);
   useLiveLicense();
   if (!lic || pathname === '/plans') return null;
 
   if (lic.readOnly) {
     return (
-      <div className="lic-bar bad enter" role="status">
-        <Icon name="lock" />
-        <span>{blockedText(lic, manager)}</span>
-        {manager && lic.phase === 'expired' && (
-          <span className="lic-acts">
-            <Link className="btn btn-p" to="/plans" viewTransition>
-              تمدید اشتراک
-            </Link>
-          </span>
+      <>
+        <div className="lic-bar bad enter" role="status">
+          <Icon name="lock" />
+          <span>{blockedText(lic, manager)}</span>
+          {manager && lic.phase === 'expired' && (
+            <span className="lic-acts">
+              <Link className="btn btn-p" to="/plans" viewTransition>
+                {lic.trial ? 'مشاهده پلن‌ها' : 'تمدید اشتراک'}
+              </Link>
+            </span>
+          )}
+        </div>
+        {manager && lic.trial && lic.phase === 'expired' && pathname === '/' && (
+          <details className="trial-ended" open>
+            <summary>پلن‌ها و قیمت‌ها</summary>
+            <TrialPrices />
+          </details>
         )}
-      </div>
+      </>
     );
   }
   if (lic.phase !== 'ending' || hidden || pathname !== '/') return null;
@@ -62,19 +89,15 @@ export function LicenseBar() {
     <div className="lic-bar enter" role="status">
       <Icon name="bell" />
       <span>
-        {lic.daysLeft === 1
-          ? 'اشتراک دفتر امروز تمام می‌شود.'
-          : `${toFaDigits(lic.daysLeft)} روز تا پایان ${lic.trial ? 'دوره آزمایشی' : 'اشتراک دفتر'} مانده است.`}
-        {!manager
-          ? ' به مدیر دفتر یادآوری کنید.'
-          : lic.trial
-            ? ' برای اینکه کار دفتر نخوابد، از همین حالا اشتراک بخرید.'
-            : ' بعد از پایان، از صفحه اشتراک با یک دکمه تمدید کنید.'}
+        {lic.trial
+          ? lic.daysLeft === 1 ? 'آخرین روز دوره رایگان است.' : `${toFaDigits(lic.daysLeft)} روز از دوره رایگان مانده است.`
+          : lic.daysLeft === 1 ? 'اشتراک دفتر امروز تمام می‌شود.' : `${toFaDigits(lic.daysLeft)} روز تا پایان اشتراک دفتر مانده است.`}
+        {!manager ? ' به مدیر دفتر یادآوری کنید.' : lic.trial ? ' برای ادامه ثبت و ویرایش، پلن‌های دفتر را ببینید.' : ' بعد از پایان، اشتراک را تمدید کنید.'}
       </span>
       <span className="lic-acts">
         {manager && (
           <Link className="btn btn-p" to="/plans" viewTransition>
-            {lic.trial ? 'خرید اشتراک' : 'دیدن اشتراک'}
+            {lic.trial ? 'مشاهده پلن‌ها' : 'دیدن اشتراک'}
           </Link>
         )}
         <button
@@ -82,9 +105,9 @@ export function LicenseBar() {
           className="ib ghost"
           aria-label="بستن یادآوری تا فردا"
           onClick={() => {
-            setHidden(true);
+            setDismissed(stamp);
             try {
-              localStorage.setItem(DISMISS, today());
+              localStorage.setItem(key, stamp);
             } catch {
               /* فقط تا بستن صفحه */
             }
@@ -97,18 +120,39 @@ export function LicenseBar() {
   );
 }
 
+/** از روز هشتم، وضعیت دوره در تنظیمات دیده می‌شود. */
+export function TrialStatus() {
+  const lic = useLicense();
+  const { manager } = useMember();
+  if (!lic?.trial || lic.readOnly || lic.daysLeft > TRIAL_DAYS - 7) return null;
+  return (
+    <section className="trial-settings" aria-label="وضعیت دوره رایگان">
+      <Icon name="cal" />
+      <span className="col">
+        <b>دوره رایگان · {lic.daysLeft === 1 ? 'روز آخر' : daysLeftText(lic)}</b>
+        <span className="sm mute">تا {untilText(lic.expiresAt)}</span>
+      </span>
+      {manager && (
+        <Link className="lnk" to="/plans" viewTransition>
+          پلن‌ها و قیمت‌ها
+        </Link>
+      )}
+    </section>
+  );
+}
+
 /** کارت کوچک پلن در نوار کناری؛ بی حساب بوملک چیزی نشان نمی‌دهد. */
 export function PlanLine() {
   const lic = useLicense();
   useCatalog();
   if (!lic) return null;
+  if (lic.trial && !lic.readOnly) return <span className="sm b">اشتراک دفتر</span>;
   const tone = lic.readOnly ? 'bad' : lic.phase === 'ending' ? 'warn' : '';
-  // نوار: سهم روزهای مانده از یک دورهٔ معمول (آزمایشی ۱۴ روز، بقیه یک ماه).
-  const fill = Math.max(lic.readOnly ? 100 : 4, Math.min(100, (lic.daysLeft / (lic.trial ? TRIAL_DAYS : 30)) * 100));
+  const fill = Math.max(lic.readOnly ? 100 : 4, Math.min(100, (lic.daysLeft / 30) * 100));
   return (
     <>
       <span className="rw sm" style={{ justifyContent: 'space-between', gap: 8 }}>
-        <span className="b">{lic.trial ? 'دوره آزمایشی' : `پلن ${planName(lic.plan)}`}</span>
+        <span className="b">{lic.trial ? 'دوره رایگان' : `پلن ${planName(lic.plan)}`}</span>
         <span className="xs num" style={{ color: tone ? `var(--${tone === 'bad' ? 'bad' : 'warn'})` : 'var(--mute)' }}>
           {lic.phase === 'suspended' ? 'معلق' : daysLeftText(lic)}
         </span>

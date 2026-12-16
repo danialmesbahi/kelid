@@ -1,9 +1,11 @@
+import { hasRole } from '@kelid/core/vendorAccess';
+import { useAuth } from '../auth';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useOutletContext, useSearchParams } from 'react-router';
 import { takeOfficeSearch } from '../cleanPath';
 import { Icon, Skeleton } from '@kelid/ui';
 import { formatGrouped, toFaDigits } from '@kelid/core';
-import type { OfficeFilter, OfficeStatus, Stats } from '../api';
+import type { OfficeFilter, Stats } from '../api';
 import { useFlash } from '../live';
 import { LoadState } from '../Loading';
 import { ago, dateText, Filter, leftText, Phone, statusTag, toListTop, useEnter, useLoad, useNames } from '../ui';
@@ -65,6 +67,8 @@ export function Offices() {
   const enter = useEnter(listKey);
   const flash = useFlash();
   const names = useNames();
+  const { admin } = useAuth();
+  const showPayments = admin && hasRole(admin, 'payments');
   const setStatus = (s: OfficeFilter | '') => (
     toListTop(tools.current),
     setParams((p) => (s ? p.set('s', s) : p.delete('s'), p), { replace: true, preventScrollReset: true })
@@ -76,14 +80,14 @@ export function Offices() {
         <div className="col" style={{ gap: 4 }}>
           <span className="eb">مدیریت اشتراک</span>
           <h1 className="t1">دفترها</h1>
-          <span className="mute sm ad-sub">برای مدیریت اشتراک، دیدن پرداخت‌ها یا ثبت یادداشت، دفتر را انتخاب کنید.</span>
+          <span className="mute sm ad-sub">برای مدیریت اشتراک یا ثبت یادداشت، دفتر را انتخاب کنید.</span>
         </div>
       </header>
-      <div className="bd">
+      <div className="bd ad-office-overview">
         <StatsRow stats={stats.data} slow={stats.slow} failed={!!stats.error} reload={stats.reload} status={status} onPick={setStatus} />
 
         <section className="col" style={{ gap: 14 }} aria-label="فهرست دفترها">
-          <div className="ad-tools" ref={tools}>
+          <div className="ad-tools ad-office-tools" ref={tools}>
             <div className="ad-search">
               <Icon name="search" size="s" />
               <input
@@ -129,7 +133,7 @@ export function Offices() {
                 <span>پلن و همکاران</span>
                 <span>اعتبار</span>
                 <span>آخرین فعالیت</span>
-                <span>پرداخت‌ها</span>
+                {showPayments && <span>پرداخت‌ها</span>}
               </div>
               <div className={enter}>
                 {list.data.map((o) => {
@@ -167,7 +171,7 @@ export function Offices() {
                       <span className="sm mute">
                         {ago(o.lastSeenAt)}
                       </span>
-                      <span className="sm num">
+                      {showPayments && <span className="sm num">
                         {o.paidTotal ? (
                           <>
                             {formatGrouped(o.paidTotal)} <span className="xs mute">تومان</span>
@@ -175,7 +179,7 @@ export function Offices() {
                         ) : (
                           <span className="mute">بی پرداخت</span>
                         )}
-                      </span>
+                      </span>}
                     </Link>
                   );
                 })}
@@ -193,7 +197,7 @@ export function Offices() {
   );
 }
 
-/** تعداد هر وضعیت از آمار بالای صفحه، برای برگهٔ فیلتر گوشی (که کاشی‌های آمار را ندارد). */
+/** تعداد هر وضعیت از آمار بالای صفحه، برای برگه فیلتر گوشی (که کاشی‌های آمار را ندارد). */
 function countOf(s: Stats | undefined, f: OfficeFilter | ''): number | undefined {
   if (!s) return undefined;
   const map: Partial<Record<OfficeFilter | '', number>> = {
@@ -211,7 +215,7 @@ function countOf(s: Stats | undefined, f: OfficeFilter | ''): number | undefined
 function StatsRow({ stats, status, onPick, slow, failed, reload }: {
   stats: Stats | undefined;
   status: OfficeFilter | '';
-  onPick: (s: OfficeStatus | '') => void;
+  onPick: (s: OfficeFilter | '') => void;
   slow: boolean;
   failed: boolean;
   reload: () => void;
@@ -224,12 +228,14 @@ function StatsRow({ stats, status, onPick, slow, failed, reload }: {
       </div>
     );
   }
-  const items: Array<{ key: OfficeStatus | ''; label: string; value: number | undefined; sub?: string; tone?: string }> = [
+  const items: Array<{ key: OfficeFilter | ''; label: string; value: number | undefined; sub?: string; tone?: string }> = [
     { key: '', label: 'همه دفترها', value: stats?.offices, sub: stats ? `${toFaDigits(stats.fresh)} تازه در ۳۰ روز` : undefined },
     { key: 'active', label: 'اشتراک فعال', value: stats?.active, tone: 'ok' },
     { key: 'trial', label: 'آزمایشی', value: stats?.trial },
     { key: 'ending', label: 'رو به پایان', value: stats?.ending, sub: 'کمتر از ۷ روز', tone: 'warn' },
-    { key: 'expired', label: 'تمام شده', value: stats?.expired, sub: stats?.suspended ? `و ${toFaDigits(stats.suspended)} دفتر معلق` : undefined, tone: 'bad' },
+    { key: 'expired', label: 'تمام شده', value: stats?.expired, tone: 'bad' },
+    { key: 'suspended', label: 'معلق', value: stats?.suspended, tone: 'bad' },
+    { key: 'pilot', label: 'بتا', value: stats?.pilot },
   ];
   return (
     <div className="ad-stats" aria-busy={!stats} aria-label="آمار دفترها" role="group">
@@ -248,11 +254,6 @@ function StatsRow({ stats, status, onPick, slow, failed, reload }: {
           <span className="xs mute">{it.sub ?? ' '}</span>
         </button>
       ))}
-      <div className="deep ad-stat ad-money">
-        <span className="sm">درآمد ۳۰ روز اخیر (تومان)</span>
-        <span className="ad-stat-n">{stats ? formatGrouped(stats.revenue30) : slow && <Skeleton w={120} h={28} />}</span>
-        <span className="xs">{stats ? `${toFaDigits(stats.payments30)} پرداخت موفق` : ' '}</span>
-      </div>
     </div>
   );
 }

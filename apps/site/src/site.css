@@ -443,7 +443,10 @@ h2 .mute { font-weight: 700; }
 .iosg h3 .os-logo { width: 24px; height: 24px; }
 .iosg-sub { color: var(--mute); font-size: 14.5px; line-height: 1.7; }
 .iosg-x { position: absolute; top: 18px; left: 18px; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; border: 0; background: var(--sunk); color: var(--ink); cursor: pointer; }
-.iosg-go { width: 100%; }
+/* در راهنمای کوتاه آیفون، ارتفاع دکمه نباید با بلند شدن فهرست مراحل کم شود. */
+.iosg > * { flex-shrink: 0; }
+.iosg .iosg-go { width: 100%; min-width: 0; min-height: 54px; height: auto; padding: 12px 16px; white-space: normal; text-align: center; line-height: 1.65; }
+.iosg-go .ic { flex-shrink: 0; }
 /* راهنمای نصب: هر قدم یک تکهٔ کوچک از همان چیزی که کاربر روی صفحه می‌بیند */
 .hw { list-style: none; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 0; padding: 0; }
 .hw li { display: grid; grid-template-columns: auto 1fr; grid-template-areas: "n t" "v v"; gap: 6px 12px; align-content: start; padding: 14px; border-radius: 16px; background: var(--paper2); border: 1px solid var(--line); }

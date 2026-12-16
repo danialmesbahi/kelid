@@ -1,7 +1,6 @@
-import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode, type RefObject } from 'react';
-import { Icon, Logo } from '@kelid/ui';
-import { PlanArt, watchCatalog } from '@kelid/ui';
-import { perMonthOf, forSale, formatDate, formatGrouped, toEnDigits, toFaDigits, TRIAL_DAYS, TRIAL_PLAN, type Plan, type PlanId } from '@kelid/core';
+import { useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode, type RefObject } from 'react';
+import { Icon, Logo, watchCatalog } from '@kelid/ui';
+import { formatDate, toEnDigits, toFaDigits, TRIAL_DAYS } from '@kelid/core';
 import { usePrefsContext } from '../App';
 import { useStore } from '../data';
 import { useToast } from '../layout/Toasts';
@@ -13,6 +12,7 @@ import { ApiError, deviceLabel, type DeviceLimit, type InviteInfo, type Session 
 import { seen } from './AccountSection';
 import { formatPhone, phoneDigits, phoneInputText } from './phone';
 import { useAuth } from './AuthContext';
+import { TrialPrices } from '../billing/TrialPrices';
 import { keepCatalog, useCatalog } from '../billing/catalog';
 import '../welcome/welcome.css';
 import './login.css';
@@ -22,11 +22,11 @@ export type AuthMode = 'login' | 'signup' | 'join' | 'existing';
 /** password: شماره و رمز (راه اصلی). code: ورود با کد پیامکی یا فراموشی رمز. signup: دفتر تازه. */
 type Flow = 'password' | 'code' | 'signup';
 /** join: شماره‌ای که دفتری دعوتش کرده، بعد از کد درست. devices: دستگاه‌های دفتر به سقف نفرات اشتراک رسیده. */
-/** ثبت‌نام چند قدم کوتاه است تا روی گوشی هیچ قدمی اسکرول نخورد: plan (پلن دورهٔ رایگان)، details (نام‌ها)، place (شهر)، account (شماره و رمز). */
-type Step = 'phone' | 'otp' | 'plan' | 'details' | 'place' | 'account' | 'code' | 'nouser' | 'newpass' | 'join' | 'devices';
+type Step = 'phone' | 'otp' | 'code' | 'details' | 'trial' | 'nouser' | 'newpass' | 'join' | 'devices';
+const SIGNUP_STEPS: Step[] = ['otp', 'code', 'details', 'trial'];
 const STEP_LABEL: Record<Step, string> = {
-  phone: 'ورود', otp: 'شماره موبایل', plan: 'پلن دفتر', details: 'نام شما و دفتر', place: 'شهر دفتر', account: 'شماره و رمز عبور',
-  code: 'کد پیامکی', nouser: 'شماره', newpass: 'رمز تازه', join: 'پیوستن به دفتر', devices: 'دستگاه‌ها',
+  phone: 'ورود', otp: 'شماره موبایل', code: 'تأیید شماره', details: 'مشخصات دفتر', trial: 'شروع رایگان',
+  nouser: 'شماره', newpass: 'رمز تازه', join: 'پیوستن به دفتر', devices: 'دستگاه‌ها',
 };
 const LEN = 6;
 const MIN_PASSWORD = 8;
@@ -58,11 +58,7 @@ function errorText(e: unknown, step: Step): string {
     case 'offline':
       return 'به اینترنت وصل نیستید. اولین ورود اینترنت می‌خواهد؛ بعد از آن بوملک بدون اینترنت هم کار می‌کند.';
     case 'bad_name':
-      return step === 'join' ? 'نامتان را بنویسید.' : step === 'details' ? 'نام خودتان و نام دفتر را بنویسید.' : step === 'place' ? 'استان و شهر دفتر را انتخاب کنید.' : 'نام شما، نام دفتر، استان و شهر دفتر را بنویسید.';
-    case 'no_seat':
-      return 'در این دفتر جای خالی نمانده. به مدیر دفتر بگویید یک جا آزاد کند، بعد دوباره امتحان کنید.';
-    case 'not_found':
-      return 'این دعوت دیگر برقرار نیست. اگر لازم است، مدیر دفتر دوباره دعوتتان کند؛ یا دفتر خودتان را بسازید.';
+      return step === 'join' ? 'نامتان را بنویسید.' : 'نام شما، نام دفتر، استان و شهر دفتر را بنویسید.';
     default:
       return 'سرور بوملک جواب نداد. چند لحظه بعد دوباره امتحان کنید.';
   }
@@ -79,8 +75,7 @@ function clock(sec: number): string {
 /**
  * ورود و ثبت‌نام.
  * ورود: شماره و رمز عبور، در یک صفحه. کد پیامکی راه دوم است (رمز یادش نیست یا نمی‌خواهد رمز بزند)؛ بعد از «فراموشی رمز» همان‌جا رمز تازه می‌گذارد.
- * ثبت‌نام: نام شما، نام دفتر، شماره و رمز ← کد پیامکی برای تأیید شماره ← آشنایی کوتاه.
- * این‌که شماره‌ای حساب دارد یا نه نه از رمز اشتباه معلوم می‌شود و نه پیش از کد درست، تا کسی نتواند شماره‌ها را امتحان کند.
+ * ثبت‌نام: شماره و رمز، کد پیامکی، مشخصات دفتر، شروع رایگان. رمز فقط موقع ساخت حساب فرستاده می‌شود.
  */
 export function Login({ onDone }: { onDone: (mode: AuthMode) => void }) {
   const { api, signIn } = useAuth();
@@ -90,12 +85,17 @@ export function Login({ onDone }: { onDone: (mode: AuthMode) => void }) {
   const isPhone = usePhone();
   const [flow, setFlow] = useState<Flow>('password');
   const [step, setStep] = useState<Step>('phone');
-  // از «فراموش کردید؟» آمده: بعد از کد، رمز تازه.
+  // از «فراموشی رمز عبور» آمده: بعد از کد، رمز تازه.
   const [forgot, setForgot] = useState(false);
   const [password, setPassword] = useState('');
+  const [confirmation, setConfirmation] = useState('');
+  const clearPasswords = () => {
+    setPassword('');
+    setConfirmation('');
+  };
   // ورود با کد انجام شد و حالا رمز تازه می‌گذارد؛ نشست تا آن موقع کنار نگه داشته می‌شود.
   const [pending, setPending] = useState<Session | null>(null);
-  // فقط سرور توسعه: کدی که به‌جای پیامک روی صفحه می‌آید.
+  const [existing, setExisting] = useState(false);
   const [dir, setDir] = useState(1);
   const [phone, setPhone] = useState('');
   const [code, setCode] = useState('');
@@ -106,8 +106,7 @@ export function Login({ onDone }: { onDone: (mode: AuthMode) => void }) {
   const [name, setName] = useState('');
   const [office, setOffice] = useState('');
   const [city, setCity] = useState('');
-  // پلنی که دورهٔ رایگان دفتر تازه با آن شروع می‌شود.
-  const [plan, setPlan] = useState<PlanId>(TRIAL_PLAN);
+  const [showPrices, setShowPrices] = useState(false);
   const catalog = useCatalog();
   const trialDays = catalog.trialDays ?? TRIAL_DAYS;
   const [busy, setBusy] = useState(false);
@@ -115,6 +114,7 @@ export function Login({ onDone }: { onDone: (mode: AuthMode) => void }) {
   // کدام فیلد قرمز شود: رمز اشتباه نباید شماره را هم اشتباه نشان دهد.
   const [errCode, setErrCode] = useState('');
   const [shake, setShake] = useState(false);
+  const [sentTo, setSentTo] = useState('');
   const [resendAt, setResendAt] = useState(0);
   const [now, setNow] = useState(() => Date.now());
   const [leaving, setLeaving] = useState(false);
@@ -124,30 +124,65 @@ export function Login({ onDone }: { onDone: (mode: AuthMode) => void }) {
   const bodyRef = useRef<HTMLDivElement>(null);
   const codeRef = useRef<HTMLInputElement>(null);
   const passRef = useRef<HTMLInputElement>(null);
+  const confirmationRef = useRef<HTMLInputElement>(null);
   const phoneRef = useRef<HTMLInputElement>(null);
 
-  const order: Step[] = ['phone', 'otp', 'plan', 'details', 'place', 'account', 'code', 'nouser', 'newpass', 'join', 'devices'];
+  const order: Step[] = ['phone', 'otp', 'code', 'nouser', 'join', 'details', 'trial', 'newpass', 'devices'];
   const go = (s: Step, f: Flow = flow) => {
     setDir(order.indexOf(s) >= order.indexOf(step) ? 1 : -1);
     setError('');
+    setErrCode('');
+    setShake(false);
     setFlow(f);
+    setShowPrices(false);
     setStep(s);
   };
 
   // ثبت‌نام: فهرست تازهٔ پلن‌ها و قیمت‌ها از سرور؛ بی‌اینترنت همان که روی دستگاه مانده (یا پیش‌فرض).
-  const wantsPlans = flow === 'signup' || step === 'nouser' || step === 'join';
+  const wantsPlans = !!ticket;
   useEffect(() => {
     if (!wantsPlans || !api) return;
     return watchCatalog(() => api.plans(), keepCatalog);
   }, [wantsPlans, api]);
-  const { plans, terms } = forSale(catalog);
-  const chosen: Plan | undefined = plans.find((p) => p.id === plan) ?? plans.find((p) => p.id === TRIAL_PLAN) ?? plans[0];
+
 
   // هر قدم تازه، فیلد اصلی‌اش فوکوس می‌گیرد؛ روی گوشی نه، تا صفحه‌کلید بی‌خواسته باز نشود و صفحه را جابه‌جا نکند.
   useEffect(() => {
+    bodyRef.current?.closest('form')?.scrollTo(0, 0);
     if (isPhone) return;
-    bodyRef.current?.querySelector<HTMLInputElement>('input:not([readonly])')?.focus();
-  }, [step, flow, isPhone]);
+    if (step === 'phone' && existing) passRef.current?.focus();
+    else bodyRef.current?.querySelector<HTMLInputElement>('input:not([readonly])')?.focus();
+  }, [step, flow, isPhone, existing]);
+
+  // همیشه چیدمان با ردیف جدا را می‌سنجیم تا جابه‌جایی دکمه خودش تصمیم را برنگرداند.
+  useLayoutEffect(() => {
+    const body = bodyRef.current;
+    const form = body?.closest('form');
+    const heading = body?.querySelector<HTMLElement>('.lg-heading');
+    if (!body || !form || !heading) return;
+    const footer = form.querySelector<HTMLElement>('.wl-ft');
+    const after = form.querySelector<HTMLElement>('.wl-after');
+    const lastField = confirmationRef.current?.closest<HTMLElement>('.lg-field');
+    const viewport = window.visualViewport;
+    const measure = () => {
+      heading.removeAttribute('data-inline');
+      // offset با حرکت ورود فرم و اسکرول تغییر نمی‌کند. دور کادر فعال هم کمی جا لازم است.
+      const needed = lastField ? lastField.offsetTop + lastField.offsetHeight + 5 : body.scrollHeight;
+      const height = Math.min(form.clientHeight, viewport?.height ?? form.clientHeight);
+      const available = height - body.offsetTop - (footer?.offsetHeight ?? 0) - (after?.offsetHeight ?? 0);
+      heading.toggleAttribute('data-inline', needed > Math.min(body.clientHeight, available));
+    };
+    measure();
+    // خود عنوان با تغییر چیدمان اندازه عوض می‌کند و نباید دوباره اندازه‌گیری را فعال کند.
+    const observer = new ResizeObserver(measure);
+    observer.observe(form, { box: 'border-box' });
+    form.querySelectorAll('.wl-top, .wl-prog, .lg-field, .wl-ft, .wl-after').forEach((el) => observer.observe(el, { box: 'border-box' }));
+    viewport?.addEventListener('resize', measure);
+    return () => {
+      observer.disconnect();
+      viewport?.removeEventListener('resize', measure);
+    };
+  }, [flow, step, isPhone, invite, showPrices]);
 
   // شمارش معکوس فقط تا وقتی لازم است؛ بعدش هیچ تایمری نمی‌ماند.
   const left = Math.max(0, Math.ceil((resendAt - now) / 1000));
@@ -172,6 +207,19 @@ export function Login({ onDone }: { onDone: (mode: AuthMode) => void }) {
     password
       ? reject('bad_password', errorText(new ApiError('bad_password'), step))
       : reject('bad_password', fresh ? `یک رمز عبور بگذارید؛ دست‌کم ${toFaDigits(MIN_PASSWORD)} نویسه.` : 'رمز عبور را بنویسید.');
+
+  const validNewPassword = () => {
+    if (password.length < MIN_PASSWORD) {
+      passwordMissing(true);
+      passRef.current?.focus();
+      return false;
+    }
+    if (password === confirmation) return true;
+    reject('mismatch', confirmation ? 'رمز عبور و تکرارش یکسان نیستند.' : 'رمز عبور را دوباره بنویسید.');
+    confirmationRef.current?.focus();
+    confirmationRef.current?.select();
+    return false;
+  };
 
   /** حساب روی دستگاه دیگری باز است: به‌جای خطا، فهرست دستگاه‌ها. */
   const askDevice = (e: unknown, then: (s: Session) => Promise<void>) => {
@@ -224,10 +272,17 @@ export function Login({ onDone }: { onDone: (mode: AuthMode) => void }) {
 
   const sendCode = async () => {
     if (!api || busy || !validPhone()) return;
+    // ویرایش رمز یا برگشت به همان شماره تا مهلت ارسال دوباره، پیامک تازه مصرف نمی‌کند.
+    if (step === 'otp' && sentTo === phone && resendAt > Date.now()) {
+      setNow(Date.now());
+      setCode('');
+      return go('code');
+    }
     setBusy(true);
     setError('');
     try {
       const { retryAfter } = await api.requestOtp(phone);
+      setSentTo(phone);
       setResendAt(Date.now() + retryAfter * 1000);
       setNow(Date.now());
       setCode('');
@@ -260,23 +315,46 @@ export function Login({ onDone }: { onDone: (mode: AuthMode) => void }) {
     setTimeout(() => onDone(kind), matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 520);
   };
 
-  const createOffice = async (t: string) => {
-    if (!api) return;
-    try {
-      await finish(await api.signup(t, name.trim(), office.trim(), city.trim(), password, deviceLabel(), chosen?.id), 'signup');
-    } catch (e) {
-      // شماره از قبل حساب داشت و آن حساب روی دستگاه دیگری باز است.
-      if (!askDevice(e, (s) => finish(s, 'existing'))) throw e;
+  // خروج از مسیر ثبت‌نام، شمارهٔ تأییدشده و رمز نیمه‌کاره را به مسیر بعدی نمی‌برد.
+  const switchTo = (f: Flow, isForgot = false) => {
+    setTicket('');
+    setInvite(null);
+    setCode('');
+    clearPasswords();
+    setForgot(isForgot);
+    setExisting(false);
+    setName('');
+    setOffice('');
+    setCity('');
+    go(f === 'password' ? 'phone' : 'otp', f);
+  };
+
+  const showLogin = () => {
+    switchTo('password');
+    setExisting(true);
+  };
+
+  const signupError = (e: unknown) => {
+    if (e instanceof ApiError && e.code === 'account_exists') return showLogin();
+    if (e instanceof ApiError && e.code === 'expired') {
+      // مهلت بلیت ۱۵ دقیقه است. اگر شماره عوض نشود، مشخصات دفتر را نگه می‌داریم.
+      setTicket('');
+      setInvite(null);
+      clearPasswords();
+      setCode('');
+      go('otp', flow);
+      return reject('expired', 'مهلت ثبت‌نام تمام شد. شماره را دوباره تأیید کنید.');
     }
+    fail(e);
   };
 
   /** ورود با کد انجام شد؛ اگر رمز را فراموش کرده یا هنوز رمزی ندارد، همین‌جا رمز تازه، بدون رمز قبلی. */
   const signedIn = async (s: Session) => {
     if (flow === 'code' && (forgot || s.user.hasPassword === false)) {
       setPending(s);
-      setPassword('');
+      clearPasswords();
       go('newpass');
-    } else await finish(s, flow === 'signup' ? 'existing' : 'login');
+    } else await finish(s, 'login');
   };
 
   const verify = async (value = code) => {
@@ -288,26 +366,28 @@ export function Login({ onDone }: { onDone: (mode: AuthMode) => void }) {
     setBusy(true);
     setError('');
     try {
-      const r = await api.verify(phone, value, deviceLabel());
+      const r = await api.verify(phone, value, deviceLabel(), flow === 'signup' ? 'signup' : undefined);
+      setSentTo('');
+      if ('existing' in r) return showLogin();
       if ('session' in r) {
-        // ثبت‌نام با شماره‌ای که از قبل حساب دارد: همان حساب و همان رمز قبلی باز می‌شود، چیزی دوباره ساخته نمی‌شود.
-        if (flow === 'signup') toast('این شماره از قبل در بوملک حساب داشت؛ وارد همان حساب شدید');
+        // سرور قدیمی ممکن است به‌جای نتیجهٔ بررسی، نشست برگرداند.
+        if (flow === 'signup') {
+          await api.logout(r.session.refreshToken).catch(() => {});
+          return showLogin();
+        }
         await signedIn(r.session);
-      } else if (r.invite) {
-        // دعوت شده: پیوستن به همان دفتر راه اصلی است؛ ساختن دفتر جدا هم یک دکمه آن‌طرف‌تر است.
-        setTicket(r.signupToken);
-        setInvite(r.invite);
-        if (!name.trim()) setName(r.invite.name);
-        if (flow !== 'signup') setPassword('');
-        go('join');
-      } else if (flow === 'signup') {
-        await createOffice(r.signupToken);
-      } else {
-        setTicket(r.signupToken);
-        go('nouser');
+        return;
       }
+      setTicket(r.signupToken);
+      setInvite(r.invite);
+      setCode('');
+      if (r.invite) {
+        if (!name.trim()) setName(r.invite.name);
+        go('join');
+      } else go(flow === 'signup' ? 'details' : 'nouser');
     } catch (e) {
       setCode('');
+      if (flow === 'signup' && e instanceof ApiError && e.code === 'device_limit') return showLogin();
       if (askDevice(e, signedIn)) return;
       fail(e);
       codeRef.current?.focus();
@@ -323,19 +403,12 @@ export function Login({ onDone }: { onDone: (mode: AuthMode) => void }) {
     return false;
   };
 
-  const validDetails = () => {
-    if (!name.trim() || !office.trim() || !city.trim()) return fail(new ApiError('bad_name')), false;
-    if (!ticket && !validPhone()) return false;
-    if (password.length < MIN_PASSWORD) return passwordMissing(true), passRef.current?.focus(), false;
-    return true;
-  };
-
   /** رمز تازه بعد از ورود با کد؛ «بعداً» هم همان ورود است، بی‌رمز. */
   const saveNewPassword = async (skip = false) => {
     if (!api || !pending || busy) return;
     const mode = pending.user.hasPassword === false ? 'existing' : 'login';
     if (skip) return void finish(pending, mode);
-    if (password.length < MIN_PASSWORD) return passwordMissing(true), passRef.current?.focus();
+    if (!validNewPassword()) return;
     setBusy(true);
     setError('');
     try {
@@ -353,37 +426,31 @@ export function Login({ onDone }: { onDone: (mode: AuthMode) => void }) {
   const joinOffice = async () => {
     if (!api || busy || !invite) return;
     if (!name.trim()) return void fail(new ApiError('bad_name'));
-    if (password.length < MIN_PASSWORD) return passwordMissing(true), passRef.current?.focus();
+    if (!validNewPassword()) return;
     setBusy(true);
     setError('');
     try {
       await finish(await api.join(ticket, name.trim(), password, deviceLabel()), 'join');
     } catch (e) {
       if (askDevice(e, (s) => finish(s, 'join'))) return;
-      if (e instanceof ApiError && e.code === 'expired') {
-        // بلیت ربع ساعت اعتبار دارد؛ بعدش یک کد تازه.
-        setTicket('');
-        setInvite(null);
-        go('otp', 'code');
-      } else if (e instanceof ApiError && e.code === 'not_found') setInvite(null);
-      fail(e);
+      if (e instanceof ApiError && e.code === 'not_found') setInvite(null);
+      signupError(e);
     } finally {
       setBusy(false);
     }
   };
 
-  /** ثبت‌نام: با شماره‌ای که همین الان تأیید شده دیگر کد نمی‌خواهد. */
-  const submitDetails = async () => {
-    if (!validDetails()) return;
-    if (!ticket) return void sendCode();
+  const createOffice = async () => {
+    if (!api || busy) return;
+    if (!ticket) return signupError(new ApiError('expired'));
+    if (!validNewPassword()) return;
     setBusy(true);
     setError('');
     try {
-      await createOffice(ticket);
+      const session = await api.signup(ticket, name.trim(), office.trim(), city.trim(), password, deviceLabel());
+      await finish(session, 'signup');
     } catch (e) {
-      fail(e);
-      // بلیت ساختن دفتر ربع ساعت اعتبار دارد؛ بعدش با کد تازه.
-      if (e instanceof ApiError && e.code === 'expired') setTicket('');
+      signupError(e);
     } finally {
       setBusy(false);
     }
@@ -391,24 +458,38 @@ export function Login({ onDone }: { onDone: (mode: AuthMode) => void }) {
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
+    if (busy) return;
+    if (step !== 'phone' && passRef.current && document.activeElement === passRef.current && !confirmation) return confirmationRef.current?.focus();
     if (step === 'phone') {
       // «بعدی» صفحه‌کلید گوشی در خانهٔ شماره به خانهٔ رمز می‌رود، نه اینکه خطای «رمز را بنویسید» بدهد
       if (phone && document.activeElement === phoneRef.current) return passRef.current?.focus();
       void logIn();
-    }
-    else if (step === 'otp') void sendCode();
-    else if (step === 'details') {
-      if (validNames()) go('place');
-    } else if (step === 'place') {
-      if (city.trim()) go('account');
-      else fail(new ApiError('bad_name'));
-    } else if (step === 'account') void submitDetails();
-    else if (step === 'code') void verify();
+    } else if (step === 'otp') {
+      if (flow === 'signup') {
+        if (!validPhone()) return phoneRef.current?.focus();
+        if (document.activeElement === phoneRef.current && !password) return passRef.current?.focus();
+        if (!validNewPassword()) return;
+        if (ticket) return go(invite ? 'join' : 'details');
+      }
+      void sendCode();
+    } else if (step === 'details') {
+      if (!validNames()) return;
+      if (!city.trim()) return reject('bad_name', 'استان و شهر دفتر را انتخاب کنید.');
+      go('trial');
+    } else if (step === 'code') void verify();
     else if (step === 'newpass') void saveNewPassword();
-    else if (step === 'join') void (invite ? joinOffice() : go(flow === 'signup' ? 'details' : 'plan', 'signup'));
+    else if (step === 'join' && invite) void joinOffice();
     else if (step === 'devices') void replaceDevice();
-    else if (step === 'plan') go('details', 'signup');
-    else go('plan', 'signup');
+    else if (step === 'trial') void createOffice();
+    else if (step === 'nouser' || step === 'join') startOffice();
+  };
+
+  // کسی که با کد وارد شده و دفتر ندارد، از همان تأیید برای ثبت‌نام استفاده می‌کند.
+  const startOffice = () => {
+    if (flow === 'signup') return go('details');
+    setForgot(false);
+    setInvite(null);
+    go('otp', 'signup');
   };
 
   const onCode = (raw: string) => {
@@ -419,54 +500,106 @@ export function Login({ onDone }: { onDone: (mode: AuthMode) => void }) {
     if (v.length === LEN) void verify(v);
   };
 
-  const switchTo = (f: Flow, isForgot = false) => {
-    setTicket('');
-    setInvite(null);
-    setCode('');
-    setForgot(isForgot);
-    if (f !== 'code') setPassword('');
-    go(f === 'password' ? 'phone' : f === 'code' ? 'otp' : 'plan', f);
-  };
-
-  // ورود با رمز یک صفحه است و نقطهٔ قدم ندارد.
   const steps: Step[] =
-    step === 'devices'
-      ? []
-      : step === 'join'
-      ? flow === 'signup' ? ['plan', 'details', 'place', 'account', 'code', 'join'] : ['otp', 'code', 'join']
-      : flow === 'signup' ? (ticket ? ['plan', 'details', 'place', 'account'] : ['plan', 'details', 'place', 'account', 'code']) : flow === 'code' ? (forgot || step === 'newpass' ? ['otp', 'code', 'newpass'] : ['otp', 'code']) : [];
+    step === 'devices' ? [] : step === 'join' ? ['otp', 'code', 'join'] :
+    flow === 'signup' ? SIGNUP_STEPS : flow === 'code' ? (forgot || step === 'newpass' ? ['otp', 'code', 'newpass'] : ['otp', 'code']) : [];
   const idx = step === 'nouser' ? 1 : steps.indexOf(step);
   const back: Step | null =
-    step === 'devices' ? (flow === 'password' ? 'phone' : 'otp') : step === 'code' ? (flow === 'signup' ? 'account' : 'otp') : step === 'account' ? 'place' : step === 'place' ? 'details' : step === 'otp' ? 'phone' : step === 'nouser' ? 'otp' : step === 'details' ? 'plan' : step === 'plan' && ticket ? (invite ? 'join' : 'nouser') : null;
-  const backFlow = (s: Step): Flow => (s === 'phone' ? 'password' : s === 'otp' || s === 'nouser' ? 'code' : flow);
+    step === 'devices' ? (flow === 'password' ? 'phone' : 'otp') :
+    step === 'otp' ? 'phone' : step === 'details' && invite ? 'join' :
+    step === 'details' || step === 'code' || step === 'nouser' || step === 'join' ? 'otp' :
+    step === 'trial' ? 'details' : null;
+  const goBack = () => {
+    if (busy || !back) return;
+    if (showPrices) return setShowPrices(false);
+    if (back === 'phone') return switchTo('password');
+    if (back === 'otp' && flow !== 'signup') return switchTo(flow, forgot);
+    go(back);
+  };
+  const backLabel = step === 'nouser' ? 'شماره دیگر' : 'قبلی';
+  const backButton = back && (
+    <button type="button" className="ib wl-back" onClick={goBack} disabled={busy} aria-label={backLabel} title={backLabel}>
+      <Icon name="back" />
+    </button>
+  );
+  const adaptiveBack = isPhone || (flow === 'signup' && step === 'otp');
+  const heading = (title: string) => {
+    const h = <h1 id="lg-title" className={step === 'trial' ? 'wl-h lg-trial-title' : 'wl-h'}>{title}</h1>;
+    return adaptiveBack && backButton ? <div className="lg-heading">{backButton}{h}</div> : h;
+  };
   const isMobile = (n: string) => /گوشی|آیفون|تبلت|آیپد/.test(n);
 
   const phoneBad = !!error && errCode === 'bad_phone';
   const passBad = !!error && (errCode === 'wrong' || errCode === 'bad_password');
+  const mismatch = !!error && errCode === 'mismatch';
+  const newPasswordFields = (
+    <>
+      {step === 'newpass' && <input type="text" name="username" autoComplete="username" value={phone} readOnly hidden />}
+      <PasswordField
+        inputRef={passRef}
+        readOnly={busy}
+        label={step === 'newpass' ? 'رمز تازه' : 'رمز عبور جدید'}
+        value={password}
+        onChange={(v) => { setPassword(v); if (error) setError(''); }}
+        autoComplete="new-password"
+        bad={passBad}
+        shake={shake && passBad}
+        onShakeEnd={() => setShake(false)}
+        aside={<span className="xs mute">دست‌کم {toFaDigits(MIN_PASSWORD)} نویسه</span>}
+      />
+      <PasswordField
+        inputRef={confirmationRef}
+        readOnly={busy}
+        label="تکرار رمز عبور"
+        confirmation
+        value={confirmation}
+        onChange={(v) => { setConfirmation(v); if (error) setError(''); }}
+        autoComplete="new-password"
+        bad={mismatch}
+        shake={shake && mismatch}
+        onShakeEnd={() => setShake(false)}
+      />
+    </>
+  );
   const phoneField = (
     <label className="lbl lg-field">
-      شماره موبایل
-      <span className={`lg-phone${phoneBad ? ' bad' : ''}${shake && phoneBad ? ' shake' : ''}${ticket ? ' done' : ''}`} onAnimationEnd={() => setShake(false)}>
-        <Icon name={ticket ? 'check' : 'mobile'} />
+      <span id="lg-phone-label">شماره موبایل</span>
+      <span className={`lg-phone${phoneBad ? ' bad' : ''}${shake && phoneBad ? ' shake' : ''}`} onAnimationEnd={() => setShake(false)}>
+        <Icon name="mobile" />
         <input
           ref={phoneRef}
           className="lg-input"
           type="tel"
           inputMode="numeric"
           dir="ltr"
-          autoComplete={step === 'otp' ? 'tel-national' : 'username'}
-          enterKeyHint={step === 'otp' ? 'send' : 'next'}
+          name="username"
+          autoComplete={step === 'otp' && flow === 'code' ? 'tel-national' : 'username'}
+          enterKeyHint={step === 'otp' && flow === 'code' ? 'send' : 'next'}
           placeholder="0912 345 6789"
           value={phoneInputText(phone)}
-          readOnly={!!ticket}
+          readOnly={busy || step === 'join'}
           onChange={(e) => {
-            setPhone(phoneDigits(e.target.value));
+            const next = phoneDigits(e.target.value);
+            if (next === phone) return;
+            setPhone(next);
+            if (existing) setExisting(false);
+            if (step === 'otp') {
+              if (ticket || (sentTo && sentTo === phone)) clearPasswords();
+              setTicket('');
+              setInvite(null);
+              setCode('');
+              setName('');
+              setOffice('');
+              setCity('');
+            }
             if (error) setError('');
           }}
           aria-invalid={phoneBad}
-          aria-describedby="lg-msg"
+          aria-labelledby="lg-phone-label"
+          aria-describedby={existing ? 'lg-existing' : 'lg-msg'}
         />
       </span>
+      {existing && <span id="lg-existing" role="status" className="sm lg-existing">این شماره موجوده</span>}
     </label>
   );
 
@@ -479,26 +612,20 @@ export function Login({ onDone }: { onDone: (mode: AuthMode) => void }) {
           <Logo size={34} word className="lg-brand" />
           <span className="sp" />
         </header>
-        {steps.length > 0 && <StepBar at={idx} total={steps.length} label={STEP_LABEL[step]} />}
-        {/* قدم قبلی: فقط یک فلش زیر خط پیشرفت، جدا از دکمهٔ اصلی پایین (خواست مهدی) */}
-        {back && (
-          <div className="wl-backrow">
-            <button type="button" className="ib wl-back" onClick={() => go(back, backFlow(back))} disabled={busy} aria-label={step === 'nouser' ? 'شماره دیگر' : 'قبلی'} title={step === 'nouser' ? 'شماره دیگر' : 'قبلی'}>
-              <Icon name="back" />
-            </button>
-          </div>
-        )}
+        {steps.length > 0 && <StepBar at={idx} total={steps.length} label={step === 'otp' && flow === 'signup' ? 'شماره و رمز عبور' : STEP_LABEL[step]} />}
+        {!adaptiveBack && backButton && <div className="wl-backrow">{backButton}</div>}
 
-        <div ref={bodyRef} key={`${flow}-${step}`} className={`wl-body ${dir > 0 ? 'fwd' : 'back'}`}>
+        <div ref={bodyRef} key={`${flow}-${step}-${showPrices}`} className={`wl-body ${dir > 0 ? 'fwd' : 'back'}`}>
           {step === 'phone' && (
             <>
               <span className="eb">ورود</span>
               {/* «خوش برگشتید» فقط برای کسی که قبلاً روی این دستگاه وارد شده؛ کاربر تازه هنوز برنگشته. */}
-              <h1 id="lg-title" className="wl-h">{prefs.welcomed ? 'به دفترتان خوش برگشتید' : 'ورود به دفترتان'}</h1>
-              <p className="wl-lead">با شماره موبایل و رمز عبورتان وارد شوید.</p>
+              <h1 id="lg-title" className="wl-h">{!existing && prefs.welcomed ? 'به دفترتان خوش برگشتید' : 'ورود به دفترتان'}</h1>
+              <p className="wl-lead">{existing ? 'برای ورود، رمز قبلی حسابتان را بنویسید.' : 'با شماره موبایل و رمز عبورتان وارد شوید.'}</p>
               {phoneField}
               <PasswordField
                 inputRef={passRef}
+                readOnly={busy}
                 value={password}
                 onChange={(v) => {
                   setPassword(v);
@@ -508,149 +635,73 @@ export function Login({ onDone }: { onDone: (mode: AuthMode) => void }) {
                 bad={passBad}
                 shake={shake && passBad}
                 onShakeEnd={() => setShake(false)}
-                aside={<button type="button" className="lnk lg-link" onClick={() => switchTo('code', true)}>فراموش کردید؟</button>}
               />
-              {/* بی‌خطا جای خالی نمی‌گیرد تا راه دوم ورود درست زیر رمز بنشیند. */}
               {error && <Message id="lg-msg" error={error} />}
             </>
           )}
 
           {step === 'otp' && (
             <>
-              <span className="eb">{forgot ? 'فراموشی رمز' : 'ورود با کد پیامکی'}</span>
-              <h1 id="lg-title" className="wl-h">{forgot ? 'با یک کد پیامکی وارد شوید' : 'ورود بدون رمز'}</h1>
-              <p className="wl-lead">
-                {forgot ? 'شماره‌تان را بزنید؛ کدی پیامک می‌کنیم و بعد از ورود، همان‌جا رمز تازه می‌گذارید.' : 'شماره موبایلتان را بزنید؛ یک کد کوتاه پیامک می‌کنیم.'}
-              </p>
+              {flow !== 'signup' && <span className="eb">{forgot ? 'فراموشی رمز' : 'ورود با کد پیامکی'}</span>}
+              {heading(flow === 'signup' ? 'ثبت‌نام دفتر تازه' : forgot ? 'با یک کد پیامکی وارد شوید' : 'ورود بدون رمز')}
+              {flow !== 'signup' && (
+                <p className="wl-lead wl-keep">{forgot ? 'شماره را تأیید کنید و رمز تازه بگذارید.' : 'کد ورود را به شماره موبایلتان می‌فرستیم.'}</p>
+              )}
               {phoneField}
+              {flow === 'signup' && newPasswordFields}
               <Message id="lg-msg" error={error}>
-                <Icon name="shield" size="s" />
-                اطلاعات دفترتان فقط برای خودتان و همکارانتان دیده می‌شود.
+                <Icon name={ticket ? 'check' : 'shield'} size="s" />
+                {ticket ? 'شماره تأیید شده است.' : flow === 'signup' ? 'کد تأیید به این شماره پیامک می‌شود.' : 'کد را فقط در بوملک وارد کنید.'}
               </Message>
             </>
           )}
 
           {step === 'details' && (
             <>
-              <span className="eb">ثبت‌نام دفتر تازه</span>
-              <h1 id="lg-title" className="wl-h">دفترتان را در بوملک بسازیم</h1>
-              <p className="wl-lead">اول نام خودتان و دفترتان. بعداً از تنظیمات هم عوض می‌شوند.</p>
+              {heading('اطلاعات دفتر شما')}
               <div className="wl-fields">
                 <label className="lbl">نام شما<input className="fld wl-fld" value={name} onChange={(e) => { setName(e.target.value); if (error) setError(''); }} maxLength={100} enterKeyHint="next" placeholder="مثلاً علی رضایی" autoComplete="name" aria-invalid={!!error && !name.trim()} /></label>
                 <label className="lbl">نام دفتر<input className="fld wl-fld" value={office} onChange={(e) => { setOffice(e.target.value); if (error) setError(''); }} maxLength={200} enterKeyHint="next" placeholder="مثلاً املاک پارسا" autoComplete="organization" aria-invalid={!!error && !office.trim()} /></label>
               </div>
-              <Message id="lg-msg" error={error} />
+              <CityField compact={isPhone} value={city} onChange={(v) => { setCity(v); if (error) setError(''); }} className="wl-fld" invalid={!!error && !city.trim()} />
+              {error && <Message id="lg-msg" error={error} />}
             </>
           )}
 
-          {step === 'plan' && (
+          {step === 'trial' && (
             <>
-              {/* عنوان کوچک «ثبت‌نام دفتر تازه» این‌جا نمی‌آید: خط پیشرفت نام قدم را می‌گوید و قدم باید بی‌اسکرول جا شود */}
-              <h1 id="lg-title" className="wl-h lg-plan-h">دفترتان چند نفره است؟</h1>
-              {/* اول پرسش قدم، بعد دورهٔ رایگان به‌عنوان اطمینان؛ خط زمانش نشان می‌دهد پلن انتخابی از امروز تا کی رایگان است */}
-              <section className="lg-trial" aria-labelledby="lg-trial-t">
-                <div className="lg-trial-head">
-                  <span className="lg-trial-n" aria-hidden="true">{toFaDigits(trialDays)}</span>
-                  <span className="lg-trial-copy">
-                    <b id="lg-trial-t">
-                      <span className="visually-hidden">{toFaDigits(trialDays)} </span>روز استفاده رایگان
-                    </b>
-                    <span><span className="lg-trial-dup">{toFaDigits(trialDays)} روز اول رایگان؛ </span><span className="lg-trial-nb">بدون نیاز به ثبت کارت بانکی.</span></span>
-                  </span>
-                </div>
-                <ol className="lg-trial-line" aria-label="دوره رایگان">
-                  <li>
-                    <b>امروز</b>
-                    <span>شروع با پلن «{toFaDigits(chosen?.name ?? 'دفتر')}»</span>
-                  </li>
-                  <li>
-                    <b>{formatDate(new Date(Date.now() + trialDays * 86_400_000))}</b>
-                    <span>پایان دوره رایگان</span>
-                  </li>
-                </ol>
-              </section>
-              <p className="lg-plan-cap" aria-hidden="true">
-                <span>پلن</span>
-                <span>شروع قیمت ماهانه</span>
-              </p>
-              <div className="lg-devs lg-plans" role="radiogroup" aria-label="پلن دفتر؛ قیمت‌ها ماهانه و برای بعد از دوره رایگان‌اند">
-                {plans.map((p) => (
-                  <label key={p.id} className={`lg-dev lg-plan${chosen?.id === p.id ? ' on' : ''}`}>
-                    <input type="radio" name="lg-plan" value={p.id} checked={chosen?.id === p.id} onChange={() => setPlan(p.id)} />
-                    <span className="lg-plan-art" aria-hidden="true">
-                      <PlanArt plan={p} />
-                    </span>
-                    <span className="lg-dev-t">
-                      <b>
-                        {toFaDigits(p.name)}
-                        {p.badge && <span className="tag ok lg-plan-badge">{toFaDigits(p.badge)}</span>}
-                      </b>
-                      <span className="xs mute">
-                        {seatsText(p)}
-                        {p.blurb && <span className="lg-plan-blurb"> · {toFaDigits(p.blurb)}</span>}
-                      </span>
-                    </span>
-                    <span className="lg-plan-price">
-                      <b>{formatGrouped(Math.min(...terms.map((t) => perMonthOf(p, t))))}</b>
-                      <span className="xs mute">تومان در ماه</span>
-                    </span>
-                  </label>
-                ))}
-              </div>
-              <Message id="lg-msg" error={error}>
-                <Icon name="check" size="s" />
-                پلن را بعداً هم می‌شود عوض کرد. بعد از دوره رایگان هیچ مبلغی خودکار پرداخت نمی‌شود.
-              </Message>
-            </>
-          )}
-
-          {step === 'place' && (
-            <>
-              <span className="eb">ثبت‌نام دفتر تازه</span>
-              <h1 id="lg-title" className="wl-h">دفترتان در کدام شهر است؟</h1>
-              <p className="wl-lead">محله‌ها و خیابان‌های پیشنهادی فایل‌ها از همین شهر می‌آیند.</p>
-              <CityField value={city} onChange={(v) => { setCity(v); if (error) setError(''); }} className="wl-fld" invalid={!!error && !city.trim()} />
-              <Message id="lg-msg" error={error} />
-            </>
-          )}
-
-          {step === 'account' && (
-            <>
-              <span className="eb">ثبت‌نام دفتر تازه</span>
-              <h1 id="lg-title" className="wl-h">شماره و رمز ورود</h1>
-              <p className="wl-lead">با همین شماره و رمز روی هر دستگاهی وارد دفترتان می‌شوید.</p>
-              {phoneField}
-              <PasswordField
-                inputRef={passRef}
-                label="رمز عبور برای ورودهای بعدی"
-                value={password}
-                onChange={(v) => {
-                  setPassword(v);
-                  if (error) setError('');
-                }}
-                autoComplete="new-password"
-                bad={passBad}
-                shake={shake && passBad}
-                onShakeEnd={() => setShake(false)}
-                aside={<span className="xs mute">دست‌کم {toFaDigits(MIN_PASSWORD)} نویسه</span>}
-              />
-              <Message id="lg-msg" error={error}>
-                {ticket ? (
-                  <><Icon name="check" size="s" />این شماره همین الان تأیید شد؛ کد دوباره لازم نیست.</>
+              {heading(showPrices ? 'پلن‌ها و قیمت‌ها' : `${toFaDigits(trialDays)} روز مهمان بوملک باش!`)}
+              <div id="lg-trial-info" className="lg-trial-info">
+                {showPrices ? (
+                  <>
+                    <p className="sm mute">قیمت‌ها برای بعد از دوره رایگان است. برای شروع نیازی به انتخاب پلن ندارید.</p>
+                    <TrialPrices />
+                  </>
                 ) : (
-                  <><Icon name="shield" size="s" />برای تأیید شماره یک کد پیامک می‌کنیم.</>
+                  <>
+                    <p className="wl-lead">بدون پرداخت هزینه، امکانات بوملک را در دفترتان امتحان کنید.</p>
+                    <div className="lg-free-period">
+                      <span className="lg-free-mark"><Icon name="cal" size="l" /></span>
+                      <span className="col">
+                        <b>رایگان تا {formatDate(new Date(Date.now() + trialDays * 86_400_000))}</b>
+                        <span className="sm mute">بعد از این تاریخ هم اطلاعات دفترتان قابل مشاهده است.</span>
+                      </span>
+                    </div>
+                    <p className="lg-msg"><Icon name="shield" size="s" />بدون نیاز به کارت بانکی و بدون تمدید خودکار</p>
+                  </>
                 )}
-              </Message>
+              </div>
+              {error && <Message id="lg-msg" error={error} />}
             </>
           )}
 
           {step === 'code' && (
             <>
               <span className="eb">{flow === 'signup' ? 'ثبت‌نام دفتر تازه' : forgot ? 'فراموشی رمز' : 'ورود با کد'}</span>
-              <h1 id="lg-title" className="wl-h">کد پیامک‌شده را بنویسید</h1>
+              {heading('کد پیامک‌شده را بنویسید')}
               <p className="wl-lead wl-keep">
                 به <b className="lg-num" dir="ltr">{formatPhone(phone)}</b> فرستادیم.{' '}
-                <button type="button" className="lnk lg-link" onClick={() => go(flow === 'signup' ? 'account' : 'otp')}>تغییر شماره</button>
+                <button type="button" className="lnk lg-link" onClick={goBack} disabled={busy}>تغییر شماره</button>
               </p>
               <div className={`lg-otp${error ? ' bad' : ''}${busy ? ' busy' : ''}${shake ? ' shake' : ''}`} onAnimationEnd={() => setShake(false)} onClick={() => codeRef.current?.focus()}>
                 <input
@@ -665,7 +716,7 @@ export function Login({ onDone }: { onDone: (mode: AuthMode) => void }) {
                   onChange={(e) => onCode(e.target.value)}
                   aria-label="کد شش‌رقمی"
                   aria-invalid={!!error}
-                  aria-describedby="lg-msg"
+                  aria-describedby={error ? 'lg-otp-error lg-msg' : 'lg-msg'}
                   readOnly={busy}
                 />
                 {Array.from({ length: LEN }, (_, i) => (
@@ -674,7 +725,8 @@ export function Login({ onDone }: { onDone: (mode: AuthMode) => void }) {
                   </span>
                 ))}
               </div>
-              <Message id="lg-msg" error={error}>
+              {error && <Message id="lg-otp-error" error={error} />}
+              <Message id="lg-msg" error="">
                 {left > 0 ? (
                   <span className="mute">ارسال دوباره تا <b className="lg-num">{clock(left)}</b></span>
                 ) : (
@@ -690,7 +742,7 @@ export function Login({ onDone }: { onDone: (mode: AuthMode) => void }) {
           {step === 'nouser' && (
             <>
               <span className="eb">حسابی پیدا نشد</span>
-              <h1 id="lg-title" className="wl-h">این شماره هنوز در بوملک حساب ندارد</h1>
+              {heading('این شماره هنوز در بوملک حساب ندارد')}
               <p className="wl-lead wl-keep">
                 اگر دفترتان حساب دارد، با شماره‌ای وارد شوید که در دفتر ثبت شده. اگر نه، همین حالا با{' '}
                 <b className="lg-num" dir="ltr">{formatPhone(phone)}</b> دفتر تازه بسازید؛ کد دوباره لازم نیست.
@@ -704,28 +756,15 @@ export function Login({ onDone }: { onDone: (mode: AuthMode) => void }) {
               <span className="eb">دعوت به دفتر</span>
               {invite ? (
                 <>
-                  <h1 id="lg-title" className="wl-h">به «{invite.officeName}» بپیوندید</h1>
+                  {heading('به «' + invite.officeName + '» بپیوندید')}
                   <p className="wl-lead wl-keep">
-                    {invite.invitedBy} شما را به‌عنوان <b>{invite.role === 'manager' ? 'مدیر' : 'مشاور'}</b> به دفتر دعوت کرده است. نامتان را ببینید و یک رمز عبور بگذارید.
+                    {invite.invitedBy} شما را به‌عنوان <b>{invite.role === 'manager' ? 'مدیر' : 'مشاور'}</b> به دفتر دعوت کرده است.{flow === 'code' && ' نامتان را ببینید و یک رمز عبور بگذارید.'}
                   </p>
                   <div className="wl-fields lg-one">
                     <label className="lbl">نام شما<input className="fld wl-fld" value={name} onChange={(e) => { setName(e.target.value); if (error) setError(''); }} maxLength={100} enterKeyHint="next" placeholder="مثلاً سارا نوری" autoComplete="name" aria-invalid={!!error && errCode === 'bad_name'} aria-describedby="lg-msg" /></label>
                   </div>
                   {phoneField}
-                  <PasswordField
-                    inputRef={passRef}
-                    label="رمز عبور برای ورودهای بعدی"
-                    value={password}
-                    onChange={(v) => {
-                      setPassword(v);
-                      if (error) setError('');
-                    }}
-                    autoComplete="new-password"
-                    bad={passBad}
-                    shake={shake && passBad}
-                    onShakeEnd={() => setShake(false)}
-                    aside={<span className="xs mute">دست‌کم {toFaDigits(MIN_PASSWORD)} نویسه</span>}
-                  />
+                  {flow === 'code' && newPasswordFields}
                   <Message id="lg-msg" error={error}>
                     <Icon name="check" size="s" />
                     شماره‌تان همین الان تأیید شد؛ کد دوباره لازم نیست.
@@ -733,7 +772,7 @@ export function Login({ onDone }: { onDone: (mode: AuthMode) => void }) {
                 </>
               ) : (
                 <>
-                  <h1 id="lg-title" className="wl-h">دعوت برقرار نیست</h1>
+                  {heading('دعوت برقرار نیست')}
                   <Message id="lg-msg" error={error} />
                 </>
               )}
@@ -743,7 +782,7 @@ export function Login({ onDone }: { onDone: (mode: AuthMode) => void }) {
           {step === 'devices' && limit && (
             <>
               <span className="eb">دستگاه‌های دفتر پر است</span>
-              <h1 id="lg-title" className="wl-h">همه دستگاه‌های دفتر وارد شده‌اند</h1>
+              {heading('همه دستگاه‌های دفتر وارد شده‌اند')}
               <p className="wl-lead wl-keep">
                 اشتراک دفترتان برای {toFaDigits(limit.seats)} نفر است و همین تعداد دستگاه در بوملک وارد شده. برای ورود از این‌جا، یکی را خارج کنید؛ فایل‌ها و اطلاعات دفتر سر جایشان می‌مانند.
               </p>
@@ -774,20 +813,7 @@ export function Login({ onDone }: { onDone: (mode: AuthMode) => void }) {
               <span className="eb">{forgot ? 'فراموشی رمز' : 'وارد شدید'}</span>
               <h1 id="lg-title" className="wl-h">{forgot ? 'رمز تازه بگذارید' : 'یک رمز عبور بگذارید'}</h1>
               <p className="wl-lead">از این به بعد با شماره و همین رمز، بی‌معطلیِ پیامک وارد می‌شوید.</p>
-              <PasswordField
-                inputRef={passRef}
-                label="رمز تازه"
-                value={password}
-                onChange={(v) => {
-                  setPassword(v);
-                  if (error) setError('');
-                }}
-                autoComplete="new-password"
-                bad={passBad}
-                shake={shake && passBad}
-                onShakeEnd={() => setShake(false)}
-                aside={<span className="xs mute">دست‌کم {toFaDigits(MIN_PASSWORD)} نویسه</span>}
-              />
+              {newPasswordFields}
               <Message id="lg-msg" error={error}>
                 <Icon name="shield" size="s" />
                 رمز را فقط خودتان بدانید؛ بوملک هیچ‌وقت آن را از شما نمی‌پرسد.
@@ -798,18 +824,16 @@ export function Login({ onDone }: { onDone: (mode: AuthMode) => void }) {
 
         <footer className="wl-ft">
           {step === 'newpass' && <button type="button" className="btn btn-back btn-lg" onClick={() => void saveNewPassword(true)} disabled={busy}>بعداً</button>}
-          {step === 'join' && invite && <button type="button" className="btn btn-back btn-lg" onClick={() => go(flow === 'signup' ? 'details' : 'plan', 'signup')} disabled={busy}>دفتر جدا می‌سازم</button>}
+          {step === 'join' && invite && <button type="button" className="btn btn-back btn-lg" onClick={startOffice} disabled={busy}>دفتر جدا می‌سازم</button>}
           <span className="sp" />
           <button type="submit" className="btn btn-p btn-lg wl-primary" disabled={busy} aria-busy={busy}>
             {busy
-              ? step === 'otp' || (step === 'account' && !ticket) ? 'در حال فرستادن…' : 'لحظه‌ای صبر کنید…'
+              ? step === 'otp' ? 'در حال فرستادن…' : 'لحظه‌ای صبر کنید…'
               : step === 'phone' ? 'ورود'
-              : step === 'otp' ? 'دریافت کد'
-              : step === 'plan' ? 'بعدی'
-              : step === 'details' ? 'بعدی'
-              : step === 'place' ? 'بعدی'
-              : step === 'account' ? (ticket ? 'ساختن دفتر و ورود' : 'دریافت کد تأیید')
-              : step === 'code' ? (flow === 'signup' ? 'ساختن دفتر' : 'ورود')
+              : step === 'otp' ? (ticket ? 'ادامه' : flow === 'signup' ? 'دریافت کد تأیید' : 'دریافت کد')
+              : step === 'details' ? 'ادامه'
+              : step === 'trial' ? 'شروع رایگان'
+              : step === 'code' ? (flow === 'signup' ? 'تأیید و ادامه' : 'ورود')
               : step === 'newpass' ? 'ذخیره و ورود'
               : step === 'join' && invite ? 'پیوستن به دفتر'
               : step === 'devices' ? 'خروج آن دستگاه و ورود'
@@ -817,30 +841,38 @@ export function Login({ onDone }: { onDone: (mode: AuthMode) => void }) {
           </button>
         </footer>
         {/* راه‌های دیگر (پیامک، ثبت‌نام، ورود) بعد از دکمهٔ اصلی می‌آیند تا دکمه درست زیر فیلدها باشد */}
+        {step === 'trial' && (
+          <div className="wl-after lg-price-link">
+            <button
+              className="lnk lg-link"
+              type="button"
+              disabled={busy}
+              aria-expanded={showPrices}
+              aria-controls="lg-trial-info"
+              onClick={() => setShowPrices(!showPrices)}
+            >
+              {showPrices ? 'بازگشت به دوره رایگان' : 'مشاهده پلن‌ها و قیمت‌ها'}
+            </button>
+          </div>
+        )}
         {step === 'phone' ? (
           <div key="after-phone" className="wl-after">
-            <button type="button" className="lg-alt" onClick={() => switchTo('code')}>
-              <Icon name="mobile" size="s" />
-              <span>نمی‌خواهید رمز بزنید؟ <b>ورود با کد پیامکی</b></span>
-              <Icon name="chl" size="s" />
-            </button>
+            <div className="lg-options">
+              <button type="button" className="lnk lg-link" disabled={busy} onClick={() => switchTo('code', true)}>فراموشی رمز عبور</button>
+              <button type="button" className="lnk lg-link" disabled={busy} onClick={() => switchTo('code')}>ورود با کد پیامکی</button>
+            </div>
             <p className="lg-switch">
               دفترتان هنوز در بوملک حساب ندارد؟
-              <button type="button" className="lnk lg-link" onClick={() => switchTo('signup')}>ثبت‌نام دفتر تازه</button>
+              <button type="button" className="lnk lg-link" disabled={busy} onClick={() => switchTo('signup')}>ثبت‌نام دفتر تازه</button>
             </p>
           </div>
         ) : step === 'otp' ? (
           <div key="after-otp" className="wl-after">
             <p className="lg-switch">
-              رمزتان را می‌دانید؟
-              <button type="button" className="lnk lg-link" onClick={() => switchTo('password')}>ورود با رمز عبور</button>
-            </p>
-          </div>
-        ) : step === 'plan' && !ticket ? (
-          <div key="after-plan" className="wl-after">
-            <p className="lg-switch">
-              حساب دارید؟
-              <button type="button" className="lnk lg-link" onClick={() => switchTo('password')}>ورود</button>
+              {flow === 'signup' ? 'قبلاً ثبت‌نام کرده‌اید؟' : 'رمزتان را می‌دانید؟'}
+              <button type="button" className="lnk lg-link" onClick={() => switchTo('password')} disabled={busy}>
+                {flow === 'signup' ? 'ورود به حساب' : 'ورود با رمز عبور'}
+              </button>
             </p>
           </div>
         ) : null}
@@ -853,6 +885,8 @@ export function Login({ onDone }: { onDone: (mode: AuthMode) => void }) {
 function PasswordField(props: {
   inputRef: RefObject<HTMLInputElement | null>;
   label?: string;
+  confirmation?: boolean;
+  readOnly?: boolean;
   value: string;
   onChange: (v: string) => void;
   autoComplete: 'current-password' | 'new-password';
@@ -876,31 +910,27 @@ function PasswordField(props: {
           id={id}
           className="lg-input"
           type={show ? 'text' : 'password'}
+          name={props.confirmation ? 'passwordConfirmation' : 'password'}
           autoComplete={props.autoComplete}
           autoCapitalize="none"
           autoCorrect="off"
           spellCheck={false}
           dir="ltr"
-          enterKeyHint="go"
+          enterKeyHint={props.autoComplete === 'new-password' && !props.confirmation ? 'next' : 'go'}
           maxLength={128}
           value={props.value}
+          readOnly={props.readOnly}
           onChange={(e) => props.onChange(e.target.value)}
           aria-invalid={props.bad}
           aria-describedby="lg-msg"
         />
         {/* با موس فوکوس در فیلد می‌ماند تا Enter بعدی فرم را بفرستد، نه دوباره دکمه را بزند. */}
-        <button type="button" className="ib ghost lg-eye" onMouseDown={(e) => e.preventDefault()} onClick={() => setShow((v) => !v)} aria-label={show ? 'پنهان کردن رمز' : 'نمایش رمز'} aria-pressed={show}>
+        <button type="button" className="ib ghost lg-eye" onMouseDown={(e) => e.preventDefault()} onClick={() => setShow((v) => !v)} aria-label={props.confirmation ? (show ? 'پنهان کردن تکرار رمز' : 'نمایش تکرار رمز') : (show ? 'پنهان کردن رمز' : 'نمایش رمز')} aria-pressed={show}>
           <Icon name={show ? 'eyeOff' : 'eye'} />
         </button>
       </span>
     </div>
   );
-}
-
-/** «یک نفر»، «تا ۵ نفر»، یا «۱۰ نفر و بیشتر» برای پلنی که نفر اضافه می‌گیرد. */
-function seatsText(p: Plan): string {
-  if (p.seats <= 1) return 'یک نفر';
-  return p.extra ? `${toFaDigits(p.seats)} نفر و بیشتر` : `تا ${toFaDigits(p.seats)} نفر`;
 }
 
 function Message({ id, error, children }: { id: string; error: string; children?: ReactNode }) {

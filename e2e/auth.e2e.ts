@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 
 test('forgotten password can be replaced after SMS verification and used to sign in again', async ({ page }) => {
   // فقط حساب نمونه در حافظه مرورگر همین تست، بدون تماس با سرویس پیامک.
@@ -16,25 +16,340 @@ test('forgotten password can be replaced after SMS verification and used to sign
   const password = page.locator('input[type=password]');
   const submit = page.locator('button[type=submit]');
   await phone.fill('09120000003');
-  await page.getByRole('button', { name: 'فراموش کردید؟' }).click();
+  const forgot = page.getByRole('button', { name: 'فراموشی رمز عبور' });
+  const login = await submit.boundingBox();
+  expect((await forgot.boundingBox())!.y).toBeGreaterThanOrEqual(login!.y + login!.height - 1);
+  await forgot.click();
+  await expect(phone).toHaveValue('0912 000 0003');
   await page.getByRole('button', { name: 'دریافت کد', exact: true }).click();
   await expect(page.getByLabel('کد شش‌رقمی')).toBeVisible();
   await expect(page.getByText(/نسخه آزمایشی|پیامک واقعی فرستاده نمی‌شود|۱۲۳۴۵۶|123456/)).toHaveCount(0);
   await page.getByLabel('کد شش‌رقمی').fill('۱۲۳۴۵۶');
   await expect(page.getByRole('heading', { name: 'رمز تازه بگذارید' })).toBeVisible();
-  await password.fill('test-new-2');
+  await page.getByLabel('رمز تازه', { exact: true }).fill('test-new-2');
+  const confirmation = page.getByLabel('تکرار رمز عبور', { exact: true });
+  await confirmation.fill('different');
+  await submit.click();
+  await expect(page.getByRole('alert')).toHaveText('رمز عبور و تکرارش یکسان نیستند.');
+  await expect(confirmation).toBeFocused();
+  await confirmation.fill('test-new-2');
   await page.getByRole('button', { name: 'ذخیره و ورود' }).click();
   const today = page.getByRole('region', { name: 'برنامه امروز' });
   await expect(today).toBeVisible({ timeout: 10_000 });
   await expect(page.locator('.wl.lg')).toHaveCount(0);
   await page.locator('a[href="/settings"]:visible').first().click();
+  await page.getByRole('button', { name: 'تغییر رمز', exact: true }).click();
+  const change = page.locator('.acc-pwform');
+  const save = change.getByRole('button', { name: 'ذخیره رمز' });
+  await change.getByLabel('رمز عبور جدید', { exact: true }).fill('test-final-3');
+  const repeat = change.getByLabel('تکرار رمز عبور جدید');
+  await repeat.fill('mistyped');
+  await save.click();
+  await expect(change.getByRole('alert')).toHaveText('رمز عبور فعلی را وارد کنید.');
+  await change.getByLabel('رمز عبور فعلی').fill('test-new-2');
+  await save.click();
+  await expect(change.getByRole('alert')).toHaveText('رمز عبور و تکرارش یکسان نیستند.');
+  await expect(repeat).toBeFocused();
+  await repeat.fill('test-final-3');
+  await save.click();
+  await expect(change).toHaveCount(0);
   await page.getByRole('button', { name: 'خروج از حساب', exact: true }).click();
   await page.getByRole('button', { name: 'بله، خارج شو' }).click();
   await phone.fill('09120000003');
   await password.fill('test-old-1');
   await submit.click();
   await expect(page.getByText('شماره یا رمز عبور درست نیست.')).toBeVisible();
-  await password.fill('test-new-2');
+  await password.fill('test-final-3');
   await submit.click();
   await expect(today).toBeVisible({ timeout: 10_000 });
+});
+
+async function chooseCity(page: Page) {
+  await page.getByRole('button', { name: /^استان:/ }).click();
+  await page.getByRole('option', { name: /بوشهر/ }).click();
+  await page.getByPlaceholder(/^نام شهر/).click();
+  await page.getByRole('option', { name: 'بوشهر', exact: true }).click();
+}
+
+test('signup checks both passwords before requesting a code and only then asks about the office', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 667 });
+  await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
+  await page.goto('http://localhost:5277/');
+  await page.getByRole('button', { name: 'ثبت‌نام دفتر تازه' }).click();
+  const phone = page.locator('input[type=tel]');
+  const password = page.getByLabel('رمز عبور جدید', { exact: true });
+  const confirmation = page.getByLabel('تکرار رمز عبور', { exact: true });
+  const submit = page.locator('button[type=submit]');
+  const code = page.getByLabel('کد شش‌رقمی');
+  await phone.fill('۹۱۲۰۰۰۰۰۲۸');
+  await expect(phone).toHaveValue('0912 000 0028');
+  await password.fill('short');
+  await submit.click();
+  await expect(password).toBeFocused();
+  await password.fill('sample-test-28');
+  await confirmation.fill('sample-test-29');
+  await submit.click();
+  await expect(confirmation).toBeFocused();
+  await expect(code).toHaveCount(0);
+  await confirmation.fill('sample-test-28');
+  await page.getByRole('button', { name: 'دریافت کد تأیید' }).click();
+  await expect(code).toBeVisible();
+  await expect(page.getByLabel('نام دفتر')).toHaveCount(0);
+  await code.fill('۱۲۳۴۵۶');
+  await expect(page.getByLabel('نام شما')).toBeVisible();
+  await page.getByRole('button', { name: 'قبلی', exact: true }).click();
+  await expect(password).toHaveValue('sample-test-28');
+  await expect(page.getByText('شماره تأیید شده است.')).toBeVisible();
+  await submit.click();
+  await page.getByLabel('نام شما').fill('سارا رضایی');
+  await page.getByLabel('نام دفتر').fill('دفتر نمونه');
+  await chooseCity(page);
+  await submit.click();
+  const start = page.getByRole('button', { name: 'شروع رایگان', exact: true });
+  const prices = page.getByRole('list', { name: 'قیمت پلن‌ها بعد از دوره رایگان' });
+  await expect(page.getByRole('heading', { name: '۱۴ روز مهمان بوملک باش!' })).toBeVisible();
+  await expect(start).toBeInViewport();
+  await expect(page.getByText('تومان در ماه')).toHaveCount(0);
+  await expect(password).toHaveCount(0);
+  await page.getByRole('button', { name: 'مشاهده پلن‌ها و قیمت‌ها' }).click();
+  await expect(prices.getByRole('listitem').first()).toContainText('تومان در ماه');
+  await expect(page.getByRole('radio')).toHaveCount(0);
+  await expect(start).toBeInViewport();
+  await page.getByRole('button', { name: 'قبلی', exact: true }).click();
+  await expect(prices).toHaveCount(0);
+  await start.click();
+  const welcome = page.getByRole('main', { name: 'سارا جان، به بوملک خوش اومدی!' });
+  await expect(welcome.getByText('«دفتر نمونه» آماده‌ست.')).toBeVisible();
+  await expect(welcome.getByRole('button', { name: 'خودکار', pressed: true })).toBeInViewport();
+  await expect(welcome.getByRole('button', { name: 'معمولی', pressed: true })).toBeInViewport();
+  const enter = welcome.getByRole('button', { name: 'ورود به بوملک' });
+  await expect(enter).toBeInViewport();
+  await enter.click();
+  await expect(page.getByRole('link', { name: 'ثبت اولین فایل' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'آشنایی سریع با امکانات' })).toHaveCount(0);
+  await expect(page).toHaveURL('http://localhost:5277/');
+  await expect(page.locator('html')).toHaveClass(/dark/);
+  await page.emulateMedia({ colorScheme: 'light' });
+  await expect(page.locator('html')).not.toHaveClass(/dark/);
+  const office = await page.evaluate(() => JSON.parse(localStorage.getItem('kelid.demo.billing') ?? '{}').o09120000028);
+  expect(office).toMatchObject({ trial: true, plan: 'office', payments: [] });
+  expect(Math.ceil((Date.parse(office.expiresAt) - Date.now()) / 86_400_000)).toBe(14);
+  await page.reload();
+  await expect(page.getByRole('link', { name: 'ثبت اولین فایل' })).toBeVisible();
+  await expect(welcome).toHaveCount(0);
+});
+
+async function signupOffice(page: Page, phone = '09120000029', office = 'املاک نمونه') {
+  await page.getByRole('button', { name: 'ثبت‌نام دفتر تازه' }).click();
+  await page.locator('input[type=tel]').fill(phone);
+  await page.getByLabel('رمز عبور جدید', { exact: true }).fill('sample-test-29');
+  await page.getByLabel('تکرار رمز عبور', { exact: true }).fill('sample-test-29');
+  await page.getByRole('button', { name: 'دریافت کد تأیید' }).click();
+  await page.getByLabel('کد شش‌رقمی').fill('123456');
+  await page.getByLabel('نام شما').fill('خانم رضایی');
+  await page.getByLabel('نام دفتر').fill(office);
+  await chooseCity(page);
+  await page.locator('button[type=submit]').click();
+  await page.getByRole('button', { name: 'شروع رایگان', exact: true }).click();
+}
+
+for (const offline of [false, true]) {
+  test(`signup on a used device ${offline ? 'preserves unsent work' : 'silently switches a synced office'}`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.goto('http://localhost:5277/');
+    const logout = async () => {
+      await page.locator('a[href="/settings"]:visible').first().click();
+      await page.getByRole('button', { name: 'خروج از حساب', exact: true }).click();
+      await page.getByRole('button', { name: 'بله، خارج شو' }).click();
+      await expect(page.getByRole('button', { name: 'ثبت‌نام دفتر تازه' })).toBeVisible();
+    };
+    await signupOffice(page, '09120000030', 'دفتر اول');
+    await page.getByRole('button', { name: 'ورود به بوملک' }).click();
+    const synced = page.getByText('همگام با دفتر', { exact: true });
+    await expect(synced).toBeVisible();
+    if (offline) await page.context().setOffline(true);
+    const todo = page.getByLabel('کار تازه', { exact: true });
+    const task = 'بازدید مخصوص دفتر اول';
+    await todo.fill(task);
+    await todo.press('Enter');
+    await expect(page.getByText(task, { exact: true })).toBeVisible();
+    if (!offline) {
+      await expect.poll(() => page.evaluate(() => localStorage.getItem('kelid.demo.sync.o09120000030') ?? '')).toContain(task);
+      await expect(synced).toBeVisible();
+    }
+    await logout();
+    await page.context().setOffline(false);
+    await signupOffice(page);
+    const warning = page.getByRole('dialog', { name: 'این دستگاه اطلاعات دفتر دیگری را دارد' });
+    if (offline) {
+      await expect(warning.getByRole('alert')).toContainText('تغییر از دفتر قبلی');
+      await expect(page.getByText(task, { exact: true })).toHaveCount(0);
+      await warning.getByRole('button', { name: 'خروج', exact: true }).click();
+    } else {
+      await page.getByRole('button', { name: 'ورود به بوملک' }).click();
+      await expect(synced).toBeVisible();
+      await expect(warning).toHaveCount(0);
+      await expect(page.getByText(task, { exact: true })).toHaveCount(0);
+      await logout();
+    }
+    await page.locator('input[type=tel]').fill('09120000030');
+    await page.locator('input[type=password]').fill('sample-test-29');
+    await page.locator('button[type=submit]').click();
+    await expect(page.getByText(task, { exact: true })).toBeVisible();
+    await expect(warning).toHaveCount(0);
+  });
+}
+
+test('welcome previews and saves appearance and waits for explicit entry', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' });
+  await page.clock.install();
+  await page.addInitScript(() => {
+    if (localStorage.getItem('kelid.theme')) return;
+    localStorage.setItem('kelid.theme', JSON.stringify('dark'));
+    localStorage.setItem('kelid.textSize', '1');
+  });
+  await page.goto('http://localhost:5277/');
+  await signupOffice(page);
+  const welcome = page.getByRole('main', { name: 'خانم رضایی، به بوملک خوش اومدی!' });
+  const themes = welcome.getByRole('group', { name: 'تم برنامه' });
+  const sizes = welcome.getByRole('group', { name: 'اندازه نوشته' });
+  await expect(themes.getByRole('button', { name: 'تیره', pressed: true })).toBeVisible();
+  await expect(sizes.getByRole('button', { name: 'درشت', exact: true, pressed: true })).toBeVisible();
+  await themes.getByRole('button', { name: 'روشن' }).click();
+  await expect(page.locator('html')).not.toHaveClass(/dark/);
+  const preview = welcome.getByRole('heading');
+  const initial = await preview.evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
+  await sizes.getByRole('button', { name: 'خیلی درشت' }).click();
+  await expect(sizes.getByRole('button', { name: 'خیلی درشت', pressed: true })).toBeVisible();
+  await expect.poll(() => preview.evaluate((el) => parseFloat(getComputedStyle(el).fontSize))).toBeGreaterThan(initial);
+  await page.clock.fastForward(10_000);
+  await expect(welcome).toBeVisible();
+  await welcome.getByRole('button', { name: 'ورود به بوملک' }).press('Enter');
+  await expect(page.getByRole('link', { name: 'ثبت اولین فایل' })).toBeVisible();
+  await expect(welcome).toHaveCount(0);
+  await expect(page).toHaveURL('http://localhost:5277/');
+  await page.locator('a[href="/files"]:visible').first().click();
+  await expect(page.getByText('هنوز فایلی ثبت نشده')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'بستن نکته' })).toHaveCount(0);
+  await page.locator('a[href="/settings"]:visible').first().click();
+  await page.getByRole('tab', { name: 'برنامه' }).click();
+  await expect(page.getByRole('link', { name: 'آشنایی سریع با امکانات' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'روشن', exact: true, pressed: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'خیلی درشت', pressed: true })).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole('button', { name: 'خیلی درشت', pressed: true })).toBeVisible();
+  await expect(page.locator('html')).not.toHaveClass(/dark/);
+  expect(await page.evaluate(() => localStorage.getItem('kelid.textSize'))).toBe('2');
+});
+
+for (const days of [8, 7, 3, 0]) {
+  test(`trial with ${days} days left respects the reminder and read-only schedule`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.addInitScript((remaining) => {
+      localStorage.setItem('kelid.welcomed', 'true');
+      localStorage.setItem('kelid.demo.accounts', JSON.stringify({ '09120000037': { name: 'سارا', office: 'دفتر نمونه', password: 'trial-test-37' } }));
+      if (localStorage.getItem('kelid.demo.billing')) return;
+      const expiresAt = new Date(Date.now() + remaining * 86_400_000).toISOString();
+      localStorage.setItem('kelid.demo.billing', JSON.stringify({ o09120000037: { plan: 'office', trial: true, expiresAt, seats: 5, payments: [] } }));
+    }, days);
+    await page.goto('http://localhost:5277/');
+    await page.locator('input[type=tel]').fill('09120000037');
+    await page.locator('input[type=password]').fill('trial-test-37');
+    await page.getByRole('button', { name: 'ورود', exact: true }).click();
+    await expect(page.locator('.lic-card')).toBeVisible();
+    const bar = page.locator('.lic-bar');
+    if (!days) {
+      await expect(bar).toContainText('دوره رایگان تمام شد');
+      await expect(page.locator('.trial-ended .trial-prices')).toBeVisible();
+      await page.goto('http://localhost:5277/add');
+      await expect(page.locator('.ro-page')).toBeVisible();
+      await page.goto('http://localhost:5277/');
+      await bar.getByRole('link', { name: 'مشاهده پلن‌ها' }).click();
+      await expect(page).toHaveURL(/\/plans/);
+      await expect(page.locator('.pl-card').first()).toBeVisible();
+      return;
+    }
+    if (days === 3) {
+      await expect(bar).toContainText('۳ روز از دوره رایگان مانده');
+      await bar.getByRole('button', { name: 'بستن یادآوری تا فردا' }).click();
+      await page.reload();
+      await expect(page.locator('.lic-card')).toBeVisible();
+    }
+    await expect(bar).toHaveCount(0);
+    await page.goto('http://localhost:5277/settings');
+    await expect(page.getByRole('heading', { name: 'تنظیمات', exact: true })).toBeVisible();
+    const status = page.getByRole('region', { name: 'وضعیت دوره رایگان' });
+    if (days === 8) await expect(status).toHaveCount(0);
+    else await expect(status).toContainText(days === 7 ? '۷ روز مانده' : '۳ روز مانده');
+  });
+}
+
+test('an existing number is identified below the phone only after a valid code', async ({ page }) => {
+  await page.goto('http://localhost:5277/');
+  await page.getByRole('button', { name: 'ثبت‌نام دفتر تازه' }).click();
+  const phone = page.locator('input[type=tel]');
+  const notice = page.getByText('این شماره موجوده', { exact: true });
+  await phone.fill('09120000000');
+  await page.getByLabel('رمز عبور جدید', { exact: true }).fill('not-a-real-password');
+  await page.getByLabel('تکرار رمز عبور', { exact: true }).fill('not-a-real-password');
+  await expect(notice).toHaveCount(0);
+  await page.getByRole('button', { name: 'دریافت کد تأیید' }).click();
+  const code = page.getByLabel('کد شش‌رقمی');
+  await code.fill('111111');
+  await expect(page.getByRole('alert')).toContainText('کد درست نیست');
+  await expect(notice).toHaveCount(0);
+  await code.fill('123456');
+  await expect(notice).toBeVisible();
+  await expect(phone).toHaveValue('0912 000 0000');
+  await expect(phone).toHaveAccessibleDescription('این شماره موجوده');
+  await expect(page.locator('input[autocomplete="current-password"]')).toHaveValue('');
+  await expect(page.getByRole('button', { name: 'ورود', exact: true })).toBeVisible();
+  await phone.fill('09120000004');
+  await expect(notice).toHaveCount(0);
+});
+
+test('changing a verified phone discards the old signup proof and password', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('http://localhost:5277/');
+  await page.getByRole('button', { name: 'ثبت‌نام دفتر تازه' }).click();
+  await page.locator('input[type=tel]').fill('09120000029');
+  const password = page.getByLabel('رمز عبور جدید', { exact: true });
+  const confirmation = page.getByLabel('تکرار رمز عبور', { exact: true });
+  const placement = async () => {
+    const title = await page.getByRole('heading', { name: 'ثبت‌نام دفتر تازه' }).boundingBox();
+    const back = await page.getByRole('button', { name: 'قبلی', exact: true }).boundingBox();
+    if (!title || !back) return 'missing';
+    if (back.y + back.height <= title.y) return 'above';
+    if (back.x >= title.x + title.width && Math.abs(back.y + back.height / 2 - title.y - title.height / 2) < 2) return 'beside';
+    return 'overlap';
+  };
+  await expect.poll(placement).toBe('beside');
+  await page.setViewportSize({ width: 320, height: 760 });
+  await expect.poll(placement).toBe('above');
+  // همان ارتفاع با فضای کمتر برای فیلدها، مثلاً بعد از درشت‌شدن نوشته‌های برنامه.
+  const extraSpace = await page.addStyleTag({ content: '.lg-field { padding-block: 30px; }' });
+  await expect.poll(placement).toBe('beside');
+  await expect(confirmation).toBeInViewport({ ratio: 1 });
+  await extraSpace.evaluate((el) => el.remove());
+  await expect.poll(placement).toBe('above');
+  await page.setViewportSize({ width: 320, height: 568 });
+  await expect.poll(placement).toBe('beside');
+  await expect(page.locator('input[type=tel]')).toHaveValue('0912 000 0029');
+  for (const field of [page.locator('input[type=tel]'), password, confirmation]) {
+    await expect(field).toBeInViewport({ ratio: 1 });
+  }
+  const last = await confirmation.boundingBox();
+  const send = await page.getByRole('button', { name: 'دریافت کد تأیید' }).boundingBox();
+  expect(send!.y).toBeGreaterThan(last!.y + last!.height);
+  await password.fill('sample-test-29');
+  await confirmation.fill('sample-test-29');
+  await page.getByRole('button', { name: 'دریافت کد تأیید' }).click();
+  await page.getByLabel('کد شش‌رقمی').fill('123456');
+  await expect(page.getByLabel('نام شما')).toBeVisible();
+  await page.getByRole('button', { name: 'قبلی', exact: true }).click();
+  await page.locator('input[type=tel]').fill('09120000030');
+  await expect(password).toHaveValue('');
+  await expect(confirmation).toHaveValue('');
+  await expect(page.getByRole('button', { name: 'دریافت کد تأیید' })).toBeVisible();
 });

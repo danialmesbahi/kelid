@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useMatches, useNavigate } from 'react-router';
-import { Icon, Kbd, Logo, iconPaths, type IconName } from '@kelid/ui';
+import { DefaultAvatar, Icon, Kbd, Logo, iconPaths, type IconName } from '@kelid/ui';
 import { toFaDigits } from '@kelid/core';
 import { prefetchQuery, useQuery, useStorageInfo, useStore } from '../data';
 import { syncText, toneColor, useSyncStatus } from '../sync/state';
@@ -16,7 +16,6 @@ import { useSharperThumbs } from '../photos/sharpen';
 import { BackButton } from './BackButton';
 import { useCanGoBack } from './useGoBack';
 import { useNarrow } from './usePhone';
-import { DefaultAvatar } from './DefaultAvatar';
 import { NewFileIcon } from './NewFileIcon';
 
 const NAV: Array<{ to: string; icon: IconName; label: string }> = [
@@ -79,7 +78,8 @@ let toldInvite = '';
 export function Shell() {
   const [paletteOpen, setPaletteOpen] = useState(false);
   // پشتیبانی روی سرور بوملک است؛ بی حساب جایی برای فرستادن نیست.
-  const signedIn = useAuth().status === 'signedIn';
+  const { status, session } = useAuth();
+  const signedIn = status === 'signedIn';
   useSupportUnreadSync();
   const unread = useSupportUnread();
   const navigate = useNavigate();
@@ -112,7 +112,7 @@ export function Shell() {
 
   // دفتر دیگری شما را دعوت کرده: یک خبر کوچک، تصمیم در تنظیمات.
   const toast = useToast();
-  const invite = useAuth().session?.invite;
+  const invite = session?.invite;
   useEffect(() => {
     const key = invite ? `${invite.officeName}|${invite.role}` : '';
     if (!invite || toldInvite === key) return;

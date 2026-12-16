@@ -9,7 +9,6 @@ const listeners = new Set<() => void>();
 const changed = () => listeners.forEach((l) => l());
 let unwatch: (() => void) | null = null;
 const billingSubs = new Set<() => void>();
-const api = syncApiFromEnv();
 
 function setEngine(next: SyncEngine | null) {
   unwatch?.();
@@ -31,6 +30,7 @@ const read = () => engine?.getStatus() ?? null;
 
 /** موتور تازه برای این دفتر؛ تابع برگشتی آن را خاموش می‌کند. */
 export function startSync(target: SyncTarget, withToken: <T>(fn: (token: string) => Promise<T>) => Promise<T>, office: string): (() => void) | undefined {
+  const api = syncApiFromEnv(office);
   if (!api) return;
   const e = new SyncEngine(target, api, withToken, office);
   setEngine(e);

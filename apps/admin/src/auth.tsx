@@ -1,7 +1,8 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { api, ApiError, type Admin, type AdminApi } from './api';
+import { validRoles } from '@kelid/core/vendorAccess';
+import { api, ApiError, type Admin, type AdminApi, type AdminSession } from './api';
 
-// ورود روی همین دستگاه می‌ماند (localStorage) تا بستن و باز کردن برنامهٔ گوشی دوباره رمز نخواهد (خواست مهدی)؛
+// ورود روی همین دستگاه می‌ماند (localStorage) تا بستن و باز کردن برنامه گوشی دوباره رمز نخواهد (خواست مهدی)؛
 // عمر توکن را سرور می‌دهد (هشت ساعت) و بعدش، یا با «خروج»، دوباره رمز و کد لازم است.
 const KEY = 'kelid.admin.session';
 
@@ -16,8 +17,9 @@ interface AuthValue {
   admin: Admin | null;
   queries: Map<string, unknown>;
   seen: Set<string>;
-  /** چرا بیرون آمد (زمان ورود تمام شد)، برای پیام صفحهٔ ورود */
+  /** چرا بیرون آمد (زمان ورود تمام شد)، برای پیام صفحه ورود */
   reason: string | null;
+  startSession: (r: AdminSession) => void;
   signIn: (phone: string, password: string, code: string) => Promise<void>;
   signOut: (reason?: string) => void;
   /** تماس با سرور با توکن همین ورود؛ اگر سرور ورود را نپذیرفت، بیرون می‌آید. */
@@ -29,7 +31,7 @@ const Ctx = createContext<AuthValue | null>(null);
 function read(): Stored | null {
   try {
     const s = JSON.parse(localStorage.getItem(KEY) ?? 'null') as Stored | null;
-    return s && s.exp > Date.now() ? s : null;
+    return s && s.exp > Date.now() && validRoles(s.admin.roles) ? s : null;
   } catch {
     return null;
   }
@@ -45,22 +47,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     try {
       localStorage.removeItem(KEY);
     } catch {
-      /* حافظهٔ مرورگر در دسترس نیست */
+      /* حافظه مرورگر در دسترس نیست */
     }
     setSession(null);
     setReason(why ?? null);
   }, []);
 
-  // پایان عمر توکن: بی‌صدا بیرون، با پیام روشن روی صفحهٔ ورود.
+  // پایان عمر توکن: بی‌صدا بیرون، با پیام روشن روی صفحه ورود.
   useEffect(() => {
     if (!session) return;
     const t = setTimeout(() => signOut('زمان ورود تمام شد؛ دوباره وارد شوید.'), Math.max(0, session.exp - Date.now()));
     return () => clearTimeout(t);
   }, [session, signOut]);
 
-  const signIn = useCallback(async (phone: string, password: string, code: string) => {
-    if (!api) throw new ApiError('server');
-    const r = await api.login(phone, password, code);
+  const startSession = useCallback((r: AdminSession) => {
     const s = { token: r.token, admin: r.admin, exp: Date.now() + r.expiresIn * 1000 - 30_000 };
     try {
       localStorage.setItem(KEY, JSON.stringify(s));
@@ -70,6 +70,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setReason(null);
     setSession(s);
   }, []);
+
+  const signIn = useCallback(async (phone: string, password: string, code: string) => {
+    if (!api) throw new ApiError('server');
+    startSession(await api.login(phone, password, code));
+  }, [startSession]);
 
   const call = useCallback(
     async <T,>(fn: (a: AdminApi, token: string) => Promise<T>): Promise<T> => {
@@ -84,10 +89,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [session, signOut],
   );
 
-  // دادهٔ دفترها و نتیجهٔ درخواست‌های دیررس بین دو ورود مشترک نیست.
+  // داده دفترها و نتیجه درخواست‌های دیررس بین دو ورود مشترک نیست.
   const value = useMemo<AuthValue>(
-    () => ({ queries: new Map(), seen: new Set(), admin: session?.admin ?? null, reason, signIn, signOut, call }),
-    [session, reason, signIn, signOut, call],
+    () => ({ queries: new Map(), seen: new Set(), admin: session?.admin ?? null, reason, startSession, signIn, signOut, call }),
+    [session, reason, startSession, signIn, signOut, call],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

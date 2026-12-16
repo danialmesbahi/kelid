@@ -1,4 +1,5 @@
 export * from './components';
+export * from './DefaultAvatar';
 export { useClientForm, type ClientFormState } from './clientForm';
 export * from './icons';
 export * from './digits';

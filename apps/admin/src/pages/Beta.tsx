@@ -1,5 +1,6 @@
+import { OfficeLink } from '../ui';
 import { useRef } from 'react';
-import { Link, useSearchParams } from 'react-router';
+import { useSearchParams } from 'react-router';
 import { Icon } from '@kelid/ui';
 import { toFaDigits } from '@kelid/core';
 import type { ClientError, Feedback, FeedbackKind } from '../api';
@@ -16,7 +17,7 @@ const KIND: Record<FeedbackKind, { label: string; tone: '' | 'ok' | 'warn' }> = 
 };
 const PLATFORM: Record<string, string> = { web: 'مرورگر', pwa: 'گوشی', desktop: 'ویندوز', '': 'نامعلوم' };
 
-/** دورهٔ بتا: نظر کاربرها و خطاهای برنامه، هر دو زنده؛ هر هفته باز‌ها را می‌بینیم و رسیدگی‌شده می‌زنیم. */
+/** دوره بتا: نظر کاربرها و خطاهای برنامه، هر دو زنده؛ هر هفته باز‌ها را می‌بینیم و رسیدگی‌شده می‌زنیم. */
 export function Beta() {
   const [params, setParams] = useSearchParams();
   const tools = useRef<HTMLDivElement>(null);
@@ -101,9 +102,9 @@ function FeedbackList({ done }: { done: boolean }) {
         <article key={f.id} className="ad-fb">
           <div className="ad-meta">
             <span className={`tag ${KIND[f.kind].tone}`}>{KIND[f.kind].label}</span>
-            <Link to={`/offices/${f.office.id}`} viewTransition className="b sm">
+            <OfficeLink to={`/offices/${f.office.id}`} className="b sm">
               {f.office.name}
-            </Link>
+            </OfficeLink>
             {f.office.pilot && <span className="ad-pilot">بتا</span>}
             <span className="sm mute">
               {f.user.name}، <Phone value={f.user.phone} />
@@ -165,9 +166,9 @@ function ErrorList({ done }: { done: boolean }) {
               {e.recent.map((o, i) => (
                 <span key={o.id}>
                   {i > 0 && '، '}
-                  <Link to={`/offices/${o.id}`} viewTransition>
+                  <OfficeLink to={`/offices/${o.id}`}>
                     {o.name}
-                  </Link>
+                  </OfficeLink>
                 </span>
               ))}
             </span>

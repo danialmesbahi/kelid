@@ -156,7 +156,7 @@ export default function TeamScreen() {
             ) : (
               <>
                 <Field inputRef={field('name')} label="نام" value={name} onChange={(v) => { setName(v); setNameError(''); }} req error={nameError || undefined} />
-                <Field inputRef={field('phone')} label="شماره موبایل" value={phone} onChange={(v) => { setPhone(v); setFormError(''); }} keyboard="phone-pad" hint="09123456789" req error={formError || undefined} />
+                <Field inputRef={field('phone')} label="شماره موبایل" value={phone} onChange={(v) => { setPhone(phoneDigits(v)); setFormError(''); }} keyboard="phone-pad" hint="09123456789" req error={formError || undefined} />
                 <Segmented<Role> value={role} options={ROLES} onChange={setRole} />
                 {role === 'agent' && <SwitchRow label="شماره مالک‌ها را ببیند" value={see} onChange={setSee} />}
                 <Button title={busy ? 'در حال ثبت…' : 'دعوت'} icon="plus" onPress={() => void invite()} disabled={busy} />

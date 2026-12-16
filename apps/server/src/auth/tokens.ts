@@ -1,7 +1,7 @@
 import { createHash, createHmac, randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
 
 /** کلیدهای جدا برای هر کاربرد، همه از یک JWT_SECRET؛ لو رفتن یکی دیگری را لو نمی‌دهد. */
-export function deriveKey(secret: string, purpose: 'access' | 'otp' | 'vendor'): Buffer {
+export function deriveKey(secret: string, purpose: 'access' | 'otp' | 'vendor' | 'vendor-rotation' | 'vendor-enrollment' | 'vendor-temporary'): Buffer {
   return createHmac('sha256', secret).update(`kelid:${purpose}`).digest();
 }
 

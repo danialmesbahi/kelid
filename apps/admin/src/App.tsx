@@ -1,8 +1,11 @@
 import './cleanPath';
-import { createBrowserRouter, Navigate, RouterProvider } from 'react-router';
+import { createBrowserRouter, RouterProvider, useLocation } from 'react-router';
 import { AuthProvider, useAuth } from './auth';
 import { ToastProvider } from './ui';
+import { adminPath } from './adminRoutes';
+import { NotFound } from './NotFound';
 import { Login } from './Login';
+import { Managers } from './ManagerPage';
 import { Shell } from './Shell';
 import { Offices } from './pages/Offices';
 import { OfficePage } from './pages/OfficePage';
@@ -11,9 +14,11 @@ import { Plans } from './pages/Plans';
 import { Beta } from './pages/Beta';
 import { TicketPage, Tickets } from './pages/Tickets';
 
-/** بی ورود فقط صفحهٔ ورود؛ هیچ داده‌ای پیش از آن از سرور خواسته نمی‌شود. */
+/** بی ورود فقط صفحه ورود؛ هیچ داده‌ای پیش از آن از سرور خواسته نمی‌شود. */
 function Gate() {
   const { admin } = useAuth();
+  const { pathname } = useLocation();
+  if (!adminPath.test(pathname)) return <NotFound />;
   if (!admin) return <Login />;
   return (
     <ToastProvider>
@@ -32,10 +37,11 @@ const router = createBrowserRouter([
       { path: 'plans', element: <Plans /> },
       { path: 'tickets', element: <Tickets /> },
       { path: 'tickets/:office/:id', element: <TicketPage /> },
+      { path: 'managers', element: <Managers /> },
       { path: 'beta', element: <Beta /> },
-      { path: '*', element: <Navigate to="/" replace /> },
     ],
   },
+  { path: '*', element: <NotFound /> },
 ]);
 
 export function App() {

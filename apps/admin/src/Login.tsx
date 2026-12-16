@@ -1,8 +1,10 @@
-import { useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
 import { Icon, Logo } from '@kelid/ui';
-import { toEnDigits, toFaDigits } from '@kelid/core';
-import { api, ApiError, DEMO } from './api';
+import { phoneDigits, toEnDigits, toFaDigits } from '@kelid/core';
+import { api, ApiError, DEMO, type ManagerSetup } from './api';
 import { useAuth } from './auth';
+import { FirstLogin } from './Security';
+import { useTheme } from './theme';
 
 function loginError(e: unknown): string {
   if (!(e instanceof ApiError)) return 'ورود انجام نشد؛ دوباره امتحان کنید.';
@@ -13,19 +15,17 @@ function loginError(e: unknown): string {
   return 'ورود انجام نشد؛ دوباره امتحان کنید.';
 }
 
-/** شمارهٔ موبایل: فقط رقم، حداکثر ۱۱ رقم؛ «۹۱۲…» بی صفر اول، خودش صفر می‌گیرد. */
-const phoneDigits = (s: string) => {
-  const d = toEnDigits(s).replace(/\D/g, '');
-  return (d.startsWith('9') ? `0${d}` : d).slice(0, 11);
-};
 const phoneOk = (s: string) => /^09\d{9}$/.test(s);
 
-/** ورود تیم بوملک: شماره، رمز و کد شش‌رقمی برنامهٔ دومرحله‌ای. حساب فقط از خط فرمان سرور ساخته می‌شود. */
+/** ورود تیم بوملک: شماره، رمز و کد شش‌رقمی برنامه دومرحله‌ای. */
 export function Login() {
+  useTheme();
+  const otp = useRef<HTMLInputElement>(null);
   const { signIn, reason } = useAuth();
   const [phone, setPhone] = useState('');
   const [password, setPassword] = useState('');
   const [code, setCode] = useState('');
+  const [joining, setJoining] = useState<ManagerSetup>();
   const [show, setShow] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -39,28 +39,56 @@ export function Login() {
       setError('');
       return;
     }
-    if (!phone || !password || code.length !== 6) {
-      setError(code.length !== 6 && phone && password ? 'کد شش‌رقمی برنامه دومرحله‌ای را وارد کنید.' : 'شماره، رمز و کد را کامل کنید.');
+    if (!api || !phone || !password) {
+      setError('شماره موبایل و رمز را وارد کنید.');
+      return;
+    }
+    if ((code || DEMO) && code.length !== 6) {
+      otp.current?.focus();
+      setError('کد شش‌رقمی برنامه دومرحله‌ای را وارد کنید.');
       return;
     }
     setBusy(true);
     setError('');
     try {
-      await signIn(phone, password, code);
+      // فقط سرور می‌تواند یک دعوت معتبر را تأیید کند. بدون کد هیچ نشستی صادر نمی‌شود.
+      if (code) await signIn(phone, password, code);
+      else {
+        const setup = await api.firstLogin(phone, password);
+        setShow(false);
+        setJoining(setup);
+      }
     } catch (err) {
-      setError(loginError(err));
+      const needsCode = !code && err instanceof ApiError && err.code === 'bad_login';
+      setError(needsCode ? 'برای ورود با رمز شخصی، کد شش‌رقمی را هم وارد کنید. اگر رمز موقت دارید، شماره و اعتبار رمز را بررسی کنید.' : loginError(err));
       setCode('');
+      otp.current?.focus();
+    } finally {
       setBusy(false);
     }
   };
 
+  if (joining) {
+    return (
+      <FirstLogin
+        setup={joining}
+        temporary={password}
+        clearTemporary={() => setPassword('')}
+        onClose={() => {
+          setPassword('');
+          setJoining(undefined);
+        }}
+      />
+    );
+  }
+
   return (
-    <div className="ad-login">
-      <form className="card ad-login-card enter" onSubmit={submit} noValidate aria-labelledby="ad-login-title">
+    <div className="vendor-login">
+      <form className="card vendor-login-card enter" onSubmit={submit} onChange={() => setError('')} noValidate aria-labelledby="vendor-login-title">
         <div className="rw" style={{ gap: 12 }}>
           <Logo size={44} />
           <span className="col">
-            <h1 id="ad-login-title" className="t2">
+            <h1 id="vendor-login-title" className="t2">
               پنل بوملک
             </h1>
             <span className="sm mute">فقط برای تیم بوملک</span>
@@ -68,15 +96,9 @@ export function Login() {
         </div>
 
         {!api ? (
-          <p className="ad-note bad">نشانی سرور برای این نسخه تنظیم نشده است (VITE_ADMIN_API_URL).</p>
+          <p className="vendor-feedback bad">نشانی سرور برای این نسخه تنظیم نشده است (VITE_ADMIN_API_URL).</p>
         ) : (
           <>
-            {(error || reason) && (
-              <p className={`ad-note ${error ? 'bad' : ''}`} role="alert">
-                <Icon name={error ? 'warn' : 'lock'} size="s" />
-                {error || reason}
-              </p>
-            )}
             <label className="lbl">
               شماره موبایل
               <input
@@ -86,8 +108,9 @@ export function Login() {
                 dir="ltr"
                 autoComplete="username"
                 placeholder="09123456789"
-                maxLength={11}
+                maxLength={30}
                 value={phone}
+                readOnly={busy}
                 onChange={(e) => (setPhone(phoneDigits(e.target.value)), setPhoneBad(false))}
                 onBlur={() => setPhoneBad(phone !== '' && !phoneOk(phone))}
                 aria-invalid={phoneBad || undefined}
@@ -101,13 +124,14 @@ export function Login() {
             </label>
             <label className="lbl">
               رمز
-              <span className="ad-pass">
+              <span className="vendor-pass">
                 <input
                   className="fld"
                   type={show ? 'text' : 'password'}
                   dir="ltr"
                   autoComplete="current-password"
                   value={password}
+                  readOnly={busy}
                   onChange={(e) => setPassword(e.target.value)}
                 />
                 <button
@@ -125,17 +149,35 @@ export function Login() {
             <label className="lbl">
               کد دومرحله‌ای
               <input
-                className="fld num ad-code"
+                ref={otp}
+                name="totp"
+                type="text"
+                aria-label="کد دومرحله‌ای"
+                aria-describedby="totp-hint"
+                required={DEMO}
+                className="fld num vendor-otp"
                 inputMode="numeric"
                 dir="ltr"
                 autoComplete="one-time-code"
                 maxLength={6}
                 placeholder="کد شش‌رقمی"
                 value={code}
-                onChange={(e) => setCode(toEnDigits(e.target.value).replace(/\D/g, '').slice(0, 6))}
+                readOnly={busy}
+                onChange={(e) => {
+                  setCode(toEnDigits(e.target.value).replace(/\D/g, '').slice(0, 6));
+                }}
               />
-              <span className="hint">عدد شش‌رقمی برنامه Google Authenticator یا برنامه مشابه روی گوشی‌تان.</span>
+              <span id="totp-hint" className="hint">
+                کد شش‌رقمی برنامه Google Authenticator یا برنامه مشابه.
+                {!DEMO && ' اگر رمز موقت دارید، این فیلد را خالی بگذارید.'}
+              </span>
             </label>
+            {(error || reason) && (
+              <p className={`vendor-feedback ${error ? 'bad' : ''}`} role="alert">
+                <Icon name={error ? 'warn' : 'lock'} size="s" />
+                {error || reason}
+              </p>
+            )}
             <button type="submit" className="btn btn-p btn-lg btn-w" disabled={busy} aria-busy={busy}>
               {busy ? 'لحظه‌ای صبر کنید…' : 'ورود'}
             </button>

@@ -12,9 +12,12 @@
     <title>بوملک — سامانه فایل املاک</title>
     <script>
       // پوسته را قبل از اولین نقاشی اعمال کن تا صفحه هیچ‌وقت سفید چشمک نزند.
+      var t = 'auto';
       try {
-        var t = JSON.parse(localStorage.getItem('kelid.theme') || '"light"');
-        if (t === 'dark' || (t === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches)) document.documentElement.classList.add('dark');
+        t = JSON.parse(localStorage.getItem('kelid.theme') || '"auto"');
+      } catch (e) {}
+      if (t === 'dark' || (t !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches)) document.documentElement.classList.add('dark');
+      try {
         var z = JSON.parse(localStorage.getItem('kelid.textSize') || '0');
         document.documentElement.style.setProperty('--zoom', String([1, 1.12, 1.25][z] || 1));
       } catch (e) {}
