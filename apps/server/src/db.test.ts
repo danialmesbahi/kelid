@@ -1466,7 +1466,9 @@ describe.skipIf(!appUrl || !ownerUrl)('database (PostgreSQL)', () => {
       for (const section of ['offices', 'feedback', 'errors', 'plan-names']) {
         expect((await get(a, '/admin/' + section, current)).statusCode).toBe(200);
       }
-      expect((await get(a, '/admin/stats', current)).json()).not.toHaveProperty('revenueTotal');
+      const limitedStats = (await get(a, '/admin/stats', current)).json();
+      expect(limitedStats).not.toHaveProperty('revenueTotal');
+      expect(limitedStats).not.toHaveProperty('revenueDays');
       expect((await get(a, '/admin/plan-names', current)).json()).not.toHaveProperty('codeDiscounts');
       expect((await get(a, '/admin/payments', current)).statusCode).toBe(403);
       const { office } = await signUp(a, freshPhone());
@@ -1734,6 +1736,21 @@ describe.skipIf(!appUrl || !ownerUrl)('database (PostgreSQL)', () => {
       const detail = (await get(a, `/admin/offices/${s.office.id}`, token)).json();
       expect(detail.payments).toHaveLength(1);
       expect(detail.members).toHaveLength(1);
+      type Day = { day: string; revenue: number; count: number };
+      const stats = async () => (await get(a, '/admin/stats', token)).json() as { revenueDays: Day[]; payments30: number; revenue30: number };
+      const before = await stats();
+      expect(before.revenueDays).toHaveLength(30);
+      const payOn = (offset: number) => withOffice(app, s.office.id, (db) =>
+        db.query(`update payments set status='paid', paid_at=((now() at time zone 'Asia/Tehran')::date - $1::int)::timestamp at time zone 'Asia/Tehran' where id=$2`, [offset, c.id]),
+      );
+      await payOn(29);
+      const after = await stats();
+      expect(after.revenueDays[0]!.count).toBe(before.revenueDays[0]!.count + 1);
+      expect(after.revenueDays[0]!.revenue).toBe(before.revenueDays[0]!.revenue + planById('office')!.monthly);
+      expect(after.revenue30).toBe(before.revenue30 + planById('office')!.monthly);
+      expect(after.payments30).toBe(before.payments30 + 1);
+      await payOn(30);
+      expect((await stats()).revenueDays).toEqual(before.revenueDays);
       await a.close();
     });
 

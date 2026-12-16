@@ -139,6 +139,29 @@ function allowed(admin: VendorAdmin, route: string) {
   return !!section && hasRole(admin, section);
 }
 
+async function paymentStats(db: Db) {
+  const { rows } = await db.query<{ day: string; revenue: string; count: number; total: string }>(
+    `with days as (
+       select (now() at time zone 'Asia/Tehran')::date - n as day from generate_series(0, 29) n
+     ), daily as (
+       select (paid_at at time zone 'Asia/Tehran')::date as day, sum(amount) as revenue, count(*)::int as count
+       from payments where status = 'paid' and paid_at <= now()
+         and paid_at >= (select min(day) from days)::timestamp at time zone 'Asia/Tehran'
+       group by 1
+     )
+     select days.day::text as day, coalesce(revenue, 0) as revenue, coalesce(count, 0) as count,
+            (select coalesce(sum(amount), 0) from payments where status = 'paid') as total
+     from days left join daily using (day) order by days.day`,
+  );
+  const revenueDays = rows.map((r) => ({ day: r.day, revenue: Number(r.revenue) / 10, count: r.count }));
+  return {
+    revenueDays,
+    revenue30: revenueDays.reduce((sum, d) => sum + d.revenue, 0),
+    payments30: revenueDays.reduce((sum, d) => sum + d.count, 0),
+    revenueTotal: Number(rows[0]!.total) / 10,
+  };
+}
+
 export async function adminRoutes(app: FastifyInstance, { pool, jwtSecret, hub, files }: AdminOptions) {
   const key = deriveKey(jwtSecret, 'vendor');
   const loginByIp = new RateLimiter(10, 10 * 60_000);
@@ -267,13 +290,8 @@ export async function adminRoutes(app: FastifyInstance, { pool, jwtSecret, hub, 
                 count(*) filter (where pilot)::int as pilot
            from (select ${STATUS_SQL} as s, o.created_at, o.pilot from offices o) x`,
       );
-      const pay = await db.query<{ revenue: string; count: number; total: string }>(
-        `select coalesce(sum(amount) filter (where paid_at > now() - interval '30 days'), 0) as revenue,
-                (count(*) filter (where paid_at > now() - interval '30 days'))::int as count,
-                coalesce(sum(amount), 0) as total
-           from payments where status = 'paid'`,
-      );
-      const p = pay.rows[0]!;
+      // امروز و ۲۹ روز تقویمی پیش از آن در تهران؛ روزهای بی‌پرداخت هم در نمودار می‌مانند.
+      const finance = hasRole(req.vendor!, 'payments') ? await paymentStats(db) : {};
       const beta = await db.query<{ feedback: number; errors: number; tickets: number }>(
         `select (select count(*) from feedback where done_at is null)::int as feedback,
                 (select count(distinct fingerprint) from client_errors where resolved_at is null)::int as errors,
@@ -284,7 +302,7 @@ export async function adminRoutes(app: FastifyInstance, { pool, jwtSecret, hub, 
         ...(hasRole(admin, 'offices') && rows[0]),
         ...(hasRole(admin, 'beta') && { openFeedback: beta.rows[0]!.feedback, openErrors: beta.rows[0]!.errors }),
         ...(hasRole(admin, 'tickets') && { openTickets: beta.rows[0]!.tickets }),
-        ...(hasRole(admin, 'payments') && { revenue30: Number(p.revenue) / 10, payments30: p.count, revenueTotal: Number(p.total) / 10 }),
+        ...finance,
       };
     }),
   );

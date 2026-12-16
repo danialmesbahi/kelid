@@ -71,7 +71,7 @@ test('office cards replace the status strip on desktop and tablet', async ({ pag
   for (const width of [1440, 1024, 768]) {
     await page.setViewportSize({ width, height: 820 });
     await expect(page.getByRole('tablist', { name: 'وضعیت' })).toHaveCount(0);
-    await expect(cards.getByRole('button')).toHaveCount(7);
+    await expect(cards.locator('button[aria-pressed="false"]')).toHaveCount(6);
     expect(await cards.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
     for (const [name, status] of [['معلق', 'suspended'], ['بتا', 'pilot']] as const) {
       const card = cards.getByRole('button', { name: new RegExp(name) });
@@ -81,8 +81,36 @@ test('office cards replace the status strip on desktop and tablet', async ({ pag
     }
   }
   await page.setViewportSize({ width: 375, height: 700 });
-  await expect(cards).toBeHidden();
+  await expect(cards.getByRole('button', { pressed: true })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'وضعیت، بتا' })).toBeVisible();
+});
+
+test('revenue chart switches periods and supports keyboard and phone navigation', async ({ page }) => {
+  await login(page);
+  const open = page.getByRole('button', { name: 'نمودار درآمد ۳۰ روز اخیر' });
+  await expect(open).toBeEnabled();
+  await open.click();
+  const dialog = page.getByRole('dialog', { name: 'نمودار درآمد' });
+  const day = dialog.getByRole('slider', { name: 'روز درآمد' });
+  await expect(day).toHaveValue('29');
+  await day.press('ArrowLeft');
+  await expect(day).toHaveValue('28');
+  await expect(day).toHaveAttribute('aria-valuetext', /تومان.*پرداخت موفق/);
+  await dialog.getByRole('button', { name: '۷ روز' }).click();
+  await expect(day).toHaveValue('6');
+  const width = await day.evaluate((el) => el.clientWidth);
+  await day.hover({ position: { x: width / 14, y: 40 } });
+  await expect(day).toHaveValue('0');
+  await day.click({ position: { x: width * 3 / 14, y: 40 } });
+  await expect(day).toHaveValue('1');
+  await page.keyboard.press('Escape');
+  await page.setViewportSize({ width: 375, height: 667 });
+  await open.click();
+  await dialog.getByRole('button', { name: 'روز قبل' }).click();
+  await expect(day).toHaveValue('28');
+  await dialog.getByRole('button', { name: 'روز بعد' }).click();
+  await expect(day).toHaveValue('29');
+  expect(await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
 });
 
 test('admin phone input adds one leading zero and preserve pasted country codes', async ({ page }) => {
