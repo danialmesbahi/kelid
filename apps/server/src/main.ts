@@ -3,7 +3,7 @@ import { buildApp } from './app';
 import { ConfigError, loadConfig, type Config } from './config';
 import { assertSafeRole, createPool } from './db';
 import { migrate } from './migrations';
-import { ConsoleSms, KavenegarSms } from './auth/sms';
+import { smsSender } from './auth/sms';
 import { licenseKey } from './billing/license';
 import { DevGateway, ZarinpalGateway } from './billing/gateway';
 import { describeAi, voiceAi } from './ai/voice';
@@ -59,7 +59,7 @@ async function serve(config: Config, applied: number) {
 
   if (process.env.NODE_ENV === 'production' && ownsTables) throw new ConfigError('نقش اجرای سرور نباید صاحب جدول‌ها باشد.');
 
-  const sms = config.sms.provider === 'kavenegar' ? new KavenegarSms(config.sms.apiKey, config.sms.template) : new ConsoleSms();
+  const sms = smsSender(config.sms);
   const b = config.billing;
   const gateway =
     b.gateway?.provider === 'zarinpal'
@@ -76,8 +76,7 @@ async function serve(config: Config, applied: number) {
     billing: { licenseKey: licenseKey(b.licenseSeed), gateway, publicUrl: b.publicUrl },
     divarApiKey: config.divarApiKey,
     voice: config.ai ? voiceAi(config.ai, (err) => app.log.warn({ err }, 'voice service failed, trying the other one')) : null,
-    // پیامک console فقط در توسعه ممکن است (config در production ردش می‌کند)؛ کد در پاسخ هم می‌آید تا پیش‌نمایش بی‌پیامک کار کند.
-    auth: { pool, sms, jwtSecret: config.jwtSecret, devCodes: config.sms.provider === 'console' && process.env.NODE_ENV !== 'production' },
+    auth: { pool, sms, jwtSecret: config.jwtSecret },
   });
   if (applied) app.log.info(`${applied} migration(s) applied`);
   app.log.info(config.s3 ? `photos are stored in bucket ${config.s3.bucket}` : 'photos are stored in the database (set S3_* for object storage)');

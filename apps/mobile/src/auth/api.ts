@@ -129,7 +129,7 @@ export const authApi = {
     };
   },
   login: (phone: string, password: string) => call<Session>('POST', '/auth/login', { phone, password, deviceName: DEVICE_NAME }),
-  requestOtp: (phone: string) => call<{ retryAfter: number; devCode?: string }>('POST', '/auth/otp', { phone }),
+  requestOtp: (phone: string) => call<{ retryAfter: number }>('POST', '/auth/otp', { phone }),
   /** شماره‌ای که حساب ندارد signupToken می‌گیرد؛ ثبت‌نام فعلاً از وب است. */
   verify: (phone: string, code: string) => call<Session | { signupToken: string }>('POST', '/auth/verify', { phone, code, deviceName: DEVICE_NAME }),
   replaceDevice: (ticket: string, deviceId: string) => call<Session>('POST', '/auth/devices/replace', { ticket, deviceId }),

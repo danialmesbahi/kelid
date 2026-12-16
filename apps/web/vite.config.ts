@@ -10,7 +10,8 @@ export default defineConfig(({ command, mode }) => {
   // نسخه‌ای که به سرور واقعی وصل است بی کلید عمومی مجوز، همهٔ دفترها را فقط‌خواندنی می‌کند؛ ساختنش را همین‌جا می‌بندیم.
   const env = loadEnv(mode, fileURLToPath(new URL('.', import.meta.url)), 'VITE_');
   const api = env.VITE_KELID_API_URL ?? '';
-  const remote = api !== '' && api !== 'demo' && !/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?(\/|$)/.test(api);
+  if (command === 'build' && api === 'demo') throw new Error('نسخهٔ قابل انتشار به سرور واقعی ورود نیاز دارد.');
+  const remote = api !== '' && !/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?(\/|$)/.test(api);
   if (command === 'build' && remote && !env.VITE_KELID_LICENSE_KEY) {
     throw new Error('VITE_KELID_LICENSE_KEY is required when VITE_KELID_API_URL points to a real server (see .env.example).');
   }

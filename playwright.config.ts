@@ -41,7 +41,7 @@ export default defineConfig({
     },
     {
       command: 'npm run dev -w @kelid/web -- --port 5277',
-      env: { VITE_KELID_API_URL: 'demo', VITE_DEMO_CATALOG_URL: 'http://localhost:5275/__demo' },
+      env: { VITE_KELID_API_URL: 'demo', VITE_E2E_OTP: '123456', VITE_DEMO_CATALOG_URL: 'http://localhost:5275/__demo' },
       url: 'http://localhost:5277',
       reuseExistingServer: false,
     },

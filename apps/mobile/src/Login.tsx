@@ -328,7 +328,6 @@ export function Login() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [errCode, setErrCode] = useState('');
-  const [devCode, setDevCode] = useState('');
   const [resendAt, setResendAt] = useState(0);
   const [now, setNow] = useState(Date.now());
   const [limit, setLimit] = useState<DeviceLimit | null>(null);
@@ -402,7 +401,6 @@ export function Login() {
     run(async () => {
       if (!validPhone()) return;
       const r = await authApi.requestOtp(phone);
-      setDevCode(r.devCode ?? '');
       setResendAt(Date.now() + (r.retryAfter ?? 60) * 1000);
       setNow(Date.now());
       setCode('');
@@ -669,16 +667,6 @@ export function Login() {
                     <Link text="کد نرسید؟ دوباره بفرست" onPress={() => void sendCode()} disabled={busy} />
                   )}
                 </Message>
-                {!!devCode && (
-                  <View style={{ alignSelf: 'stretch', paddingVertical: 6, paddingHorizontal: 12, borderRadius: 10, backgroundColor: c.warnTint }}>
-                    <T size={13.5} color={c.warn}>
-                      نسخه آزمایشی (پیامک واقعی فرستاده نمی‌شود): کد{' '}
-                      <T size={13.5} w="bold" color={c.warn}>
-                        {toFaDigits(devCode)}
-                      </T>
-                    </T>
-                  </View>
-                )}
               </>
             )}
 
