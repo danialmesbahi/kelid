@@ -78,6 +78,7 @@ async function serve(config: Config, applied: number) {
         : null;
   const app = buildApp({
     db: pool,
+    separateAi: process.env.BOOMELK_COMPONENT === 'core',
     logLevel: config.logLevel,
     trustProxy: config.trustProxy,
     corsOrigins: config.corsOrigins,

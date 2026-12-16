@@ -4,6 +4,8 @@ on:
   push:
     branches: [main, develop]
   pull_request:
+  schedule:
+    - cron: '20 2 * * 1'
 
 permissions:
   contents: read
@@ -51,6 +53,7 @@ jobs:
       KELID_TEST_DATABASE_URL: postgres://kelid_app:kelid_app@localhost:5432/kelid_test
       KELID_TEST_MIGRATION_DATABASE_URL: postgres://kelid_owner:kelid_owner@localhost:5432/kelid_test
       KELID_REQUIRE_TEST_DB: '1'
+      BOOMELK_LOAD: '1'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -74,11 +77,35 @@ jobs:
       - run: psql postgres://postgres:postgres@localhost:5432/postgres -v ON_ERROR_STOP=1 -q -f apps/server/db/init.sql
       - run: npm ci
       - run: python3 -B -m unittest discover -s deploy -p "test_*.py"
-      - run: npx vitest run apps/server
+      - run: npx vitest run apps/server deploy --silent=false
       - run: npm run launch -- preview
 
+  operations:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+      VERSION: checks
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: Build disposable images without production credentials
+        run: |
+          export BOOMELK_LICENSE_PUBLIC_KEY=$(node -p "require('node:crypto').randomBytes(32).toString('base64url')")
+          BOOMELK_DOMAIN=boomelk.ir npm run launch -- ci
+          node scripts/delivery.mjs pack
+          sh deploy/containers/build.sh
+      - run: bash deploy/containers/drill.sh
+      - run: sh deploy/containers/scan.sh
+
   package:
-    needs: [check, server]
+    needs: [check, server, operations]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'danialmesbahi/kelid' && vars.BOOMELK_AUTODEPLOY == '1'
     runs-on: ubuntu-latest
     timeout-minutes: 20

@@ -1,13 +1,22 @@
 import { existsSync, lstatSync, mkdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { parseEnv } from 'node:util';
-import { daily, keyId, pullDatabase, restoreDatabase } from './database';
+import { extract } from './archive';
+import { channelCopy, channelPurpose, daily, keyId, pullDatabase, restoreDatabase } from './database';
 import { restoreMedia, weekly } from './media';
 import { LiaraStore } from './store';
 
 async function main() {
   process.umask(0o077);
   const [command, ...args] = process.argv.slice(2);
+  if (command === 'channel' || command === 'restore-channel') {
+    const secret = process.env.CHANNEL_BACKUP_KEY ?? '';
+    if (!/^[a-f0-9]{64}$/.test(secret) || secret === process.env.BACKUP_KEY) throw new Error();
+    const key = Buffer.from(secret, 'hex');
+    if (command === 'restore-channel' && args.length === 2) return extract(resolve(args[0]!), resolve(args[1]!), key, channelPurpose);
+    if (command !== 'channel' || args.length || process.env.CHANNEL_EXPORT_ENABLED !== '1' || existsSync('PREVIEW_ONLY')) throw new Error();
+    return channelCopy(process.cwd(), key);
+  }
   if (!['daily', 'pull', 'restore-db', 'restore-media', 'check'].includes(command ?? '')) throw new Error();
   if (command === 'daily' && (existsSync('PREVIEW_ONLY') || process.env.BACKUP_ENABLED !== '1')) throw new Error();
   const env = command === 'daily' ? process.env : readSettings();

@@ -35,7 +35,7 @@ export function inspect(path, data, values) {
     /-----BEGIN (?:OPENSSH |RSA |EC |ENCRYPTED )?PRIVATE KEY-----|\b(?:AKIA[A-Z\d]{16}|gh[pousr]_[A-Za-z0-9]{36,}|github_pat_\w{60,}|AIza[\w-]{35}|sk-(?:proj-|ant-)?[a-zA-Z0-9_-]{30,}|xox[baprs]-[A-Za-z0-9-]{15,})/;
   const text = data.subarray(0, 4096).includes(0) ? '' : data.toString('utf8');
   const assignment =
-    /^\s*(?:#\s*)?(?:[A-Z\d_]*_API_KEY|BOOMELK_RELEASE_SIGNING_KEY|GITHUB_READ_TOKEN|BACKUP_KEY|LICENSE_PRIVATE_KEY|JWT_SECRET|S3_SECRET_ACCESS_KEY|S3_ACCESS_KEY_ID|AVANEGAR_TOKEN|ZARINPAL_MERCHANT_ID)=[ \t]*["']?[\w+/.-]{12,}/m;
+    /^\s*(?:#\s*)?(?:[A-Z\d_]*_API_KEY|BOOMELK_RELEASE_SIGNING_KEY|GITHUB_READ_TOKEN|TELEGRAM_BOT_TOKEN|CHANNEL_BACKUP_KEY|BACKUP_KEY|LICENSE_PRIVATE_KEY|JWT_SECRET|S3_SECRET_ACCESS_KEY|S3_ACCESS_KEY_ID|AVANEGAR_TOKEN|ZARINPAL_MERCHANT_ID)=[ \t]*["']?[\w+/.-]{12,}/m;
   if (values.some((s) => data.includes(s)) || signature.test(text) || assignment.test(text)) throw new Error('احتمال وجود کلید خصوصی در ' + path);
 }
 

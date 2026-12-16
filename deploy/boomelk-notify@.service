@@ -1,0 +1,21 @@
+[Unit]
+Description=Boomelk private channel notification %i
+After=network-online.target
+ConditionPathExists=/etc/boomelk/notify.env
+
+[Service]
+Type=oneshot
+StateDirectory=boomelk-sent
+StateDirectoryMode=0700
+User=boomelk-report
+Group=boomelk-report
+EnvironmentFile=/etc/boomelk/notify.env
+ExecStart=/usr/bin/node /usr/local/lib/boomelk/notify.mjs %i
+TimeoutStartSec=4min
+ProtectSystem=strict
+ProtectHome=true
+PrivateDevices=true
+PrivateTmp=true
+NoNewPrivileges=true
+UMask=0077
+LimitCORE=0

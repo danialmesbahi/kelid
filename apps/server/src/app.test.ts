@@ -6,6 +6,13 @@ const okDb = { query: async () => ({ rows: [] }) } as unknown as Queryable;
 const downDb = { query: async () => Promise.reject(new Error('connect ECONNREFUSED')) } as unknown as Queryable;
 
 describe('server app', () => {
+  it('stays live while readiness blocks traffic on database failure', async () => {
+    const app = buildApp({ db: downDb, logLevel: 'silent' });
+    expect((await app.inject('/live')).statusCode).toBe(200);
+    expect((await app.inject('/health')).statusCode).toBe(503);
+    await app.close();
+  });
+
   it('reports health and sends security headers', async () => {
     const app = buildApp({ db: okDb, logLevel: 'silent' });
     const res = await app.inject({ method: 'GET', url: '/health' });

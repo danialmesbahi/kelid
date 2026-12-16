@@ -1,0 +1,8 @@
+[Unit]
+Description=Boomelk service sampling
+[Timer]
+OnCalendar=*-*-* *:*:00
+AccuracySec=2s
+Persistent=true
+[Install]
+WantedBy=timers.target

@@ -1,10 +1,15 @@
 [Unit]
+Wants=boomelk-ai@%i.service
 Description=Boomelk API on localhost:%i
 After=postgresql.service
 Wants=postgresql.service
 ConditionPathExists=!/srv/boomelk/slots/%i/PREVIEW_ONLY
 
 [Service]
+Environment=BOOMELK_COMPONENT=core
+UnsetEnvironment=AI_API_KEY STT_PROVIDER AVANEGAR_TOKEN DIVAR_API_KEY
+MemoryMax=1300M
+TasksMax=128
 User=boomelk
 Group=boomelk
 WorkingDirectory=/srv/boomelk/slots/%i
