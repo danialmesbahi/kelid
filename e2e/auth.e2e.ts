@@ -385,6 +385,32 @@ test('an existing number is identified below the phone only after a valid code',
   await expect(notice).toHaveCount(0);
 });
 
+for (const [width, height] of [[1440, 960], [1024, 690], [500, 968], [390, 844], [320, 568], [667, 320]] as const) {
+  test(`device limit keeps the action visible at ${width}×${height}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await page.emulateMedia({ reducedMotion: 'reduce', colorScheme: 'dark' });
+    await page.goto('http://localhost:5277/');
+    await page.locator('input[type=tel]').fill('09120000000');
+    await page.locator('input[type=password]').fill('12345678');
+    await page.getByRole('button', { name: 'ورود', exact: true }).click();
+    const submit = page.getByRole('button', { name: 'خروج آن دستگاه و ورود' });
+    await expect(submit).toBeInViewport({ ratio: 1 });
+    await page.evaluate(() => document.fonts.ready);
+    const start = await submit.boundingBox();
+    const devices = page.getByRole('radiogroup').locator('label');
+    await expect(devices.first()).toBeInViewport({ ratio: 0.99 });
+    const last = devices.last();
+    await last.scrollIntoViewIfNeeded();
+    await expect(last).toBeInViewport({ ratio: 0.99 });
+    await last.click();
+    await expect(last.getByRole('radio')).toBeChecked();
+    await expect(submit).toBeInViewport({ ratio: 1 });
+    expect(await submit.boundingBox()).toEqual(start);
+    await submit.click();
+    await expect(page.getByText('ورود موفق', { exact: true })).toBeVisible();
+  });
+}
+
 test('signup keeps the back button above the title and outside the scrolling fields', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.emulateMedia({ reducedMotion: 'reduce' });

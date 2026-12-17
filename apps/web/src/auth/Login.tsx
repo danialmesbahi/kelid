@@ -168,6 +168,12 @@ export function Login({ onDone }: { onDone: (mode: AuthMode) => void }) {
     else bodyRef.current?.querySelector<HTMLInputElement>('input:not([readonly])')?.focus();
   }, [step, flow, isPhone, existing]);
 
+  useEffect(() => {
+    if (step === 'devices' && error) {
+      bodyRef.current?.querySelector('[role="alert"]')?.scrollIntoView({ block: 'nearest' });
+    }
+  }, [step, error]);
+
   // شمارش معکوس فقط تا وقتی لازم است؛ بعدش هیچ تایمری نمی‌ماند.
   const left = Math.max(0, Math.ceil((resendAt - now) / 1000));
   useEffect(() => {
@@ -781,10 +787,9 @@ export function Login({ onDone }: { onDone: (mode: AuthMode) => void }) {
 
           {step === 'devices' && limit && (
             <>
-              <span className="eb">دستگاه‌های دفتر پر است</span>
               {heading('همه دستگاه‌های دفتر وارد شده‌اند')}
               <p className="wl-lead wl-keep">
-                اشتراک دفترتان برای {toFaDigits(limit.seats)} نفر است و همین تعداد دستگاه در بوملک وارد شده. برای ورود از این‌جا، یکی را خارج کنید؛ فایل‌ها و اطلاعات دفتر سر جایشان می‌مانند.
+                ظرفیت اشتراک دفتر {toFaDigits(limit.seats)} نفر است. برای ورود، یک دستگاه را خارج کنید. اطلاعات دفتر حفظ می‌شود.
               </p>
               <div className="lg-devs" role="radiogroup" aria-label="دستگاهی که خارج می‌شود">
                 {limit.devices.map((d) => (
@@ -803,7 +808,7 @@ export function Login({ onDone }: { onDone: (mode: AuthMode) => void }) {
               </div>
               <Message id="lg-msg" error={error}>
                 <Icon name="users" size="s" />
-                دستگاه بیشتری لازم دارید؟ مدیر دفتر می‌تواند نفرات اشتراک را بیشتر کند.
+                مدیر دفتر می‌تواند ظرفیت اشتراک را افزایش دهد.
               </Message>
             </>
           )}
@@ -883,7 +888,7 @@ export function Login({ onDone }: { onDone: (mode: AuthMode) => void }) {
     <div className={`wl lg${leaving ? ' out' : ''}`} role="dialog" aria-modal="true" aria-labelledby="lg-title">
       <WelcomeHero office={step === 'join' ? (invite?.officeName ?? '') : flow === 'signup' ? office : ''} />
 
-      <form className="wl-main" onSubmit={submit} noValidate>
+      <form className="wl-main" data-step={step} onSubmit={submit} noValidate>
         <header className="wl-top">
           <Logo size={34} word className="lg-brand" />
           <span className="sp" />
