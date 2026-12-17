@@ -146,8 +146,6 @@ const TEXT_MAX = 4000;
 
 const supported = () => typeof MediaRecorder !== 'undefined' && !!navigator.mediaDevices?.getUserMedia;
 
-const mmss = (sec: number) => `${toFaDigits(Math.floor(sec / 60))}:${toFaDigits(String(sec % 60).padStart(2, '0'))}`;
-
 /**
  * دستیار بالای فرم: یک خانهٔ متن که مشاور در آن می‌نویسد، متن آگهی می‌چسباند یا با صدا می‌گوید (گفته همین‌جا نوشته می‌شود).
  * اگر چیزی اشتباه فهمیده شد، همین متن را درست می‌کند و «اصلاح فرم» فیلدها را دوباره پر می‌کند.
@@ -340,10 +338,9 @@ export function VoiceFill<F extends VoiceForm>({ form, onDraft, withLink = true 
         release();
         const type = rec.mimeType || mime || 'audio/webm';
         if (cancelled || !mounted.current) return;
-        if (Date.now() - begun < MIN_MS || (peak !== undefined && peak < MIN_PEAK)) setPhase({ s: 'error', text: 'صدایی شنیده نشد؛ دکمه را بزنید و بلندتر بگویید.' });
+        if (performance.now() - begun < MIN_MS || (peak !== undefined && peak < MIN_PEAK)) setPhase({ s: 'error', text: 'صدایی شنیده نشد؛ دکمه را بزنید و بلندتر بگویید.' });
         else void send(new Blob(chunks, { type }));
       };
-      const begun = Date.now();
       const l: Live = { rec, stream, raf: 0, timer: 0, deadline: 0, cancelled: false };
       live.current = l;
       // میله‌های صدا مستقیم با CSS variable جابه‌جا می‌شوند، بی رندر دوبارهٔ React در هر فریم.
@@ -366,12 +363,13 @@ export function VoiceFill<F extends VoiceForm>({ form, onDraft, withLink = true 
       } catch {
         // بی نمایش سطح صدا هم ضبط کار می‌کند.
       }
+      const begun = performance.now();
       rec.start(1000);
       l.deadline = window.setTimeout(() => {
         if (live.current === l) stop(document.hidden);
       }, VOICE_MAX_SECONDS * 1000);
       l.timer = window.setInterval(() => {
-        const sec = Math.floor((Date.now() - begun) / 1000);
+        const sec = Math.min(VOICE_MAX_SECONDS, Math.floor((performance.now() - begun) / 1000));
         setPhase((p) => (p.s === 'rec' && p.sec !== sec ? { s: 'rec', sec } : p));
       }, 250);
       setPhase({ s: 'rec', sec: 0 });
@@ -404,6 +402,7 @@ export function VoiceFill<F extends VoiceForm>({ form, onDraft, withLink = true 
 
   const canTalk = status === 'signedIn' && !!api && supported();
   const rec = phase.s === 'rec';
+  const duration = rec ? `${toFaDigits(phase.sec)} از ${toFaDigits(VOICE_MAX_SECONDS)} ثانیه` : '';
   const busy = phase.s === 'work';
   const slow = useSlow(busy);
   const canFill = !!text.trim() && !busy && !rec;
@@ -468,6 +467,7 @@ export function VoiceFill<F extends VoiceForm>({ form, onDraft, withLink = true 
           ref={box}
           id={`vf-${form}`}
           className="vf-input"
+          hidden={rec}
           // فقط وقتی جعبه با لینک شروع می‌شود چپ‌به‌راست؛ متن فارسی و راهنمای خالی راست‌به‌چپ می‌مانند.
           dir={/^\s*https?:\/\//i.test(text) ? 'ltr' : 'rtl'}
           rows={3}
@@ -491,18 +491,34 @@ export function VoiceFill<F extends VoiceForm>({ form, onDraft, withLink = true 
               : 'مثلاً: خانم احمدی، دنبال رهن و اجاره در ونک، ۸۰ تا ۱۰۰ متر، تا ۵۰۰ میلیون ودیعه'
           }
         />
+        {rec && (
+          <div className="vf-rec" data-ending={VOICE_MAX_SECONDS - phase.sec <= 5}>
+            <div className="vf-time">
+              <span className="vf-listening sm b">
+                <span ref={bars} className="vf-bars" aria-hidden="true"><i /><i /><i /><i /><i /></span>
+                در حال ضبط
+              </span>
+              <span className="num b" aria-hidden="true">{duration}</span>
+            </div>
+            <div
+              className="vf-track"
+              role="progressbar"
+              aria-label="زمان ضبط صدا"
+              aria-valuemin={0}
+              aria-valuemax={VOICE_MAX_SECONDS}
+              aria-valuenow={phase.sec}
+              aria-valuetext={duration}
+            >
+              <span style={{ transform: `scaleX(${phase.sec / VOICE_MAX_SECONDS})` }} />
+            </div>
+          </div>
+        )}
         <div className="vf-bar">
           {rec ? (
-            <>
-              <span className="vf-rec" aria-live="polite">
-                <span ref={bars} className="vf-bars" aria-hidden="true"><i /><i /><i /><i /><i /></span>
-                <span className="sm">در حال گوش دادن <span className="num mute">{mmss(phase.sec)}</span></span>
-              </span>
-              <span className="vf-act">
-                <button type="button" className="btn btn-g" onClick={() => stop(true)}>لغو</button>
-                <button type="button" className="btn btn-p" onClick={() => stop()}><Icon name="check" size="s" thick />تمام شد</button>
-              </span>
-            </>
+            <span className="vf-act">
+              <button type="button" className="btn btn-g" onClick={() => stop(true)}>لغو</button>
+              <button type="button" className="btn btn-p" onClick={() => stop()}><Icon name="check" size="s" thick />تمام شد</button>
+            </span>
           ) : busy && phase.via === 'voice' ? (
             <span className="vf-processing sm b" role="status">
               <Icon name="mic" size="s" />
@@ -523,7 +539,7 @@ export function VoiceFill<F extends VoiceForm>({ form, onDraft, withLink = true 
         </div>
         <span className="xs mute">
           {rec
-            ? `هر وقت گفتن تمام شد، «تمام شد» را بزنید. حداکثر ${toFaDigits(VOICE_MAX_SECONDS)} ثانیه.`
+            ? 'با پر شدن نوار، صدا خودکار ارسال می‌شود.'
             : micNote ?? (linkOn ? 'متن آگهی دیوار یا پیام واتساپ را هم می‌توانید اینجا بچسبانید.' : form === 'listing' ? 'هر چه باید عوض شود را بنویسید یا بگویید؛ بقیه فایل دست نمی‌خورد.' : 'پیام واتساپ مشتری را هم می‌توانید اینجا بچسبانید.')}
         </span>
       </div>

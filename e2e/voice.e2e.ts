@@ -45,16 +45,29 @@ for (const mode of ['manual', 'deadline'] as const) {
     const mic = assistant.getByRole('button', { name: 'با صدا بگویید' });
     const finish = assistant.getByRole('button', { name: 'تمام شد' });
     const processing = assistant.getByRole('status').filter({ hasText: 'در حال پردازش صدا' });
+    const timer = assistant.getByRole('progressbar', { name: 'زمان ضبط صدا' });
     const text = assistant.locator('textarea');
     await mic.click();
+    await expect(timer).toHaveAttribute('aria-valuemax', '55');
     await page.clock.fastForward(1500);
+    await expect(timer).toHaveAttribute('aria-valuenow', '1');
     await assistant.getByRole('button', { name: 'لغو' }).click();
+    await expect(timer).toHaveCount(0);
     await page.clock.fastForward(56_000);
     await expect(text).toHaveValue('');
     await mic.click();
     await expect(finish).toBeVisible();
+    await expect(timer).toHaveAttribute('aria-valuenow', '0');
+    await expect(assistant.getByText('۰ از ۵۵ ثانیه')).toBeVisible();
+    await expect(timer).toBeInViewport({ ratio: 1 });
     if (mode === 'deadline') {
-      await page.clock.fastForward(54_000);
+      await page.clock.fastForward(27_000);
+      await expect(timer).toHaveAttribute('aria-valuetext', '۲۷ از ۵۵ ثانیه');
+      const fraction = await timer.evaluate((el) => el.firstElementChild!.getBoundingClientRect().width / el.getBoundingClientRect().width);
+      expect(fraction).toBeCloseTo(27 / 55, 2);
+      await page.clock.fastForward(27_000);
+      await expect(assistant.getByText('۵۴ از ۵۵ ثانیه')).toBeVisible();
+      await expect(assistant.locator('.vf-rec')).toHaveAttribute('data-ending', 'true');
       await expect(finish).toBeVisible();
       await page.clock.fastForward(1000);
     } else {
@@ -62,6 +75,7 @@ for (const mode of ['manual', 'deadline'] as const) {
       await finish.click();
     }
     await expect(processing).toBeInViewport();
+    await expect(timer).toHaveCount(0);
     if (mode === 'deadline') {
       await expect(text).toHaveValue(/سعادت‌آباد/);
       await expect(page.getByRole('textbox', { name: 'متراژ', exact: true })).toHaveValue('120');

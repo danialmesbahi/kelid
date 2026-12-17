@@ -4,6 +4,7 @@ import { Keyboard, Linking, Platform, Pressable, TextInput, View } from 'react-n
 import { VOICE_MAX_SECONDS } from '@kelid/core/voice';
 import { showMessage } from './messages';
 import { useVoiceRecorder } from './useVoiceRecorder';
+import { ProgressFill } from './motion';
 import { dealLabel, formatArea, formatToman, toFaDigits, type ClientDraft, type ListingDraft, type VoiceDraft, type VoiceForm } from '@kelid/core';
 import { mergeDrafts, ruleDraft } from '@kelid/core/voiceRules';
 import { jalaliOf, tehranDayKey } from '@kelid/core/jalali';
@@ -20,6 +21,33 @@ const previewRoot = previewPort && /^\d{4,5}$/.test(previewPort) ? `http://127.0
 const TEXT_MAX = 4000;
 const PHONE_CHIPS = 6;
 const AD_LINK = /https?:\/\/(?:www\.)?(?:divar\.ir|sheypoor\.com)\/v\/\S+/i;
+function VoiceTimer({ seconds }: { seconds: number }) {
+  const c = useColors();
+  const ending = VOICE_MAX_SECONDS - seconds <= 5;
+  const color = ending ? c.warn : c.priText;
+  const time = `${fa(seconds)} از ${fa(VOICE_MAX_SECONDS)} ثانیه`;
+  return (
+    <View
+      accessible
+      accessibilityRole="progressbar"
+      accessibilityLabel="زمان ضبط صدا"
+      accessibilityValue={{ min: 0, max: VOICE_MAX_SECONDS, now: seconds, text: time }}
+      style={{ minHeight: 96, padding: 14, gap: 14, justifyContent: 'center', backgroundColor: ending ? c.warnTint : c.priTint, borderRadius: 12 }}
+    >
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap', justifyContent: 'space-between' }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+          <Icon name="mic" size={18} color={color} />
+          <T size={14} w="bold" color={color}>در حال ضبط</T>
+        </View>
+        <T size={14} w="bold" color={color}>{time}</T>
+      </View>
+      <View style={{ height: 7, borderRadius: 99, backgroundColor: c.line2, overflow: 'hidden' }}>
+        <ProgressFill fraction={seconds / VOICE_MAX_SECONDS} color={color} />
+      </View>
+    </View>
+  );
+}
+
 const KIND: Record<string, string> = { apartment: 'آپارتمان', villa: 'ویلایی', shop: 'مغازه', office: 'دفتر کار', land: 'زمین' };
 const TEMP: Record<string, string> = { hot: 'جدی و فوری', warm: 'معمولی', cold: 'فعلاً دست نگه داشته' };
 const fa = (n: number) => toFaDigits(n);
@@ -302,27 +330,31 @@ export function FillAssistant<F extends VoiceForm>({
             </T>
           </>
         )}
-        <TextInput
-          value={text}
-          onChangeText={(v) => {
-            setText(v);
-            if (phase.s === 'error' || (phase.s === 'done' && !phase.chips.length)) setPhase({ s: 'idle' });
-          }}
-          multiline
-          maxLength={TEXT_MAX}
-          editable={!busy}
-          placeholder={
-            form === 'listing'
-              ? 'مثلاً: آپارتمان فروشی در سعادت‌آباد، ۱۲۰ متر، دو خواب، طبقه سوم، هشت و نیم میلیارد، مالک آقای رضایی'
-              : 'مثلاً: خانم احمدی، دنبال رهن و اجاره در ونک، ۸۰ تا ۱۰۰ متر، تا ۵۰۰ میلیون ودیعه'
-          }
-          placeholderTextColor={c.faint}
-          accessibilityLabel="متن برای پر کردن فرم"
-          style={[
-            input,
-            { minHeight: 96, maxHeight: 220, paddingHorizontal: 14, paddingVertical: 10, lineHeight: 28, textAlign: 'right', textAlignVertical: 'top' },
-          ]}
-        />
+        {mic.seconds !== null ? (
+          <VoiceTimer seconds={mic.seconds} />
+        ) : (
+          <TextInput
+            value={text}
+            onChangeText={(v) => {
+              setText(v);
+              if (phase.s === 'error' || (phase.s === 'done' && !phase.chips.length)) setPhase({ s: 'idle' });
+            }}
+            multiline
+            maxLength={TEXT_MAX}
+            editable={!busy}
+            placeholder={
+              form === 'listing'
+                ? 'مثلاً: آپارتمان فروشی در سعادت‌آباد، ۱۲۰ متر، دو خواب، طبقه سوم، هشت و نیم میلیارد، مالک آقای رضایی'
+                : 'مثلاً: خانم احمدی، دنبال رهن و اجاره در ونک، ۸۰ تا ۱۰۰ متر، تا ۵۰۰ میلیون ودیعه'
+            }
+            placeholderTextColor={c.faint}
+            accessibilityLabel="متن برای پر کردن فرم"
+            style={[
+              input,
+              { minHeight: 96, maxHeight: 220, paddingHorizontal: 14, paddingVertical: 10, lineHeight: 28, textAlign: 'right', textAlignVertical: 'top' },
+            ]}
+          />
+        )}
         {recording ? (
           <View style={{ flexDirection: 'row', gap: 8 }}>
             {btn('s', 'x', 'لغو', () => void mic.finish('discard'), false)}
@@ -340,9 +372,9 @@ export function FillAssistant<F extends VoiceForm>({
             )}
           </View>
         )}
-        <T size={13} color={recording ? c.bad : c.mute} accessibilityLiveRegion="polite">
+        <T size={13} color={c.mute} accessibilityLiveRegion="polite">
           {recording
-            ? `در حال ضبط، ${fa(mic.seconds ?? 0)} از ${fa(VOICE_MAX_SECONDS)} ثانیه. با پایان ضبط، صدا به آوانگار ارسال می‌شود.`
+            ? 'با پر شدن نوار، صدا به آوانگار ارسال می‌شود.'
             : phase.s === 'work' && phase.via === 'voice'
               ? 'آوانگار در حال تبدیل گفتار به متن است…'
               : 'برای پر کردن فرم با صدا، «با صدا بگویید» را بزنید. صدا در آوانگار پردازش می‌شود.'}
