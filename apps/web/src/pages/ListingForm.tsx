@@ -2,6 +2,7 @@ import { writeError } from '../layout/useWrite';
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { useBlocker } from 'react-router';
 import { FormExit } from '../layout/BackButton';
+import { focusInvalid } from '../layout/Steps';
 import { LeaveDialog } from '../layout/LeaveDialog';
 import { amountText, FieldError, onlyAmount, onlyDecimal, onlyDigits, phoneDigits, PhoneInput, Req } from '../layout/Field';
 import { useMember } from '../auth/AuthContext';
@@ -339,13 +340,7 @@ export function ListingForm({ listing, title, submitLabel, cancelTo, showStatus,
     setSaveError('');
     setShowErrors(true);
     if (Object.keys(validation).length) {
-      // اولین فیلد خالی دیده و آمادهٔ نوشتن شود
-      requestAnimationFrame(() => {
-        const el = formRef.current?.querySelector<HTMLInputElement>('[aria-invalid="true"]');
-        // پیش از باز شدن صفحه‌کلید، فیلد و پیامش را یک‌جا به محدوده دید بیاور.
-        el?.scrollIntoView({ block: 'center', behavior: 'instant' });
-        el?.focus({ preventScroll: true });
-      });
+      requestAnimationFrame(() => focusInvalid(formRef.current));
       return;
     }
     const fields = toFields(f, keep);

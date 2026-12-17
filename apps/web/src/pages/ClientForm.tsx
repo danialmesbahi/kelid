@@ -11,6 +11,7 @@ import { PageSkeleton } from '../layout/PageSkeleton';
 import { useToast } from '../layout/Toasts';
 import { useGoBack } from '../layout/useGoBack';
 import { FormExit } from '../layout/BackButton';
+import { focusInvalid } from '../layout/Steps';
 import { LeaveDialog } from '../layout/LeaveDialog';
 import { amountText, FieldError, onlyAmount, onlyDigits, phoneDigits, PhoneInput, Req } from '../layout/Field';
 import { VoiceFill } from '../voice/VoiceFill';
@@ -160,11 +161,7 @@ function ClientForm({ client, onSaved }: { client?: Client; onSaved: (c: Client,
       setError(!input.name ? NAME_MSG : PHONE_MSG);
       if (!input.name) setNameErr(true);
       else setPhoneErr(true);
-      requestAnimationFrame(() => {
-        const el = formRef.current?.querySelector<HTMLInputElement>('[aria-invalid="true"]');
-        el?.focus({ preventScroll: true });
-        el?.scrollIntoView({ block: 'center', behavior: 'smooth' });
-      });
+      requestAnimationFrame(() => focusInvalid(formRef.current));
       return;
     }
     setError('');

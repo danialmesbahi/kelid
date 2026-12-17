@@ -92,9 +92,11 @@ export function StepNav({ steps, onNext, done }: { steps: Steps; onNext?: () => 
   );
 }
 
-/** بعد از رفتن به مرحلهٔ خطادار، اولین فیلد نادرست دیده و آمادهٔ نوشتن شود. */
+/** اولین فیلد نادرست را بدون پرش اولیه فوکوس کن و به وسط صفحه بیاور. */
 export function focusInvalid(root: HTMLElement | null) {
   const el = root?.querySelector<HTMLInputElement>('[aria-invalid="true"]');
-  el?.focus({ preventScroll: true });
-  el?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  if (!el) return;
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  el.focus({ preventScroll: true });
+  el.scrollIntoView({ block: 'center', behavior: reduced ? 'instant' : 'smooth' });
 }
