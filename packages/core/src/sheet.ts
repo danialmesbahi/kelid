@@ -1,5 +1,6 @@
 // ورود فایل‌ها از جدول (اکسل یا CSV): ستون‌ها از روی سرتیترشان شناخته می‌شوند و هر ردیف یک فایل می‌شود.
-// همه‌چیز قاعده‌ای است و بی اینترنت کار می‌کند؛ ردیفی که محله یا متراژ ندارد کنار می‌رود و دلیلش گفته می‌شود.
+// همه‌چیز قاعده‌ای است و بی اینترنت کار می‌کند؛ ردیفی که محله، متراژ یا مبلغ لازم را ندارد کنار می‌رود و دلیلش گفته می‌شود.
+import { listingPriceErrors } from './listingPrice';
 import type { DealType, PropertyKind } from './model';
 import { normalizeForSearch, toEnDigits } from './persian';
 import type { NewListing } from './store';
@@ -109,6 +110,7 @@ export function parseCsv(text: string): string[][] {
 /** «۸٫۵ میلیارد»، «2,500,000,000»، «۴۵۰ میلیون تومان» → عدد تومان. عدد خالی همان تومان است. */
 export function parseAmount(raw: string): number | undefined {
   const t = toEnDigits(raw).replace(/[٬,،\s]/g, (m) => (m.trim() ? '' : ' ')).replace(/٫/g, '.');
+  if (/[-−]\s*\d/.test(t)) return undefined;
   let sum = 0;
   let found = false;
   for (const m of t.matchAll(/(\d+(?:\.\d+)?)\s*(میلیارد|میلیون|هزار)?/g)) {
@@ -204,6 +206,12 @@ export function sheetRows(table: readonly (readonly string[])[], columns: readon
     const neighborhood = v.neighborhood ?? '';
     if (!neighborhood || !area || area <= 0) {
       out.push({ line, notes, error: !neighborhood && !area ? 'محله و متراژ ندارد' : !neighborhood ? 'محله ندارد' : 'متراژ ندارد' });
+      return;
+    }
+    const priceErrors = listingPriceErrors(deal, { total, deposit, monthlyRent });
+    const priceError = Object.values(priceErrors).join(' ');
+    if (priceError) {
+      out.push({ line, notes, error: priceError });
       return;
     }
     let phone = v.ownerPhone ? phoneOf(v.ownerPhone) : '';

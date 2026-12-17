@@ -27,6 +27,26 @@ describe('sheet import', () => {
     expect(parseAmount('توافقی')).toBeUndefined();
   });
 
+  it('only imports rows with all amounts for their deal type', () => {
+    const table = [
+      ['نوع معامله', 'محله', 'متراژ', 'قیمت کل', 'ودیعه', 'اجاره ماهانه'],
+      ['فروش', 'ونک', '۷۰', 'توافقی', '۲۰۰ میلیون', '۱۰ میلیون'],
+      ['رهن کامل', 'ونک', '۷۰', '۵ میلیارد', '۰', '۱۰ میلیون'],
+      ['رهن و اجاره', 'ونک', '۷۰', '', '', '۱۰ میلیون'],
+      ['رهن و اجاره', 'ونک', '۷۰', '', '۲۰۰ میلیون', '-۱'],
+      ['رهن و اجاره', 'ونک', '۷۰', '', '', ''],
+      ['رهن کامل', 'ونک', '۷۰', '', '۳۰۰ میلیون', ''],
+    ];
+    const rows = sheetRows(table, guessColumns(table[0]!), 1405);
+    expect(rows.filter((r) => r.listing)).toHaveLength(1);
+    expect(rows[0]!.error).toContain('قیمت کل');
+    expect(rows[1]!.error).toContain('رهن کامل');
+    expect(rows[2]!.error).toContain('ودیعه');
+    expect(rows[3]!.error).toContain('اجاره ماهانه');
+    expect(rows[4]!.error).toMatch(/ودیعه.*اجاره ماهانه/);
+    expect(rows[5]!.listing).toMatchObject({ deal: 'full', price: { deposit: 300_000_000 } });
+  });
+
   it('turns rows into listings and explains skipped ones', () => {
     const table = parseCsv(sheetTemplate());
     const cols = guessColumns(table[0]!);

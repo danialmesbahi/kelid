@@ -72,8 +72,9 @@ function useVisibleBox() {
     const html = document.documentElement;
     const was = html.style.overflow;
     const winY = scrollY;
+    const opener = document.activeElement;
     const frames: Array<[Element, number]> = [];
-    for (let el = document.activeElement?.parentElement; el; el = el.parentElement) if (el.scrollTop > 0) frames.push([el, el.scrollTop]);
+    for (let el = opener?.parentElement; el; el = el.parentElement) if (el.scrollTop > 0) frames.push([el, el.scrollTop]);
     html.style.overflow = 'hidden';
     return () => {
       cancelAnimationFrame(raf);
@@ -85,9 +86,12 @@ function useVisibleBox() {
         for (const [el, top] of frames) el.scrollTop = top;
       };
       back();
-      // صفحه‌کلید iOS بعد از بسته شدن یک بار دیگر صفحه را جابه‌جا می‌کند
-      requestAnimationFrame(back);
-      setTimeout(back, 350);
+      // بعد از بسته شدن کیبورد iOS فقط تا وقتی فوکوس به فیلد دیگری نرفته، جای قبلی را برگردان.
+      const restoreIfIdle = () => {
+        if (document.activeElement === opener || document.activeElement === document.body) back();
+      };
+      requestAnimationFrame(restoreIfIdle);
+      setTimeout(restoreIfIdle, 350);
     };
   }, []);
   return box;
