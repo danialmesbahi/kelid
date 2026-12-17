@@ -246,7 +246,7 @@ h2 .mute { font-weight: 700; }
 
 /* ── یک روز با بوملک: چهار قدم واقعی، پس شماره دارند ── */
 .flow .steps { list-style: none; display: flex; flex-direction: column; gap: clamp(56px, 8vw, 110px); margin: 64px 0 0; padding: 0; }
-.step { display: grid; grid-template-columns: 1fr 1fr; gap: clamp(28px, 6vw, 88px); align-items: center; isolation: isolate; }
+.step { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(28px, 6vw, 88px); align-items: center; isolation: isolate; }
 .step:nth-child(even) .step-tx { order: 2; }
 .step-tx { display: flex; flex-direction: column; gap: 14px; max-width: 480px; }
 .step .n { display: grid; place-items: center; width: 50px; height: 50px; border-radius: 15px; background: var(--pri); color: var(--pri-ink); font-size: 21px; font-weight: 800; box-shadow: 0 12px 26px -12px var(--pri); }
@@ -280,22 +280,36 @@ h2 .mute { font-weight: 700; }
 
 /* امنیت اطلاعات دفتر */
 .security { display: grid; grid-template-columns: 1.14fr 1fr; gap: 4%; align-items: center; }
-.security-copy h2 { font-size: clamp(32px, 4.4vw, 54px); }
+.security-copy .eb { margin-bottom: 18px; }
+.security-copy h2 { font-size: clamp(32px, 4.4vw, 54px); line-height: 1.45; }
 .security-copy h2 span { display: block; color: var(--pri-text); }
-.security-copy .lead { margin-top: 18px; max-width: 480px; text-wrap: balance; }
-.security-points { display: grid; gap: 12px; list-style: none; margin: 24px 0 0; padding: 0; }
-.security-points li { display: flex; align-items: flex-start; gap: 10px; line-height: 1.8; color: var(--ink2); text-wrap: pretty; }
-.security-points .ic { flex: none; margin-top: 4px; width: 19px; height: 19px; padding: 3px; border-radius: 50%; background: var(--pri); color: var(--pri-ink); stroke-width: 3; }
+.security-copy .lead { margin-top: 22px; max-width: 25em; text-wrap: balance; }
+.security-points {
+  display: grid; gap: 16px; list-style: none; max-width: 460px;
+  margin: 26px 0 0; padding: 24px 0 0; border-top: 1px solid var(--line2);
+}
+.security-points li { display: flex; align-items: flex-start; gap: 12px; font-size: 16px; line-height: 1.85; color: var(--ink2); text-wrap: balance; }
+.security-points b { color: var(--ink); font-weight: 650; }
+.security-points .ic {
+  flex: none; width: 19px; height: 19px; margin-top: calc(.925em - 9.5px); padding: 3px;
+  border-radius: 50%; background: var(--pri); color: var(--pri-ink); stroke-width: 3;
+}
 .security-art { position: relative; justify-self: center; width: min(38vw, 446px); padding-bottom: 22px; }
 .security-art img { display: block; width: 100%; height: auto; }
 .security-art::after { content: ""; position: absolute; inset: auto 16% 0; height: 7%; background: radial-gradient(closest-side, rgb(8 55 42 / 19%), transparent); filter: blur(6px); }
+@media (prefers-reduced-motion: no-preference) {
+  .security-art img, .security-art::after { animation: security-float 4.4s ease-in-out infinite; }
+  .security-art::after { animation-name: security-shadow; }
+  @keyframes security-float { 50% { transform: translateY(clamp(-20px, -2vw, -12px)); } }
+  @keyframes security-shadow { 50% { transform: scaleX(.8); opacity: .5; } }
+}
 @media (max-width: 760px) {
-  .security { max-width: 540px; grid-template-columns: minmax(0, 1fr); gap: 22px; }
+  .security { max-width: 540px; grid-template-columns: minmax(0, 1fr); gap: 28px; }
   .security-art { grid-row: 1; width: min(58vw, 260px); padding-bottom: 14px; }
   .security-copy h2 { font-size: clamp(27px, 8vw, 38px); }
-  .security-copy .lead { margin-top: 12px; }
-  .security-points { margin-top: 18px; gap: 10px; }
-  .security-points li { text-wrap: balance; }
+  .security-copy .lead { margin-top: 16px; }
+  .security-points { margin-top: 22px; padding-top: 20px; }
+  .security-points li { gap: 10px; font-size: 15px; }
 }
 
 /* ── هوش مصنوعی: بخش اختصاصی با فیلم تمام‌عرض که خودش پخش می‌شود، مثل معرفی محصول. ── */
@@ -667,9 +681,6 @@ h2 .mute { font-weight: 700; }
   .hdr-in { grid-template-columns: auto 1fr; }
   .hdr-nav { display: none; }
   .hdr-menu { display: grid; }
-  .step { grid-template-columns: 1fr; }
-  .step:nth-child(even) .step-tx { order: 0; }
-  .step-v { max-width: 560px; }
   .more { grid-template-columns: 1fr 1fr; }
   .night-in, .faq { grid-template-columns: 1fr; gap: 36px; }
   .dlx-grid { grid-template-columns: 1fr; }
@@ -680,6 +691,22 @@ h2 .mute { font-weight: 700; }
   .ftr-grid { grid-template-columns: repeat(3, 1fr); }
   .ftr-b { grid-column: 1 / -1; max-width: 560px; }
   .assure { grid-template-columns: 1fr; max-width: 520px; }
+}
+
+/* چهار قدم روی تبلت هم یک‌درمیان کنار تصویر می‌مانند. */
+@media (min-width: 600px) and (max-width: 920px) {
+  .step { gap: 4vw; }
+  .step-tx { gap: 12px; }
+  .step .n { width: 42px; height: 42px; border-radius: 12px; font-size: 18px; }
+  .step-tx > p { font-size: 15.5px; line-height: 1.85; }
+  .step .ticks li { font-size: 13px; gap: 5px; padding-inline: 7px 10px; }
+  .step-v { border-radius: 18px; }
+  .step-shot { border-radius: 17px; }
+}
+@media (max-width: 599px) {
+  .step { grid-template-columns: minmax(0, 1fr); }
+  .step:nth-child(even) .step-tx { order: 0; }
+  .step-v { max-width: 560px; padding: 20px 16px; }
 }
 
 /* ── گوشی ── */
@@ -696,7 +723,6 @@ h2 .mute { font-weight: 700; }
   .win { display: none; }
   .hero-phone { display: block; }
   .hero-phone .iph { font-size: 9px; }
-  .step-v { padding: 20px 16px; }
   .more { grid-template-columns: 1fr; }
   .more li { padding: 22px 20px; }
   .hw { grid-template-columns: 1fr; }

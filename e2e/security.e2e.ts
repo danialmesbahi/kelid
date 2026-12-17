@@ -30,3 +30,27 @@ for (const width of [320, 390, 768, 1081, 1440]) {
     expect(await section.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
   });
 }
+
+test('the lock floats independently and honors reduced motion', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.goto(site + '/security');
+  const lock = page.getByRole('img', { name: /قفل سبز/ });
+  await lock.evaluate((img: HTMLImageElement) => img.decode());
+  await page.evaluate(() => document.fonts.ready);
+  const positions = await lock.evaluate((img) => {
+    const [motion] = img.getAnimations();
+    if (!motion) throw new Error('Missing lock animation');
+    const duration = Number(motion.effect!.getTiming().duration);
+    const heading = document.getElementById('security-t')!;
+    motion.pause();
+    return [0, 0.5, 1].map((fraction) => {
+      motion.currentTime = fraction * duration;
+      return { lock: img.getBoundingClientRect().top, heading: heading.getBoundingClientRect().top };
+    });
+  });
+  expect(positions[1]!.lock).toBeLessThan(positions[0]!.lock - 8);
+  expect(positions[1]!.heading).toBe(positions[0]!.heading);
+  expect(positions[2]).toEqual(positions[0]);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect(lock).toHaveCSS('animation-name', 'none');
+});
