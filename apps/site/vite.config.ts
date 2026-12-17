@@ -6,6 +6,7 @@ import releaseConfig from '../../scripts/releaseConfig.cjs';
 import { pageRoutes } from '../../scripts/pageRoutes.mts';
 import { sitePath } from './src/siteRoutes';
 import { androidPreview } from './build/android';
+import { pageMeta, robots, siteOrigin, sitemap } from './build/seo';
 import { missingPage, notFoundHtml } from './build/notFound';
 import { toFaDigits } from '../../packages/core/src/persian';
 import { DEFAULT_CATALOG, TRIAL_DAYS, type Catalog } from '../../packages/core/src/plans';
@@ -25,15 +26,16 @@ export default defineConfig(async ({ mode, command }) => {
   const desktop = !webOnly && windows && mac;
   const api = env.VITE_SITE_API_URL ?? (mode === 'development' ? 'http://localhost:3000' : '');
   const cfg: SiteConfig = {
-    site: (env.VITE_SITE_URL ?? '').replace(/\/$/, ''),
+    site: env.VITE_SITE_URL ? siteOrigin(env.VITE_SITE_URL) : '',
     app: (env.VITE_SITE_APP_URL || 'http://localhost:5173').replace(/\/+$/, ''),
     windows: desktop ? windows : '',
     mac: desktop ? mac : '',
     api: api === 'off' ? '' : api.replace(/\/+$/, ''),
   };
+  const indexable = command === 'build' && mode !== 'preview-launch';
   return {
     appType: 'mpa' as const,
-    plugins: [pageRoutes(sitePath), androidPreview(command === 'build' || webOnly), site(cfg, await catalogFor(mode === 'preview-launch' ? '' : cfg.api))],
+    plugins: [pageRoutes(sitePath), androidPreview(command === 'build' || webOnly), site(cfg, indexable, await catalogFor(mode === 'preview-launch' ? '' : cfg.api))],
     server: { port: 5175, strictPort: true },
     preview: { port: 4175, strictPort: true },
     build: { outDir: 'dist', emptyOutDir: true, assetsInlineLimit: 0 },
@@ -56,8 +58,8 @@ async function catalogFor(api: string, fallback = offline): Promise<SiteCatalog>
   return fallback;
 }
 
-function site(cfg: SiteConfig, catalog: SiteCatalog): Plugin {
-  const parts: Record<string, () => string> = { skyline, appdesk: appDesktop, heroart: heroArt, heropreload: heroPreload, iphone, desktop, qr: () => qr(`${cfg.site}/download`), cities, offline: offlineArt, final: finalArt, faqart: faqArt, pricing: () => pricing(catalog, cfg.api), faq: faqHtml, jsonld: () => jsonLd(cfg, catalog) };
+function site(cfg: SiteConfig, indexable: boolean, catalog: SiteCatalog): Plugin {
+  const parts: Record<string, () => string> = { metadata: () => pageMeta(cfg.site, indexable), skyline, appdesk: appDesktop, heroart: heroArt, heropreload: heroPreload, iphone, desktop, qr: () => qr(`${cfg.site}/download`), cities, offline: offlineArt, final: finalArt, faqart: faqArt, pricing: () => pricing(catalog, cfg.api), faq: faqHtml, jsonld: () => jsonLd(cfg, catalog) };
   const vars: Record<string, string> = { cover: COVER, site: cfg.site, app: cfg.app, appHost: new URL(cfg.app).host, windows: cfg.windows, mac: cfg.mac, menu: menuIcon, year: faYear() };
   return {
     name: 'kelid-site',
@@ -126,9 +128,8 @@ function site(cfg: SiteConfig, catalog: SiteCatalog): Plugin {
       if (font) html = html.replace('</title>', `</title>\n<link rel="preload" href="/assets/${font}" as="font" type="font/woff2" crossorigin>`);
       writeFileSync(htmlPath, html);
       writeFileSync(`${out}/404.html`, notFoundHtml(html));
-      writeFileSync(`${out}/robots.txt`, `User-agent: *\nAllow: /\n\nSitemap: ${cfg.site}/sitemap.xml\n`);
-      const today = new Date().toISOString().slice(0, 10);
-      writeFileSync(`${out}/sitemap.xml`, `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n  <url><loc>${cfg.site}/</loc><lastmod>${today}</lastmod><priority>1.0</priority></url>\n</urlset>\n`);
+      writeFileSync(`${out}/robots.txt`, robots(cfg.site, indexable));
+      writeFileSync(`${out}/sitemap.xml`, sitemap(cfg.site));
     },
   };
 }
