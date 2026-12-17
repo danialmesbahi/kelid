@@ -28,7 +28,6 @@ export function pageMeta(site: string, indexable: boolean) {
   const title = escape(home.title);
   const description = escape(home.description);
   return `<title>${title}</title>
-${site === 'https://boomelk.ir' ? '<meta name="enamad" content="30260260">' : ''}
 <meta name="description" content="${description}">
 <meta name="keywords" content="${escape(home.keywords.join(', '))}">
 <link rel="canonical" href="${url}">

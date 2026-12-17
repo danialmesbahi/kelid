@@ -200,7 +200,7 @@ export function jsonLd(c: SiteConfig, cat: Catalog): string {
         name: 'ثبت صوتی فایل ملک با هوش مصنوعی بوملک',
         description: 'مشاور املاک مشخصات ملک را می‌گوید و هوش مصنوعی بوملک فرم را پر می‌کند. سپس محله و خیابان از نقشه شهر پیشنهاد می‌شود.',
         thumbnailUrl: `${c.site}/ai/poster.jpg`,
-        contentUrl: `${c.site}/ai/film.mp4`,
+        contentUrl: `${c.site}/ai/film.mp4?v=74ef8cdfbe19`,
         uploadDate: '2026-10-31',
         duration: AI_FILM_DURATION,
         inLanguage: 'fa-IR',

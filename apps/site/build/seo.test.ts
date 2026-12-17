@@ -43,7 +43,7 @@ it('builds one public landing page with matching search, social and structured m
     expect(html).toContain(`name="keywords" content="${home.keywords.join(', ')}"`);
     expect(html).toContain(`rel="canonical" href="${site}/"`);
     expect(html).toContain('name="robots" content="index, follow');
-    expect(html).toContain('<meta name="enamad" content="30260260">');
+    expect(html).not.toContain('name="enamad"');
     expect(html).not.toMatch(/localhost|{{|<!--@|noindex|href="\/guides/);
     for (const platform of ['windows', 'mac', 'android']) {
       expect(html).toContain('href="https://app.boomelk.ir/?install=' + platform + '"');
@@ -59,7 +59,7 @@ it('builds one public landing page with matching search, social and structured m
   }
 }, 30000);
 
-it('keeps verification domain-specific and previews out of search', () => {
+it('validates site origins and keeps previews out of search', () => {
   const tags = pageMeta('https://preview.example', false);
   expect(tags).toContain('name="robots" content="noindex"');
   expect(tags).not.toContain('enamad');
