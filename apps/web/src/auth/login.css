@@ -44,6 +44,8 @@ html[dir="rtl"] .lg-otp { justify-content: end; }
 @keyframes kl-lg-shake { 20% { translate: -8px 0; } 40% { translate: 7px 0; } 60% { translate: -5px 0; } 80% { translate: 3px 0; } }
 
 .lg-msg { display: flex; align-items: flex-start; gap: 8px; min-height: 26px; margin: 0; max-width: 520px; font-size: 14.5px; line-height: 1.8; color: var(--mute); }
+.lg-msg:has(.lg-paste) { align-items: center; flex-wrap: wrap; justify-content: space-between; }
+.lg-msg .lg-paste { min-height: 44px; font-weight: 700; }
 .lg-msg > .ic { flex: none; margin-top: 4px; }
 .lg-msg.err { color: var(--bad); font-weight: 600; animation: kl-fadein 200ms ease both; }
 .lg .wl-body:has(.loc-pc) { gap: 14px; }

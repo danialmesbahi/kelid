@@ -11,6 +11,7 @@ import { CityField } from '../places/CityField';
 import { ApiError, deviceLabel, type DeviceLimit, type InviteInfo, type Session } from './api';
 import { seen } from './AccountSection';
 import { formatPhone, phoneDigits, phoneInputText } from './phone';
+import { useSmsCode } from './useSmsCode';
 import { useAuth } from './AuthContext';
 import { TrialPrices } from '../billing/TrialPrices';
 import { keepCatalog, useCatalog } from '../billing/catalog';
@@ -30,6 +31,11 @@ const STEP_LABEL: Record<Step, string> = {
 };
 const LEN = 6;
 const MIN_PASSWORD = 8;
+
+function pastedCode(text: string) {
+  const matches = toEnDigits(text).match(/\d+/g)?.filter((n) => n.length === LEN) ?? [];
+  return new Set(matches).size === 1 ? matches[0] : undefined;
+}
 
 function errorText(e: unknown, step: Step): string {
   if (!(e instanceof ApiError)) return 'مشکلی پیش آمد. دوباره امتحان کنید.';
@@ -127,8 +133,13 @@ export function Login({ onDone }: { onDone: (mode: AuthMode) => void }) {
   const confirmationRef = useRef<HTMLInputElement>(null);
   const phoneRef = useRef<HTMLInputElement>(null);
 
+  const sms = useSmsCode(step === 'code' && !busy, (value) => {
+    if (!code && value.length === LEN && /^\d+$/.test(value)) onCode(value);
+  });
+
   const order: Step[] = ['phone', 'otp', 'code', 'nouser', 'join', 'details', 'trial', 'newpass', 'devices'];
   const go = (s: Step, f: Flow = flow) => {
+    if (s !== 'code') sms.cancel();
     setDir(order.indexOf(s) >= order.indexOf(step) ? 1 : -1);
     setError('');
     setErrCode('');
@@ -150,6 +161,8 @@ export function Login({ onDone }: { onDone: (mode: AuthMode) => void }) {
   useEffect(() => {
     bodyRef.current?.closest('form')?.scrollTo(0, 0);
     bodyRef.current?.scrollTo(0, 0);
+    // فوکوس ورودی کد برای پیشنهاد پیامک روی صفحه‌کلید گوشی لازم است.
+    if (step === 'code') return codeRef.current?.focus({ preventScroll: true });
     if (isPhone) return;
     if (step === 'phone' && existing) passRef.current?.focus();
     else bodyRef.current?.querySelector<HTMLInputElement>('input:not([readonly])')?.focus();
@@ -243,6 +256,7 @@ export function Login({ onDone }: { onDone: (mode: AuthMode) => void }) {
 
   const sendCode = async () => {
     if (!api || busy || !validPhone()) return;
+    sms.start();
     // ویرایش رمز یا برگشت به همان شماره تا مهلت ارسال دوباره، پیامک تازه مصرف نمی‌کند.
     if (step === 'otp' && sentTo === phone && resendAt > Date.now()) {
       setNow(Date.now());
@@ -259,6 +273,7 @@ export function Login({ onDone }: { onDone: (mode: AuthMode) => void }) {
       setCode('');
       if (step !== 'code') go('code');
     } catch (e) {
+      sms.cancel();
       if (e instanceof ApiError && e.code === 'too_many' && step === 'code') setResendAt(Date.now() + (e.retryAfter ?? 60) * 1000);
       fail(e);
     } finally {
@@ -463,13 +478,25 @@ export function Login({ onDone }: { onDone: (mode: AuthMode) => void }) {
     go('otp', 'signup');
   };
 
-  const onCode = (raw: string) => {
+  function onCode(raw: string) {
+    sms.cancel();
     const v = toEnDigits(raw).replace(/\D/g, '').slice(0, LEN);
     setCode(v);
     if (error) setError('');
     // رقم ششم = ورود، بدون زدن دکمه (پر شدن خودکار از پیامک هم همین‌طور)
     if (v.length === LEN) void verify(v);
-  };
+  }
+
+  async function pasteCode() {
+    const input = codeRef.current;
+    if (!input || busy) return;
+    // فقط با لمس کاربر. اگر در این فاصله شماره یا ورودی عوض شد، نتیجه کنار گذاشته می‌شود.
+    const value = await navigator.clipboard.readText().then(pastedCode, () => undefined);
+    if (input !== codeRef.current || input.readOnly || input.value !== code) return;
+    if (value) return onCode(value);
+    reject('bad_code', 'کد شش‌رقمی را کپی کنید یا اینجا بنویسید.');
+    input.focus();
+  }
 
   const steps: Step[] =
     step === 'devices' ? [] : step === 'join' ? ['otp', 'code', 'join'] :
@@ -666,6 +693,8 @@ export function Login({ onDone }: { onDone: (mode: AuthMode) => void }) {
                 <input
                   ref={codeRef}
                   className="lg-otp-in"
+                  name="otp"
+                  dir="ltr"
                   type="text"
                   inputMode="numeric"
                   autoComplete="one-time-code"
@@ -673,6 +702,13 @@ export function Login({ onDone }: { onDone: (mode: AuthMode) => void }) {
                   maxLength={LEN}
                   value={code}
                   onChange={(e) => onCode(e.target.value)}
+                  onPaste={(e) => {
+                    const pasted = e.clipboardData.getData('text');
+                    if (pasted.length < LEN) return;
+                    e.preventDefault();
+                    const value = pastedCode(pasted);
+                    if (!busy && value) onCode(value);
+                  }}
                   aria-label="کد شش‌رقمی"
                   aria-invalid={!!error}
                   aria-describedby={error ? 'lg-otp-error lg-msg' : 'lg-msg'}
@@ -686,6 +722,11 @@ export function Login({ onDone }: { onDone: (mode: AuthMode) => void }) {
               </div>
               {error && <Message id="lg-otp-error" error={error} />}
               <Message id="lg-msg" error="">
+                {isPhone && typeof navigator.clipboard?.readText === 'function' && (
+                  <button type="button" className="lnk lg-link lg-paste" onClick={pasteCode} disabled={busy}>
+                    چسباندن کد
+                  </button>
+                )}
                 {left > 0 ? (
                   <span className="mute">ارسال دوباره تا <b className="lg-num">{clock(left)}</b></span>
                 ) : (

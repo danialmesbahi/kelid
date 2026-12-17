@@ -71,6 +71,83 @@ async function chooseCity(page: Page) {
   await page.getByRole('option', { name: 'بوشهر', exact: true }).click();
 }
 
+test('phone signup accepts an approved WebOTP even if it arrives before the SMS response', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 667 });
+  await page.addInitScript(() => {
+    Object.defineProperty(window, 'OTPCredential', { value: class {} });
+    Object.defineProperty(navigator.credentials, 'get', {
+      value: async ({ otp, signal }: { otp: { transport: string[] }; signal: AbortSignal }) => {
+        if (otp.transport[0] !== 'sms' || signal.aborted || document.querySelector('input[name="otp"]')) throw new Error();
+        return { code: '123456' };
+      },
+    });
+  });
+  await page.goto('http://localhost:5277/');
+  await page.getByRole('button', { name: 'ثبت‌نام دفتر تازه' }).click();
+  await page.locator('input[type=tel]').fill('09120000029');
+  await page.getByLabel('رمز عبور جدید', { exact: true }).fill('sample-test-29');
+  await page.getByLabel('تکرار رمز عبور', { exact: true }).fill('sample-test-29');
+  await page.getByRole('button', { name: 'دریافت کد تأیید' }).click();
+  await expect(page.getByLabel('نام شما')).toBeVisible();
+});
+
+test('mobile paste reads only on tap, ignores ambiguous codes and accepts a repeated SMS code', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.addInitScript(() => {
+    let reads = 0;
+    Object.defineProperty(navigator.clipboard, 'readText', {
+      value: async () => ++reads === 1 ? '۱۲۳۴۵۶ ۶۵۴۳۲۱' : 'کد ورود بوملک ۱۲۳۴۵۶\n@app.boomelk.ir #123456',
+    });
+  });
+  await page.goto('http://localhost:5277/');
+  await page.getByRole('button', { name: 'فراموشی رمز عبور' }).click();
+  await page.locator('input[type=tel]').fill('09120000029');
+  await page.getByRole('button', { name: 'دریافت کد', exact: true }).click();
+  const paste = page.getByRole('button', { name: 'چسباندن کد' });
+  await expect(paste).toBeInViewport();
+  await paste.click();
+  await expect(page.getByRole('alert')).toContainText('کد شش‌رقمی را کپی کنید');
+  await expect(page.getByLabel('کد شش‌رقمی')).toHaveValue('');
+  await paste.click();
+  await expect(page.getByRole('heading', { name: 'این شماره هنوز در بوملک حساب ندارد' })).toBeVisible();
+});
+
+test('leaving the SMS form or entering a digit cancels WebOTP and a pasted message still works', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 667 });
+  await page.addInitScript(() => {
+    Object.defineProperty(window, 'OTPCredential', { value: class {} });
+    Object.defineProperty(navigator.credentials, 'get', {
+      value: ({ signal }: { signal: AbortSignal }) => new Promise((resolve) => {
+        signal.addEventListener('abort', () => {
+          const data = document.documentElement.dataset;
+          data.aborts = String(Number(data.aborts ?? 0) + 1);
+          resolve({ code: '123456' });
+        });
+      }),
+    });
+  });
+  await page.goto('http://localhost:5277/');
+  await page.getByRole('button', { name: 'فراموشی رمز عبور' }).click();
+  await page.locator('input[type=tel]').fill('09120000029');
+  const send = page.getByRole('button', { name: 'دریافت کد', exact: true });
+  await send.click();
+  const input = page.getByLabel('کد شش‌رقمی');
+  await expect(input).toHaveAttribute('autocomplete', 'one-time-code');
+  await expect(input).toBeFocused();
+  await page.getByRole('button', { name: 'تغییر شماره' }).click();
+  await expect(page.locator('html')).toHaveAttribute('data-aborts', '1');
+  await send.click();
+  await input.fill('۲');
+  await expect(page.locator('html')).toHaveAttribute('data-aborts', '2');
+  await expect(input).toHaveValue('2');
+  await input.evaluate((el) => {
+    const clipboardData = new DataTransfer();
+    clipboardData.setData('text/plain', 'کد ورود بوملک ۱۲۳۴۵۶\nلغو ۱۱');
+    el.dispatchEvent(new ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true }));
+  });
+  await expect(page.getByRole('heading', { name: 'این شماره هنوز در بوملک حساب ندارد' })).toBeVisible();
+});
+
 test('signup checks both passwords before requesting a code and only then asks about the office', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 667 });
   await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
