@@ -436,15 +436,16 @@ h2 .mute { font-weight: 700; }
 :is([data-os="ios"], [data-os="and"]) .dlc-ph { order: -1; }
 :is([data-os="ios"], [data-os="and"]) .dlc-qr { display: none; }
 /* راهنمای آیفون: popover بومی؛ روی دسکتاپ وسط صفحه، روی گوشی از پایین بالا می‌آید. */
-.iosg { width: min(680px, calc(100% - 32px)); max-height: calc(100dvh - 32px); margin: auto; padding: 28px; overflow: auto; border: 0; border-radius: 28px; background: var(--paper); color: var(--ink); box-shadow: 0 40px 80px -30px rgba(0, 0, 0, .6); }
+.iosg { width: min(680px, calc(100% - 32px)); max-height: calc(100dvh - 32px); margin: auto; padding: 28px; overflow: hidden; border: 0; border-radius: 28px; background: var(--paper); color: var(--ink); box-shadow: 0 40px 80px -30px rgba(0, 0, 0, .6); }
 .iosg:popover-open { display: flex; flex-direction: column; gap: 16px; animation: kl-menu .35s var(--ease-expo); }
 .iosg::backdrop { background: rgba(0, 0, 0, .45); -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); }
 .iosg h3 { display: flex; align-items: center; gap: 10px; padding-inline-end: 48px; font-size: 22px; font-weight: 800; }
 .iosg h3 .os-logo { width: 24px; height: 24px; }
-.iosg-sub { color: var(--mute); font-size: 14.5px; line-height: 1.7; }
+.iosg-sub { margin-bottom: 16px; color: var(--mute); font-size: 14.5px; line-height: 1.7; }
 .iosg-x { position: absolute; top: 18px; left: 18px; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; border: 0; background: var(--sunk); color: var(--ink); cursor: pointer; }
 /* در راهنمای کوتاه آیفون، ارتفاع دکمه نباید با بلند شدن فهرست مراحل کم شود. */
 .iosg > * { flex-shrink: 0; }
+.iosg-steps { min-height: 0; flex-shrink: 1; overflow-y: auto; overscroll-behavior: contain; }
 .iosg .iosg-go { width: 100%; min-width: 0; min-height: 54px; height: auto; padding: 12px 16px; white-space: normal; text-align: center; line-height: 1.65; }
 .iosg-go .ic { flex-shrink: 0; }
 /* راهنمای نصب: هر قدم یک تکهٔ کوچک از همان چیزی که کاربر روی صفحه می‌بیند */

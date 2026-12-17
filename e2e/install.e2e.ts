@@ -12,8 +12,17 @@ test('landing links open the web install guide and the Safari action fits a shor
   }
   await page.locator('.dl-ios').click();
   const action = page.locator('.iosg-go');
-  await action.scrollIntoViewIfNeeded();
-  await expect(action).toBeInViewport({ ratio: 0.99 });
+  const steps = page.locator('.iosg-steps');
+  for (const [width, height] of [[375, 600], [320, 480], [667, 320]]) {
+    await page.setViewportSize({ width, height });
+    await steps.evaluate((el) => { el.scrollTop = 0; });
+    await expect(action).toBeInViewport({ ratio: 0.99 });
+    const before = await action.boundingBox();
+    await steps.evaluate((el) => { el.scrollTop = el.scrollHeight; });
+    expect(await steps.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
+    expect(await action.boundingBox()).toEqual(before);
+    await expect(steps.locator('li').last()).toBeInViewport();
+  }
   expect(await action.evaluate((el) => el.clientHeight >= 52 && el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight)).toBe(true);
 });
 
