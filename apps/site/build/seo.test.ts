@@ -45,6 +45,9 @@ it('builds one public landing page with matching search, social and structured m
     expect(html).toContain('name="robots" content="index, follow');
     expect(html).not.toContain('name="enamad"');
     expect(html).toContain('id="security"');
+    expect(html).toContain('/art/privacy-320.webp');
+    expect(html).toContain('/art/privacy-960.webp');
+    expect(html).toContain('امنیت اطلاعات و حریم خصوصی');
     expect(html).toContain('<h3>چطور یک فایل یا مشتری را فقط خودم ببینم؟</h3>');
     expect(html).not.toMatch(/localhost|{{|<!--@|noindex|href="\/guides/);
     for (const platform of ['windows', 'mac', 'android']) {

@@ -278,46 +278,25 @@ h2 .mute { font-weight: 700; }
 .more b { font-size: 17px; }
 .more span { color: var(--mute); line-height: 1.8; }
 
-/* امنیت اطلاعات و پیش‌نمایش یک فایل از دو دید */
-.security { display: grid; grid-template-columns: 1.06fr 1fr; gap: clamp(36px, 6vw, 84px); align-items: center; }
-.security h2 span { display: block; color: var(--pri-text); }
-.security .lead { margin-top: 16px; }
-.security-points { display: grid; gap: 20px; list-style: none; padding: 0; margin: 28px 0 0; }
-.security-points li { display: flex; gap: 14px; align-items: flex-start; }
-.security-points .ic { width: 44px; height: 44px; padding: 11px; border-radius: 14px; color: var(--pri-text); background: var(--pri-tint); }
-.security-points b { font-size: 17px; }
-.security-points p { margin-top: 2px; color: var(--ink2); line-height: 1.8; text-wrap: pretty; }
-.security-demo {
-  position: relative; isolation: isolate; overflow: hidden; border-radius: 28px; padding: clamp(28px, 3.6vw, 48px);
-  background: radial-gradient(ellipse at 75% 15%, #20695D, transparent 76%), var(--deep);
+/* امنیت اطلاعات دفتر */
+.security { display: grid; grid-template-columns: 1.14fr 1fr; gap: 4%; align-items: center; }
+.security-copy h2 { font-size: clamp(32px, 4.4vw, 54px); }
+.security-copy h2 span { display: block; color: var(--pri-text); }
+.security-copy .lead { margin-top: 18px; max-width: 480px; text-wrap: balance; }
+.security-points { display: grid; gap: 12px; list-style: none; margin: 24px 0 0; padding: 0; }
+.security-points li { display: flex; align-items: flex-start; gap: 10px; line-height: 1.8; color: var(--ink2); text-wrap: pretty; }
+.security-points .ic { flex: none; margin-top: 4px; width: 19px; height: 19px; padding: 3px; border-radius: 50%; background: var(--pri); color: var(--pri-ink); stroke-width: 3; }
+.security-art { position: relative; justify-self: center; width: min(38vw, 446px); padding-bottom: 22px; }
+.security-art img { display: block; width: 100%; height: auto; }
+.security-art::after { content: ""; position: absolute; inset: auto 16% 0; height: 7%; background: radial-gradient(closest-side, rgb(8 55 42 / 19%), transparent); filter: blur(6px); }
+@media (max-width: 760px) {
+  .security { max-width: 540px; grid-template-columns: minmax(0, 1fr); gap: 22px; }
+  .security-art { grid-row: 1; width: min(58vw, 260px); padding-bottom: 14px; }
+  .security-copy h2 { font-size: clamp(27px, 8vw, 38px); }
+  .security-copy .lead { margin-top: 12px; }
+  .security-points { margin-top: 18px; gap: 10px; }
+  .security-points li { text-wrap: balance; }
 }
-.security-demo::before {
-  content: ""; position: absolute; inset: 0; z-index: -1;
-  background: repeating-radial-gradient(circle at 5% 90%, transparent 0 36px, rgb(255 255 255 / 7%) 36px 37px);
-}
-.security-demo fieldset { border: 0; margin: auto; padding: 0; min-width: 0; max-width: 342px; width: 100%; }
-.security-demo legend { padding: 0; width: 100%; text-align: center; color: var(--deep-ink); font-size: 17px; font-weight: 650; }
-.security-switch { display: flex; padding: 4px; background: rgb(0 0 0 / 24%); border-radius: 16px; margin: 14px auto 22px; }
-.security-switch label { flex: 1; position: relative; cursor: pointer; }
-.security-switch input { position: absolute; opacity: 0; }
-.security-switch span { display: grid; place-items: center; min-height: 44px; color: var(--deep-ink); border-radius: 12px; font-weight: 650; }
-.security-switch input:checked + span { background: var(--paper); color: var(--pri-text); }
-.security-switch input:focus-visible + span { outline: 3px solid var(--lit); outline-offset: 2px; }
-.security-file { background: var(--paper); border-radius: 22px; overflow: hidden; box-shadow: 0 20px 48px -16px rgb(0 0 0 / 45%); }
-.security-cover {
-  aspect-ratio: 1.85; padding: 14px;
-  background: var(--sunk) url('../../../packages/ui/src/art/covers/cover-apartment-640.webp') center 62% / cover;
-}
-.security-cover span { display: inline-block; padding: 3px 12px; color: var(--pri-text); font-size: 13px; font-weight: 700; background: var(--paper); border-radius: 30px; }
-.security-info { padding: 20px; }
-.security-info b { font-size: 19px; }
-.security-info p { margin: 4px 0 16px; color: var(--mute); font-size: 14px; }
-.security-owner span { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 12px 4px; border-radius: 12px; font-weight: 650; font-size: 14px; background: var(--pri-tint); color: var(--pri-text); }
-.security-owner bdi { font-variant-numeric: tabular-nums; }
-.security-owner .security-visible { display: none; background: var(--sunk); color: var(--ink); }
-.security-demo:has([value="agent"]:checked) .security-visible { display: flex; }
-.security-demo:has([value="agent"]:checked) .security-hidden { display: none; }
-
 
 /* ── هوش مصنوعی: بخش اختصاصی با فیلم تمام‌عرض که خودش پخش می‌شود، مثل معرفی محصول. ── */
 .ai { position: relative; isolation: isolate; margin-top: clamp(72px, 10vw, 128px); padding-block: clamp(72px, 10vw, 128px); background: #05120E; color: var(--deep-ink); overflow: clip; }
@@ -696,7 +675,6 @@ h2 .mute { font-weight: 700; }
   .dlx-grid { grid-template-columns: 1fr; }
 }
 @media (max-width: 920px) {
-  .security { grid-template-columns: minmax(0, 1fr); max-width: 680px; gap: 28px; }
   .plans { grid-template-columns: 1fr; max-width: 520px; gap: 28px; }
   .plan.hot { margin-block: 0; }
   .ftr-grid { grid-template-columns: repeat(3, 1fr); }
@@ -707,13 +685,6 @@ h2 .mute { font-weight: 700; }
 /* ── گوشی ── */
 @media (max-width: 760px) {
   .wrap { padding-inline: 16px; }
-  .security-demo { padding: 26px 16px; }
-  .security-demo legend { font-size: 15px; }
-  .security-info { padding: 16px; }
-  .security-info b { font-size: 17px; }
-  .security-points { gap: 16px; }
-  .security-points li { gap: 10px; }
-  .security-points .ic { width: 38px; height: 38px; padding: 9px; }
   .hdr-in { gap: 10px; padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-left: max(16px, env(safe-area-inset-left, 0px)); }
   .hdr-cta { height: 42px; padding: 0 14px; font-size: 14px; }
   /* فاصلهٔ بالا را فقط .hero-in می‌دهد؛ قبلاً دو فاصله روی هم جمع می‌شد */
