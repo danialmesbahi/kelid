@@ -1,6 +1,7 @@
 // تکه‌های HTML که موقع ساخت تولید می‌شوند تا صفحه بی هیچ جاوااسکریپتی کامل به مرورگر و گوگل برسد.
 import type { Catalog } from '../../../packages/core/src/plans';
 import { icon } from './icon';
+import { home, structuredData } from './seo';
 import { catalogOffers, catalogStamp, pricingHtml } from './pricing';
 
 export { icon };
@@ -99,11 +100,11 @@ export interface Faq {
 export const faqs: Faq[] = [
   {
     q: 'بوملک چیست و به چه کاری می‌آید؟',
-    a: 'بوملک نرم‌افزار مدیریت املاک برای مشاوران و دفترهای املاک است: فایل‌های فروش، رهن و اجاره و رهن کامل، مشتری‌ها، بازدیدها، کارها و قراردادها را یک‌جا و مرتب نگه می‌دارد و برای هر مشتری فایل‌های جورش را پیدا می‌کند.',
+    a: 'بوملک (Boomelk) نرم‌افزار فایلینگ املاک و مدیریت ارتباط با مشتری (CRM) برای مشاوران و مدیران دفتر املاک است. فایل‌های فروش، رهن کامل و اجاره، مشتری‌ها، بازدیدها و قراردادها را یک‌جا نگه می‌دارد و برای هر مشتری ملک‌های متناسب با درخواستش را پیدا می‌کند.',
   },
   {
     q: 'بوملک هوش مصنوعی دارد؟ پر کردن فرم با صدا چطور کار می‌کند؟',
-    a: 'بله. بوملک اولین نرم‌افزار املاک ایران است که فرم‌ها را با هوش مصنوعی پر می‌کند. در فرم فایل یا مشتری دکمه میکروفون را بزنید و مشخصات را به فارسی محاوره‌ای بگویید؛ هوش مصنوعی بوملک معامله، نوع ملک، محله، خیابان، متراژ، خواب، طبقه، قیمت و شماره مالک را می‌فهمد و هر کدام را در جای خودش می‌نویسد. فقط چیزهایی که گفته‌اید عوض می‌شود و با یک دکمه برمی‌گردد. این بخش اینترنت لازم دارد.',
+    a: 'بله. در فرم فایل یا مشتری «با صدا بگویید» را بزنید و مشخصات را به فارسی بگویید. بوملک با هوش مصنوعی اطلاعاتی مثل نوع معامله، محله، متراژ و قیمت را در فرم می‌نویسد. قبل از ذخیره می‌توانید آن‌ها را اصلاح کنید. این بخش به اینترنت و ورود به حساب نیاز دارد.',
   },
   {
     q: 'محله‌ها و خیابان‌های کدام شهرها در بوملک هست؟',
@@ -115,11 +116,11 @@ export const faqs: Faq[] = [
   },
   {
     q: 'روی مک و گوشی هم کار می‌کند؟',
-    a: 'بله. بوملک روی ویندوز، مک، اندروید و در مرورگر کار می‌کند. روی آیفون می‌توانید نسخه PWA را با Safari به صفحه اصلی اضافه کنید. برای دیدن راهنما در بخش دانلود، «نصب نسخه PWA» را بزنید.',
+    a: 'بله. روی ویندوز، مک و اندروید می‌توانید از نسخه وب بوملک استفاده کنید. روی آیفون هم می‌توانید نسخه PWA را با Safari به صفحه اصلی اضافه کنید. برای دیدن راهنما در بخش دانلود، «نصب نسخه PWA» را بزنید.',
   },
   {
     q: 'اطلاعات دفتر کجا ذخیره می‌شود و چه کسی شماره مالک را می‌بیند؟',
-    a: 'نسخه وب اطلاعات آفلاین را در همان مرورگر ذخیره می‌کند. در برنامه دسکتاپ، پایگاه داده دفتر روی رایانه رمزگذاری می‌شود. مدیر دفتر تعیین می‌کند کدام همکار شماره مالک را ببیند.',
+    a: 'نسخه وب اطلاعات آفلاین را در همان مرورگر ذخیره می‌کند. پس از اتصال به اینترنت، تغییرات با سرور همگام می‌شوند. مدیر دفتر تعیین می‌کند کدام همکار شماره مالک را ببیند.',
   },
   {
     q: 'چند نفر از همکاران می‌توانند با هم کار کنند؟',
@@ -155,7 +156,20 @@ export function jsonLd(c: SiteConfig, cat: Catalog): string {
       { '@type': 'Organization', '@id': `${c.site}/#org`, name: 'بوملک', alternateName: 'Boomelk', url: `${c.site}/`, logo: `${c.site}/icons/icon-192.png` },
       { '@type': 'WebSite', '@id': `${c.site}/#site`, url: `${c.site}/`, name: 'بوملک', alternateName: ['Boomelk', 'نرم‌افزار املاک بوملک'], inLanguage: 'fa-IR', publisher: { '@id': `${c.site}/#org` } },
       {
+        '@type': 'WebPage',
+        '@id': `${c.site}/`,
+        name: home.title,
+        description: home.description,
+        url: `${c.site}/`,
+        inLanguage: 'fa-IR',
+        isPartOf: { '@id': `${c.site}/#site` },
+        mainEntity: { '@id': `${c.site}/#software` },
+        video: { '@id': `${c.site}/#film` },
+        hasPart: { '@id': `${c.site}/#faq` },
+      },
+      {
         '@type': 'SoftwareApplication',
+        '@id': `${c.site}/#software`,
         name: 'بوملک',
         alternateName: 'نرم‌افزار املاک بوملک',
         description: 'نرم‌افزار املاک بوملک برای مدیریت فایل، مشتری، بازدید و قرارداد. دسترسی آفلاین به فایل‌های ذخیره‌شده، پیشنهاد محله و خیابان و ثبت صوتی با هوش مصنوعی هنگام اتصال به اینترنت.',
@@ -167,10 +181,11 @@ export function jsonLd(c: SiteConfig, cat: Catalog): string {
           'ثبت قرارداد و کمیسیون',
           'دسترسی آفلاین به فایل‌های ذخیره‌شده و همگام‌سازی خودکار بعد از اتصال',
         ],
-        keywords: 'نرم افزار املاک, نرم افزار املاک هوش مصنوعی, هوش مصنوعی املاک, هوش مصنوعی مشاور املاک, نرم افزار مشاور املاک, پر کردن فرم با صدا, نرم افزار فایلینگ املاک',
+        keywords: home.keywords,
+        screenshot: `${c.site}/art/app-desktop-1280.webp`,
         applicationCategory: 'BusinessApplication',
         applicationSubCategory: 'نرم‌افزار املاک',
-        operatingSystem: 'Windows 10, Windows 11, macOS, Android, iOS (PWA), Web',
+        operatingSystem: c.windows ? 'Windows 10, Windows 11, macOS, Android, iOS (PWA), Web' : 'Web, iOS (PWA), Android (Web)',
         inLanguage: 'fa-IR',
         url: `${c.site}/`,
         downloadUrl: c.windows ? new URL(c.windows, `${c.site}/`).href : undefined,
@@ -180,10 +195,12 @@ export function jsonLd(c: SiteConfig, cat: Catalog): string {
       },
       {
         '@type': 'VideoObject',
-        name: 'هوش مصنوعی بوملک: پر کردن فرم فایل با صدا و پیشنهاد هوشمند محله و خیابان',
-        description: 'مشاور املاک مشخصات فایل را می‌گوید و هوش مصنوعی بوملک فرم را پر می‌کند؛ بعد محله و خیابان از نقشه شهر پیشنهاد می‌شود. اولین نرم‌افزار املاک با هوش مصنوعی در ایران.',
+        '@id': `${c.site}/#film`,
+        about: { '@id': `${c.site}/#software` },
+        name: 'ثبت صوتی فایل ملک با هوش مصنوعی بوملک',
+        description: 'مشاور املاک مشخصات ملک را می‌گوید و هوش مصنوعی بوملک فرم را پر می‌کند. سپس محله و خیابان از نقشه شهر پیشنهاد می‌شود.',
         thumbnailUrl: `${c.site}/ai/poster.jpg`,
-        contentUrl: `${c.site}/ai/film.mp4`,
+        contentUrl: `${c.site}/ai/film.mp4?v=74ef8cdfbe19`,
         uploadDate: '2026-10-31',
         duration: AI_FILM_DURATION,
         inLanguage: 'fa-IR',
@@ -191,11 +208,12 @@ export function jsonLd(c: SiteConfig, cat: Catalog): string {
       },
       {
         '@type': 'FAQPage',
+        '@id': `${c.site}/#faq`,
         mainEntity: faqs.map((x) => ({ '@type': 'Question', name: x.q, acceptedAnswer: { '@type': 'Answer', text: x.a } })),
       },
     ],
   };
-  return `<script type="application/ld+json">${JSON.stringify(data).replace(/</g, '\\u003c')}</script>`;
+  return structuredData(data);
 }
 
 /** سال جاری شمسی برای پانویس. */
@@ -279,7 +297,14 @@ export function appDesktop(): string {
 
 /** عکس واقعی یک صفحهٔ برنامه در اندازهٔ گوشی، برای کارت‌های «چهار قدم». */
 export function appShot(name: string): string {
-  return `<img class="step-shot" src="/art/${name}-860.webp" width="860" height="1120" alt="" loading="lazy" decoding="async">`;
+  const labels: Record<string, string> = {
+    'step-add': 'فرم ثبت مشخصات آپارتمان در بوملک',
+    'step-clients': 'فهرست مشتری‌ها و نیاز هر متقاضی',
+    'step-calendar': 'تقویم شمسی و قرارهای دفتر املاک',
+    'step-deals': 'فهرست قراردادهای دفتر و وضعیت معامله‌ها',
+  };
+  if (!labels[name]) throw new Error('Unknown screenshot ' + name);
+  return `<img class="step-shot" src="/art/${name}-860.webp" width="860" height="1120" alt="${labels[name]}" loading="lazy" decoding="async">`;
 }
 
 const CITY_NAMES: Array<[string, string]> = [

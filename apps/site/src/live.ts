@@ -32,8 +32,6 @@ if (box && api) {
     if (!html) return;
     const days = toFaDigits(c.trialDays);
     document.querySelectorAll('[data-trial]').forEach((el) => { el.textContent = days; });
-    const meta = document.querySelector<HTMLMetaElement>('meta[name="description"]');
-    if (meta) meta.content = meta.content.replace(/[۰-۹]+ روز رایگان/, days + ' روز رایگان');
     const focused = box.contains(document.activeElement);
     box.innerHTML = html;
     linkSections(box);
