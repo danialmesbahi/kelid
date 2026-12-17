@@ -392,7 +392,13 @@
     </div>
     <div class="ftr-bar">
       <p>© {{year}} بوملک · ساخته‌شده برای مشاوران املاک ایران</p>
-      <a class="ftr-up" href="#top">بازگشت به بالا{{icon:up s}}</a>
+      <a class="ftr-up" href="#top" aria-label="بازگشت به بالا">
+        <span>بازگشت به بالا</span>{{icon:down s}}
+        <svg class="scroll-ring" viewBox="0 0 52 52" fill="none" stroke-width="1.35" aria-hidden="true">
+          <circle cx="26" cy="26" r="22.5" stroke="currentColor" opacity=".2"/>
+          <circle class="scroll-fill" cx="26" cy="26" r="22.5" pathLength="100" stroke-dasharray="100" stroke-dashoffset="100" stroke-linecap="round"/>
+        </svg>
+      </a>
     </div>
   </div>
 </footer>
