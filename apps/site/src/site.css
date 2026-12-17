@@ -8,7 +8,7 @@
 .app { --lit: #F6CF7C; --night-ink: #FFFFFF; --night-mute: rgba(255, 255, 255, .74); --hdr: 64px; scroll-behavior: smooth; scroll-padding-top: calc(var(--hdr) + 20px); }
 @media (prefers-reduced-motion: reduce) { .app { scroll-behavior: auto; } }
 body, main { overflow-x: clip; }
-.landing { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.landing { -webkit-user-select: none; user-select: none; }
 .landing :is(img, svg, video, a) { -webkit-user-drag: none; }
 .wrap { width: 100%; max-width: 1200px; margin-inline: auto; padding-inline: 24px; }
 .skip { position: absolute; top: -60px; right: 16px; z-index: 50; padding: 10px 16px; border-radius: 10px; background: var(--ink); color: var(--paper) !important; }

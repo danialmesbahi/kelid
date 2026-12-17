@@ -39,7 +39,13 @@ test('landing blocks ordinary copy and image drag while keeping text and images 
   expect(html).toContain('نرم‌افزار املاک بوملک');
   expect(html).toContain('<img src="/art/privacy-320.webp"');
   await expect(page.locator('#security h2')).toHaveCSS('user-select', 'none');
-  for (const type of ['copy', 'cut', 'dragstart', 'contextmenu']) {
+  for (const selector of ['#security h2', '#security img', '.hdr .logo']) {
+    const allowed = await page.locator(selector).evaluate((el) =>
+      el.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 2 })),
+    );
+    expect(allowed, selector).toBe(true);
+  }
+  for (const type of ['copy', 'cut', 'dragstart']) {
     const target = page.locator(type === 'copy' || type === 'cut' ? '#security h2' : '#security img');
     const blocked = await target.evaluate((el, name) => !el.dispatchEvent(new Event(name, { bubbles: true, cancelable: true })), type);
     expect(blocked, type).toBe(true);
