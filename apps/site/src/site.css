@@ -346,9 +346,13 @@ h2 .mute { font-weight: 700; }
 .ai-pp::before { content: ""; box-sizing: border-box; width: 11px; height: 13px; border-left: 3.5px solid currentColor; border-right: 3.5px solid currentColor; }
 .ai-pp[aria-pressed="true"]::before { width: 0; height: 0; border-right: 0; border-left: 12px solid currentColor; border-block: 7.5px solid transparent; translate: 2px 0; }
 
-.ai-hl { display: grid; grid-template-columns: repeat(3, 1fr); gap: clamp(28px, 4vw, 56px); margin-top: clamp(56px, 8vw, 96px); }
+.ai-hl, .ai-stats {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(28px, 4vw, 56px);
+  text-align: center;
+}
+.ai-hl { margin-top: clamp(56px, 8vw, 96px); }
 .ai-cap { display: flex; flex-direction: column; gap: 12px; }
-.ai-n { display: inline-flex; align-self: flex-start; align-items: center; gap: 6px; font-size: 14px; font-weight: 700; color: var(--lit); }
+.ai-n { display: inline-flex; align-self: center; align-items: center; gap: 6px; font-size: 14px; font-weight: 700; color: var(--lit); }
 .ai-cap h3 { font-size: clamp(22px, 2.2vw, 28px); font-weight: 800; line-height: 1.4; text-wrap: balance; }
 .ai-cap h3 span { display: block; color: var(--deep-mute); font-weight: 600; }
 /* سه ویژگی و عددها به نوبت، با کمی مه، وقتی به آن‌ها رسیدید. */
@@ -357,15 +361,18 @@ h2 .mute { font-weight: 700; }
 .ai-js .ai-cap:nth-child(3), .ai-js .ai-stats li:nth-child(3) { animation-delay: .3s; }
 .ai-hl.in .ai-cap, .ai-stats.in li { animation-play-state: running; }
 .ai-n { padding: 5px 12px 5px 10px; border-radius: 99px; background: color-mix(in srgb, var(--lit) 10%, transparent); }
-.ai-cap p { color: var(--deep-mute); font-size: 16px; line-height: 1.95; text-wrap: pretty; }
+.ai-cap p { color: var(--deep-mute); font-size: 16px; line-height: 1.95; text-wrap: balance; }
 /* عددها مثل «قدرت در عدد» معرفی محصول: رقم درشت، برچسب کوچک */
-.ai-stats { list-style: none; display: grid; grid-template-columns: repeat(3, 1fr); margin: clamp(48px, 7vw, 80px) 0 0; padding: 0; border-top: 1px solid var(--deep-line); }
+.ai-stats { list-style: none; margin: clamp(48px, 7vw, 80px) 0 0; padding: 0; border-top: 1px solid var(--deep-line); }
 .ai-stats li { display: flex; flex-direction: column; gap: 4px; padding-top: 28px; color: var(--deep-mute); font-size: 15px; }
 .ai-stats b { font-size: clamp(40px, 5.6vw, 72px); font-weight: 800; line-height: 1.1; letter-spacing: -.02em; background: linear-gradient(180deg, var(--night-ink), color-mix(in srgb, var(--night-ink) 62%, var(--lit))); -webkit-background-clip: text; background-clip: text; color: transparent; }
 @supports (animation-timeline: view()) {
   .ai-film { animation: kl-reveal linear both; animation-timeline: view(); animation-range: entry 0% entry 40%; }
 }
-@media (max-width: 920px) { .ai-hl { grid-template-columns: 1fr; max-width: 560px; } }
+@media (max-width: 920px) {
+  .ai-hl { grid-template-columns: 1fr; max-width: 560px; }
+  .ai-stats { gap: 0; }
+}
 @media (max-width: 760px) {
   .ai h2 { font-size: clamp(40px, 12vw, 56px); }
   /* روی گوشی قاب ۴:۵ کامل و لبه‌به‌لبه دیده می‌شود (بی بریدن)؛ تکه‌های برنامه در خود فیلم گوشی درشت‌ترند. لبه‌ها فقط بالا و پایین محو می‌شوند. */
@@ -378,7 +385,7 @@ h2 .mute { font-weight: 700; }
   .ai-cap { gap: 10px; }
   .ai-stats { margin-top: 32px; }
   .ai-pp { width: 38px; height: 38px; bottom: 12px; }
-  .ai-stats b { font-size: 30px; }
+  .ai-stats b { font-size: min(7vw, 30px); }
   .ai-stats li { font-size: 13px; padding-top: 20px; }
 }
 
