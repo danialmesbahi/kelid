@@ -78,8 +78,10 @@ html[dir="rtl"] .lg-otp { justify-content: end; }
 /* فقط محتوای میانی اسکرول می‌شود تا دکمه خروج و ورود همیشه در دسترس باشد. */
 .lg .wl-main[data-step="devices"] { overflow: hidden; }
 .lg [data-step="devices"] :is(.wl-top, .wl-backrow, .wl-ft) { flex: none; }
+.lg [data-step="devices"] .wl-backrow { margin-top: 8px; }
 .lg [data-step="devices"] .lg-content .wl-body {
   flex: 0 1 auto;
+  margin-top: 0;
   justify-content: flex-start;
   overflow-y: auto;
   overscroll-behavior: contain;

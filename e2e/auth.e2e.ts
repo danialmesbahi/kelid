@@ -397,6 +397,14 @@ for (const [width, height] of [[1440, 960], [1024, 690], [500, 968], [390, 844],
     await expect(submit).toBeInViewport({ ratio: 1 });
     await page.evaluate(() => document.fonts.ready);
     const start = await submit.boundingBox();
+    const back = page.getByRole('button', { name: 'قبلی' });
+    const arrow = (await back.boundingBox())!;
+    const title = (await page.getByRole('heading', { name: 'همه دستگاه‌های دفتر وارد شده‌اند' }).boundingBox())!;
+    const gap = title.y - arrow.y - arrow.height;
+    expect(gap).toBeGreaterThanOrEqual(0);
+    expect(gap).toBeLessThanOrEqual(16);
+    const brand = await page.locator('.lg-brand').boundingBox();
+    if (brand) expect(arrow.y - brand.y - brand.height).toBeLessThanOrEqual(8);
     const devices = page.getByRole('radiogroup').locator('label');
     await expect(devices.first()).toBeInViewport({ ratio: 0.99 });
     const last = devices.last();
@@ -406,6 +414,7 @@ for (const [width, height] of [[1440, 960], [1024, 690], [500, 968], [390, 844],
     await expect(last.getByRole('radio')).toBeChecked();
     await expect(submit).toBeInViewport({ ratio: 1 });
     expect(await submit.boundingBox()).toEqual(start);
+    expect(await back.boundingBox()).toEqual(arrow);
     await submit.click();
     await expect(page.getByText('ورود موفق', { exact: true })).toBeVisible();
   });
