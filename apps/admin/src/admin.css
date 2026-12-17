@@ -451,6 +451,33 @@ a.ad-row:focus-visible {
   flex-direction: column;
   gap: 2px;
 }
+.ad-usage {
+  display: grid;
+  grid-template-columns: 1.25fr 1fr 1fr;
+  align-items: center;
+  gap: 16px;
+  padding: 16px 20px;
+}
+.ad-usage h2 {
+  margin: 0;
+  font-size: 16px;
+}
+.ad-usage-stat {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border-inline-start: 1px solid var(--line);
+  padding-inline-start: 16px;
+}
+.ad-usage-stat .ic { color: var(--pri-text); }
+.ad-usage-stat b { font-size: 22px; margin-inline-start: auto; }
+@media (max-width: 760px) {
+  .ad-usage { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 14px; gap: 12px; }
+  .ad-usage > :first-child { grid-column: 1 / -1; }
+  .ad-usage-stat { display: grid; grid-template-columns: auto 1fr; gap: 4px 8px; padding-inline-start: 12px; }
+  .ad-usage-stat:nth-child(2) { padding-inline-start: 0; border: 0; }
+  .ad-usage-stat b { grid-column: 1 / -1; margin: 0; overflow-wrap: anywhere; }
+}
 .ad-split {
   display: grid;
   grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);

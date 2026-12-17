@@ -68,7 +68,7 @@ export function OfficePage() {
 
   if (!d.data) return <DetailLoading load={d} kind="office" back={<BackButton fallback="/" />} />;
 
-  const { office: o, members, invites, payments, notes } = d.data;
+  const { office: o, usage, members, invites, payments, notes } = d.data;
   const tag = statusTag[o.status];
   const suspended = o.status === 'suspended';
 
@@ -150,6 +150,25 @@ export function OfficePage() {
             <span className="xs mute">تومان</span>
           </div>)}
         </div>
+
+        {usage && (
+          <section className="card ad-usage" aria-labelledby="office-usage">
+            <div>
+              <h2 id="office-usage" className="b">آمار استفاده دفتر</h2>
+              <span className="xs mute">بر اساس آخرین همگام‌سازی</span>
+            </div>
+            <div className="ad-usage-stat">
+              <Icon name="files" />
+              <span className="sm">فایل‌ها</span>
+              <b>{formatGrouped(usage.listings)}</b>
+            </div>
+            <div className="ad-usage-stat">
+              <Icon name="users" />
+              <span className="sm">مشتری‌ها</span>
+              <b>{formatGrouped(usage.clients)}</b>
+            </div>
+          </section>
+        )}
 
         <div className="ad-split">
           <section className="card ad-card" aria-labelledby="ad-notes">

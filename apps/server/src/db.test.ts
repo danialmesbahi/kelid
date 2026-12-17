@@ -1677,6 +1677,36 @@ describe.skipIf(!appUrl || !ownerUrl)('database (PostgreSQL)', () => {
       await a.close();
     });
 
+    it('returns only live synced counts for the selected office and the offices role', async () => {
+      const a = vApp();
+      const first = await signUp(a, freshPhone());
+      const second = await signUp(a, freshPhone());
+      const token = await login(a, await newAdmin());
+      const path = '/admin/offices/' + first.office.id;
+      expect((await get(a, path, token)).json().usage).toEqual({ listings: 0, clients: 0 });
+      await withOffice(app, first.office.id, (db) => db.query(
+        `insert into entities (kind, id, fields, clocks) values
+          ('listing','l1','{"description":"private-listing"}','{}'),
+          ('listing','l2','{"deleted":false}','{}'),
+          ('listing','l3','{"deleted":true}','{}'),
+          ('client','c1','{"name":"private-client"}','{}'),
+          ('client','c2','{"deleted":true}','{}'),
+          ('todo','t1','{}','{}')`,
+      ));
+      await withOffice(app, second.office.id, (db) => db.query(
+        "insert into entities (kind, id, fields, clocks) values ('client','c1','{}','{}')",
+      ));
+      const result = await get(a, path, token);
+      expect(result.json().usage).toEqual({ listings: 2, clients: 1 });
+      expect(result.body).not.toMatch(/private-listing|private-client/);
+      expect((await get(a, '/admin/offices/' + second.office.id, token)).json().usage).toEqual({ listings: 0, clients: 1 });
+      expect((await get(a, path, first.accessToken)).statusCode).toBe(401);
+      const restricted = await newAdmin();
+      await withVendor(app, (db) => db.query("update vendor_admins set roles=array['tickets'] where phone=$1", [restricted.phone]));
+      expect((await get(a, path, await login(a, restricted))).statusCode).toBe(403);
+      await a.close();
+    });
+
     it('lists, extends, suspends and resumes an office, with its history', async () => {
       const a = vApp();
       const phone = freshPhone();
@@ -1694,6 +1724,7 @@ describe.skipIf(!appUrl || !ownerUrl)('database (PostgreSQL)', () => {
       const ext = await post(a, `/admin/offices/${s.office.id}/extend`, { days: 30, plan: 'pro', trial: false, note: 'کارت به کارت، رسید ۱۲۳' }, token);
       expect(ext.statusCode).toBe(200);
       const e = ext.json();
+      expect(e.usage).toEqual({ listings: 0, clients: 0 });
       expect(e.office).toMatchObject({ plan: 'pro', seats: 10, trial: false, status: 'active' });
       expect(Math.abs(Date.parse(e.office.expiresAt) - (before + 30 * 86_400_000))).toBeLessThan(60_000);
       expect(e.notes[0]).toMatchObject({ kind: 'extend', admin: 'پشتیبان بوملک' });

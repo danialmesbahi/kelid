@@ -67,6 +67,7 @@ export interface Member {
 }
 
 export interface OfficeDetail {
+  usage: { listings: number; clients: number };
   office: Office;
   members: Member[];
   invites: Array<{ name: string; phone: string; role: string; createdAt: string }>;
@@ -585,6 +586,7 @@ function demoApi(): AdminApi {
     };
     return {
       office,
+      usage: { listings: members * 24 + i, clients: members * 15 + i },
       members: team,
       invites: i === 0 ? [{ name: 'سارا نوری', phone: '09130000000', role: 'agent', createdAt: iso(-1) }] : [],
       payments: pays,
