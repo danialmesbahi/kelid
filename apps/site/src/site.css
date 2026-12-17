@@ -348,11 +348,10 @@ h2 .mute { font-weight: 700; }
 
 .ai-hl, .ai-stats {
   display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(28px, 4vw, 56px);
-  text-align: center;
 }
 .ai-hl { margin-top: clamp(56px, 8vw, 96px); }
 .ai-cap { display: flex; flex-direction: column; gap: 12px; }
-.ai-n { display: inline-flex; align-self: center; align-items: center; gap: 6px; font-size: 14px; font-weight: 700; color: var(--lit); }
+.ai-n { display: inline-flex; align-self: flex-start; align-items: center; gap: 6px; font-size: 14px; font-weight: 700; color: var(--lit); }
 .ai-cap h3 { font-size: clamp(22px, 2.2vw, 28px); font-weight: 800; line-height: 1.4; text-wrap: balance; }
 .ai-cap h3 span { display: block; color: var(--deep-mute); font-weight: 600; }
 /* سه ویژگی و عددها به نوبت، با کمی مه، وقتی به آن‌ها رسیدید. */
@@ -361,9 +360,9 @@ h2 .mute { font-weight: 700; }
 .ai-js .ai-cap:nth-child(3), .ai-js .ai-stats li:nth-child(3) { animation-delay: .3s; }
 .ai-hl.in .ai-cap, .ai-stats.in li { animation-play-state: running; }
 .ai-n { padding: 5px 12px 5px 10px; border-radius: 99px; background: color-mix(in srgb, var(--lit) 10%, transparent); }
-.ai-cap p { color: var(--deep-mute); font-size: 16px; line-height: 1.95; text-wrap: balance; }
+.ai-cap p { color: var(--deep-mute); font-size: 16px; line-height: 1.95; text-wrap: pretty; }
 /* عددها مثل «قدرت در عدد» معرفی محصول: رقم درشت، برچسب کوچک */
-.ai-stats { list-style: none; margin: clamp(48px, 7vw, 80px) 0 0; padding: 0; border-top: 1px solid var(--deep-line); }
+.ai-stats { list-style: none; text-align: center; margin: clamp(48px, 7vw, 80px) 0 0; padding: 0; border-top: 1px solid var(--deep-line); }
 .ai-stats li { display: flex; flex-direction: column; gap: 4px; padding-top: 28px; color: var(--deep-mute); font-size: 15px; }
 .ai-stats b { font-size: clamp(40px, 5.6vw, 72px); font-weight: 800; line-height: 1.1; letter-spacing: -.02em; background: linear-gradient(180deg, var(--night-ink), color-mix(in srgb, var(--night-ink) 62%, var(--lit))); -webkit-background-clip: text; background-clip: text; color: transparent; }
 @supports (animation-timeline: view()) {
@@ -520,7 +519,7 @@ h2 .mute { font-weight: 700; }
 .period label { flex: 1 1 auto; min-height: 46px; height: auto; white-space: normal; overflow-wrap: anywhere; }
 .period input:checked + label { background: var(--ink); color: var(--paper); }
 .period input:focus-visible + label { outline: 2px solid var(--pri-text); outline-offset: 3px; }
-.period .tag { min-height: 24px; height: auto; white-space: normal; font-size: 12.5px; background: linear-gradient(180deg, #F8D98F, #EDBD5B); color: #1A1A14; }
+.period-perk { padding: 2px 11px; border-radius: 99px; font-size: 12.5px; font-weight: 600; text-align: center; background: linear-gradient(180deg, #F8D98F, #EDBD5B); color: #1A1A14; }
 
 .plans { display: grid; grid-template-columns: repeat(var(--n, 3), 1fr); gap: 20px; align-items: stretch; width: 100%; margin-top: 48px; }
 .plan {
@@ -742,10 +741,12 @@ h2 .mute { font-weight: 700; }
   .pp b { font-size: 30px; }
   .ftr-grid { grid-template-columns: 1fr 1fr; gap: 32px 20px; }
   .ftr-col:last-child { grid-column: 1 / -1; }
-  .period { width: 100%; }
-  .period label { padding: 0 8px; }
-  .period label { flex-direction: column; gap: 2px; padding-block: 6px; }
-  .period .tag { font-size: 11px; }
+  .period { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); width: 100%; max-width: 520px; border-radius: 20px; }
+  .period:has(label:nth-of-type(4)) { grid-template-columns: repeat(auto-fit, minmax(min(100%, 130px), 1fr)); }
+  .period label { flex-direction: column; gap: 4px; padding: 7px 3px; border-radius: 15px; text-align: center; }
+  .period-perk { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 0; font-size: 12px; line-height: 1.45; font-weight: 500; color: inherit; background: none; }
+  .period-join { display: none; }
+  .period-perk > :last-child { padding: 2px 9px; border-radius: 12px; font-weight: 700; background: linear-gradient(180deg, #F8D98F, #EDBD5B); color: #1A1A14; }
   .ftr-mid { flex-direction: column; align-items: flex-start; }
   .ftr-bar { flex-direction: column-reverse; align-items: flex-start; }
 }
