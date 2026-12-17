@@ -19,6 +19,7 @@
       <a href="#ai">هوش مصنوعی</a>
       <a href="#how">چطور کار می‌کند</a>
       <a href="#features">امکانات</a>
+      <a href="#security">امنیت</a>
       <a href="#download">دانلود</a>
       <a href="#pricing">قیمت</a>
       <a href="#faq">پرسش‌ها</a>
@@ -38,6 +39,7 @@
     <a href="#ai"><span>هوش مصنوعی</span>{{icon:chl}}</a>
     <a href="#how"><span>چطور کار می‌کند</span>{{icon:chl}}</a>
     <a href="#features"><span>امکانات</span>{{icon:chl}}</a>
+    <a href="#security"><span>امنیت اطلاعات</span>{{icon:chl}}</a>
     <a href="#download"><span>دانلود</span>{{icon:chl}}</a>
     <a href="#pricing"><span>قیمت</span>{{icon:chl}}</a>
     <a href="#faq"><span>پرسش‌ها</span>{{icon:chl}}</a>
@@ -171,10 +173,43 @@
     <li>{{icon:show}}<b>نمایش به مشتری</b><span>عکس‌ها تمام‌صفحه، بی شماره مالک و یادداشت‌های دفتر.</span></li>
     <li>{{icon:search}}<b>جستجوی فارسی</b><span>«ي» یا «ی»، نیم‌فاصله یا فاصله، عدد فارسی یا انگلیسی؛ پیدا می‌شود.</span></li>
     <li>{{icon:users}}<b>همکاران و دسترسی</b><span>هر کس روی دستگاه خودش؛ مدیر می‌گوید چه کسی شماره مالک را ببیند.</span></li>
-    <li>{{icon:cam}}<b>عکس فایل‌ها</b><span>از گوشی عکس بگیرید؛ روی همه دستگاه‌های دفتر می‌رسد.</span></li>
+    <li>{{icon:cam}}<b>عکس فایل‌ها</b><span>از گوشی عکس بگیرید و همان عکس‌ها را روی رایانه ببینید.</span></li>
     <li>{{icon:print}}<b>برگه چاپی فایل</b><span>یک برگه مرتب برای دادن به مشتری یا زدن به ویترین.</span></li>
     <li>{{icon:sync}}<b>همگام‌سازی خودکار</b><span>با اتصال به اینترنت، تغییرات روی دستگاه‌های دفتر همگام می‌شوند.</span></li>
   </ul>
+</section>
+
+<section class="sec wrap security" id="security" aria-labelledby="security-t">
+  <div>
+    <p class="eb">امنیت اطلاعات دفتر املاک</p>
+    <h2 id="security-t">فایل‌ها و مشتری‌ها را <span>چه کسی می‌بیند؟</span></h2>
+    <p class="lead">فایل‌های ملکی و فهرست مشتری‌های شما در پنل دفترهای دیگر دیده نمی‌شوند. در دفتر خودتان هم می‌توانید دسترسی‌ها را مشخص کنید.</p>
+    <ul class="security-points">
+      <li>{{icon:lock}}<div><b>فایل و مشتری خصوصی</b><p>با انتخاب «خصوصی»، فقط خودتان آن فایل یا مشتری را در پنل دفتر می‌بینید.</p></div></li>
+      <li>{{icon:phone}}<div><b>دسترسی به شماره مالک</b><p>مدیر دفتر مشخص می‌کند کدام مشاورها شماره مالک‌ها را ببینند.</p></div></li>
+      <li>{{icon:show}}<div><b>نمایش به مشتری</b><p>مشتری عکس‌ها، قیمت و مشخصات ملک را می‌بیند. اطلاعات مالک پنهان می‌ماند.</p></div></li>
+    </ul>
+  </div>
+  <div class="security-demo">
+    <fieldset>
+      <legend>یک فایل نمونه از نگاه مشتری و مشاور</legend>
+      <div class="security-switch">
+        <label><input type="radio" name="viewer" value="client" checked><span>مشتری</span></label>
+        <label><input type="radio" name="viewer" value="agent"><span>مشاور مجاز</span></label>
+      </div>
+      <div class="security-file">
+        <div class="security-cover"><span>فروش</span></div>
+        <div class="security-info">
+          <b>آپارتمان ۱۱۰ متری در تهران</b>
+          <p>۲ خواب · طبقه سوم · پارکینگ</p>
+          <div class="security-owner" aria-live="polite">
+            <span class="security-hidden">{{icon:shield}}اطلاعات مالک پنهان است</span>
+            <span class="security-visible">{{icon:phone}}شماره مالک <bdi dir="ltr">۰۹۱۲ ••• ۷۲۴۱</bdi></span>
+          </div>
+        </div>
+      </div>
+    </fieldset>
+  </div>
 </section>
 
 <section class="sec wrap" id="cities" aria-labelledby="city-t">
@@ -195,7 +230,6 @@
       <!--desktop-only--><li>{{icon:lock l}}<span><b>رمزگذاری در نسخه دسکتاپ</b>برنامه دسکتاپ پایگاه داده دفتر را روی رایانه شما رمزگذاری می‌کند.</span></li><!--/desktop-only-->
       <!--web-only--><li>{{icon:cloud l}}<span><b>ذخیره در مرورگر</b>برای دسترسی آفلاین، از همان مرورگر استفاده کنید و داده‌های سایت را پاک نکنید.</span></li><!--/web-only-->
       <li>{{icon:sync l}}<span><b>هماهنگی خودکار</b>وقتی دوباره وصل شوید، تغییرات شما به دستگاه‌های آنلاین همکاران می‌رسد.</span></li>
-      <li>{{icon:shield l}}<span><b>شماره مالک، فقط برای کسی که باید</b>دسترسی هر همکار را مدیر دفتر تعیین می‌کند.</span></li>
       </ul>
     </div>
     <!--@offline-->
@@ -346,7 +380,7 @@
       <nav class="ftr-col" aria-labelledby="fc3"><h3 id="fc3">راهنما</h3>
         <a href="#faq">پرسش‌های پرتکرار</a>
         <a href="#pricing"><span data-trial>{{trial}}</span> روز استفاده رایگان</a>
-        <a href="#offline">امنیت اطلاعات دفتر</a>
+        <a href="#security">امنیت اطلاعات دفتر</a>
       </nav>
     </div>
     <div class="ftr-mid">

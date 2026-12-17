@@ -97,7 +97,7 @@ server {
     location = /404.html { internal; }
     location ~ /\. { deny all; }
     # هماهنگ با sitePath در apps/site/src/siteRoutes.ts
-    location ~ "^/(?:(?:ai|how|features|offline|download|download-phone|pricing|faq)/?)?$" {
+    location ~ "^/(?:(?:ai|how|features|security|offline|download|download-phone|pricing|faq)/?)?$" {
         try_files /index.html =404;
     }
     add_header Strict-Transport-Security "max-age=31536000" always;
