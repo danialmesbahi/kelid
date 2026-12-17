@@ -1,9 +1,37 @@
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { DEFAULT_CATALOG } from '../../../packages/core/src/plans';
 import { androidLinks } from './android';
 import { notFoundHtml } from './notFound';
+import { jsonLd } from './render';
 
 const template = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+
+describe('Boomelk landing film', () => {
+  const site = 'https://boomelk.ir';
+  const metadata = jsonLd({ site, app: '', windows: '', mac: '', api: '' }, DEFAULT_CATALOG);
+
+  it('keeps the landing copy and video metadata on the current brand', () => {
+    for (const html of [template, metadata, notFoundHtml(template)]) {
+      expect(html).toContain('بوملک');
+      expect(html).not.toMatch(/k[ei]lid|[کك]ل[یي]د/i);
+    }
+  });
+
+  it('versions every mobile and desktop source by its file content, including the search preview', () => {
+    for (const layout of ['', '-m']) {
+      for (const codec of ['-av1', '-hevc', '']) {
+        const path = `/ai/film${layout}${codec}.mp4`;
+        const film = readFileSync(new URL(`../public${path}`, import.meta.url));
+        const version = createHash('sha256').update(film).digest('hex').slice(0, 12);
+        const src = `${path}?v=${version}`;
+        expect(template).toContain(`<source src="${src}"`);
+        if (!layout && !codec) expect(metadata).toContain(`"contentUrl":"${site}${src}"`);
+      }
+    }
+  });
+});
 
 describe('landing page downloads', () => {
   it('identifies the Safari installation as the PWA on every download button and in the guide', () => {
