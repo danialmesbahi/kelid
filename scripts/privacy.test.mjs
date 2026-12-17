@@ -13,6 +13,9 @@ describe('کنترل اطلاعات خصوصی', () => {
     'archives/object',
     'device.sqlite3',
     'secret.p12',
+    'app.dmg',
+    'app.dmg.blockmap',
+    'setup.msi',
     'apps/server/dist/main.js',
   ])('rejects %s', (path) => {
     expect(privateFile(path)).toBe(true);

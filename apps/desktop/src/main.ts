@@ -104,15 +104,17 @@ if (!app.requestSingleInstanceLock()) {
     setupMenu();
     try {
       openDatabase();
-    } catch (err) {
-      dialog.showErrorBox('بوملک', `دیتابیس باز نشد.
-${err instanceof Error ? err.message : String(err)}`);
+    } catch {
+      dialog.showErrorBox('بوملک', 'باز کردن اطلاعات محلی ممکن نشد. دسترسی به کلید امن سیستم را بررسی کنید و دوباره برنامه را باز کنید.');
       app.quit();
       return;
     }
     registerSessionStore();
     startUpdater();
     createWindow();
+    app.on('activate', () => {
+      if (BrowserWindow.getAllWindows().length === 0) createWindow();
+    });
   });
 
   app.on('before-quit', closeDatabase);

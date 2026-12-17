@@ -3,6 +3,11 @@ dist/
 dist-electron/
 dist-e2e/
 release/
+*.exe
+*.dmg
+*.msi
+*.pkg
+*.blockmap
 *.log
 .DS_Store
 .env

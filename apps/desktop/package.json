@@ -3,14 +3,16 @@
   "productName": "بوملک",
   "version": "0.1.0",
   "private": true,
-  "description": "بوملک — نسخه ویندوز",
+  "description": "بوملک — نسخه دسکتاپ",
   "author": "Boomelk",
   "main": "dist-electron/main.cjs",
   "scripts": {
     "build:main": "esbuild src/main.ts src/preload.ts --bundle --platform=node --format=cjs --outdir=dist-electron --out-extension:.js=.cjs --external:electron --external:better-sqlite3-multiple-ciphers",
     "dev": "npm run build:main && concurrently -k \"npm run dev -w @kelid/web\" \"wait-on tcp:5173 && cross-env KELID_DEV_URL=http://localhost:5173 node scripts/dev.mjs\"",
     "build": "npm run build:main && npm run build -w @kelid/web -- --base ./ --outDir dist-electron",
-    "dist": "electron-builder --win nsis --x64",
+    "dist": "electron-builder --win nsis --x64 --publish never",
+    "dist:mac": "electron-builder --mac dmg --universal --publish never",
+    "verify:installer": "node scripts/verify-installer.mjs",
     "release": "node scripts/release.mjs",
     "update-keys": "node scripts/update-keys.mjs"
   },
@@ -28,9 +30,6 @@
     "directories": {
       "output": "release"
     },
-    "files": [
-      "dist-electron/**"
-    ],
     "extraResources": [
       {
         "from": "../web/dist-electron",
@@ -41,8 +40,18 @@
         "to": "update.json"
       }
     ],
+    "mac": {
+      "target": "dmg",
+      "icon": "../web/public/icons/icon-512.png",
+      "category": "public.app-category.business",
+      "files": ["dist-electron/**", "!release/**", "!**/better-sqlite3-multiple-ciphers/prebuilds/{linux*,win32}-*.node"],
+      "hardenedRuntime": true,
+      "x64ArchFiles": "**/better-sqlite3-multiple-ciphers/prebuilds/darwin-*.node",
+      "artifactName": "Boomelk-${version}-${arch}.${ext}"
+    },
     "win": {
       "target": "nsis",
+      "files": ["dist-electron/**", "!release/**", "!**/better-sqlite3-multiple-ciphers/prebuilds/{linux*,darwin}-*.node"],
       "icon": "build/icon.ico"
     },
     "nsis": {
