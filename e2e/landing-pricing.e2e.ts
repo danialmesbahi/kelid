@@ -20,9 +20,12 @@ test('the three default billing periods share one row on phones and switch price
       }
     }
     await page.setViewportSize({ width: 381, height: 840 });
-    for (const term of ['month', 'half', 'year']) {
+    const notes = { month: '۳۰ روز دسترسی', half: '۱ ماه هدیه و ۱۰٪ تخفیف', year: '۲ ماه هدیه و ۱۵٪ تخفیف' };
+    for (const [term, note] of Object.entries(notes)) {
       await page.locator(`label[for="p-${term}"]`).click();
       await expect(page.locator(`#p-${term}`)).toBeChecked();
+      await expect(page.locator('.period-note .per:visible')).toHaveText(note);
+      await expect(page.locator('.period label .period-perk:visible')).toHaveCount(0);
       await expect(page.locator(`.plan .pp .per-${term}:visible`)).toHaveCount(await page.locator('.plan').count());
     }
   } finally {

@@ -8,6 +8,8 @@
 .app { --lit: #F6CF7C; --night-ink: #FFFFFF; --night-mute: rgba(255, 255, 255, .74); --hdr: 64px; scroll-behavior: smooth; scroll-padding-top: calc(var(--hdr) + 20px); }
 @media (prefers-reduced-motion: reduce) { .app { scroll-behavior: auto; } }
 body, main { overflow-x: clip; }
+.landing { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.landing :is(img, svg, video, a) { -webkit-user-drag: none; }
 .wrap { width: 100%; max-width: 1200px; margin-inline: auto; padding-inline: 24px; }
 .skip { position: absolute; top: -60px; right: 16px; z-index: 50; padding: 10px 16px; border-radius: 10px; background: var(--ink); color: var(--paper) !important; }
 .skip:focus { top: 12px; }
@@ -363,29 +365,34 @@ h2 .mute { font-weight: 700; }
 .ai-cap p { color: var(--deep-mute); font-size: 16px; line-height: 1.95; text-wrap: pretty; }
 /* عددها مثل «قدرت در عدد» معرفی محصول: رقم درشت، برچسب کوچک */
 .ai-stats { list-style: none; text-align: center; margin: clamp(48px, 7vw, 80px) 0 0; padding: 0; border-top: 1px solid var(--deep-line); }
-.ai-stats li { display: flex; flex-direction: column; gap: 4px; padding-top: 28px; color: var(--deep-mute); font-size: 15px; }
-.ai-stats b { font-size: clamp(40px, 5.6vw, 72px); font-weight: 800; line-height: 1.1; letter-spacing: -.02em; background: linear-gradient(180deg, var(--night-ink), color-mix(in srgb, var(--night-ink) 62%, var(--lit))); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.ai-stats li { display: grid; grid-template-columns: auto auto; justify-self: start; row-gap: 4px; padding-top: 28px; color: var(--deep-mute); font-size: 15px; }
+.ai-stats li > :last-child { grid-column: 1 / -1; }
+.ai-stats .ai-unit { margin-inline-start: .23em; }
+.ai-stats b, .ai-stats .ai-unit { font-size: clamp(40px, 5.6vw, 72px); font-weight: 800; line-height: 1.1; letter-spacing: -.02em; background: linear-gradient(180deg, var(--night-ink), color-mix(in srgb, var(--night-ink) 62%, var(--lit))); -webkit-background-clip: text; background-clip: text; color: transparent; }
 @supports (animation-timeline: view()) {
   .ai-film { animation: kl-reveal linear both; animation-timeline: view(); animation-range: entry 0% entry 40%; }
 }
 @media (max-width: 920px) {
   .ai-hl { grid-template-columns: 1fr; max-width: 560px; }
   .ai-stats { gap: 0; }
+  .ai-stats li { justify-self: center; }
 }
 @media (max-width: 760px) {
   .ai h2 { font-size: clamp(40px, 12vw, 56px); }
   /* روی گوشی قاب ۴:۵ کامل و لبه‌به‌لبه دیده می‌شود (بی بریدن)؛ تکه‌های برنامه در خود فیلم گوشی درشت‌ترند. لبه‌ها فقط بالا و پایین محو می‌شوند. */
-  .ai { margin-top: 56px; padding-block: 56px; }
+  .ai { margin-top: 56px; padding-block: 56px 0; }
   .ai-intro { gap: 16px; }
   .ai-intro .ai-h { margin-block: 2px 0; }
   .ai-film { margin-top: 12px; }
   .ai-video { max-width: calc((100svh - var(--hdr)) * 4 / 5); aspect-ratio: 4 / 5; object-fit: cover; --edge: linear-gradient(to bottom, transparent, #000 3%, #000 97%, transparent); -webkit-mask-image: var(--edge); mask-image: var(--edge); }
   .ai-hl { margin-top: 28px; }
   .ai-cap { gap: 10px; }
-  .ai-stats { margin-top: 32px; }
+  .ai-stats { margin-top: 32px; padding-block: 38px; }
   .ai-pp { width: 38px; height: 38px; bottom: 12px; }
-  .ai-stats b { font-size: min(7vw, 30px); }
-  .ai-stats li { font-size: 13px; padding-top: 20px; }
+  .ai-stats li { font-size: 13px; padding-top: 0; }
+  .ai-stats b { grid-column: 1 / -1; font-size: min(7vw, 30px); }
+  .ai-stats .ai-unit { all: unset; margin-inline-end: .25em; }
+  .ai-stats .ai-unit + span { grid-column: auto; }
 }
 
 /* ── شب: بدون اینترنت ── */
@@ -519,6 +526,7 @@ h2 .mute { font-weight: 700; }
 .period label { flex: 1 1 auto; min-height: 46px; height: auto; white-space: normal; overflow-wrap: anywhere; }
 .period input:checked + label { background: var(--ink); color: var(--paper); }
 .period input:focus-visible + label { outline: 2px solid var(--pri-text); outline-offset: 3px; }
+.period-note { display: none; }
 .period-perk { padding: 2px 11px; border-radius: 99px; font-size: 12.5px; font-weight: 600; text-align: center; background: linear-gradient(180deg, #F8D98F, #EDBD5B); color: #1A1A14; }
 
 .plans { display: grid; grid-template-columns: repeat(var(--n, 3), 1fr); gap: 20px; align-items: stretch; width: 100%; margin-top: 48px; }
@@ -768,12 +776,14 @@ h2 .mute { font-weight: 700; }
   .pp b { font-size: 30px; }
   .ftr-grid { grid-template-columns: 1fr 1fr; gap: 32px 20px; }
   .ftr-col:last-child { grid-column: 1 / -1; }
-  .period { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); width: 100%; max-width: 520px; border-radius: 20px; }
-  .period:has(label:nth-of-type(4)) { grid-template-columns: repeat(auto-fit, minmax(min(100%, 130px), 1fr)); }
-  .period label { flex-direction: column; gap: 4px; padding: 7px 3px; border-radius: 15px; text-align: center; }
-  .period-perk { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 0; font-size: 12px; line-height: 1.45; font-weight: 500; color: inherit; background: none; }
-  .period-join { display: none; }
-  .period-perk > :last-child { padding: 2px 9px; border-radius: 12px; font-weight: 700; background: linear-gradient(180deg, #F8D98F, #EDBD5B); color: #1A1A14; }
+  .period { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); width: 100%; max-width: 520px; padding: 4px; }
+  .period:has(label:nth-of-type(4)) { grid-template-columns: repeat(auto-fit, minmax(min(100%, 114px), 1fr)); }
+  .period label { min-height: 44px; padding: 4px; font-size: 14px; text-align: center; }
+  .period input:checked + label { background: var(--pri); color: var(--pri-ink); }
+  .period-perk { display: none; }
+  .period-note { display: block; margin-top: 14px; min-height: 24px; font-size: 14px; line-height: 24px; font-weight: 600; color: var(--pri-text); text-align: center; }
+  .period-note .ic { vertical-align: middle; color: var(--brass-text); }
+  .plans { margin-top: 26px; }
   .ftr-mid { flex-direction: column; align-items: flex-start; }
   .ftr-bar { flex-direction: column-reverse; align-items: flex-start; }
 }

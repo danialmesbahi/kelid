@@ -12,12 +12,17 @@ const esc = (s: string) => formatPlanText(s).replace(/[&<>"']/g, (c) => `&#${c.c
 
 const kTooman = (n: number) => n < 1000 ? `${formatGrouped(Math.round(n))} تومان` : `${toFaDigits(Math.round(n / 1000))} هزار تومان`;
 const access = (t: Term) => t.months + t.gift;
-const perkParts = (t: Term, off = t.off) => [giftText(t), off ? `${toFaDigits(off)}٪ تخفیف` : ''].filter(Boolean);
-const perk = (t: Term, off: number) => perkParts(t, off).join(' و ');
+const perk = (t: Term, off = t.off) => [giftText(t), off ? `${toFaDigits(off)}٪ تخفیف` : ''].filter(Boolean).join(' و ');
 
 function periodOption(t: Term, selected: boolean) {
-  const benefits = perkParts(t).map((text) => `<span>${esc(text)}</span>`).join('<span class="period-join"> و </span>');
-  return `<input type="radio" name="period" id="p-${t.id}"${selected ? ' checked' : ''}><label for="p-${t.id}">${esc(t.name)}${benefits ? ` <span class="period-perk">${benefits}</span>` : ''}</label>`;
+  const benefits = perk(t);
+  return `<input type="radio" name="period" id="p-${t.id}"${selected ? ' checked' : ''}><label for="p-${t.id}">${esc(t.name)}${benefits ? ` <span class="period-perk">${esc(benefits)}</span>` : ''}</label>`;
+}
+
+function periodNote(t: Term) {
+  const benefits = perk(t);
+  const text = benefits ? `${icon('spark')} ${esc(benefits)}` : `${toFaDigits(termDays(t))} روز دسترسی`;
+  return `<span class="per per-${t.id}">${text}</span>`;
 }
 
 // خط افق شهر ته کارت پیشنهادی؛ همان شب صفحهٔ اول، کوچک
@@ -74,6 +79,7 @@ export function pricingHtml(c: Catalog, trialDays: number, checked?: string): st
 <div class="period" role="radiogroup" aria-label="دوره پرداخت" style="--n:${terms.length}">
 ${terms.map((t) => periodOption(t, t === on)).join('\n')}
 </div>
+<div class="period-note" aria-live="polite" aria-atomic="true">${terms.map(periodNote).join('')}</div>
 <div class="plans" style="--n:${c.plans.length}">${c.plans.map((p) => card(p, terms, days)).join('\n')}</div>`;
 }
 
