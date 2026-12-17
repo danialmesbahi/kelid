@@ -44,6 +44,8 @@ html[dir="rtl"] .lg-otp { justify-content: end; }
 @keyframes kl-lg-shake { 20% { translate: -8px 0; } 40% { translate: 7px 0; } 60% { translate: -5px 0; } 80% { translate: 3px 0; } }
 
 .lg-msg { display: flex; align-items: flex-start; gap: 8px; min-height: 26px; margin: 0; max-width: 520px; font-size: 14.5px; line-height: 1.8; color: var(--mute); }
+.lg-msg:has(.lg-paste) { align-items: center; flex-wrap: wrap; justify-content: space-between; }
+.lg-msg .lg-paste { min-height: 44px; font-weight: 700; }
 .lg-msg > .ic { flex: none; margin-top: 4px; }
 .lg-msg.err { color: var(--bad); font-weight: 600; animation: kl-fadein 200ms ease both; }
 .lg .wl-body:has(.loc-pc) { gap: 14px; }
@@ -73,11 +75,34 @@ html[dir="rtl"] .lg-otp { justify-content: end; }
 }
 .lg .wl-lead { overflow-wrap: anywhere; }
 .lg-demo { align-self: flex-start; padding: 6px 12px; border-radius: 10px; background: var(--warn-tint); color: var(--warn); font-size: 13.5px; }
-/* سقف دستگاه: دستگاه‌های وارد شدهٔ دفتر، یکی انتخاب می‌شود تا خارج شود. همان قاب فیلد شماره. */
+/* فقط محتوای میانی اسکرول می‌شود تا دکمه خروج و ورود همیشه در دسترس باشد. */
+.lg .wl-main[data-step="devices"] { overflow: hidden; }
+.lg [data-step="devices"] :is(.wl-top, .wl-backrow, .wl-ft) { flex: none; }
+.lg [data-step="devices"] .wl-backrow { margin-top: 8px; }
+.lg [data-step="devices"] .lg-content .wl-body {
+  flex: 0 1 auto;
+  margin-top: 0;
+  justify-content: flex-start;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  padding: 12px 5px;
+  gap: 12px;
+}
+.lg [data-step="devices"] .wl-body > * { flex: none; }
+.lg [data-step="devices"] .wl-h { font-size: clamp(23px, 3vw, 32px); }
+.lg [data-step="devices"] .wl-lead { font-size: 16px; margin-bottom: 0; }
+.lg [data-step="devices"] .wl-ft { padding-top: 12px; }
+@media (max-height: 450px) {
+  .lg [data-step="devices"] .wl-top { display: none; }
+  .lg [data-step="devices"] .wl-backrow { margin-top: 0; }
+  .lg [data-step="devices"] .lg-content .wl-body { padding-block: 4px; gap: 6px; }
+  .lg [data-step="devices"] .wl-lead { line-height: 1.6; }
+}
 .lg-devs { display: flex; flex-direction: column; gap: 10px; max-width: 440px; }
 .lg-dev {
   position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 14px;
-  padding: 14px 18px; border: 1.5px solid var(--line2); border-radius: 18px; background: var(--paper); color: var(--mute); cursor: pointer;
+  padding: 10px 16px; border: 1.5px solid var(--line2); border-radius: 18px; background: var(--paper); color: var(--mute); cursor: pointer;
   transition: border-color var(--t-fast) ease, box-shadow var(--t-med) ease, background-color var(--t-fast) ease;
 }
 .lg-dev input { position: absolute; opacity: 0; pointer-events: none; }
@@ -124,7 +149,7 @@ html[dir="rtl"] .lg-otp { justify-content: end; }
 @media (max-width: 767px) and (max-height: 660px) {
   /* فقط فرم زیر ردیف برگشت اسکرول می‌شود، حتی وقتی کیبورد باز است. */
   .lg .wl-main:has(.wl-backrow) > :not(.lg-content) { flex: none; }
-  .lg .wl-backrow + .lg-content { display: flex; flex-direction: column; min-height: 0; overflow-y: auto; scrollbar-width: none; }
+  .lg .wl-main:not([data-step="devices"]) .wl-backrow + .lg-content { display: flex; flex-direction: column; min-height: 0; overflow-y: auto; scrollbar-width: none; }
   .lg .wl-backrow + .lg-content > * { flex-shrink: 0; }
   .lg .wl-backrow + .lg-content .wl-h { font-size: 21px; }
   .lg .wl-body:has([name="passwordConfirmation"]) { gap: 8px; }

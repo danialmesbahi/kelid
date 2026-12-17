@@ -9,7 +9,7 @@
 <!--@jsonld-->
 <script>/* دکمهٔ اصلی دانلود را به سیستم‌عامل بیننده می‌سپارد؛ بی آن هم صفحه کامل است. */(function(){var u=navigator.userAgent,p=navigator.platform||'',o=/iPhone|iPad|iPod/.test(u)||(p==='MacIntel'&&navigator.maxTouchPoints>1)?'ios':/Android/.test(u)?'and':/Mac/.test(p)?'mac':/Win/.test(p)?'win':'';if(o)document.documentElement.setAttribute('data-os',o)})()</script>
 </head>
-<body>
+<body class="landing">
 <a class="skip" href="#main">رفتن به محتوای اصلی</a>
 
 <header class="hdr">
@@ -19,6 +19,7 @@
       <a href="#ai">هوش مصنوعی</a>
       <a href="#how">چطور کار می‌کند</a>
       <a href="#features">امکانات</a>
+      <a href="#security">امنیت</a>
       <a href="#download">دانلود</a>
       <a href="#pricing">قیمت</a>
       <a href="#faq">پرسش‌ها</a>
@@ -38,6 +39,7 @@
     <a href="#ai"><span>هوش مصنوعی</span>{{icon:chl}}</a>
     <a href="#how"><span>چطور کار می‌کند</span>{{icon:chl}}</a>
     <a href="#features"><span>امکانات</span>{{icon:chl}}</a>
+    <a href="#security"><span>امنیت اطلاعات</span>{{icon:chl}}</a>
     <a href="#download"><span>دانلود</span>{{icon:chl}}</a>
     <a href="#pricing"><span>قیمت</span>{{icon:chl}}</a>
     <a href="#faq"><span>پرسش‌ها</span>{{icon:chl}}</a>
@@ -110,9 +112,9 @@
   </div>
   <div class="wrap">
     <ul class="ai-stats" aria-label="محله و خیابان در بوملک">
-      <li><b data-n="1010">۱٬۰۱۰</b>شهر ایران</li>
-      <li><b data-n="6665">۶٬۶۶۵</b>محله</li>
-      <li><b data-n="377" data-s=" هزار">۳۷۷ هزار</b>خیابان</li>
+      <li><b data-n="1010">۱٬۰۱۰</b> <span>شهر ایران</span></li>
+      <li><b data-n="6665">۶٬۶۶۵</b> <span>محله</span></li>
+      <li><b data-n="377">۳۷۷</b> <span class="ai-unit">هزار</span> <span>خیابان</span></li>
     </ul>
   </div>
 </section>
@@ -171,10 +173,28 @@
     <li>{{icon:show}}<b>نمایش به مشتری</b><span>عکس‌ها تمام‌صفحه، بی شماره مالک و یادداشت‌های دفتر.</span></li>
     <li>{{icon:search}}<b>جستجوی فارسی</b><span>«ي» یا «ی»، نیم‌فاصله یا فاصله، عدد فارسی یا انگلیسی؛ پیدا می‌شود.</span></li>
     <li>{{icon:users}}<b>همکاران و دسترسی</b><span>هر کس روی دستگاه خودش؛ مدیر می‌گوید چه کسی شماره مالک را ببیند.</span></li>
-    <li>{{icon:cam}}<b>عکس فایل‌ها</b><span>از گوشی عکس بگیرید؛ روی همه دستگاه‌های دفتر می‌رسد.</span></li>
+    <li>{{icon:cam}}<b>عکس فایل‌ها</b><span>از گوشی عکس بگیرید و همان عکس‌ها را روی رایانه ببینید.</span></li>
     <li>{{icon:print}}<b>برگه چاپی فایل</b><span>یک برگه مرتب برای دادن به مشتری یا زدن به ویترین.</span></li>
     <li>{{icon:sync}}<b>همگام‌سازی خودکار</b><span>با اتصال به اینترنت، تغییرات روی دستگاه‌های دفتر همگام می‌شوند.</span></li>
   </ul>
+</section>
+
+<section class="sec wrap security" id="security" aria-labelledby="security-t">
+  <div class="security-copy">
+    <p class="eb">امنیت اطلاعات و حریم خصوصی</p>
+    <h2 id="security-t">اطلاعات دفترتان <span>در اختیار خودتان است.</span></h2>
+    <p class="lead">فایل‌های ملکی و فهرست مشتری‌های شما در پنل دفترهای دیگر دیده نمی‌شوند.</p>
+    <ul class="security-points">
+      <li>{{icon:check s}}<span><b>فایل و مشتری خصوصی</b> را فقط شما می‌بینید.</span></li>
+      <li>{{icon:check s}}<span><b>شماره مالک</b> با اجازه مدیر دفتر دیده می‌شود.</span></li>
+      <li>{{icon:check s}}<span>در <b>نمای مشتری</b>، مشخصات مالک پنهان است.</span></li>
+    </ul>
+  </div>
+  <div class="security-art">
+    <img src="/art/privacy-320.webp" srcset="/art/privacy-320.webp 320w, /art/privacy-640.webp 640w, /art/privacy-960.webp 960w"
+      sizes="(max-width: 760px) min(58vw, 260px), (min-width: 1200px) 446px, 38vw"
+      width="960" height="960" alt="قفل سبز با نقش خانه" loading="lazy" decoding="async">
+  </div>
 </section>
 
 <section class="sec wrap" id="cities" aria-labelledby="city-t">
@@ -195,7 +215,6 @@
       <!--desktop-only--><li>{{icon:lock l}}<span><b>رمزگذاری در نسخه دسکتاپ</b>برنامه دسکتاپ پایگاه داده دفتر را روی رایانه شما رمزگذاری می‌کند.</span></li><!--/desktop-only-->
       <!--web-only--><li>{{icon:cloud l}}<span><b>ذخیره در مرورگر</b>برای دسترسی آفلاین، از همان مرورگر استفاده کنید و داده‌های سایت را پاک نکنید.</span></li><!--/web-only-->
       <li>{{icon:sync l}}<span><b>هماهنگی خودکار</b>وقتی دوباره وصل شوید، تغییرات شما به دستگاه‌های آنلاین همکاران می‌رسد.</span></li>
-      <li>{{icon:shield l}}<span><b>شماره مالک، فقط برای کسی که باید</b>دسترسی هر همکار را مدیر دفتر تعیین می‌کند.</span></li>
       </ul>
     </div>
     <!--@offline-->
@@ -251,7 +270,8 @@
   <div class="iosg" id="ios-guide" popover aria-labelledby="iosg-t">
     <button class="iosg-x" type="button" popovertarget="ios-guide" popovertargetaction="hide" aria-label="بستن">{{icon:x}}</button>
     <h3 id="iosg-t">{{brand:mac}}نصب نسخه PWA</h3>
-    <p class="iosg-sub">با این چهار قدم، نسخه وب بوملک را به صفحه اصلی آیفون اضافه کنید.</p>
+    <div class="iosg-steps" tabindex="0" role="region" aria-label="مراحل نصب">
+      <p class="iosg-sub">با این چهار قدم، نسخه وب بوملک را به صفحه اصلی آیفون اضافه کنید.</p>
       <ol class="hw">
         <li><span class="hw-n">۱</span><span class="hw-t"><b>بوملک را در Safari باز کنید</b><small>با دکمه پایین، یا نوشتن نشانی در Safari.</small></span>
           <span class="hw-v"><span class="hw-url">{{icon:lock s}}{{appHost}}</span></span></li>
@@ -262,6 +282,7 @@
         <li><span class="hw-n">۴</span><span class="hw-t"><b>Add را بزنید</b><small>نشان بوملک کنار برنامه‌های دیگر می‌نشیند؛ از همان باز کنید.</small></span>
           <span class="hw-v"><span class="hw-app">{{mark:hw}}<small>بوملک</small></span></span></li>
       </ol>
+    </div>
     <a class="btn btn-lg btn-p iosg-go" href="{{app}}" rel="noopener">باز کردن بوملک در Safari{{icon:chl}}</a>
   </div>
 </section>
@@ -344,7 +365,7 @@
       <nav class="ftr-col" aria-labelledby="fc3"><h3 id="fc3">راهنما</h3>
         <a href="#faq">پرسش‌های پرتکرار</a>
         <a href="#pricing"><span data-trial>{{trial}}</span> روز استفاده رایگان</a>
-        <a href="#offline">امنیت اطلاعات دفتر</a>
+        <a href="#security">امنیت اطلاعات دفتر</a>
       </nav>
     </div>
     <div class="ftr-mid">
@@ -371,13 +392,19 @@
     </div>
     <div class="ftr-bar">
       <p>© {{year}} بوملک · ساخته‌شده برای مشاوران املاک ایران</p>
-      <a class="ftr-up" href="#top">بازگشت به بالا{{icon:up s}}</a>
+      <a class="ftr-up" href="#top" aria-label="بازگشت به بالا">
+        <span>بازگشت به بالا</span>{{icon:down s}}
+        <svg class="scroll-ring" viewBox="0 0 52 52" fill="none" stroke-width="1.35" aria-hidden="true">
+          <circle cx="26" cy="26" r="22.5" stroke="currentColor" opacity=".2"/>
+          <circle class="scroll-fill" cx="26" cy="26" r="22.5" pathLength="100" stroke-dasharray="100" stroke-dashoffset="100" stroke-linecap="round"/>
+        </svg>
+      </a>
     </div>
   </div>
 </footer>
 <script>/* پیوندهای نسخه PWA در بالا و پایین صفحه راهنمای نصب را باز می‌کنند. */document.querySelectorAll('[data-dev="ios"]').forEach(function(a){a.addEventListener('click',function(e){var g=document.getElementById('ios-guide');if(g&&g.showPopover){e.preventDefault();g.showPopover()}})})</script>
 <script>/* فیلم هوش مصنوعی: کمی بعد از بالا آمدن صفحه، آرام و یک‌جا (۱ تا ۲ مگابایت) از قبل گرفته می‌شود تا وقتی به آن رسیدید بی‌درنگ از حافظه پخش شود؛ با «صرفه‌جویی داده» فقط نزدیک دیده شدن. اگر زودتر رسیدید، همان لحظه جریانی پخش می‌شود. دور از دید یا تب پنهان هیچ کاری نمی‌کند؛ کسی که حرکت کم خواسته خودش پخشش می‌کند. */(function(){var v=document.querySelector('.ai-video'),b=document.querySelector('.ai-pp');if(!v||!b)return;var mq=matchMedia('(max-width: 760px)'),user=matchMedia('(prefers-reduced-motion: reduce)').matches,nc=navigator.connection,lite=!!nc&&(nc.saveData||/2g/.test(nc.effectiveType||'')),cur='',ctl=null,blob='',seen=0;function pick(){v.poster=mq.matches?'/ai/start-m.jpg':'/ai/start.jpg'}pick();/* همان ترتیب <source>ها: اولین فایلی که این مرورگر پخش می‌کند، برای قاب همین صفحه (افقی یا ۴:۵). */function file(){var s=v.querySelectorAll('source');for(var i=0;i<s.length;i++){var m=s[i].media,t=s[i].type;if((!m||matchMedia(m).matches)&&(!t||v.canPlayType(t)))return s[i].getAttribute('src')}return''}function set(u){var old=blob;blob='';v.src=u;v.preload='auto';if(old)URL.revokeObjectURL(old);fit()}function stop(){var c=ctl;ctl=null;if(c)c.abort()}function warm(){var u=file();if(!u||u===cur)return;cur=u;stop();if(!window.fetch||!window.AbortController){set(u);return}var c=ctl=new AbortController();fetch(u,{signal:c.signal}).then(function(r){if(!r.ok)throw 0;return r.blob()}).then(function(x){if(c!==ctl)return;ctl=null;var o=URL.createObjectURL(x);set(o);blob=o}).catch(function(){if(c===ctl){ctl=null;set(u)}})}function go(){if(ctl||!v.getAttribute('src')){stop();cur=file();set(cur)}v.play().catch(function(){})}mq.addEventListener('change',function(){pick();if(v.getAttribute('src'))warm()});function ui(){var p=v.paused;b.setAttribute('aria-pressed',p);b.setAttribute('aria-label',p?'پخش فیلم':'توقف فیلم')}v.addEventListener('play',ui);v.addEventListener('pause',ui);b.addEventListener('click',function(){user=!v.paused;v.paused?go():v.pause()});/* ۳۰٪ دیده شد پخش، کمتر از ۱۰٪ یا تب پنهان شد توقف؛ بین این دو همان حال قبلی می‌ماند. */function fit(){if(document.hidden||seen<.1)v.pause();else if(seen>=.3&&!user)go()}document.addEventListener('visibilitychange',fit);function idle(){if(!user&&!lite)(window.requestIdleCallback||function(f){setTimeout(f,1200)})(warm,{timeout:2500})}if(document.readyState==='complete')idle();else addEventListener('load',idle);if('IntersectionObserver'in window){new IntersectionObserver(function(e,o){if(e[0].isIntersecting){warm();o.disconnect()}},{rootMargin:'0px 0px 100% 0px'}).observe(v);new IntersectionObserver(function(e){seen=e[0].isIntersecting?e[0].intersectionRatio:0;fit()},{threshold:[0,.1,.3]}).observe(v)}else if(!user)go();ui()})()</script>
-<script>/* بخش هوش مصنوعی: نوشته‌ها وقتی به آن رسیدید جان می‌گیرند و عددها می‌شمارند. بی جاوااسکریپت یا با کاهش حرکت همه‌چیز ثابت و کامل است. */(function(){var s=document.querySelector('.ai');if(!s||!('IntersectionObserver'in window))return;var calm=matchMedia('(prefers-reduced-motion: reduce)').matches;s.classList.add('ai-js');var fa=function(n){return n.toLocaleString('fa-IR')};new IntersectionObserver(function(es,o){es.forEach(function(e){if(!e.isIntersecting)return;e.target.classList.add('in');o.unobserve(e.target)})},{threshold:.35}).observe(s.querySelector('.ai-intro'));['.ai-hl','.ai-stats'].forEach(function(q){var el=s.querySelector(q);if(el)new IntersectionObserver(function(es,o){es.forEach(function(e){if(!e.isIntersecting)return;e.target.classList.add('in');o.unobserve(e.target);if(q==='.ai-stats'&&!calm)count(e.target)})},{threshold:.3}).observe(el)});function count(ul){ul.querySelectorAll('b[data-n]').forEach(function(b){var n=+b.dataset.n,sf=b.dataset.s||'',t0=performance.now(),d=1600;(function f(t){var k=Math.min(1,(t-t0)/d),e=1-Math.pow(1-k,4);b.textContent=fa(Math.round(n*e))+sf;if(k<1)requestAnimationFrame(f)})(t0)})}})()</script>
+<script>/* بخش هوش مصنوعی: نوشته‌ها وقتی به آن رسیدید جان می‌گیرند و عددها می‌شمارند. بی جاوااسکریپت یا با کاهش حرکت همه‌چیز ثابت و کامل است. */(function(){var s=document.querySelector('.ai');if(!s||!('IntersectionObserver'in window))return;var calm=matchMedia('(prefers-reduced-motion: reduce)').matches;s.classList.add('ai-js');var fa=function(n){return n.toLocaleString('fa-IR')};new IntersectionObserver(function(es,o){es.forEach(function(e){if(!e.isIntersecting)return;e.target.classList.add('in');o.unobserve(e.target)})},{threshold:.35}).observe(s.querySelector('.ai-intro'));['.ai-hl','.ai-stats'].forEach(function(q){var el=s.querySelector(q);if(el)new IntersectionObserver(function(es,o){es.forEach(function(e){if(!e.isIntersecting)return;e.target.classList.add('in');o.unobserve(e.target);if(q==='.ai-stats'&&!calm)count(e.target)})},{threshold:.3}).observe(el)});function count(ul){ul.querySelectorAll('b[data-n]').forEach(function(b){var n=+b.dataset.n,t0=performance.now(),d=1600;(function f(t){var k=Math.min(1,(t-t0)/d),e=1-Math.pow(1-k,4);b.textContent=fa(Math.round(n*e));if(k<1)requestAnimationFrame(f)})(t0)})}})()</script>
 <script type="module" src="/src/live.ts"></script>
 <script>/* منوی گوشی با رفتن به یک بخش بسته می‌شود. */document.querySelectorAll('#menu a').forEach(function(a){a.addEventListener('click',function(){var m=document.getElementById('menu');if(m&&m.hidePopover)m.hidePopover()})})</script>
 </body>

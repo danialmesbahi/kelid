@@ -1,5 +1,5 @@
 // فایل‌های واقعی داخل پوشه‌های ai و download مسیر صفحه نیستند.
-export const sitePath = /^\/(?:(?:ai|how|features|offline|download|download-phone|pricing|faq)\/?)?$/;
+export const sitePath = /^\/(?:(?:ai|how|features|security|offline|download|download-phone|pricing|faq)\/?)?$/;
 
 export function sectionPath(id: string): string | undefined {
   if (id === 'top' || id === 'main') return '/';

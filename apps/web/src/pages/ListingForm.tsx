@@ -1,7 +1,8 @@
 import { writeError } from '../layout/useWrite';
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { useBlocker } from 'react-router';
 import { FormExit } from '../layout/BackButton';
+import { focusInvalid } from '../layout/Steps';
 import { LeaveDialog } from '../layout/LeaveDialog';
 import { amountText, FieldError, onlyAmount, onlyDecimal, onlyDigits, phoneDigits, PhoneInput, Req } from '../layout/Field';
 import { useMember } from '../auth/AuthContext';
@@ -9,7 +10,7 @@ import { usePrefsContext } from '../App';
 import { useCanSetPrivate, VisibilityPick } from '../layout/Visibility';
 import { PlaceFields } from '../places/PlaceFields';
 import { CheckBox, Icon, Segmented, type IconName } from '@kelid/ui';
-import { DEFAULT_RENT_RATE, fullDepositOf, MAX_RENT_RATE, rateFromOffer, rentForDeposit, buildingAge, buildingAgeLabel, dealLabel, featuresFor, hasBedrooms, hasSpec, formatToman, pricePerMeter, toEnDigits, toFaDigits, KIND_FEATURES, type DealType, type GeoPoint, type Listing, type ListingDraft, type ListingStatus, type NewListing, type PropertyKind } from '@kelid/core';
+import { DEFAULT_RENT_RATE, fullDepositOf, MAX_RENT_RATE, rateFromOffer, rentForDeposit, buildingAge, buildingAgeLabel, dealLabel, featuresFor, hasBedrooms, hasSpec, formatToman, listingPriceErrors, pricePerMeter, toEnDigits, toFaDigits, KIND_FEATURES, type DealType, type GeoPoint, type Listing, type ListingDraft, type ListingStatus, type NewListing, type Price, type PropertyKind } from '@kelid/core';
 import { VoiceFill } from '../voice/VoiceFill';
 import { applyDraft } from '../voice/revert';
 import { PhotoPick } from '../photos/PhotoPick';
@@ -120,14 +121,21 @@ function withDraft(f: FormState, d: ListingDraft): FormState {
 
 const only = (f: FormState, spec: Parameters<typeof hasSpec>[1], v: string) => (hasSpec(f.kind, spec) ? parseNum(v) : undefined);
 
-type Required = 'neighborhood' | 'area' | 'ownerPhone';
+function priceOf(f: FormState): Price {
+  // کلیدهای undefined عمداً نوشته می‌شوند تا با عوض شدن نوع معامله، قیمت قبلی پاک شود.
+  return f.deal === 'sale' ? { total: parseAmount(f.total), deposit: undefined, monthlyRent: undefined }
+    : f.deal === 'rent' ? { total: undefined, deposit: parseAmount(f.deposit), monthlyRent: parseAmount(f.rent) }
+    : { total: undefined, deposit: parseAmount(f.deposit), monthlyRent: undefined };
+}
+
+type Required = 'neighborhood' | 'area' | 'ownerPhone' | keyof Price;
 const REQ_MSG = 'فیلدهای ستاره‌دار را پر کنید.';
 const PHONE_MSG = 'شماره مالک باید ۱۱ رقم باشد و با ۰ شروع شود؛ مثلاً ۰۹۱۲۳۴۵۶۷۸۹.';
 const PHONE_FOOT = 'شماره مالک درست نیست.';
 
 /** فیلدهای ضروری که خالی مانده‌اند، با پیامی که می‌گوید چه بنویسند. */
 function missing(f: FormState): Partial<Record<Required, string>> {
-  const out: Partial<Record<Required, string>> = {};
+  const out: Partial<Record<Required, string>> = listingPriceErrors(f.deal, priceOf(f));
   if (!f.neighborhood.trim()) out.neighborhood = 'محله ملک را بنویسید.';
   if (!parseDecimal(f.area)) out.area = 'متراژ را بنویسید.';
   // شمارهٔ مالک اختیاری است؛ ولی اگر نوشته شد باید درست باشد (موبایل یا ثابت با کد شهر: ۱۱ رقم، با ۰)
@@ -139,11 +147,7 @@ function missing(f: FormState): Partial<Record<Required, string>> {
 function toFields(f: FormState, keep: readonly string[] = []): ListingFields | string {
   const area = parseDecimal(f.area);
   if (!f.neighborhood.trim() || !area) return 'محله و متراژ را بنویسید.';
-  // کلیدهای undefined عمداً نوشته می‌شوند تا با عوض شدن نوع معامله، قیمت قبلی پاک شود.
-  const price: Listing['price'] =
-    f.deal === 'sale' ? { total: parseAmount(f.total), deposit: undefined, monthlyRent: undefined }
-    : f.deal === 'rent' ? { total: undefined, deposit: parseAmount(f.deposit), monthlyRent: parseAmount(f.rent) }
-    : { total: undefined, deposit: parseAmount(f.deposit), monthlyRent: undefined };
+  const price = priceOf(f);
   // فایل فروشی تبدیل ندارد؛ با عوض شدن نوع معامله نرخ هم پاک می‌شود.
   const convertRate = f.deal === 'full' && f.convert ? offerRate(f) : undefined;
   if (f.deal === 'full' && f.convert && (!convertRate || convertRate > MAX_RENT_RATE)) return 'برای تبدیل، نرخ یا حالت دیگر رهن و اجاره را درست بنویسید.';
@@ -169,13 +173,18 @@ function editedFields(start: ListingFields | string, next: ListingFields): Parti
   return out as Partial<ListingFields>;
 }
 
-function AmountField({ label, value, onChange, example }: { label: string; value: string; onChange: (v: string) => void; example: string }) {
+function AmountField({ label, value, onChange, example, req, error }: {
+  label: string; value: string; onChange: (v: string) => void; example: string; req?: boolean; error?: string;
+}) {
   const n = parseAmount(value);
+  const errorId = useId();
   return (
     <label className="lbl">
-      {label}
-      <input className="fld num" inputMode="numeric" value={value} onChange={(e) => onChange(onlyAmount(e.target.value))} placeholder={`مثلاً ${example}`} style={{ fontSize: 19 }} />
-      <span className="hint">{n ? `${formatToman(n)} تومان` : ' '}</span>
+      <span>{label}{req && <Req />}</span>
+      <input className="fld num" inputMode="numeric" value={value} onChange={(e) => onChange(onlyAmount(e.target.value))}
+        placeholder={`مثلاً ${example}`} style={{ fontSize: 19 }} aria-label={label} aria-required={req}
+        aria-invalid={!!error} aria-describedby={error ? errorId : undefined} />
+      {error ? <FieldError id={errorId} text={error} /> : <span className="hint">{n ? `${formatToman(n)} تومان` : ' '}</span>}
     </label>
   );
 }
@@ -288,20 +297,18 @@ export function ListingForm({ listing, title, submitLabel, cancelTo, showStatus,
   const keep = listing && listing.kind === f.kind ? listing.features : [];
   const [start] = useState(() => toFields(toState(listing, officeCity), listing?.features));
   const [initial] = useState(() => JSON.stringify(toState(listing, officeCity)));
-  const [error, setError] = useState('');
-  const [errs, setErrs] = useState<Partial<Record<Required, string>>>({});
-  // همهٔ فیلدهای ضروری که پر شد، پیام پایین فرم هم می‌رود
-  useEffect(() => {
-    if (!Object.keys(errs).length) setError((x) => (x === REQ_MSG || x === PHONE_FOOT ? '' : x));
-  }, [errs]);
+  const [saveError, setSaveError] = useState('');
+  const [showErrors, setShowErrors] = useState(false);
+  const validation = missing(f);
+  const errs = showErrors ? validation : {};
+  const invalid = Object.keys(errs);
+  const error = invalid.length === 0 ? saveError : invalid.length === 1 && errs.ownerPhone ? PHONE_FOOT : REQ_MSG;
   const [custom, setCustom] = useState('');
   const [photos, setPhotos] = useState<File[]>([]);
   const saving = useRef(false);
   const formRef = useRef<HTMLFormElement>(null);
   const set = <K extends keyof FormState>(k: K) => (v: FormState[K]) => {
     setF((x) => ({ ...x, [k]: v }));
-    // با نوشتن در فیلد، پیام خطای همان فیلد می‌رود
-    if (k in errs) setErrs((e) => { const n = { ...e }; delete n[k as Required]; return n; });
   };
   const dirty = JSON.stringify(f) !== initial || photos.length > 0;
 
@@ -330,30 +337,23 @@ export function ListingForm({ listing, title, submitLabel, cancelTo, showStatus,
     e.preventDefault();
     // دوبار کلیک یا نگه داشتن Ctrl+S نباید دو فایل بسازد
     if (saving.current) return;
-    const miss = missing(f);
-    if (Object.keys(miss).length) {
-      setErrs(miss);
-      setError(miss.neighborhood || miss.area ? REQ_MSG : PHONE_FOOT);
-      // اولین فیلد خالی دیده و آمادهٔ نوشتن شود
-      requestAnimationFrame(() => {
-        const el = formRef.current?.querySelector<HTMLInputElement>('[aria-invalid="true"]');
-        el?.focus({ preventScroll: true });
-        el?.scrollIntoView({ block: 'center', behavior: 'smooth' });
-      });
+    setSaveError('');
+    setShowErrors(true);
+    if (Object.keys(validation).length) {
+      requestAnimationFrame(() => focusInvalid(formRef.current));
       return;
     }
     const fields = toFields(f, keep);
     if (typeof fields === 'string') {
-      setError(fields);
+      setSaveError(fields);
       return;
     }
-    setError('');
     saving.current = true;
     try {
       await onSubmit(fields, editedFields(start, fields), photos);
     } catch (err) {
       saving.current = false;
-      setError(writeError(err));
+      setSaveError(writeError(err));
     }
   };
 
@@ -386,12 +386,6 @@ export function ListingForm({ listing, title, submitLabel, cancelTo, showStatus,
             onDraft={(said, prev) => {
               // شمارهٔ مالکِ قفل‌شده با دستیار هم عوض نمی‌شود
               const d = phoneLocked ? { ...said, ownerPhone: undefined } : said;
-              setErrs((e) => {
-                const n = { ...e };
-                if (d.neighborhood) delete n.neighborhood;
-                if (d.area) delete n.area;
-                return n;
-              });
               // برگرداندن و اصلاح فقط آنچه پیش‌نویس پر کرده را عوض می‌کند؛ چیزی که کاربر دستی نوشته می‌ماند.
               return prev ? prev.replace(d) : applyDraft(setF, withDraft, d, ['description']);
             }}
@@ -472,17 +466,17 @@ export function ListingForm({ listing, title, submitLabel, cancelTo, showStatus,
           <Section legend={`${no(4)}. قیمت`}>
             {f.deal === 'sale' && (
               <div style={grid(220)}>
-                <AmountField label="قیمت کل (تومان)" value={f.total} onChange={set('total')} example="8,500,000,000" />
+                <AmountField label="قیمت کل (تومان)" req error={errs.total} value={f.total} onChange={set('total')} example="8,500,000,000" />
                 <PerMeterField total={f.total} area={f.area} />
               </div>
             )}
             {f.deal === 'rent' && (
               <div style={grid(220)}>
-                <AmountField label="ودیعه (تومان)" value={f.deposit} onChange={set('deposit')} example="500,000,000" />
-                <AmountField label="اجاره ماهانه (تومان)" value={f.rent} onChange={set('rent')} example="25,000,000" />
+                <AmountField label="ودیعه (تومان)" req error={errs.deposit} value={f.deposit} onChange={set('deposit')} example="500,000,000" />
+                <AmountField label="اجاره ماهانه (تومان)" req error={errs.monthlyRent} value={f.rent} onChange={set('rent')} example="25,000,000" />
               </div>
             )}
-            {f.deal === 'full' && <AmountField label="مبلغ رهن کامل (تومان)" value={f.deposit} onChange={set('deposit')} example="2,000,000,000" />}
+            {f.deal === 'full' && <AmountField label="مبلغ رهن کامل (تومان)" req error={errs.deposit} value={f.deposit} onChange={set('deposit')} example="2,000,000,000" />}
             <label className="chk" style={{ alignSelf: 'flex-start' }}>
               <CheckBox size={22} label="قیمت قابل مذاکره است" checked={f.negotiable} onChange={set('negotiable')} />
               قیمت قابل مذاکره است

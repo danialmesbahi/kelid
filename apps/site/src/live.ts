@@ -6,6 +6,11 @@ import { catalogOffers, catalogStamp, pricingHtml } from '../build/pricing';
 import { activePlan, type Catalog } from '../../../packages/core/src/plans';
 import { linkSections } from './sections';
 
+// فقط رفتارهای پیش‌فرض مرورگر در لندینگ. متن و تصویر در HTML اصلی می‌مانند.
+for (const event of ['copy', 'cut', 'dragstart']) {
+  document.addEventListener(event, (e) => e.preventDefault());
+}
+
 const box = document.getElementById('pricing-live');
 const api = box?.dataset.api;
 

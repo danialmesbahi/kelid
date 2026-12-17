@@ -69,7 +69,10 @@ export function ImportPage() {
   const ready = rows.filter((r) => r.listing);
   const skipped = rows.filter((r) => r.error);
   const noted = ready.filter((r) => r.notes.length);
-  const missingKey = sheet && (!sheet.columns.includes('neighborhood') || !sheet.columns.includes('area'));
+  const missingKey = sheet && (
+    !sheet.columns.includes('neighborhood') || !sheet.columns.includes('area')
+    || (!sheet.columns.includes('total') && !sheet.columns.includes('deposit'))
+  );
 
   const setColumn = (i: number, f: string) =>
     setSheet((s) => {
@@ -137,7 +140,7 @@ export function ImportPage() {
               {error && <span role="alert" className="im-err sm"><Icon name="warn" size="s" />{error}</span>}
               <ol className="im-steps">
                 <li><b>ردیف اول، نام ستون‌ها</b><span>مثل «محله»، «متراژ»، «قیمت»، «نام مالک». بوملک خودش می‌شناسد.</span></li>
-                <li><b>محله و متراژ لازم است</b><span>بقیه ستون‌ها اختیاری‌اند؛ ردیف ناقص فقط کنار می‌رود.</span></li>
+                <li><b>محله، متراژ و قیمت لازم است</b><span>برای فروش قیمت کل، برای رهن کامل مبلغ رهن و برای رهن و اجاره هر دو مبلغ ودیعه و اجاره ماهانه را وارد کنید.</span></li>
                 <li><b>پیش از ثبت می‌بینید</b><span>اگر ستونی اشتباه شناخته شد، همان‌جا درستش کنید.</span></li>
               </ol>
               <button type="button" className="vf-undo sm" style={{ alignSelf: 'center' }} onClick={download}>جدول نمونه را بگیرید</button>
@@ -158,7 +161,7 @@ export function ImportPage() {
               </div>
               {error && <span role="alert" className="im-err sm"><Icon name="warn" size="s" />{error}</span>}
               {missingKey && (
-                <span role="alert" className="im-err sm"><Icon name="warn" size="s" />ستون «محله» و «متراژ» لازم است؛ در «ستون‌ها» پایین صفحه مشخصشان کنید.</span>
+                <span role="alert" className="im-err sm"><Icon name="warn" size="s" />در بخش «ستون‌ها» محله، متراژ و قیمت کل یا ودیعه را مشخص کنید. برای رهن و اجاره، اجاره ماهانه هم لازم است.</span>
               )}
 
               {(skipped.length > 0 || noted.length > 0) && (

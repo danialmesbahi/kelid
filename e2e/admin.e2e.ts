@@ -238,6 +238,9 @@ test('admin mobile filters, keyboard focus, long support messages and retry', as
 test('office actions validate the plan and reason, and suspension can be undone', async ({ page }) => {
   await login(page);
   await page.locator('a.ad-orow').first().click();
+  const usage = page.getByRole('region', { name: 'آمار استفاده دفتر' });
+  await expect(usage).toContainText(/فایل‌ها[۰-۹]+/);
+  await expect(usage).toContainText(/مشتری‌ها[۰-۹]+/);
   await page.getByRole('button', { name: 'تمدید یا تغییر پلن' }).click();
   const dialog = page.getByRole('dialog');
   await expect(dialog.getByRole('radio', { name: /تک‌نفره/ })).toBeDisabled();
@@ -252,6 +255,9 @@ test('office actions validate the plan and reason, and suspension can be undone'
   await page.getByRole('button', { name: 'برگرداندن' }).click();
   await expect(suspend).toBeVisible();
   await expect(page.locator('.ad-banner.bad')).toHaveCount(0);
+  await page.setViewportSize({ width: 320, height: 600 });
+  await expect(usage).toBeVisible();
+  expect(await usage.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
 });
 
 test('admin bookmarks respect sign-in, direct reloads, and the panel route boundary', async ({ page, request }) => {

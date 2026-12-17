@@ -55,7 +55,12 @@ export function InstallGuide() {
         <h2 className="t2" id="install-title">
           نصب بوملک روی {device}
         </h2>
-        <p>با نصب نسخهٔ وب، بوملک را از آیکون خودش باز می‌کنید.</p>
+        {install && (
+          <button className="btn btn-lg btn-p" type="button" onClick={prompt}>
+            نصب بوملک
+          </button>
+        )}
+        <p>با نصب نسخه وب، بوملک را از آیکون خودش باز می‌کنید.</p>
         {target === 'mac' && (
           <p>
             در سافاری روی مک‌اواس ۱۴ به بالا، از منوی <bdi>File</bdi> گزینهٔ <bdi>Add to Dock</bdi> را انتخاب کنید و «افزودن» را بزنید.
@@ -65,11 +70,6 @@ export function InstallGuide() {
           <p>در کروم، منوی سه‌نقطه را باز کنید و «افزودن به صفحهٔ اصلی» و سپس «نصب» را بزنید.</p>
         ) : (
           <p>در کروم یا اِج، از نوار نشانی یا منوی مرورگر گزینهٔ نصب برنامه را انتخاب کنید.</p>
-        )}
-        {install && (
-          <button className="btn btn-lg btn-p" type="button" onClick={prompt}>
-            نصب بوملک
-          </button>
         )}
         <button className="btn btn-lg btn-s" type="button" onClick={finish}>
           ادامه در مرورگر

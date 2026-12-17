@@ -4,6 +4,7 @@ import { hasRole, type VendorAccess, type VendorSection } from '@kelid/core/vend
 import { CATALOG_ID, type PlanId } from '@kelid/core/plans';
 import { toEnDigits, toFaDigits } from '@kelid/core/persian';
 import { withVendor, type Db, type Pool } from '../db';
+import { officeUsage } from '../sync/usage';
 import { PASSWORD_MAX, verifyPassword } from '../auth/password';
 import { normalizePhone } from '../auth/phone';
 import { RateLimiter } from '../auth/rateLimit';
@@ -338,13 +339,7 @@ export async function adminRoutes(app: FastifyInstance, { pool, jwtSecret, hub, 
 
   app.get('/admin/offices/:id', { preHandler: requireVendor, schema: idParams }, async (req, reply) => {
     const { id } = req.params as { id: string };
-    const r = await withVendor(pool, async (db) => {
-      const o = await db.query<OfficeRow>(`select ${OFFICE_COLS} from offices o ${MANAGER_JOIN} where o.id = $1`, [id]);
-      if (!o.rows[0]) return null;
-      return { office: o.rows[0], ...(await officeDetail(db, id, req.vendor!)) };
-    });
-    if (!r) return reply.status(404).send({ error: 'not_found' });
-    return { office: officeOut(r.office, req.vendor!), members: r.members, invites: r.invites, payments: r.payments, notes: r.notes };
+    return sendOffice(id, req.vendor!, reply);
   });
 
   app.post(
@@ -389,7 +384,7 @@ export async function adminRoutes(app: FastifyInstance, { pool, jwtSecret, hub, 
       });
       if (r !== 'ok') return reply.status(r === 'not_found' ? 404 : 409).send({ error: r });
       req.log.info({ admin: req.vendor!.id, office: id, days: b.days, plan: b.plan }, 'vendor extended office');
-      return reply.send(await officeAfter(id, req.vendor!));
+      return sendOffice(id, req.vendor!, reply);
     },
   );
 
@@ -411,7 +406,7 @@ export async function adminRoutes(app: FastifyInstance, { pool, jwtSecret, hub, 
       });
       if (r !== 'ok') return reply.status(r === 'not_found' ? 404 : 409).send({ error: r });
       req.log.info({ admin: req.vendor!.id, office: id }, 'vendor suspended office');
-      return reply.send(await officeAfter(id, req.vendor!));
+      return sendOffice(id, req.vendor!, reply);
     },
   );
 
@@ -429,7 +424,7 @@ export async function adminRoutes(app: FastifyInstance, { pool, jwtSecret, hub, 
       });
       if (r !== 'ok') return reply.status(r === 'not_found' ? 404 : 409).send({ error: r });
       req.log.info({ admin: req.vendor!.id, office: id }, 'vendor resumed office');
-      return reply.send(await officeAfter(id, req.vendor!));
+      return sendOffice(id, req.vendor!, reply);
     },
   );
 
@@ -446,7 +441,7 @@ export async function adminRoutes(app: FastifyInstance, { pool, jwtSecret, hub, 
         return true;
       });
       if (!ok) return reply.status(404).send({ error: 'not_found' });
-      return reply.send(await officeAfter(id, req.vendor!));
+      return sendOffice(id, req.vendor!, reply);
     },
   );
 
@@ -464,7 +459,7 @@ export async function adminRoutes(app: FastifyInstance, { pool, jwtSecret, hub, 
         return 'ok';
       });
       if (ok === 'not_found') return reply.status(404).send({ error: 'not_found' });
-      return reply.send(await officeAfter(id, req.vendor!));
+      return sendOffice(id, req.vendor!, reply);
     },
   );
 
@@ -709,12 +704,16 @@ export async function adminRoutes(app: FastifyInstance, { pool, jwtSecret, hub, 
     },
   );
 
-  /** دفتر بعد از هر کار پنل، با همهٔ جزئیات؛ صفحه بی درخواست دوباره به‌روز می‌شود. */
-  async function officeAfter(id: string, admin: VendorAdmin) {
-    return withVendor(pool, async (db) => {
+  /** پاسخ یکسان برای باز کردن دفتر و بعد از هر تغییر در پنل. */
+  async function sendOffice(id: string, admin: VendorAdmin, reply: FastifyReply) {
+    const detail = await withVendor(pool, async (db) => {
       const o = await db.query<OfficeRow>(`select ${OFFICE_COLS} from offices o ${MANAGER_JOIN} where o.id = $1`, [id]);
-      return { office: officeOut(o.rows[0]!, admin), ...(await officeDetail(db, id, admin)) };
+      if (!o.rows[0]) return null;
+      return { office: officeOut(o.rows[0], admin), ...(await officeDetail(db, id, admin)) };
     });
+    if (!detail) return reply.status(404).send({ error: 'not_found' });
+    const usage = await officeUsage(pool, detail.office.id);
+    return reply.send({ ...detail, usage });
   }
 }
 

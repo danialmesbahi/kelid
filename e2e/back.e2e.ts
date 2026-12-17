@@ -13,6 +13,7 @@ test('back and close return to the exact previous page', async ({ page }) => {
   await page.getByRole('link', { name: 'ثبت اولین فایل' }).click();
   await page.getByLabel('محله').fill('الهیه');
   await page.getByLabel('متراژ').fill('۱۲۰');
+  await page.getByLabel('قیمت کل (تومان)').fill('۸۵۰۰۰۰۰۰۰۰');
   await page.getByRole('button', { name: 'ثبت فایل' }).click();
   await expect(page.getByRole('heading', { name: 'آپارتمان ۱۲۰ متری' })).toBeVisible();
   // فایلی که از «امروز» باز شده زیر همان تب می‌ماند
@@ -62,6 +63,7 @@ test('no back button when a page is opened directly by its address', async ({ pa
 
   await page.getByLabel('محله').fill('الهیه');
   await page.getByLabel('متراژ').fill('۱۲۰');
+  await page.getByLabel('قیمت کل (تومان)').fill('۸۵۰۰۰۰۰۰۰۰');
   await page.getByRole('button', { name: 'ثبت فایل' }).click();
   await expect(page.getByRole('heading', { name: 'آپارتمان ۱۲۰ متری' })).toBeVisible();
   // ثبت جای فرم را گرفته و قبلی هنوز در برنامه نیست

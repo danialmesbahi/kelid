@@ -44,6 +44,11 @@ it('builds one public landing page with matching search, social and structured m
     expect(html).toContain(`rel="canonical" href="${site}/"`);
     expect(html).toContain('name="robots" content="index, follow');
     expect(html).not.toContain('name="enamad"');
+    expect(html).toContain('id="security"');
+    expect(html).toContain('/art/privacy-320.webp');
+    expect(html).toContain('/art/privacy-960.webp');
+    expect(html).toContain('امنیت اطلاعات و حریم خصوصی');
+    expect(html).toContain('<h3>چطور یک فایل یا مشتری را فقط خودم ببینم؟</h3>');
     expect(html).not.toMatch(/localhost|{{|<!--@|noindex|href="\/guides/);
     for (const platform of ['windows', 'mac', 'android']) {
       expect(html).toContain('href="https://app.boomelk.ir/?install=' + platform + '"');
@@ -52,6 +57,10 @@ it('builds one public landing page with matching search, social and structured m
     const graph = JSON.parse(json)['@graph'];
     expect(graph).toContainEqual(expect.objectContaining({ '@type': 'WebPage', name: home.title, description: home.description }));
     expect(graph).toContainEqual(expect.objectContaining({ '@type': 'SoftwareApplication', keywords: home.keywords }));
+    expect(graph).toContainEqual(expect.objectContaining({
+      '@type': 'FAQPage',
+      mainEntity: expect.arrayContaining([expect.objectContaining({ name: 'چطور یک فایل یا مشتری را فقط خودم ببینم؟' })]),
+    }));
   } finally {
     vi.unstubAllGlobals();
     vi.unstubAllEnvs();

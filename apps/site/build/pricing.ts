@@ -14,6 +14,17 @@ const kTooman = (n: number) => n < 1000 ? `${formatGrouped(Math.round(n))} تو�
 const access = (t: Term) => t.months + t.gift;
 const perk = (t: Term, off = t.off) => [giftText(t), off ? `${toFaDigits(off)}٪ تخفیف` : ''].filter(Boolean).join(' و ');
 
+function periodOption(t: Term, selected: boolean) {
+  const benefits = perk(t);
+  return `<input type="radio" name="period" id="p-${t.id}"${selected ? ' checked' : ''}><label for="p-${t.id}">${esc(t.name)}${benefits ? ` <span class="period-perk">${esc(benefits)}</span>` : ''}</label>`;
+}
+
+function periodNote(t: Term) {
+  const benefits = perk(t);
+  const text = benefits ? `${icon('spark')} ${esc(benefits)}` : `${toFaDigits(termDays(t))} روز دسترسی`;
+  return `<span class="per per-${t.id}">${text}</span>`;
+}
+
 // خط افق شهر ته کارت پیشنهادی؛ همان شب صفحهٔ اول، کوچک
 const MINI_CITY = '<svg class="plan-city" viewBox="0 0 360 70" preserveAspectRatio="none" aria-hidden="true"><path d="M0 70V44h18V30h16v14h10V20h22v24h8V36h14v34h6V26l12-8 12 8v44h8V40h20v30h6V14h4V4h4v10h4v56h8V34h18v36h6V46h14V28h20v42h8V38h12v32h6V22h20v48h8V42h16v28h8V32h18v38z"/><path class="lit" d="M22 36h4v4h-4zM48 26h4v4h-4zM56 34h4v4h-4zM100 26h4v4h-4zM108 40h4v4h-4zM134 46h4v4h-4zM166 22h4v4h-4zM166 34h4v4h-4zM194 40h4v4h-4zM232 34h4v4h-4zM258 44h4v4h-4zM282 28h4v4h-4zM290 40h4v4h-4zM318 48h4v4h-4zM342 38h4v4h-4z"/></svg>';
 
@@ -66,8 +77,9 @@ export function pricingHtml(c: Catalog, trialDays: number, checked?: string): st
   const days = toFaDigits(trialDays);
   return `<style>${css}</style>
 <div class="period" role="radiogroup" aria-label="دوره پرداخت" style="--n:${terms.length}">
-${terms.map((t) => `<input type="radio" name="period" id="p-${t.id}"${t === on ? ' checked' : ''}><label for="p-${t.id}">${esc(t.name)}${perk(t) ? ` <span class="tag ok">${perk(t)}</span>` : ''}</label>`).join('\n')}
+${terms.map((t) => periodOption(t, t === on)).join('\n')}
 </div>
+<div class="period-note" aria-live="polite" aria-atomic="true">${terms.map(periodNote).join('')}</div>
 <div class="plans" style="--n:${c.plans.length}">${c.plans.map((p) => card(p, terms, days)).join('\n')}</div>`;
 }
 

@@ -6,6 +6,7 @@ const native = vi.hoisted(() => ({
   prepare: vi.fn(),
   record: vi.fn(),
   recording: true,
+  setSeconds: vi.fn(),
   stop: vi.fn(),
   read: vi.fn(),
   remove: vi.fn(),
@@ -16,7 +17,7 @@ const native = vi.hoisted(() => ({
 vi.mock('react', () => ({
   useCallback: (fn: unknown) => fn,
   useRef: (current: unknown) => ({ current }),
-  useState: (v: unknown) => [v, vi.fn()],
+  useState: (v: unknown) => [v, v === null ? native.setSeconds : vi.fn()],
   useEffect: (fn: () => () => void) => {
     native.cleanup = fn();
   },
@@ -91,6 +92,23 @@ describe('ضبط فرم آیفون', () => {
     expect(receive).toHaveBeenCalledExactlyOnceWith('audio');
     expect(native.remove).toHaveBeenCalledOnce();
     expect(native.stop).toHaveBeenCalledOnce();
+  });
+  it('tracks the elapsed seconds and resets the recording timer on cancellation', async () => {
+    const mic = useVoiceRecorder();
+    const send = vi.fn();
+    await mic.start(send, vi.fn());
+    expect(native.setSeconds).toHaveBeenLastCalledWith(0);
+    await vi.advanceTimersByTimeAsync(27_000);
+    expect(native.setSeconds).toHaveBeenLastCalledWith(27);
+    await vi.advanceTimersByTimeAsync(27_000);
+    expect(native.setSeconds).toHaveBeenLastCalledWith(54);
+    await mic.finish('discard');
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(native.setSeconds).toHaveBeenLastCalledWith(null);
+    expect(send).not.toHaveBeenCalled();
+    await mic.start(send, vi.fn());
+    expect(native.setSeconds).toHaveBeenLastCalledWith(0);
+    await mic.finish('discard');
   });
   it('caps both timers and sends the recording only once', async () => {
     const mic = useVoiceRecorder(),

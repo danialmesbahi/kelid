@@ -129,6 +129,8 @@ export function Field({
 
 /** مبلغ به تومان؛ جداکنندهٔ هزارگان همان وقت نوشتن، و زیرش به حروف («۲۸٫۵ میلیارد»). */
 export function MoneyField({
+  inputRef,
+  error,
   label,
   value,
   onChange,
@@ -139,11 +141,15 @@ export function MoneyField({
   value: string;
   onChange: (v: string) => void;
   req?: boolean;
+  inputRef?: Ref<TextInputInstance>;
+  error?: string;
   example?: string;
 }) {
   const n = parseAmount(value);
   return (
     <Field
+      inputRef={inputRef}
+      error={error}
       label={label}
       value={value}
       onChange={(v) => onChange(onlyAmount(v))}

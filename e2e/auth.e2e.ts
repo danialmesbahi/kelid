@@ -71,6 +71,83 @@ async function chooseCity(page: Page) {
   await page.getByRole('option', { name: 'بوشهر', exact: true }).click();
 }
 
+test('phone signup accepts an approved WebOTP even if it arrives before the SMS response', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 667 });
+  await page.addInitScript(() => {
+    Object.defineProperty(window, 'OTPCredential', { value: class {} });
+    Object.defineProperty(navigator.credentials, 'get', {
+      value: async ({ otp, signal }: { otp: { transport: string[] }; signal: AbortSignal }) => {
+        if (otp.transport[0] !== 'sms' || signal.aborted || document.querySelector('input[name="otp"]')) throw new Error();
+        return { code: '123456' };
+      },
+    });
+  });
+  await page.goto('http://localhost:5277/');
+  await page.getByRole('button', { name: 'ثبت‌نام دفتر تازه' }).click();
+  await page.locator('input[type=tel]').fill('09120000029');
+  await page.getByLabel('رمز عبور جدید', { exact: true }).fill('sample-test-29');
+  await page.getByLabel('تکرار رمز عبور', { exact: true }).fill('sample-test-29');
+  await page.getByRole('button', { name: 'دریافت کد تأیید' }).click();
+  await expect(page.getByLabel('نام شما')).toBeVisible();
+});
+
+test('mobile paste reads only on tap, ignores ambiguous codes and accepts a repeated SMS code', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.addInitScript(() => {
+    let reads = 0;
+    Object.defineProperty(navigator.clipboard, 'readText', {
+      value: async () => ++reads === 1 ? '۱۲۳۴۵۶ ۶۵۴۳۲۱' : 'کد ورود بوملک ۱۲۳۴۵۶\n@app.boomelk.ir #123456',
+    });
+  });
+  await page.goto('http://localhost:5277/');
+  await page.getByRole('button', { name: 'فراموشی رمز عبور' }).click();
+  await page.locator('input[type=tel]').fill('09120000029');
+  await page.getByRole('button', { name: 'دریافت کد', exact: true }).click();
+  const paste = page.getByRole('button', { name: 'چسباندن کد' });
+  await expect(paste).toBeInViewport();
+  await paste.click();
+  await expect(page.getByRole('alert')).toContainText('کد شش‌رقمی را کپی کنید');
+  await expect(page.getByLabel('کد شش‌رقمی')).toHaveValue('');
+  await paste.click();
+  await expect(page.getByRole('heading', { name: 'این شماره هنوز در بوملک حساب ندارد' })).toBeVisible();
+});
+
+test('leaving the SMS form or entering a digit cancels WebOTP and a pasted message still works', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 667 });
+  await page.addInitScript(() => {
+    Object.defineProperty(window, 'OTPCredential', { value: class {} });
+    Object.defineProperty(navigator.credentials, 'get', {
+      value: ({ signal }: { signal: AbortSignal }) => new Promise((resolve) => {
+        signal.addEventListener('abort', () => {
+          const data = document.documentElement.dataset;
+          data.aborts = String(Number(data.aborts ?? 0) + 1);
+          resolve({ code: '123456' });
+        });
+      }),
+    });
+  });
+  await page.goto('http://localhost:5277/');
+  await page.getByRole('button', { name: 'فراموشی رمز عبور' }).click();
+  await page.locator('input[type=tel]').fill('09120000029');
+  const send = page.getByRole('button', { name: 'دریافت کد', exact: true });
+  await send.click();
+  const input = page.getByLabel('کد شش‌رقمی');
+  await expect(input).toHaveAttribute('autocomplete', 'one-time-code');
+  await expect(input).toBeFocused();
+  await page.getByRole('button', { name: 'تغییر شماره' }).click();
+  await expect(page.locator('html')).toHaveAttribute('data-aborts', '1');
+  await send.click();
+  await input.fill('۲');
+  await expect(page.locator('html')).toHaveAttribute('data-aborts', '2');
+  await expect(input).toHaveValue('2');
+  await input.evaluate((el) => {
+    const clipboardData = new DataTransfer();
+    clipboardData.setData('text/plain', 'کد ورود بوملک ۱۲۳۴۵۶\nلغو ۱۱');
+    el.dispatchEvent(new ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true }));
+  });
+  await expect(page.getByRole('heading', { name: 'این شماره هنوز در بوملک حساب ندارد' })).toBeVisible();
+});
+
 test('signup checks both passwords before requesting a code and only then asks about the office', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 667 });
   await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
@@ -307,6 +384,41 @@ test('an existing number is identified below the phone only after a valid code',
   await phone.fill('09120000004');
   await expect(notice).toHaveCount(0);
 });
+
+for (const [width, height] of [[1440, 960], [1024, 690], [500, 968], [390, 844], [320, 568], [667, 320]] as const) {
+  test(`device limit keeps the action visible at ${width}×${height}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await page.emulateMedia({ reducedMotion: 'reduce', colorScheme: 'dark' });
+    await page.goto('http://localhost:5277/');
+    await page.locator('input[type=tel]').fill('09120000000');
+    await page.locator('input[type=password]').fill('12345678');
+    await page.getByRole('button', { name: 'ورود', exact: true }).click();
+    const submit = page.getByRole('button', { name: 'خروج آن دستگاه و ورود' });
+    await expect(submit).toBeInViewport({ ratio: 1 });
+    await page.evaluate(() => document.fonts.ready);
+    const start = await submit.boundingBox();
+    const back = page.getByRole('button', { name: 'قبلی' });
+    const arrow = (await back.boundingBox())!;
+    const title = (await page.getByRole('heading', { name: 'همه دستگاه‌های دفتر وارد شده‌اند' }).boundingBox())!;
+    const gap = title.y - arrow.y - arrow.height;
+    expect(gap).toBeGreaterThanOrEqual(0);
+    expect(gap).toBeLessThanOrEqual(16);
+    const brand = await page.locator('.lg-brand').boundingBox();
+    if (brand) expect(arrow.y - brand.y - brand.height).toBeLessThanOrEqual(8);
+    const devices = page.getByRole('radiogroup').locator('label');
+    await expect(devices.first()).toBeInViewport({ ratio: 0.99 });
+    const last = devices.last();
+    await last.scrollIntoViewIfNeeded();
+    await expect(last).toBeInViewport({ ratio: 0.99 });
+    await last.click();
+    await expect(last.getByRole('radio')).toBeChecked();
+    await expect(submit).toBeInViewport({ ratio: 1 });
+    expect(await submit.boundingBox()).toEqual(start);
+    expect(await back.boundingBox()).toEqual(arrow);
+    await submit.click();
+    await expect(page.getByText('ورود موفق', { exact: true })).toBeVisible();
+  });
+}
 
 test('signup keeps the back button above the title and outside the scrolling fields', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });

@@ -11,6 +11,7 @@ import {
   formatToman,
   hasSpec,
   KIND_FEATURES,
+  listingPriceErrors,
   pricePerMeter,
   toEnDigits,
   type DealType,
@@ -19,6 +20,7 @@ import {
   type ListingStatus,
   type NewListing,
   type NewPhoto,
+  type Price,
   type PropertyKind,
 } from '@kelid/core';
 import type { IconName } from '@kelid/ui/icons';
@@ -104,10 +106,16 @@ function toState(l?: Listing, officeCity = ''): State {
   };
 }
 
-type Errors = Partial<Record<'neighborhood' | 'area' | 'ownerPhone', string>>;
+function priceOf(f: State): Price {
+  return f.deal === 'sale'
+    ? { total: parseAmount(f.total) }
+    : { deposit: parseAmount(f.deposit), ...(f.deal === 'rent' ? { monthlyRent: parseAmount(f.rent) } : {}) };
+}
+
+type Errors = Partial<Record<'neighborhood' | 'area' | 'ownerPhone' | keyof Price, string>>;
 
 function check(f: State): Errors {
-  const out: Errors = {};
+  const out: Errors = listingPriceErrors(f.deal, priceOf(f));
   if (!f.neighborhood.trim()) out.neighborhood = 'محله ملک را بنویسید.';
   if (!parseDecimal(f.area)) out.area = 'متراژ را بنویسید.';
   if (f.ownerPhone && !/^0\d{10}$/.test(toEnDigits(f.ownerPhone))) out.ownerPhone = 'شماره مالک باید ۱۱ رقم باشد و با ۰ شروع شود؛ مثلاً ۰۹۱۲۳۴۵۶۷۸۹.';
@@ -116,10 +124,7 @@ function check(f: State): Errors {
 
 function toFields(f: State, l?: Listing): ListingFields {
   const only = (spec: Parameters<typeof hasSpec>[1], v: string) => (hasSpec(f.kind, spec) ? parseNum(v) : undefined);
-  const price =
-    f.deal === 'sale'
-      ? { total: parseAmount(f.total) }
-      : { deposit: parseAmount(f.deposit), ...(f.deal === 'rent' ? { monthlyRent: parseAmount(f.rent) } : {}) };
+  const price = priceOf(f);
   return {
     deal: f.deal,
     kind: f.kind,
@@ -201,7 +206,9 @@ export function ListingForm({
   const [f, setF] = useState<State>(() => toState(listing, city));
   const [beforeFill, setBeforeFill] = useState<State | null>(null);
   const { scrollRef, field, focus } = useFieldFocus<keyof Errors>();
-  const [errors, setErrors] = useState<Errors>({});
+  const [showErrors, setShowErrors] = useState(false);
+  const validation = check(phoneLocked ? { ...f, ownerPhone: '' } : f);
+  const errors = showErrors ? validation : {};
   const [saving, setSaving] = useState(false);
   const [photos, setPhotos] = useState<NewPhoto[]>([]);
   const [custom, setCustom] = useState('');
@@ -209,7 +216,6 @@ export function ListingForm({
     <K extends keyof State>(k: K) =>
     (v: State[K]) => {
       setF((p) => ({ ...p, [k]: v }));
-      if (k in errors) setErrors((e) => ({ ...e, [k]: undefined }));
     };
   const keep = listing && listing.kind === f.kind ? listing.features : [];
   const kindFeatures = KIND_FEATURES[f.kind];
@@ -228,11 +234,13 @@ export function ListingForm({
 
   const save = async () => {
     if (saving) return;
-    const e = check(phoneLocked ? { ...f, ownerPhone: '' } : f);
-    setErrors(e);
-    if (e.neighborhood) return focus('neighborhood');
-    if (e.area) return focus('area');
-    if (e.ownerPhone) return focus('ownerPhone');
+    setShowErrors(true);
+    if (validation.neighborhood) return focus('neighborhood');
+    if (validation.area) return focus('area');
+    if (validation.total) return focus('total');
+    if (validation.deposit) return focus('deposit');
+    if (validation.monthlyRent) return focus('monthlyRent');
+    if (validation.ownerPhone) return focus('ownerPhone');
     setSaving(true);
     try {
       const fields = toFields(f, listing);
@@ -267,7 +275,6 @@ export function ListingForm({
         onDraft={(d) => {
           setBeforeFill((b) => b ?? f);
           setF((x) => withDraft(x, d));
-          setErrors((e) => ({ ...e, ...(d.neighborhood ? { neighborhood: undefined } : {}), ...(d.area ? { area: undefined } : {}), ...(d.ownerPhone ? { ownerPhone: undefined } : {}) }));
         }}
         onUndo={() => {
           if (beforeFill) setF(beforeFill);
@@ -392,7 +399,7 @@ export function ListingForm({
       <Section legend={`${no(4)} قیمت`}>
         {f.deal === 'sale' && (
           <>
-            <MoneyField label="قیمت کل (تومان)" value={f.total} onChange={set('total')} example="8,500,000,000" />
+            <MoneyField inputRef={field('total')} label="قیمت کل (تومان)" req error={errors.total} value={f.total} onChange={set('total')} example="8,500,000,000" />
             <Field
               label="قیمت هر متر (تومان)"
               tag="خودکار"
@@ -407,11 +414,11 @@ export function ListingForm({
         )}
         {f.deal === 'rent' && (
           <>
-            <MoneyField label="ودیعه (تومان)" value={f.deposit} onChange={set('deposit')} example="500,000,000" />
-            <MoneyField label="اجاره ماهانه (تومان)" value={f.rent} onChange={set('rent')} example="25,000,000" />
+            <MoneyField inputRef={field('deposit')} label="ودیعه (تومان)" req error={errors.deposit} value={f.deposit} onChange={set('deposit')} example="500,000,000" />
+            <MoneyField inputRef={field('monthlyRent')} label="اجاره ماهانه (تومان)" req error={errors.monthlyRent} value={f.rent} onChange={set('rent')} example="25,000,000" />
           </>
         )}
-        {f.deal === 'full' && <MoneyField label="مبلغ رهن کامل (تومان)" value={f.deposit} onChange={set('deposit')} example="2,000,000,000" />}
+        {f.deal === 'full' && <MoneyField inputRef={field('deposit')} label="مبلغ رهن کامل (تومان)" req error={errors.deposit} value={f.deposit} onChange={set('deposit')} example="2,000,000,000" />}
         <View style={{ alignItems: 'flex-start' }}>
           <CheckRow label="قیمت قابل مذاکره است" value={f.negotiable} onChange={set('negotiable')} />
         </View>
