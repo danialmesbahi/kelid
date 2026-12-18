@@ -1,8 +1,8 @@
 import { createContext, useCallback, useContext, useRef, useState, type ReactNode } from 'react';
 import { Icon } from '@kelid/ui';
 
-type Toast = { id: number; text: string; action?: { label: string; run: () => void }; leaving?: boolean; tone?: 'warn' };
-type Notify = (text: string, action?: { label: string; run: () => void }, tone?: 'warn') => () => void;
+type Toast = { id: number; text: string; action?: { label: string; run: () => void }; leaving?: boolean; tone?: 'warn' | 'persistent' };
+type Notify = (text: string, action?: { label: string; run: () => void }, tone?: 'warn' | 'persistent') => () => void;
 
 const ToastContext = createContext<Notify>(() => () => undefined);
 
@@ -13,10 +13,12 @@ const ToastContext = createContext<Notify>(() => () => undefined);
  */
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [toasts, setToasts] = useState<Toast[]>([]);
+  const [persistent, setPersistent] = useState<Toast | null>(null);
   const seq = useRef(0);
   const timers = useRef(new Map<number, ReturnType<typeof setTimeout>>());
 
   const dismiss = useCallback((id: number, immediate = false) => {
+    setPersistent((p) => p?.id === id ? null : p);
     clearTimeout(timers.current.get(id));
     timers.current.delete(id);
     const remove = () => setToasts((ts) => ts.filter((t) => t.id !== id));
@@ -26,6 +28,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const arm = useCallback((t: Toast) => {
+    if (t.tone === 'persistent') return;
     clearTimeout(timers.current.get(t.id));
     timers.current.set(t.id, setTimeout(() => dismiss(t.id), t.action ? 6000 : 3200));
   }, [dismiss]);
@@ -33,6 +36,10 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const notify = useCallback<Notify>(
     (text, action, tone) => {
       const t = { id: ++seq.current, text, action, tone };
+      if (tone === 'persistent') {
+        setPersistent(t);
+        return () => dismiss(t.id, true);
+      }
       // قبلی‌ها کنار می‌روند؛ فقط تازه‌ترین می‌ماند
       setToasts((ts) => [...ts.filter((x) => !x.leaving).map((x) => ({ ...x, leaving: true })), t]);
       setTimeout(() => setToasts((ts) => ts.filter((x) => !x.leaving || x.id === t.id)), 220);
@@ -48,14 +55,14 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     <ToastContext.Provider value={notify}>
       {children}
       <div className="toasts" role="status" aria-live="polite">
-        {toasts.map((t) => (
+        {(toasts.length || !persistent ? toasts : [persistent]).map((t) => (
           <div
             key={t.id}
             className={`toast ${t.leaving ? 'out' : ''}`}
             onPointerEnter={() => clearTimeout(timers.current.get(t.id))}
             onPointerLeave={() => !t.leaving && arm(t)}
           >
-            <Icon name={t.tone ?? 'check'} size="s" thick />
+            <Icon name={t.tone === 'persistent' ? 'spark' : t.tone ?? 'check'} size="s" thick />
             <span className="sp sm">{t.text}</span>
             {t.action && (
               <button type="button" onClick={() => { t.action!.run(); dismiss(t.id); }}>

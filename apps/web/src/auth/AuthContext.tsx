@@ -3,7 +3,7 @@ import { ApiError, apiFromEnv, type AuthApi, type Session } from './api';
 import { clearProfileQueue } from './profile';
 import { clearBetaQueues } from '../beta/beta';
 import { adoptLicense, bindLicense, clearLicense } from '../billing/license';
-import { clearSession, loadSession, pendingLogouts, saveSession, setPendingLogouts, type SavedSession } from './storage';
+import { clearSession, latestFor, loadSession, pendingLogouts, saveSession, setPendingLogouts, withSessionLock, type SavedSession } from './storage';
 
 export type AuthStatus = 'off' | 'loading' | 'signedOut' | 'signedIn';
 
@@ -85,32 +85,44 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setSession(keep);
   }, []);
 
-  const dropSession = useCallback(async () => {
+  const dropSession = useCallback(async (clearStored = true) => {
     saved.current = null;
     access.current = null;
-    await clearSession();
-    clearProfileQueue();
-    // نظر و خطای این حساب نباید با حساب بعدی (شاید دفتر دیگر) فرستاده شود.
-    clearBetaQueues();
-    clearLicense();
+    if (clearStored) {
+      await clearSession();
+      clearProfileQueue();
+      clearBetaQueues();
+      clearLicense();
+    }
     setSession(null);
     setStatus('signedOut');
   }, []);
 
   const refresh = useCallback((): Promise<string> => {
     // چند درخواست هم‌زمان فقط یک تمدید می‌سازند.
-    inflight.current ??= (async () => {
+    inflight.current ??= withSessionLock(async () => {
       const cur = saved.current;
       if (!API || !cur) throw new ApiError('unauthorized');
+      // تب برگشته از پس‌زمینه نباید با توکن مصرف‌شده باعث لغو دستگاه شود.
+      const latest = latestFor(cur);
+      if (!latest) {
+        await dropSession(false);
+        throw new ApiError('unauthorized');
+      }
+      let s: Session;
       try {
-        const s = await API.refresh(cur.refreshToken);
-        await adopt(s);
-        return s.accessToken;
+        s = await API.refresh(latest.refreshToken);
       } catch (e) {
-        if (e instanceof ApiError && e.code === 'unauthorized') await dropSession();
+        // جواب دیررس یک تب قدیمی نباید ورود تازه را پاک کند.
+        if (e instanceof ApiError && e.code === 'unauthorized' && latestFor(cur)?.refreshToken === latest.refreshToken) {
+          await dropSession();
+        }
         throw e;
       }
-    })().finally(() => (inflight.current = null));
+      if (latestFor(cur)?.refreshToken !== latest.refreshToken) throw new ApiError('offline');
+      await adopt(s);
+      return s.accessToken;
+    }).finally(() => (inflight.current = null));
     return inflight.current;
   }, [adopt, dropSession]);
 
@@ -152,7 +164,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       signOut: async () => {
         // تمدیدِ در راه اول تمام شود تا توکنی که می‌فرستیم همان آخرین باشد.
         await inflight.current?.catch(() => {});
-        const token = saved.current?.refreshToken;
+        const cur = saved.current;
+        const token = cur && latestFor(cur)?.refreshToken;
         // خروج روی همین دستگاه حتی بدون اینترنت انجام می‌شود؛ اگر سرور نشنید، بعداً خودکار به او می‌رسد
         // تا دستگاه بیرون‌رفته جای یکی از دستگاه‌های دفتر را نگیرد.
         if (API && token) {
@@ -160,10 +173,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             if (!(e instanceof ApiError) || e.code !== 'unauthorized') await setPendingLogouts([...pendingLogouts(), token]).catch(() => {});
           });
         }
-        await dropSession();
+        await dropSession(!!cur && !!latestFor(cur));
       },
       markPassword: async () => {
-        const cur = saved.current;
+        const cur = saved.current && latestFor(saved.current);
         if (!cur) return;
         const keep = { ...cur, user: { ...cur.user, hasPassword: true } };
         await saveSession(keep);
@@ -189,7 +202,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         await wrapped;
       },
       dropInvite: async () => {
-        const cur = saved.current;
+        const cur = saved.current && latestFor(saved.current);
         if (!cur) return;
         const keep = { ...cur, invite: null };
         await saveSession(keep);
@@ -197,7 +210,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setSession(keep);
       },
       setNames: async (name, officeName, city, rentRate) => {
-        const cur = saved.current;
+        const cur = saved.current && latestFor(saved.current);
         if (!cur) return;
         const keep = { ...cur, user: { ...cur.user, name }, office: { ...cur.office, name: officeName, ...(city !== undefined ? { city } : {}), ...(rentRate !== undefined ? { rentRate } : {}) } };
         await saveSession(keep);

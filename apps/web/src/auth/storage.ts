@@ -5,6 +5,29 @@ export type SavedSession = Pick<Session, 'refreshToken' | 'deviceId' | 'user' | 
 
 const KEY = 'kelid.session';
 
+// گردش توکن در تب‌های هم‌زمان و بارگذاری نسخه تازه باید به ترتیب انجام شود.
+let pending: Promise<void> = Promise.resolve();
+export function withSessionLock<T>(run: () => Promise<T>): Promise<T> {
+  if (typeof navigator !== 'undefined' && navigator.locks && !window.kelid) {
+    return navigator.locks.request(KEY, run);
+  }
+  const task = pending.then(run);
+  pending = task.then(() => {}, () => {});
+  return task;
+}
+
+function browserSession(): SavedSession | null {
+  const raw = localStorage.getItem(KEY);
+  return raw ? parse(JSON.parse(raw) as SavedSession) : null;
+}
+
+// هر تب فقط توکن تازه همان حساب، دفتر و دستگاه را می‌خواند.
+export function latestFor(expected: SavedSession): SavedSession | null {
+  if (window.kelid?.session) return expected;
+  const s = browserSession();
+  return s && s.deviceId === expected.deviceId && s.user.id === expected.user.id && s.office.id === expected.office.id ? s : null;
+}
+
 // توکن‌های تمدیدِ دستگاه‌هایی که خروجشان هنوز به سرور نرسیده؛ کنار خود نشست (روی ویندوز رمزشده) می‌مانند.
 let current: SavedSession | null = null;
 let out: string[] = [];
@@ -43,6 +66,7 @@ export function pendingLogouts(): string[] {
 
 export async function setPendingLogouts(tokens: string[]): Promise<void> {
   // سقف کوچک: بیشتر از این یعنی سرور مدت‌هاست در دسترس نیست و دستگاه‌های قدیمی خودشان کهنه می‌شوند.
+  if (!window.kelid?.session) current = browserSession();
   out = tokens.slice(-5);
   await write();
 }

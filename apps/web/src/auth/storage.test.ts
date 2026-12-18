@@ -17,6 +17,21 @@ describe('saved session and pending logouts', () => {
     vi.resetModules();
   });
 
+  it('reads a rotated token only for the same account, office and device', async () => {
+    const st = await import('./storage');
+    await st.saveSession(s);
+    mem.set('kelid.session', JSON.stringify({ ...s, refreshToken: 'rotated' }));
+    expect(st.latestFor(s)?.refreshToken).toBe('rotated');
+    await st.setPendingLogouts([]);
+    expect(st.latestFor(s)?.refreshToken).toBe('rotated');
+    for (const patch of [{ deviceId: 'other' }, { office: { id: 'other' } }, { user: { id: 'other' } }]) {
+      mem.set('kelid.session', JSON.stringify({ ...s, ...patch }));
+      expect(st.latestFor(s)).toBeNull();
+    }
+    mem.delete('kelid.session');
+    expect(st.latestFor(s)).toBeNull();
+  });
+
   it('keeps a logout the server did not hear across sign-out, restart and the next sign-in', async () => {
     let st = await import('./storage');
     await st.loadSession();
