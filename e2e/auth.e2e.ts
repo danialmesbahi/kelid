@@ -540,11 +540,16 @@ test('a pending update only appears inside a signed-in office and clears on logo
   await expect(page.getByText('ورود موفق', { exact: true })).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(update).toBeVisible();
+  // اعلان در گوشی بعد از مهلت شش ثانیه‌ای اعلان‌های گذرا هم باید در دسترس بماند.
+  await page.waitForTimeout(6500);
+  await expect(update).toBeVisible();
   await expect(page.locator('html')).not.toHaveAttribute('data-update-applied');
   await update.click();
   await expect(page.locator('html')).toHaveAttribute('data-update-applied', 'yes');
   await expect(update).toHaveCount(0);
   await page.setViewportSize({ width: 1280, height: 800 });
+  await page.reload();
+  await expect(signup).toHaveCount(0);
   await page.locator('a[href="/settings"]:visible').first().click();
   await sendUpdate();
   await expect(update).toBeVisible();

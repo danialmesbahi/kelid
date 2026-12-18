@@ -45,10 +45,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const signOut = useCallback((why?: string) => {
     try {
-      localStorage.removeItem(KEY);
+      // انقضا یا پاسخ دیررس این تب نباید ورود تازه تب دیگری را پاک کند.
+      const stored = read();
+      if (!stored || stored.token === current.current?.token || (!why && stored.admin.id === current.current?.admin.id)) {
+        localStorage.removeItem(KEY);
+      }
     } catch {
       /* حافظه مرورگر در دسترس نیست */
     }
+    current.current = null;
     setSession(null);
     setReason(why ?? null);
   }, []);
@@ -56,7 +61,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // پایان عمر توکن: بی‌صدا بیرون، با پیام روشن روی صفحه ورود.
   useEffect(() => {
     if (!session) return;
-    const t = setTimeout(() => signOut('زمان ورود تمام شد؛ دوباره وارد شوید.'), Math.max(0, session.exp - Date.now()));
+    const t = setTimeout(() => {
+      if (current.current === session) signOut('زمان ورود تمام شد؛ دوباره وارد شوید.');
+    }, Math.max(0, session.exp - Date.now()));
     return () => clearTimeout(t);
   }, [session, signOut]);
 
@@ -67,6 +74,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     } catch {
       /* بدون حافظه هم تا بستن صفحه کار می‌کند */
     }
+    current.current = s;
     setReason(null);
     setSession(s);
   }, []);

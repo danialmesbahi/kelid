@@ -15,6 +15,23 @@ async function signIn(page: Page) {
   await page.getByRole('button', { name: 'ورود', exact: true }).click();
 }
 
+test('reloading keeps the admin signed in and an old tab cannot erase a new session', async ({ page }) => {
+  await page.clock.install();
+  await login(page);
+  const account = page.getByRole('button', { name: 'حساب کاربری' });
+  await expect(account).toBeVisible();
+  await page.reload();
+  await expect(account).toBeVisible();
+  await page.evaluate(() => {
+    const key = 'kelid.admin.session';
+    const next = JSON.parse(localStorage.getItem(key)!);
+    localStorage.setItem(key, JSON.stringify({ ...next, token: 'new-demo-session', exp: Date.now() + 12 * 3600000 }));
+  });
+  await page.clock.fastForward(8 * 3600000);
+  await expect(page.getByRole('button', { name: 'ورود', exact: true })).toBeVisible();
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('kelid.admin.session')!)?.token)).toBe('new-demo-session');
+});
+
 test('the account button separates the phone from menu actions and restores keyboard focus', async ({ page }) => {
   await page.setViewportSize({ width: 1024, height: 720 });
   await login(page);

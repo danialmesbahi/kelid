@@ -15,6 +15,7 @@ import { TeamSection } from '../auth/TeamSection';
 import { flushProfile, queueProfile } from '../auth/profile';
 import { TrialStatus } from '../billing/LicenseUi';
 import { UpdateSection } from '../updates';
+import { PwaUpdateSection } from '../pwa';
 import { CityField } from '../places/CityField';
 import { useOfficeCity } from '../places/hooks';
 import { amountText, onlyAmount } from '../layout/Field';
@@ -168,6 +169,7 @@ export function SettingsPage() {
             </section>
 
             <UpdateSection />
+            {status === 'signedIn' && <PwaUpdateSection />}
           </div>
 
           <div className="set-col">
