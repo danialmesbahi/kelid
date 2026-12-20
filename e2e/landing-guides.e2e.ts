@@ -88,3 +88,94 @@ for (const width of [375, 768, 1366]) {
     await expect(page.locator('#pricing')).toBeInViewport();
   });
 }
+
+for (const width of [390, 1366]) {
+  test(`landing and guide links preserve the document, history, SEO and plan at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 });
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    const navigations: string[] = [];
+    const fetched: string[] = [];
+    page.on('request', (req) => {
+      if (req.isNavigationRequest()) navigations.push(req.url());
+      if (req.resourceType() === 'fetch' && req.url().startsWith(site + '/guides/')) fetched.push(req.url());
+    });
+    const filing = '/guides/property-filing/';
+    const crm = '/guides/real-estate-crm/';
+    await page.goto(site + '/pricing');
+    const header = await page.locator('.hdr').elementHandle();
+    const title = await page.title();
+    const schema = async () => JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!)['@graph'];
+    await page.locator('label[for="p-half"]').click();
+    const entry = page.locator('a.guide-link[href="' + filing + '"]');
+    await entry.scrollIntoViewIfNeeded();
+    const y = await page.evaluate(() => window.scrollY);
+    await entry.click();
+    await expect(page).toHaveURL(site + filing);
+    await expect(page.locator('article h1')).toBeInViewport();
+    await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', site + filing);
+    await expect(page.locator('meta[property="og:type"]')).toHaveAttribute('content', 'article');
+    expect(await schema()).toContainEqual(expect.objectContaining({ '@type': 'BreadcrumbList' }));
+    await expect(page).not.toHaveTitle(title);
+
+    await page.locator('article a[href="' + crm + '"]').click();
+    await expect(page).toHaveURL(site + crm);
+    await expect(page.locator('meta[property="og:url"]')).toHaveAttribute('content', site + crm);
+    await expect(page.locator('meta[property="og:image"]')).toHaveAttribute('content', site + '/art/step-clients-860.webp');
+    await page.goBack();
+    await expect(page).toHaveURL(site + filing);
+    await page.goBack();
+    await expect(page).toHaveURL(site + '/pricing');
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBeCloseTo(y, 0);
+    await page.goForward();
+    await expect(page).toHaveURL(site + filing);
+    if (width < 768) await page.locator('.hdr-menu').click();
+    await page.locator(width < 768 ? '#menu a[href="/pricing"]' : '.hdr-nav a[href="/pricing"]').click();
+    await expect(page).toHaveURL(site + '/pricing');
+    await expect(page.locator('#pricing')).toBeInViewport();
+    await expect(page.locator('#p-half')).toBeChecked();
+    await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', site + '/');
+    expect(await schema()).toContainEqual(expect.objectContaining({ '@type': 'SoftwareApplication' }));
+    await expect(page).toHaveTitle(title);
+    await expect(page.locator('meta[property="og:image"]')).toHaveAttribute('content', site + '/og.png');
+    expect(await header?.evaluate((el) => el === document.querySelector('.hdr'))).toBe(true);
+    expect(navigations).toEqual([site + '/pricing']);
+    expect(fetched).toEqual([site + filing, site + crm]);
+  });
+}
+
+test('direct guide entry enables home controls without another document load', async ({ page }) => {
+  const navigations: string[] = [];
+  page.on('request', (req) => { if (req.isNavigationRequest()) navigations.push(req.url()); });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto(site + '/guides/voice-listing/');
+  await page.locator('.hdr .logo').click();
+  await expect(page).toHaveURL(site + '/');
+  await expect(page.locator('.hero')).toBeInViewport();
+  await page.locator('.dl-ios').click();
+  await expect(page.locator('#ios-guide')).toBeVisible();
+  await page.locator('.iosg-x').click();
+  await page.locator('.ai-pp').click();
+  await expect(page.locator('.ai-pp')).toHaveAttribute('aria-pressed', 'false');
+  await page.locator('a.guide-link[href*="voice-listing"]').click();
+  await expect(page).toHaveURL(site + '/guides/voice-listing/');
+  expect(navigations).toEqual([site + '/guides/voice-listing/']);
+});
+
+test('a late guide response cannot undo a more recent click', async ({ page }) => {
+  const url = site + '/guides/property-filing/';
+  let release!: () => void;
+  const waiting = new Promise<void>((resolve) => { release = resolve; });
+  await page.route(url, async (route) => {
+    await waiting;
+    await route.continue();
+  });
+  await page.goto(site);
+  const started = page.waitForRequest(url);
+  await page.locator('a.guide-link[href*="property-filing"]').click();
+  await started;
+  await page.locator('a.guide-link[href*="real-estate-crm"]').click();
+  await expect(page).toHaveURL(site + '/guides/real-estate-crm/');
+  release();
+  await expect(page.locator('main')).not.toHaveAttribute('aria-busy', 'true');
+  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', site + '/guides/real-estate-crm/');
+});

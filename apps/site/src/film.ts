@@ -41,3 +41,26 @@ export function setupFilm() {
     }, { threshold: [0, 0.1, 0.3] }).observe(video);
   }
 }
+
+export function setupHighlights() {
+  const ai = document.querySelector('.ai');
+  if (!ai || !('IntersectionObserver' in window) || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  ai.classList.add('ai-js');
+  const observer = new IntersectionObserver((entries) => {
+    for (const { target, isIntersecting } of entries) {
+      if (!isIntersecting) continue;
+      target.classList.add('in');
+      observer.unobserve(target);
+      if (!target.matches('.ai-stats')) continue;
+      const start = performance.now();
+      const numbers = Array.from(target.querySelectorAll<HTMLElement>('b[data-n]'), (el) => ({ el, value: Number(el.dataset.n) }));
+      function count(now: number) {
+        const progress = Math.min(1, Math.max(0, (now - start) / 1600));
+        for (const { el, value } of numbers) el.textContent = Math.round(value * (1 - (1 - progress) ** 4)).toLocaleString('fa-IR');
+        if (progress < 1) requestAnimationFrame(count);
+      }
+      requestAnimationFrame(count);
+    }
+  }, { threshold: 0.3 });
+  ai.querySelectorAll('.ai-intro, .ai-hl, .ai-stats').forEach((el) => observer.observe(el));
+}

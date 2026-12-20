@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -11,7 +11,8 @@ import { guidePath, guides } from './guides';
 const site = 'https://boomelk.ir';
 const root = fileURLToPath(new URL('../', import.meta.url));
 
-async function checkGuidePreview(outDir: string, paths: string[]) {
+// Check the public HTML as served, before scripts run or replace links.
+async function checkLandingPreview(outDir: string, paths: string[]) {
   const server = await preview({
     root, mode: 'preview-launch', logLevel: 'error', build: { outDir },
     preview: { host: '127.0.0.1', port: 0 },
@@ -20,13 +21,39 @@ async function checkGuidePreview(outDir: string, paths: string[]) {
     const addr = server.httpServer.address();
     if (!addr || typeof addr === 'string') throw new Error('Missing local preview port');
     const origin = 'http://127.0.0.1:' + addr.port;
-    for (const path of paths) {
-      const alias = await fetch(origin + path + 'index.html?from=link', { redirect: 'manual' });
-      expect(alias.status).toBe(301);
-      expect(alias.headers.get('location')).toBe(path + '?from=link');
-      const response = await fetch(origin + path + '?from=link', { redirect: 'manual' });
-      expect(response.status).toBe(200);
-      expect(await response.text()).toContain(`rel="canonical" href="${site}${path}"`);
+    const links = new Set<string>();
+    const assets = new Set<string>();
+    for (const path of ['/', ...paths]) {
+      if (path !== '/') {
+        const alias = await fetch(origin + path + 'index.html?from=link', { redirect: 'manual' });
+        expect(alias.status).toBe(301);
+        expect(alias.headers.get('location')).toBe(path + '?from=link');
+      }
+      const response = await fetch(origin + path, { redirect: 'manual' });
+      expect(response.status, path).toBe(200);
+      const html = await response.text();
+      expect(html).toContain('rel="canonical" href="' + site + path + '"');
+      expect(html.match(/<h1\b/g), path).toHaveLength(1);
+      expect(html).not.toContain('noindex');
+      for (const [, href] of html.matchAll(/<a\b[^>]*\shref="([^"]+)"/g)) {
+        const link = new URL(href!, site + path);
+        if (link.origin !== site) continue;
+        if (link.hash && link.pathname === path) expect(html).toContain('id="' + link.hash.slice(1) + '"');
+        links.add(link.pathname);
+      }
+      for (const [, src] of html.matchAll(/<(?:img|source|video|script|link)\b[^>]*?\s(?:src|poster|href)="(\/[^"]+)"/g)) {
+        assets.add(new URL(src!, site).pathname);
+      }
+      for (const [, set] of html.matchAll(/\s(?:imagesrcset|srcset)="([^"]+)"/g)) {
+        for (const entry of set!.split(',')) assets.add(new URL(entry.trim().split(' ')[0]!, site).pathname);
+      }
+    }
+    for (const path of links) {
+      const response = await fetch(origin + path, { method: 'HEAD', redirect: 'manual' });
+      expect(response.status, path).toBe(200);
+    }
+    for (const asset of assets) {
+      expect(existsSync(join(outDir, asset)) || existsSync(join(root, 'public', asset)), asset).toBe(true);
     }
   } finally {
     await server.close();
@@ -54,7 +81,7 @@ it('limits the temporary eNamad title to the production homepage and keeps guide
     const pages = readdirSync(dir, { recursive: true, encoding: 'utf8' }).filter((name) => name.endsWith('.html'));
     const paths = guides.map(guidePath);
     expect(new Set(paths).size).toBe(3);
-    await checkGuidePreview(dir, paths);
+    await checkLandingPreview(dir, paths);
     expect(pages.map((p) => p.replaceAll('\\', '/')).sort()).toEqual(['404.html', 'index.html', ...paths.map((p) => p.slice(1) + 'index.html')].sort());
     expect(read('404.html')).toContain('name="robots" content="noindex"');
     const robots = read('robots.txt');
@@ -93,6 +120,9 @@ it('limits the temporary eNamad title to the production homepage and keeps guide
       expect(article).toContain(`name="description" content="${guide.description}"`);
       expect(article).toContain(`rel="canonical" href="${site}${path}"`);
       expect(article).toContain(`property="og:url" content="${site}${path}"`);
+      const image = guide.slug === 'voice-listing' ? '/ai/poster.jpg' : '/art/' + guide.image + '-860.webp';
+      expect(article).toContain(`property="og:image" content="${site}${image}"`);
+      expect(existsSync(join(root, 'public', image))).toBe(true);
       expect(article).toContain('name="robots" content="index, follow');
       expect(article).not.toMatch(/localhost|{{|<!--@|noindex|<script src=|googletagmanager/);
       for (const selector of [/<header\b[\s\S]*?(?=<main\b)/, /<footer\b[\s\S]*?<\/footer>/, /<aside class="iosg"[\s\S]*?<\/aside>/]) {
@@ -104,8 +134,9 @@ it('limits the temporary eNamad title to the production homepage and keeps guide
       expect(article).toContain('class="btn hdr-cta" href="/download"');
       expect(article).toContain('<script data-navigation>');
       const data = JSON.parse(article.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)![1]!);
-      expect(data['@graph']).toContainEqual(expect.objectContaining({ '@type': 'Article', headline: guide.title, mainEntityOfPage: site + path }));
+      expect(data['@graph']).toContainEqual(expect.objectContaining({ '@type': 'Article', headline: guide.title, mainEntityOfPage: site + path, image: site + image, publisher: { '@id': site + '/#org' } }));
       expect(data['@graph']).toContainEqual(expect.objectContaining({ '@type': 'BreadcrumbList' }));
+      expect(data['@graph']).toContainEqual(expect.objectContaining({ '@type': 'Organization', '@id': site + '/#org', url: site + '/' }));
       for (const other of paths.filter((p) => p !== path)) expect(article).toContain(`href="${other}"`);
     }
     const js = readdirSync(join(dir, 'assets')).filter((name) => name.endsWith('.js')).map((name) => read('assets/' + name)).join('');

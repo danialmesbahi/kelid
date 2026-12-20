@@ -131,13 +131,13 @@ export function installGuide({ app }: SiteProps['cfg']) {
 }
 
 export const navigationScript = `<script data-navigation>
-document.querySelectorAll('[data-dev="ios"]').forEach((link) => {
-  link.addEventListener('click', (event) => {
-    const guide = document.getElementById('ios-guide');
-    if (!guide?.showPopover) return;
-    event.preventDefault();
-    guide.showPopover();
-  });
+document.addEventListener('click', (event) => {
+  if (event.defaultPrevented || event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+  if (!event.target.closest?.('[data-dev="ios"]')) return;
+  const guide = document.getElementById('ios-guide');
+  if (!guide?.showPopover) return;
+  event.preventDefault();
+  guide.showPopover();
 });
 document.querySelectorAll('#menu a').forEach((link) => {
   link.addEventListener('click', () => document.getElementById('menu')?.hidePopover?.());

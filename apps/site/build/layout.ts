@@ -4,7 +4,7 @@ import { sectionPath } from '../src/siteRoutes';
 import { androidDownload } from './android';
 import type { Guide } from './guides';
 import { guideContent, guideHead } from './guide';
-import { homeContent, homeScripts, platformScript } from './home';
+import { homeContent, platformScript } from './home';
 import { installGuide, navigationScript, siteFooter, siteHeader } from './navigation';
 import { notFoundContent, notFoundHead } from './notFound';
 import { heroPreload, jsonLd, type SiteConfig } from './render';
@@ -30,7 +30,7 @@ export function renderPage(shell: string, page: SitePage, cfg: SiteConfig, catal
   };
   const head = page === 'home'
     ? [heroPreload(), pageMeta(cfg.site, indexable), jsonLd(cfg, catalog, props.trial), platformScript].join('\n')
-    : page === '404' ? notFoundHead : guideHead(page, cfg.site, indexable);
+    : page === '404' ? notFoundHead : guideHead(page, cfg.site, indexable) + '\n' + platformScript;
 
   const slots: Record<string, string> = {
     head,
@@ -38,7 +38,7 @@ export function renderPage(shell: string, page: SitePage, cfg: SiteConfig, catal
     header: siteHeader(props),
     content: page === 'home' ? homeContent(props) : page === '404' ? notFoundContent() : guideContent(page),
     footer: siteFooter(props),
-    controls: page === '404' ? '' : [installGuide(cfg), navigationScript, page === 'home' ? homeScripts : ''].join('\n'),
+    controls: page === '404' ? '' : [installGuide(cfg), navigationScript, '<script type="module" src="/src/live.ts"></script>'].join('\n'),
   };
   return shell
     .replace('{{pageClass}}', page === 'home' ? 'landing' : page === '404' ? 'not-found' : 'landing guide')
