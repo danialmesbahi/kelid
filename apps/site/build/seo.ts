@@ -27,7 +27,7 @@ export function pageMeta(site: string, indexable: boolean) {
   const url = site + '/';
   const title = escape(home.title);
   // فقط تا تأیید مالکیت دامنه در اینماد
-  const pageTitle = indexable && site === 'https://boomelk.ir' ? '۳۰۲۶۰۲۶۰' : title;
+  const pageTitle = indexable && site === 'https://boomelk.ir' ? '30260260' : title;
   const description = escape(home.description);
   return `<title>${pageTitle}</title>
 <meta name="description" content="${description}">
