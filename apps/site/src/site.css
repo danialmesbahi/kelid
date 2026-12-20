@@ -633,6 +633,10 @@ h2 .mute { font-weight: 700; }
 .ftr-grid { display: grid; grid-template-columns: 1.6fr repeat(3, 1fr); gap: 32px 40px; padding-bottom: 36px; }
 .ftr-b { display: flex; flex-direction: column; align-items: flex-start; gap: 16px; max-width: 380px; }
 .ftr-b p { font-size: 14.5px; line-height: 1.9; }
+.ftr-instagram { display: inline-flex; align-items: center; gap: 9px; min-height: 44px; padding-inline: 14px; border: 1px solid var(--deep-line); border-radius: 12px; color: var(--deep-ink); font-size: 15px; font-weight: 700; transition: background-color var(--t-fast); }
+.ftr-instagram .ic { color: var(--lit); }
+.ftr-instagram:hover { background: rgba(255, 255, 255, .08); }
+.ftr-instagram:focus-visible { outline: 2px solid var(--lit); outline-offset: 3px; }
 .ftr-col { display: flex; flex-direction: column; gap: 10px; }
 .ftr-col h3 { margin-bottom: 4px; font-size: 14px; font-weight: 800; color: var(--deep-ink); }
 .ftr-col a { width: fit-content; font-size: 14.5px; transition: color var(--t-fast); }

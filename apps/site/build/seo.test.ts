@@ -35,6 +35,9 @@ async function checkLandingPreview(outDir: string, paths: string[]) {
       expect(html).toContain('rel="canonical" href="' + site + path + '"');
       expect(html).toContain('<link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png">');
       expect(html).toMatch(/<footer\b[\s\S]*?بوملک \(Boomelk\) نرم‌افزار فایلینگ و مدیریت مشتریان \(CRM\)/);
+      const footer = html.match(/<footer\b[\s\S]*?<\/footer>/)?.[0] ?? '';
+      expect(footer.match(/href="https:\/\/www\.instagram\.com\/boomelk\.ir\/"/g)).toHaveLength(1);
+      expect(footer).toContain('<bdi dir="ltr">@boomelk.ir</bdi>');
       expect(html.match(/<h1\b/g), path).toHaveLength(1);
       expect(html).not.toContain('noindex');
       for (const [, href] of html.matchAll(/<a\b[^>]*\shref="([^"]+)"/g)) {
@@ -114,7 +117,7 @@ it('keeps the production verification code in metadata and identifies Boomelk ac
     expect(html).not.toMatch(/localhost|{{|<!--@|noindex/);
     const publisher = expect.objectContaining({
       '@type': 'Organization', '@id': site + '/#org', name: 'بوملک', alternateName: 'Boomelk',
-      url: site + '/', logo: site + '/icons/icon-192.png',
+      url: site + '/', logo: site + '/icons/icon-192.png', sameAs: ['https://www.instagram.com/boomelk.ir/'],
     });
     const software = {
       '@id': site + '/#software', name: 'بوملک', alternateName: expect.arrayContaining(['Boomelk']),

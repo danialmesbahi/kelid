@@ -1,12 +1,14 @@
 import { guidePath, guides } from './guides';
 
 export const introduction = 'بوملک (Boomelk) نرم‌افزار فایلینگ و مدیریت مشتریان (CRM) برای مشاوران املاک است.';
+export const instagramHandle = 'boomelk.ir';
+export const instagramUrl = `https://www.instagram.com/${instagramHandle}/`;
 const iconPath = '/icons/icon-192.png';
 
 export function organization(site: string) {
   return {
     '@type': 'Organization', '@id': site + '/#org', name: 'بوملک', alternateName: 'Boomelk',
-    url: site + '/', logo: site + iconPath,
+    url: site + '/', logo: site + iconPath, sameAs: [instagramUrl],
   };
 }
 
