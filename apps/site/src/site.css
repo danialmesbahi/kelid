@@ -633,17 +633,19 @@ h2 .mute { font-weight: 700; }
 .ftr-b { display: flex; flex-direction: column; align-items: flex-start; gap: 16px; max-width: 380px; }
 .ftr-b .logo { color: var(--deep-ink); }
 .ftr-b p { font-size: 14.5px; line-height: 1.9; text-wrap: balance; }
-.ftr-b .ftr-instagram {
-  display: grid; place-items: center; width: 44px; height: 44px; margin-inline-start: -3px;
-  color: var(--deep-ink); border-radius: 10px;
+.ftr-socials { display: flex; flex-wrap: wrap; gap: 12px; }
+.ftr-socials a {
+  display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%;
+  color: var(--deep-ink); border: 1px solid rgba(255, 255, 255, .36);
 }
-.ftr-instagram .ig-mark { width: 26px; height: 26px; }
-.ftr-instagram:focus-visible { outline: 2px solid var(--lit); outline-offset: 1px; }
-.ftr-instagram:is(:hover, :focus-visible, :active) .ig-mark { color: var(--lit); }
+.ftr-socials .ic { width: 22px; height: 22px; }
+.ftr-socials a:focus-visible { outline: 2px solid var(--lit); outline-offset: 3px; }
+.ftr-socials a:is(:hover, :focus-visible, :active) { color: var(--lit); border-color: currentColor; }
 @media (prefers-reduced-motion: no-preference) {
-  .ftr-instagram .ig-mark { transition: transform .25s var(--ease-expo), color .2s; }
-  .ftr-instagram:is(:hover, :focus-visible) .ig-mark { transform: rotate(-8deg) scale(1.1); }
-  .ftr-instagram:active .ig-mark { transform: scale(.9); transition-duration: .1s; }
+  .ftr-socials a { transition: color .2s, border-color .2s; }
+  .ftr-socials .ic { transition: transform .25s var(--ease-expo); }
+  .ftr-socials a:is(:hover, :focus-visible) .ic { transform: rotate(-8deg) scale(1.1); }
+  .ftr-socials a:active .ic { transform: scale(.9); transition-duration: .1s; }
   .ig-lens { transform-origin: center; animation: ig-focus 5s ease-in-out infinite; }
   @keyframes ig-focus {
     0%, 86%, 100% { transform: scale(1); }

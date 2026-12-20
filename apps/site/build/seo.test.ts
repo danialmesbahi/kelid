@@ -37,7 +37,8 @@ async function checkLandingPreview(outDir: string, paths: string[]) {
       expect(html).toMatch(/<footer\b[\s\S]*?بوملک \(Boomelk\) نرم‌افزار فایلینگ و مدیریت مشتریان \(CRM\)/);
       const footer = html.match(/<footer\b[\s\S]*?<\/footer>/)?.[0] ?? '';
       expect(footer.match(/href="https:\/\/www\.instagram\.com\/boomelk\.ir\/"/g)).toHaveLength(1);
-      const instagram = footer.match(/<a class="ftr-instagram"[^>]*>[\s\S]*?<\/a>/)?.[0] ?? '';
+      const socials = footer.match(/<nav class="ftr-socials"[^>]*>[\s\S]*?<\/nav>/)?.[0] ?? '';
+      const instagram = socials.match(/<a href="https:\/\/www\.instagram\.com\/boomelk\.ir\/"[^>]*>[\s\S]*?<\/a>/)?.[0] ?? '';
       expect(instagram).toContain('aria-label="بوملک در اینستاگرام @boomelk.ir');
       expect(instagram).toContain('<svg');
       expect(instagram.replace(/<[^>]+>/g, '').trim()).toBe('');
