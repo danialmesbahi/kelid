@@ -1,5 +1,22 @@
 import { guidePath, guides } from './guides';
 
+export const introduction = 'بوملک (Boomelk) نرم‌افزار فایلینگ و مدیریت مشتریان (CRM) برای مشاوران املاک است.';
+const iconPath = '/icons/icon-192.png';
+
+export function organization(site: string) {
+  return {
+    '@type': 'Organization', '@id': site + '/#org', name: 'بوملک', alternateName: 'Boomelk',
+    url: site + '/', logo: site + iconPath,
+  };
+}
+
+export function product(site: string) {
+  return {
+    '@id': site + '/#software', name: 'بوملک', alternateName: ['Boomelk', 'نرم‌افزار املاک بوملک'],
+    url: site + '/', description: home.description,
+  };
+}
+
 export const home = {
   path: '/',
   title: 'نرم‌افزار املاک بوملک | فایلینگ، CRM و ثبت ملک با هوش مصنوعی',
@@ -12,8 +29,7 @@ export const home = {
     'ثبت صوتی ملک با هوش مصنوعی',
     'نرم‌افزار املاک آفلاین',
   ],
-  description:
-    'با بوملک فایل‌های فروش، رهن و اجاره را مدیریت کنید، مشتری مناسب پیدا کنید و بازدیدها را پیگیری کنید. ثبت صوتی با هوش مصنوعی و دسترسی آفلاین به فایل‌های ذخیره‌شده.',
+  description: introduction + ' ملک را با صدا ثبت کنید، مشتری مناسب پیدا کنید و بازدیدها را پیگیری کنید.',
 };
 
 export function siteOrigin(value: string): string {
@@ -40,7 +56,7 @@ export function pageMeta(
   const enamadCode = page === home && indexable && site === 'https://boomelk.ir' ? '30260260' : '';
   const verification = enamadCode ? `<meta name="enamad" content="${enamadCode}" />\n` : '';
   const description = escape(page.description);
-  return `${verification}<title>${enamadCode || title}</title>
+  return `${verification}<title>${title}</title>
 <meta name="description" content="${description}">
 ${page === home ? `<meta name="keywords" content="${escape(home.keywords.join(', '))}">` : ''}
 <link rel="canonical" href="${url}">
@@ -59,8 +75,8 @@ ${page === home ? `<meta name="keywords" content="${escape(home.keywords.join(',
 <meta property="og:image:height" content="${image.height}">
 <meta property="og:image:alt" content="${escape(image.alt)}">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="icon" href="/favicon.ico" sizes="any">
-<link rel="icon" type="image/svg+xml" href="/logo.svg">
+<link rel="icon" type="image/png" sizes="192x192" href="${iconPath}">
+<link rel="icon" href="/favicon.ico" sizes="16x16 24x24 32x32 48x48">
 <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png">
 <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">`;
 }

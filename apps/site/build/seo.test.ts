@@ -33,6 +33,8 @@ async function checkLandingPreview(outDir: string, paths: string[]) {
       expect(response.status, path).toBe(200);
       const html = await response.text();
       expect(html).toContain('rel="canonical" href="' + site + path + '"');
+      expect(html).toContain('<link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png">');
+      expect(html).toMatch(/<footer\b[\s\S]*?بوملک \(Boomelk\) نرم‌افزار فایلینگ و مدیریت مشتریان \(CRM\)/);
       expect(html.match(/<h1\b/g), path).toHaveLength(1);
       expect(html).not.toContain('noindex');
       for (const [, href] of html.matchAll(/<a\b[^>]*\shref="([^"]+)"/g)) {
@@ -60,7 +62,7 @@ async function checkLandingPreview(outDir: string, paths: string[]) {
   }
 }
 
-it('limits the temporary eNamad tag and title to the production homepage and keeps guide metadata distinct', async () => {
+it('keeps the production verification code in metadata and identifies Boomelk across the landing and guides', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'boomelk-site-'));
   const read = (file: string) => readFileSync(join(dir, file), 'utf8');
   try {
@@ -94,7 +96,9 @@ it('limits the temporary eNamad tag and title to the production homepage and kee
     const html = read('index.html');
     expect(html.match(/<h1\b/g)).toHaveLength(1);
     expect(html.match(/<title>/g)).toHaveLength(1);
-    expect(html).toContain('<title>30260260</title>');
+    expect(html).toContain(`<title>${home.title}</title>`);
+    expect(home.title).toContain('بوملک');
+    expect(html.match(/30260260/g)).toHaveLength(1);
     expect(html).toContain(`property="og:title" content="${home.title}"`);
     expect(html).toContain(`name="description" content="${home.description}"`);
     expect(html).toContain(`name="keywords" content="${home.keywords.join(', ')}"`);
@@ -108,6 +112,14 @@ it('limits the temporary eNamad tag and title to the production homepage and kee
     expect(html).toContain('امنیت اطلاعات و حریم خصوصی');
     expect(html).toContain('<h3>چطور یک فایل یا مشتری را فقط خودم ببینم؟</h3>');
     expect(html).not.toMatch(/localhost|{{|<!--@|noindex/);
+    const publisher = expect.objectContaining({
+      '@type': 'Organization', '@id': site + '/#org', name: 'بوملک', alternateName: 'Boomelk',
+      url: site + '/', logo: site + '/icons/icon-192.png',
+    });
+    const software = {
+      '@id': site + '/#software', name: 'بوملک', alternateName: expect.arrayContaining(['Boomelk']),
+      url: site + '/', description: home.description,
+    };
     for (const guide of guides) {
       const path = guidePath(guide);
       const article = read(path.slice(1) + 'index.html');
@@ -137,9 +149,12 @@ it('limits the temporary eNamad tag and title to the production homepage and kee
       expect(article).toContain('class="btn hdr-cta" href="/download"');
       expect(article).toContain('<script data-navigation>');
       const data = JSON.parse(article.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)![1]!);
-      expect(data['@graph']).toContainEqual(expect.objectContaining({ '@type': 'Article', headline: guide.title, mainEntityOfPage: site + path, image: site + image, publisher: { '@id': site + '/#org' } }));
+      expect(data['@graph']).toContainEqual(expect.objectContaining({
+        '@type': 'Article', headline: guide.title, mainEntityOfPage: site + path, image: site + image,
+        publisher: { '@id': site + '/#org' }, about: expect.objectContaining(software),
+      }));
       expect(data['@graph']).toContainEqual(expect.objectContaining({ '@type': 'BreadcrumbList' }));
-      expect(data['@graph']).toContainEqual(expect.objectContaining({ '@type': 'Organization', '@id': site + '/#org', url: site + '/' }));
+      expect(data['@graph']).toContainEqual(publisher);
       for (const other of paths.filter((p) => p !== path)) expect(article).toContain(`href="${other}"`);
     }
     const js = readdirSync(join(dir, 'assets')).filter((name) => name.endsWith('.js')).map((name) => read('assets/' + name)).join('');
@@ -150,7 +165,11 @@ it('limits the temporary eNamad tag and title to the production homepage and kee
     const json = html.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)![1]!;
     const graph = JSON.parse(json)['@graph'];
     expect(graph).toContainEqual(expect.objectContaining({ '@type': 'WebPage', name: home.title, description: home.description }));
-    expect(graph).toContainEqual(expect.objectContaining({ '@type': 'SoftwareApplication', keywords: home.keywords }));
+    expect(graph).toContainEqual(publisher);
+    expect(graph).toContainEqual(expect.objectContaining({
+      '@type': 'WebSite', name: 'بوملک', alternateName: expect.arrayContaining(['Boomelk']), url: site + '/',
+    }));
+    expect(graph).toContainEqual(expect.objectContaining({ '@type': 'SoftwareApplication', ...software, keywords: home.keywords }));
     expect(graph).toContainEqual(expect.objectContaining({
       '@type': 'FAQPage',
       mainEntity: expect.arrayContaining([expect.objectContaining({ name: 'چطور یک فایل یا مشتری را فقط خودم ببینم؟' })]),
@@ -161,6 +180,12 @@ it('limits the temporary eNamad tag and title to the production homepage and kee
     rmSync(dir, { recursive: true, force: true });
   }
 }, 30000);
+
+it('ships the declared high-resolution PNG favicon', () => {
+  const png = readFileSync(join(root, 'public/icons/icon-192.png'));
+  expect(png.subarray(0, 8).toString('hex')).toBe('89504e470d0a1a0a');
+  expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([192, 192]);
+});
 
 it('validates site origins and keeps previews out of search', () => {
   const tags = pageMeta('https://preview.example', false);

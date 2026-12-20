@@ -1,5 +1,6 @@
 import { brand, faYear, icon, mark, menuIcon } from './render';
 import { guideLinks } from './guide';
+import { introduction } from './seo';
 import type { SiteProps } from './layout';
 
 const sections = [
@@ -47,7 +48,7 @@ export function siteFooter({ link, trial, cfg, android, backToTop }: SiteProps) 
     <div class="ftr-grid">
       <div class="ftr-b">
         <a class="logo" href="${link('top')}" aria-label="بوملک، صفحه اول">${mark('f')}<b>بوملک</b></a>
-        <p>با بوملک فایل‌ها، مشتری‌ها، بازدیدها و قراردادهای دفتر املاک را یک‌جا مدیریت کنید. فایل‌های ذخیره‌شده را بدون اینترنت هم می‌بینید.</p>
+        <p>${introduction} فایل‌های ذخیره‌شده را بدون اینترنت هم می‌بینید.</p>
       </div>
       <nav class="ftr-col" aria-labelledby="fc1"><h3 id="fc1">نرم‌افزار</h3>
         <a href="${link('ai')}">نرم‌افزار املاک با هوش مصنوعی</a>
