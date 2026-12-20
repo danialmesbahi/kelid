@@ -37,8 +37,10 @@ async function checkLandingPreview(outDir: string, paths: string[]) {
       expect(html).toMatch(/<footer\b[\s\S]*?بوملک \(Boomelk\) نرم‌افزار فایلینگ و مدیریت مشتریان \(CRM\)/);
       const footer = html.match(/<footer\b[\s\S]*?<\/footer>/)?.[0] ?? '';
       expect(footer.match(/href="https:\/\/www\.instagram\.com\/boomelk\.ir\/"/g)).toHaveLength(1);
-      expect(footer).toContain('<span>بوملک در اینستاگرام');
-      expect(footer).toContain('<bdi dir="ltr">@boomelk.ir</bdi>');
+      const instagram = footer.match(/<a class="ftr-instagram"[^>]*>[\s\S]*?<\/a>/)?.[0] ?? '';
+      expect(instagram).toContain('aria-label="بوملک در اینستاگرام @boomelk.ir');
+      expect(instagram).toContain('<svg');
+      expect(instagram.replace(/<[^>]+>/g, '').trim()).toBe('');
       expect(html.match(/<h1\b/g), path).toHaveLength(1);
       expect(html).not.toContain('noindex');
       for (const [, href] of html.matchAll(/<a\b[^>]*\shref="([^"]+)"/g)) {

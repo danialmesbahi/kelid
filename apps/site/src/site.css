@@ -634,23 +634,22 @@ h2 .mute { font-weight: 700; }
 .ftr-b .logo { color: var(--deep-ink); }
 .ftr-b p { font-size: 14.5px; line-height: 1.9; text-wrap: balance; }
 .ftr-b .ftr-instagram {
-  display: inline-grid; grid-template-columns: auto 1fr; column-gap: 12px; align-items: center;
-  margin-top: 4px; color: var(--deep-ink); border-radius: 12px; line-height: 1.45;
+  display: grid; place-items: center; width: 44px; height: 44px; margin-inline-start: -3px;
+  color: var(--deep-ink); border-radius: 10px;
 }
-.ftr-instagram .ig-mark {
-  grid-row: span 2; width: 48px; height: 48px; padding: 9px; border: 2px solid transparent; border-radius: 50%;
-  background: linear-gradient(#1b2327, #101c1b) padding-box, linear-gradient(35deg, #ffcb62 8%, #ff5266 37%, #e342a2 62%, #895bff 92%) border-box;
-  stroke-width: 1.9;
-}
-.ftr-instagram span { display: inline-flex; gap: 6px; align-items: center; font-size: 15px; font-weight: 750; }
-.ftr-instagram bdi { justify-self: start; color: var(--deep-mute); font-size: 14px; font-weight: 500; }
-.ftr-instagram .ic.s { color: var(--lit); }
-.ftr-instagram:focus-visible { outline: 2px solid var(--lit); outline-offset: 5px; }
-.ftr-instagram:is(:hover, :focus-visible) span { color: var(--lit); }
+.ftr-instagram .ig-mark { width: 26px; height: 26px; }
+.ftr-instagram:focus-visible { outline: 2px solid var(--lit); outline-offset: 1px; }
+.ftr-instagram:is(:hover, :focus-visible, :active) .ig-mark { color: var(--lit); }
 @media (prefers-reduced-motion: no-preference) {
-  .ftr-instagram .ic { transition: transform .24s var(--ease-expo); }
-  .ftr-instagram:hover .ig-mark { transform: scale(1.06); }
-  .ftr-instagram:hover .ic.s { transform: translate(-2px, -2px); }
+  .ftr-instagram .ig-mark { transition: transform .25s var(--ease-expo), color .2s; }
+  .ftr-instagram:is(:hover, :focus-visible) .ig-mark { transform: rotate(-8deg) scale(1.1); }
+  .ftr-instagram:active .ig-mark { transform: scale(.9); transition-duration: .1s; }
+  .ig-lens { transform-origin: center; animation: ig-focus 5s ease-in-out infinite; }
+  @keyframes ig-focus {
+    0%, 86%, 100% { transform: scale(1); }
+    91% { transform: scale(.64); }
+    96% { transform: scale(1.1); }
+  }
 }
 .ftr-col { display: flex; flex-direction: column; gap: 10px; }
 .ftr-col h3 { margin-bottom: 4px; font-size: 14px; font-weight: 800; color: var(--deep-ink); }
@@ -754,11 +753,6 @@ h2 .mute { font-weight: 700; }
   .ftr-grid { grid-template-columns: repeat(3, 1fr); }
   .ftr-b { grid-column: 1 / -1; max-width: 560px; }
   .assure { grid-template-columns: 1fr; max-width: 520px; }
-}
-
-@media (min-width: 600px) and (max-width: 920px) {
-  .ftr-b { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px 32px; max-width: none; }
-  .ftr-b .ftr-instagram { grid-column: 2; grid-row: 1 / 3; align-self: center; margin-top: 0; }
 }
 
 /* چهار قدم روی تبلت هم یک‌درمیان کنار تصویر می‌مانند. */

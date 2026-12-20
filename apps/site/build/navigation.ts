@@ -52,10 +52,9 @@ export function siteFooter({ link, trial, cfg, android, backToTop }: SiteProps) 
         <a class="ftr-instagram" href="${instagramUrl}" target="_blank" rel="noopener noreferrer" aria-label="بوملک در اینستاگرام @${instagramHandle} (در برگه جدید)">
           <svg class="ic ig-mark" viewBox="0 0 24 24" aria-hidden="true">
             <rect x="2.5" y="2.5" width="19" height="19" rx="5.5"/>
-            <circle cx="12" cy="12" r="4.5"/><circle cx="17.7" cy="6.3" r="1.2" fill="currentColor" stroke="none"/>
+            <circle class="ig-lens" cx="12" cy="12" r="4.5"/>
+            <circle cx="17.7" cy="6.3" r="1.2" fill="currentColor" stroke="none"/>
           </svg>
-          <span>بوملک در اینستاگرام<svg class="ic s" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 19 5 5m0 12V5h12"/></svg></span>
-          <bdi dir="ltr">@${instagramHandle}</bdi>
         </a>
       </div>
       <nav class="ftr-col" aria-labelledby="fc1"><h3 id="fc1">نرم‌افزار</h3>
