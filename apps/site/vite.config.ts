@@ -8,8 +8,9 @@ import { sitePath } from './src/siteRoutes';
 import { androidPreview, apkAvailable } from './build/android';
 import { guidePath, guides } from './build/guides';
 import { renderPage, type SiteCatalog, type SitePage } from './build/layout';
-import { robots, siteOrigin, sitemap } from './build/seo';
+import { enamadCodeFor, robots, siteOrigin, sitemap } from './build/seo';
 import { missingPage } from './build/notFound';
+import { toFaDigits } from '../../packages/core/src/persian';
 import { DEFAULT_CATALOG, TRIAL_DAYS } from '../../packages/core/src/plans';
 import type { SiteConfig } from './build/render';
 
@@ -153,6 +154,11 @@ function site(cfg: SiteConfig, indexable: boolean, webOnly: boolean, catalog: Si
       for (const name of styles.keys()) rmSync(resolve(out, 'assets', name));
       writeFileSync(resolve(out, 'robots.txt'), robots(cfg.site, indexable));
       writeFileSync(resolve(out, 'sitemap.xml'), sitemap(cfg.site));
+      const code = enamadCodeFor(cfg.site, indexable);
+      if (code) {
+        // پنل اینماد کد را فارسی نمایش می‌دهد و کد کپی‌شده انگلیسی است.
+        for (const name of [code, toFaDigits(code)]) writeFileSync(resolve(out, name + '.txt'), '');
+      }
     },
   };
 }

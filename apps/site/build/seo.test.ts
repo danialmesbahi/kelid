@@ -21,6 +21,12 @@ async function checkLandingPreview(outDir: string, paths: string[]) {
     const addr = server.httpServer.address();
     if (!addr || typeof addr === 'string') throw new Error('Missing local preview port');
     const origin = 'http://127.0.0.1:' + addr.port;
+    for (const path of ['/30260260.txt', '/۳۰۲۶۰۲۶۰.txt']) {
+      const file = await fetch(origin + path, { redirect: 'manual' });
+      expect(file.status, path).toBe(200);
+      expect(file.headers.get('content-type')).toMatch(/^text\/plain\b/);
+      expect((await file.arrayBuffer()).byteLength, path).toBe(0);
+    }
     const links = new Set<string>();
     const assets = new Set<string>();
     for (const path of ['/', ...paths]) {
