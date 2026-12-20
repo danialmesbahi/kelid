@@ -9,7 +9,7 @@ import { home, pageMeta, siteOrigin } from './seo';
 
 const site = 'https://boomelk.ir';
 
-it('builds the temporary eNamad title while keeping branded social and structured metadata', async () => {
+it('builds the eNamad verification tag and title while keeping branded social and structured metadata', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'boomelk-site-'));
   const read = (file: string) => readFileSync(join(dir, file), 'utf8');
   try {
@@ -28,6 +28,7 @@ it('builds the temporary eNamad title while keeping branded social and structure
     const pages = readdirSync(dir, { recursive: true, encoding: 'utf8' }).filter((name) => name.endsWith('.html'));
     expect(pages.sort()).toEqual(['404.html', 'index.html']);
     expect(read('404.html')).toContain('name="robots" content="noindex"');
+    expect(read('404.html')).not.toContain('name="enamad"');
     const robots = read('robots.txt');
     expect(robots).toContain('User-agent: OAI-SearchBot');
     expect(robots).toContain('User-agent: *\nAllow: /');
@@ -43,7 +44,8 @@ it('builds the temporary eNamad title while keeping branded social and structure
     expect(html).toContain(`name="keywords" content="${home.keywords.join(', ')}"`);
     expect(html).toContain(`rel="canonical" href="${site}/"`);
     expect(html).toContain('name="robots" content="index, follow');
-    expect(html).not.toContain('name="enamad"');
+    expect(html.match(/name="enamad"/g)).toHaveLength(1);
+    expect(html.match(/<head>[\s\S]*?<\/head>/)?.[0]).toContain('<meta name="enamad" content="30260260" />');
     expect(html).toContain('id="security"');
     expect(html).toContain('/art/privacy-320.webp');
     expect(html).toContain('/art/privacy-960.webp');
@@ -70,10 +72,11 @@ it('builds the temporary eNamad title while keeping branded social and structure
 
 it('validates site origins and keeps previews out of search', () => {
   const tags = pageMeta('https://preview.example', false);
-  expect(pageMeta(site, false)).toContain(`<title>${home.title}</title>`);
-  expect(pageMeta('https://preview.example', true)).toContain(`<title>${home.title}</title>`);
+  for (const meta of [tags, pageMeta(site, false), pageMeta('https://preview.example', true)]) {
+    expect(meta).toContain(`<title>${home.title}</title>`);
+    expect(meta).not.toContain('name="enamad"');
+  }
   expect(tags).toContain('name="robots" content="noindex"');
-  expect(tags).not.toContain('enamad');
   for (const url of [site + '?debug', site + '/pricing', 'ftp://boomelk.ir', 'https://user@boomelk.ir']) {
     expect(() => siteOrigin(url)).toThrow();
   }

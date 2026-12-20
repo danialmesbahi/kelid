@@ -27,9 +27,10 @@ export function pageMeta(site: string, indexable: boolean) {
   const url = site + '/';
   const title = escape(home.title);
   // فقط تا تأیید مالکیت دامنه در اینماد
-  const pageTitle = indexable && site === 'https://boomelk.ir' ? '30260260' : title;
+  const enamadCode = indexable && site === 'https://boomelk.ir' ? '30260260' : '';
+  const verification = enamadCode ? `<meta name="enamad" content="${enamadCode}" />\n` : '';
   const description = escape(home.description);
-  return `<title>${pageTitle}</title>
+  return `${verification}<title>${enamadCode || title}</title>
 <meta name="description" content="${description}">
 <meta name="keywords" content="${escape(home.keywords.join(', '))}">
 <link rel="canonical" href="${url}">
