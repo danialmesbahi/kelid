@@ -1,4 +1,6 @@
 // تکه‌های HTML که موقع ساخت تولید می‌شوند تا صفحه بی هیچ جاوااسکریپتی کامل به مرورگر و گوگل برسد.
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import type { Catalog } from '../../../packages/core/src/plans';
 import { icon } from './icon';
 import { home, structuredData } from './seo';
@@ -279,24 +281,36 @@ function art(name: string, widths: number[], sizes: string, alt = '', size: [num
   return `<picture><source type="image/avif" srcset="${set('avif')}" sizes="${sizes}"><img src="/art/${name}-${widths[0]}.webp" srcset="${set('webp')}" sizes="${sizes}" width="${size[0]}" height="${size[1]}" alt="${alt}" ${extra} decoding="async"></picture>`;
 }
 
-const HERO_WIDTHS = [768, 1152, 1536];
-const HERO_PHONE_WIDTHS = [640, 960, 1024];
-// صفحه‌های عمودی (گوشی، تبلت ایستاده) نسخهٔ عمودی همین صحنه را می‌گیرند تا صندلی وسط و برج میلاد در کادر بماند
-const HERO_PORTRAIT = '(max-width: 760px), (orientation: portrait)';
-// روی گوشی ارتفاع هیرو ثابت است و عکس از روی ارتفاع پر می‌شود، پس پهنای نمایشش حداقل ۶۴۰ است
-const HERO_PHONE_SIZES = '(max-width: 760px) 640px, 100vw';
-const heroSet = (name: string, widths: number[], ext: string) => widths.map((w) => `/art/${name}-${w}.${ext} ${w}w`).join(', ');
-
-/** میزی تنها روی تپه‌ای بالای تهرانِ مه‌گرفته در سپیده‌دم: «دفترتان هر جا باشید همراهتان است». نیمهٔ بالایش آسمان خالی است تا نوشته‌ها خوانا بمانند. */
-export function heroArt(): string {
-  const phone = (ext: string) => `<source media="${HERO_PORTRAIT}" type="image/${ext}" srcset="${heroSet('hero-phone', HERO_PHONE_WIDTHS, ext)}" sizes="${HERO_PHONE_SIZES}" width="1024" height="1536">`;
-  return `<div class="hero-art" aria-hidden="true"><picture>${phone('avif')}${phone('webp')}<source type="image/avif" srcset="${heroSet('hero', HERO_WIDTHS, 'avif')}" sizes="100vw"><img src="/art/hero-${HERO_WIDTHS[0]}.webp" srcset="${heroSet('hero', HERO_WIDTHS, 'webp')}" sizes="100vw" width="1536" height="1024" alt="" fetchpriority="high" decoding="async"></picture></div>`;
+// The per-file version keeps the preload, picture and fallback on the same cache entry.
+function heroSources(name: string, widths: number[]) {
+  const sources = (ext: string) => widths.map((width) => {
+    const path = `/art/${name}-${width}.${ext}`;
+    const file = readFileSync(new URL('../public' + path, import.meta.url));
+    const version = createHash('sha256').update(file).digest('hex').slice(0, 12);
+    return { url: `${path}?v=${version}`, width };
+  });
+  const srcset = (items: { url: string; width: number }[]) => items.map(({ url, width }) => `${url} ${width}w`).join(', ');
+  const webp = sources('webp');
+  return { avif: srcset(sources('avif')), webp: srcset(webp), fallback: webp[0]!.url };
 }
 
-/** پیش‌بارگذاری تصویر سرصفحه در head تا مرورگر پیش از خواندن CSS سراغش برود؛ هر صفحه فقط نسخهٔ خودش را. */
+const wide = heroSources('hero', [768, 1152, 1536]);
+const portrait = heroSources('hero-phone', [640, 960, 1024]);
+const HERO_PORTRAIT = '(max-width: 760px), (orientation: portrait)';
+// The phone crop is 150% wide in site.css. Tablets in portrait use the viewport width.
+const HERO_PHONE_SIZES = '(max-width: 760px) 150vw, 100vw';
+
+export function heroArt(): string {
+  const phone = (ext: 'avif' | 'webp') => `<source media="${HERO_PORTRAIT}" type="image/${ext}" srcset="${portrait[ext]}" sizes="${HERO_PHONE_SIZES}" width="1024" height="1536">`;
+  return `<div class="hero-art" aria-hidden="true"><picture>${phone('avif')}${phone('webp')}
+    <source type="image/avif" srcset="${wide.avif}" sizes="100vw">
+    <img src="${wide.fallback}" srcset="${wide.webp}" sizes="100vw" width="1536" height="1024" alt="" fetchpriority="high" decoding="async">
+  </picture></div>`;
+}
+
 export function heroPreload(): string {
-  return `<link rel="preload" as="image" type="image/avif" media="${HERO_PORTRAIT}" imagesrcset="${heroSet('hero-phone', HERO_PHONE_WIDTHS, 'avif')}" imagesizes="${HERO_PHONE_SIZES}" fetchpriority="high">`
-    + `<link rel="preload" as="image" type="image/avif" media="(min-width: 761px) and (orientation: landscape)" imagesrcset="${heroSet('hero', HERO_WIDTHS, 'avif')}" imagesizes="100vw" fetchpriority="high">`;
+  return `<link rel="preload" as="image" type="image/avif" media="${HERO_PORTRAIT}" imagesrcset="${portrait.avif}" imagesizes="${HERO_PHONE_SIZES}" fetchpriority="high">`
+    + `<link rel="preload" as="image" type="image/avif" media="(min-width: 761px) and (orientation: landscape)" imagesrcset="${wide.avif}" imagesizes="100vw" fetchpriority="high">`;
 }
 
 /** عکس واقعی برنامه (npm run shots) در قاب پنجرهٔ دسکتاپ؛ پیش‌نمایش همیشه همان طراحی امروز برنامه است. */

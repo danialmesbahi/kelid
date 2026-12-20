@@ -4,9 +4,22 @@ import { describe, expect, it } from 'vitest';
 import { DEFAULT_CATALOG } from '../../../packages/core/src/plans';
 import { androidLinks } from './android';
 import { notFoundHtml } from './notFound';
-import { jsonLd } from './render';
+import { heroArt, heroPreload, jsonLd } from './render';
 
 const template = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+
+it('shares content-versioned hero sources between preload, AVIF and WebP fallback', () => {
+  const picture = heroArt();
+  const preload = heroPreload();
+  const files = Array.from(picture.matchAll(/(\/art\/hero-[\w-]+\.(avif|webp))\?v=([a-f0-9]{12}) \d+w/g));
+  expect(files).toHaveLength(12);
+  for (const [, path, format, version] of files) {
+    const bytes = readFileSync(new URL(`../public${path}`, import.meta.url));
+    expect(createHash('sha256').update(bytes).digest('hex').slice(0, 12)).toBe(version);
+    if (format === 'avif') expect(preload).toContain(`${path}?v=${version}`);
+    else expect(preload).not.toContain(path);
+  }
+});
 
 describe('Boomelk landing film', () => {
   const site = 'https://boomelk.ir';

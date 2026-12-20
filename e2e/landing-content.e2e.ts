@@ -2,6 +2,38 @@ import { expect, test } from '@playwright/test';
 
 const site = 'http://localhost:5276';
 
+test('landing preloads only the hero matching its actual display width and pixel density', async ({ browser }) => {
+  for (const [width, height, dpr, name] of [
+    [390, 844, 3, 'hero-phone-1024'],
+    [600, 800, 1, 'hero-phone-960'],
+    [768, 1024, 2, 'hero-phone-1024'],
+    [1024, 768, 1, 'hero-1152'],
+    [1440, 900, 2, 'hero-1536'],
+  ] as const) {
+    const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: dpr, reducedMotion: 'reduce' });
+    try {
+      const requests: string[] = [];
+      page.on('request', (req) => {
+        if (new URL(req.url()).pathname.startsWith('/art/hero-')) requests.push(req.url());
+      });
+      await page.goto(site);
+      const image = await page.locator('.hero-art img').evaluate(async (img: HTMLImageElement) => {
+        await img.decode();
+        return { url: img.currentSrc, width: img.clientWidth };
+      });
+      expect(requests).toEqual([image.url]);
+      expect(new URL(image.url).pathname).toBe(`/art/${name}.avif`);
+      expect(image.width).toBe(width <= 760 ? width * 1.5 : width);
+      const preload = page.locator('link[rel="preload"][as="image"]').evaluateAll((links) => links
+        .filter((link) => matchMedia(link.getAttribute('media')!).matches)
+        .map((link) => link.getAttribute('imagesrcset')));
+      expect(await preload).toEqual([expect.stringContaining(image.url.slice(site.length))]);
+    } finally {
+      await page.close();
+    }
+  }
+});
+
 test('landing statistics follow the feature columns on desktop and center on phones', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto(site + '/ai');
