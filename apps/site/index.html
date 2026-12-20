@@ -267,7 +267,7 @@
     </article>
   </div>
   <a class="dl-web" href="{{app}}" rel="noopener">{{icon:show s}}نمی‌خواهید نصب کنید؟ نسخه وب را باز کنید{{icon:chl s}}</a>
-  <div class="iosg" id="ios-guide" popover aria-labelledby="iosg-t">
+  <aside class="iosg" id="ios-guide" popover aria-labelledby="iosg-t">
     <button class="iosg-x" type="button" popovertarget="ios-guide" popovertargetaction="hide" aria-label="بستن">{{icon:x}}</button>
     <h3 id="iosg-t">{{brand:mac}}نصب نسخه PWA</h3>
     <div class="iosg-steps" tabindex="0" role="region" aria-label="مراحل نصب">
@@ -284,7 +284,7 @@
       </ol>
     </div>
     <a class="btn btn-lg btn-p iosg-go" href="{{app}}" rel="noopener">باز کردن بوملک در Safari{{icon:chl}}</a>
-  </div>
+  </aside>
 </section>
 
 <section class="sec wrap" id="pricing" aria-labelledby="price-t">
@@ -403,9 +403,49 @@
     </div>
   </div>
 </footer>
-<script>/* پیوندهای نسخه PWA در بالا و پایین صفحه راهنمای نصب را باز می‌کنند. */document.querySelectorAll('[data-dev="ios"]').forEach(function(a){a.addEventListener('click',function(e){var g=document.getElementById('ios-guide');if(g&&g.showPopover){e.preventDefault();g.showPopover()}})})</script>
+<script data-navigation>
+document.querySelectorAll('[data-dev="ios"]').forEach((link) => {
+  link.addEventListener('click', (event) => {
+    const guide = document.getElementById('ios-guide');
+    if (!guide?.showPopover) return;
+    event.preventDefault();
+    guide.showPopover();
+  });
+});
+document.querySelectorAll('#menu a').forEach((link) => {
+  link.addEventListener('click', () => document.getElementById('menu')?.hidePopover?.());
+});
+
+(function setupScrollRing() {
+  const link = document.querySelector('.ftr-up');
+  const fill = link?.querySelector('.scroll-fill');
+  if (!link || !fill) return;
+
+  const root = document.documentElement;
+  let pending = false;
+  const update = () => {
+    pending = false;
+    const distance = root.scrollHeight - root.clientHeight;
+    const progress = distance > 0 ? Math.min(1, Math.max(0, window.scrollY / distance)) : 0;
+    link.classList.toggle('is-visible', window.scrollY > 48);
+    fill.style.strokeDashoffset = String(100 * (1 - progress));
+  };
+  const schedule = () => {
+    if (pending) return;
+    pending = true;
+    requestAnimationFrame(update);
+  };
+
+  window.addEventListener('scroll', schedule, { passive: true });
+  window.addEventListener('resize', schedule);
+  window.addEventListener('pageshow', schedule);
+  // تغییر پلن‌ها و باز شدن پاسخ پرسش‌ها هم ارتفاع صفحه را عوض می‌کنند.
+  if ('ResizeObserver' in window) new ResizeObserver(schedule).observe(document.body);
+  root.classList.add('scroll-ready');
+  update();
+})();
+</script>
 <script>/* بخش هوش مصنوعی: نوشته‌ها وقتی به آن رسیدید جان می‌گیرند و عددها می‌شمارند. بی جاوااسکریپت یا با کاهش حرکت همه‌چیز ثابت و کامل است. */(function(){var s=document.querySelector('.ai');if(!s||!('IntersectionObserver'in window))return;var calm=matchMedia('(prefers-reduced-motion: reduce)').matches;s.classList.add('ai-js');var fa=function(n){return n.toLocaleString('fa-IR')};new IntersectionObserver(function(es,o){es.forEach(function(e){if(!e.isIntersecting)return;e.target.classList.add('in');o.unobserve(e.target)})},{threshold:.35}).observe(s.querySelector('.ai-intro'));['.ai-hl','.ai-stats'].forEach(function(q){var el=s.querySelector(q);if(el)new IntersectionObserver(function(es,o){es.forEach(function(e){if(!e.isIntersecting)return;e.target.classList.add('in');o.unobserve(e.target);if(q==='.ai-stats'&&!calm)count(e.target)})},{threshold:.3}).observe(el)});function count(ul){ul.querySelectorAll('b[data-n]').forEach(function(b){var n=+b.dataset.n,t0=performance.now(),d=1600;(function f(t){var k=Math.min(1,(t-t0)/d),e=1-Math.pow(1-k,4);b.textContent=fa(Math.round(n*e));if(k<1)requestAnimationFrame(f)})(t0)})}})()</script>
 <script type="module" src="/src/live.ts"></script>
-<script>/* منوی گوشی با رفتن به یک بخش بسته می‌شود. */document.querySelectorAll('#menu a').forEach(function(a){a.addEventListener('click',function(){var m=document.getElementById('menu');if(m&&m.hidePopover)m.hidePopover()})})</script>
 </body>
 </html>

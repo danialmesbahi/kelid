@@ -78,13 +78,13 @@ function site(cfg: SiteConfig, indexable: boolean, catalog: SiteCatalog): Plugin
       }
     },
     configureServer(server) {
+      const renderLanding = () => server.transformIndexHtml('/index.html', readFileSync(root + 'index.html', 'utf8'));
       server.middlewares.use(async (req, res, next) => {
         const path = req.url?.split('?', 1)[0];
         const guide = guides.find((page) => guidePath(page) === path);
         if (!path || !guide || (req.method !== 'GET' && req.method !== 'HEAD')) return next();
         try {
-          const source = guideHtml(guide, cfg.site, false, '<link rel="stylesheet" href="/src/site.css">');
-          const html = await server.transformIndexHtml(path, source);
+          const html = guideHtml(guide, cfg.site, false, await renderLanding());
           res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
           res.end(req.method === 'HEAD' ? undefined : html);
         } catch (error) {
@@ -92,7 +92,7 @@ function site(cfg: SiteConfig, indexable: boolean, catalog: SiteCatalog): Plugin
         }
       });
       return () => {
-        server.middlewares.use(missingPage(async () => notFoundHtml(await server.transformIndexHtml('/index.html', readFileSync(root + 'index.html', 'utf8')))));
+        server.middlewares.use(missingPage(async () => notFoundHtml(await renderLanding())));
       };
     },
     configurePreviewServer(server) {
@@ -145,11 +145,9 @@ function site(cfg: SiteConfig, indexable: boolean, catalog: SiteCatalog): Plugin
       const font = assets.find((a) => a.endsWith('.woff2'));
       if (font) html = html.replace('</title>', `</title>\n<link rel="preload" href="/assets/${font}" as="font" type="font/woff2" crossorigin>`);
       writeFileSync(htmlPath, html);
-      const styles = html.match(/<style>[\s\S]*?<\/style>/g)?.join('\n');
-      if (!styles) throw new Error('Missing landing CSS for guides');
       mkdirSync(resolve(out, 'guides'), { recursive: true });
       for (const guide of guides) {
-        writeFileSync(out + guidePath(guide), guideHtml(guide, cfg.site, indexable, styles));
+        writeFileSync(out + guidePath(guide), guideHtml(guide, cfg.site, indexable, html));
       }
       writeFileSync(`${out}/404.html`, notFoundHtml(html));
       writeFileSync(`${out}/robots.txt`, robots(cfg.site, indexable));

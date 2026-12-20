@@ -34,37 +34,7 @@ function restoreSection() {
   showSection(id, false);
 }
 
-function setupScrollRing() {
-  const link = document.querySelector<HTMLAnchorElement>('.ftr-up');
-  const fill = link?.querySelector<SVGCircleElement>('.scroll-fill');
-  if (!link || !fill) return;
-
-  const root = document.documentElement;
-  let pending = false;
-  const update = () => {
-    pending = false;
-    const distance = root.scrollHeight - root.clientHeight;
-    const progress = distance > 0 ? Math.min(1, Math.max(0, window.scrollY / distance)) : 0;
-    link.classList.toggle('is-visible', window.scrollY > 48);
-    fill.style.strokeDashoffset = String(100 * (1 - progress));
-  };
-  const schedule = () => {
-    if (pending) return;
-    pending = true;
-    requestAnimationFrame(update);
-  };
-
-  window.addEventListener('scroll', schedule, { passive: true });
-  window.addEventListener('resize', schedule);
-  window.addEventListener('pageshow', schedule);
-  // تغییر پلن‌ها و باز شدن پاسخ پرسش‌ها هم ارتفاع صفحه را عوض می‌کنند.
-  if ('ResizeObserver' in window) new ResizeObserver(schedule).observe(document.body);
-  root.classList.add('scroll-ready');
-  update();
-}
-
 linkSections(document);
-setupScrollRing();
 history.scrollRestoration = 'manual';
 window.addEventListener('popstate', restoreSection);
 if (location.pathname !== '/' || location.href.includes('#')) restoreSection();

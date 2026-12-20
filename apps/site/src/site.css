@@ -15,7 +15,7 @@ body, main { overflow-x: clip; }
 .skip:focus { top: 12px; }
 .app :is(main, section, article)[tabindex="-1"]:focus { outline: none; }
 h1, h2, h3, p { margin: 0; }
-h2 { font-size: clamp(28px, 4.2vw, 46px); font-weight: 800; line-height: 1.3; letter-spacing: -.01em; text-wrap: balance; }
+h2, .guide h1 { font-size: clamp(28px, 4.2vw, 46px); font-weight: 800; line-height: 1.3; letter-spacing: -.01em; text-wrap: balance; }
 h2 .mute { font-weight: 700; }
 .lead { font-size: clamp(16px, 1.5vw, 18.5px); line-height: 1.9; color: var(--ink2); max-width: 640px; text-wrap: pretty; }
 .eb { margin-bottom: 14px; font-size: 14px; color: var(--brass-text); }
@@ -251,8 +251,8 @@ h2 .mute { font-weight: 700; }
 .step { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(28px, 6vw, 88px); align-items: center; isolation: isolate; }
 .step:nth-child(even) .step-tx { order: 2; }
 .step-tx { display: flex; flex-direction: column; gap: 14px; max-width: 480px; }
-.step .n { display: grid; place-items: center; width: 50px; height: 50px; border-radius: 15px; background: var(--pri); color: var(--pri-ink); font-size: 21px; font-weight: 800; box-shadow: 0 12px 26px -12px var(--pri); }
-.step h3 { font-size: clamp(22px, 2.5vw, 30px); line-height: 1.4; font-weight: 800; text-wrap: balance; }
+.step .n, .guide-body .n { display: grid; place-items: center; width: 50px; height: 50px; border-radius: 15px; background: var(--pri); color: var(--pri-ink); font-size: 21px; font-weight: 800; box-shadow: 0 12px 26px -12px var(--pri); }
+.step h3, .guide-body section h2 { font-size: clamp(22px, 2.5vw, 30px); line-height: 1.4; font-weight: 800; text-wrap: balance; }
 .step-tx > p { color: var(--ink2); line-height: 1.95; font-size: 16.5px; }
 .ticks { list-style: none; display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 0; padding: 0; }
 .ticks li {
@@ -786,4 +786,31 @@ h2 .mute { font-weight: 700; }
   .plans { margin-top: 26px; }
   .ftr-mid { flex-direction: column; align-items: flex-start; }
   .ftr-bar { flex-direction: column-reverse; align-items: flex-start; }
+}
+
+/* راهنماهای بوملک */
+.guide-intro { padding-block: calc(var(--hdr) + clamp(36px, 5vw, 72px)) clamp(48px, 6vw, 80px); }
+.guide-intro .step-v { justify-self: center; width: min(100%, 368px); }
+.guide-intro .step-v::before { inset-inline: 0; }
+.guide-intro .btn { align-self: flex-start; margin-top: 10px; }
+.guide-intro .eb a:hover { text-decoration: underline; }
+.guide-body { max-width: 760px; margin-inline: auto; display: grid; gap: clamp(36px, 5vw, 56px); padding-bottom: clamp(56px, 7vw, 96px); }
+.guide-body aside { padding: clamp(20px, 3vw, 32px); border: 1px solid var(--line); border-radius: 24px; background: var(--paper); }
+.guide-body section h2 { display: flex; align-items: center; gap: 16px; }
+.guide-body .n { flex: none; }
+.guide-body p { margin-top: 16px; font-size: clamp(16px, 1.5vw, 18px); color: var(--ink2); line-height: 2; text-wrap: pretty; }
+.guide-body .security-points { max-width: none; }
+.guide-links { display: flex; flex-wrap: wrap; gap: 10px; }
+@media (max-width: 599px) {
+  .guide-intro .step-v { padding: 0; }
+  .guide-body .n { width: 40px; height: 40px; font-size: 18px; border-radius: 12px; }
+  .guide-body section h2 { gap: 12px; }
+  .guide-links { display: grid; }
+  .guide-links a { justify-content: space-between; }
+}
+@media print {
+  .guide :is(.hdr, .ftr, .skip, .step-v, nav, .btn) { display: none; }
+  .guide-intro { display: block; padding-block: 0 24px; }
+  .guide-body h2 { break-after: avoid; }
+  .guide-body :is(aside, ul) { break-inside: avoid; }
 }

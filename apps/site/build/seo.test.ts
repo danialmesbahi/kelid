@@ -65,6 +65,14 @@ it('builds a single landing page and crawlable guides with unique search metadat
       expect(article).toContain(`property="og:url" content="${site}${path}"`);
       expect(article).toContain('name="robots" content="index, follow');
       expect(article).not.toMatch(/localhost|{{|<!--@|noindex|<script src=|googletagmanager/);
+      for (const selector of [/<header\b[\s\S]*?(?=<main\b)/, /<footer\b[\s\S]*?<\/footer>/, /<aside class="iosg"[\s\S]*?<\/aside>/]) {
+        // Compare full markup, allowing for cross-page links and the local scroll target.
+        const markup = (source: string) => source.match(selector)![0].replace(/href="[^"]*"/g, 'href');
+        expect(markup(article)).toBe(markup(html));
+      }
+      expect(article).toContain('class="ftr-up" href="#top"');
+      expect(article).toContain('class="btn hdr-cta" href="/download"');
+      expect(article).toContain('<script data-navigation>');
       const data = JSON.parse(article.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)![1]!);
       expect(data['@graph']).toContainEqual(expect.objectContaining({ '@type': 'Article', headline: guide.title, mainEntityOfPage: site + path }));
       expect(data['@graph']).toContainEqual(expect.objectContaining({ '@type': 'BreadcrumbList' }));

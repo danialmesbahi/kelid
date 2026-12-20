@@ -1,15 +1,11 @@
 import { readFileSync } from 'node:fs';
 import type { Connect } from 'vite';
-import { sectionPath } from '../src/siteRoutes';
+import { landingLayout, landingLinks } from './layout';
 import { icon } from './icon';
 
 // نوار بالا، منوی گوشی و فوتر از همان خروجی لندینگ می‌آیند تا لینک‌های دانلود همیشه یکسان باشند.
 export function notFoundHtml(landing: string): string {
-  const header = landing.match(/<header\b[\s\S]*?(?=<main\b)/)?.[0];
-  const footer = landing.match(/<footer\b[\s\S]*?<\/footer>/)?.[0];
-  const styles = landing.split('</head>')[0]?.match(/<style>[\s\S]*?<\/style>|<link rel="stylesheet"[^>]*>/g);
-  if (!header || !footer || !styles) throw new Error('Missing landing layout for 404');
-  const links = (html: string) => html.replace(/href="#([\w-]+)"/g, (_, id: string) => `href="${sectionPath(id) ?? '/'}"`);
+  const { header, footer, styles } = landingLayout(landing);
   return `<!doctype html>
 <html lang="fa-IR" dir="rtl" class="app">
 <head>
@@ -18,16 +14,16 @@ export function notFoundHtml(landing: string): string {
 <meta name="robots" content="noindex">
 <title>۴۰۴ | بوملک</title>
 <link rel="icon" type="image/svg+xml" href="/logo.svg">
-${styles.join('\n')}
+${styles}
 </head>
 <body class="not-found">
-${links(header)}
+${landingLinks(header)}
 <main>
   ${readFileSync(new URL('./lostMap.html', import.meta.url), 'utf8')}
   <h1><span class="visually-hidden">۴۰۴، </span>صفحه‌ای با این نشانی پیدا نشد</h1>
   <a class="lost-home" href="/">برگشت به صفحه اصلی${icon('chl', 's')}</a>
 </main>
-${links(footer)}
+${landingLinks(footer)}
 </body>
 </html>`;
 }
