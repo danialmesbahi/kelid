@@ -2,18 +2,30 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_CATALOG } from '../../../packages/core/src/plans';
-import { androidLinks } from './android';
-import { notFoundHtml } from './notFound';
-import { jsonLd } from './render';
+import { renderTestPage } from './testPage';
+import { heroArt, heroPreload, jsonLd } from './render';
 
-const template = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+const template = renderTestPage('home');
+
+it('shares content-versioned hero sources between preload, AVIF and WebP fallback', () => {
+  const picture = heroArt();
+  const preload = heroPreload();
+  const files = Array.from(picture.matchAll(/(\/art\/hero-[\w-]+\.(avif|webp))\?v=([a-f0-9]{12}) \d+w/g));
+  expect(files).toHaveLength(12);
+  for (const [, path, format, version] of files) {
+    const bytes = readFileSync(new URL(`../public${path}`, import.meta.url));
+    expect(createHash('sha256').update(bytes).digest('hex').slice(0, 12)).toBe(version);
+    if (format === 'avif') expect(preload).toContain(`${path}?v=${version}`);
+    else expect(preload).not.toContain(path);
+  }
+});
 
 describe('Boomelk landing film', () => {
   const site = 'https://boomelk.ir';
-  const metadata = jsonLd({ site, app: '', windows: '', mac: '', api: '' }, DEFAULT_CATALOG);
+  const metadata = jsonLd({ site, app: '', windows: '', mac: '', api: '' }, DEFAULT_CATALOG, '۱۴');
 
   it('keeps the landing copy and video metadata on the current brand', () => {
-    for (const html of [template, metadata, notFoundHtml(template)]) {
+    for (const html of [template, metadata, renderTestPage('404')]) {
       expect(html).toContain('بوملک');
       expect(html).not.toMatch(/k[ei]lid|[کك]ل[یي]د/i);
     }
@@ -35,15 +47,15 @@ describe('Boomelk landing film', () => {
 
 describe('landing page downloads', () => {
   it('identifies the Safari installation as the PWA on every download button and in the guide', () => {
-    const links = Array.from(template.matchAll(/(?:data-dev="ios"|popovertarget="ios-guide")>([^<]*)</g), (m) => m[1]);
-    expect(links).toHaveLength(4);
-    for (const label of links) expect(label).toContain('نسخه PWA');
-    expect(template).toMatch(/<h3 id="iosg-t">[^<]*نسخه PWA<\/h3>/);
-    expect(notFoundHtml(template)).toContain('نسخه PWA و اندروید');
+    const buttons = Array.from(template.matchAll(/(?:data-dev="ios"|popovertarget="ios-guide")>(.*?)<\/(?:a|button)>/g), (m) => m[1]);
+    expect(buttons).toHaveLength(4);
+    for (const label of buttons) expect(label).toContain('نسخه PWA');
+    expect(template).toMatch(/<h3 id="iosg-t">.*نسخه PWA<\/h3>/);
+    expect(renderTestPage('404')).toContain('نسخه PWA و اندروید');
   });
 
   it('links each Android button directly to the offline APK', () => {
-    const html = androidLinks(template, true);
+    const html = renderTestPage('home', true);
     expect(html.match(/href="\/download\/Boomelk-preview\.apk" download="Boomelk-preview\.apk"/g)).toHaveLength(4);
     expect(html).toContain('این نسخه آزمایشی است');
     expect(html).not.toContain('{{android');
@@ -51,16 +63,16 @@ describe('landing page downloads', () => {
   });
 
   it('labels the web option honestly when no APK is included', () => {
-    const html = androidLinks(template, false);
+    const html = renderTestPage('home');
     expect(html).not.toContain('.apk');
     expect(html).not.toContain('{{android');
-    expect(html).toContain('dl-and" href="{{app}}/?install=android">{{brand:and}}نصب نسخه وب اندروید');
+    expect(html).toMatch(/dl-and" href="https:\/\/app\.boomelk\.ir\/\?install=android">.*نصب نسخه وب اندروید<\/a>/);
   });
 });
 
 describe('custom 404', () => {
   it('keeps navigation, styles and footer but omits landing content and tracking metadata', () => {
-    const page = notFoundHtml(androidLinks(template, true));
+    const page = renderTestPage('404', true);
     expect(page).toContain('name="robots" content="noindex"');
     expect(page).toContain('class="hdr"');
     expect(page).toContain('id="menu" popover');

@@ -59,7 +59,10 @@ function run() {
   ]) {
     const args = ['run', 'build', '-w', '@kelid/' + workspace, '--', '--outDir', out(target)];
     if (preview || workspace === 'site') args.push('--mode', preview ? 'preview-launch' : 'web-launch');
-    execFileSync(process.execPath, [process.env.npm_execpath, ...args], { env: childEnv, stdio: 'inherit' });
+    const buildEnv = workspace === 'site'
+      ? { ...childEnv, VITE_SITE_GA_ID: preview ? '' : (ci ? process.env.BOOMELK_SITE_GA_ID : env.BOOMELK_SITE_GA_ID) || '' }
+      : childEnv;
+    execFileSync(process.execPath, [process.env.npm_execpath, ...args], { env: buildEnv, stdio: 'inherit' });
     // فایل‌های محلی سیستم‌عامل و تنظیمات خصوصی نباید از پوشهٔ عمومی منتشر شوند.
     for (const item of readdirSync(out(target), { recursive: true, withFileTypes: true })) {
       if (item.name === '.DS_Store' && item.isFile()) unlinkSync(resolve(item.parentPath, item.name));
