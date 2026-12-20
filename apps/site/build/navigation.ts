@@ -49,11 +49,12 @@ export function siteFooter({ link, trial, cfg, android, backToTop }: SiteProps) 
       <div class="ftr-b">
         <a class="logo" href="${link('top')}" aria-label="بوملک، صفحه اول">${mark('f')}<b>بوملک</b></a>
         <p>${introduction} فایل‌های ذخیره‌شده را بدون اینترنت هم می‌بینید.</p>
-        <a class="ftr-instagram" href="${instagramUrl}" target="_blank" rel="noopener noreferrer" aria-label="اینستاگرام بوملک @${instagramHandle} (در برگه جدید)">
-          <svg class="ic" viewBox="0 0 24 24" aria-hidden="true">
+        <a class="ftr-instagram" href="${instagramUrl}" target="_blank" rel="noopener noreferrer" aria-label="بوملک در اینستاگرام @${instagramHandle} (در برگه جدید)">
+          <svg class="ic ig-mark" viewBox="0 0 24 24" aria-hidden="true">
             <rect x="2.5" y="2.5" width="19" height="19" rx="5.5"/>
             <circle cx="12" cy="12" r="4.5"/><circle cx="17.7" cy="6.3" r="1.2" fill="currentColor" stroke="none"/>
           </svg>
+          <span>بوملک در اینستاگرام<svg class="ic s" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 19 5 5m0 12V5h12"/></svg></span>
           <bdi dir="ltr">@${instagramHandle}</bdi>
         </a>
       </div>
