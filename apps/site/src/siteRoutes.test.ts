@@ -1,10 +1,11 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { renderTestPage } from '../build/testPage';
 import { sectionPath, siteBookmark, sitePath } from './siteRoutes';
 
 describe('landing page sections', () => {
   it('gives every internal link a reloadable path and keeps old bookmarks working', () => {
-    const source = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+    const source = renderTestPage('home');
     const ids = new Set(Array.from(source.matchAll(/href="#([\w-]+)"/g), (m) => m[1]!));
     expect(ids.has('pricing')).toBe(true);
     for (const id of ids) {

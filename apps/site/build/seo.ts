@@ -1,4 +1,7 @@
+import { guidePath, guides } from './guides';
+
 export const home = {
+  path: '/',
   title: 'نرم‌افزار املاک بوملک | فایلینگ، CRM و ثبت ملک با هوش مصنوعی',
   keywords: [
     'نرم‌افزار املاک بوملک',
@@ -23,30 +26,37 @@ export function siteOrigin(value: string): string {
 
 const escape = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
-export function pageMeta(site: string, indexable: boolean) {
-  const url = site + '/';
-  const title = escape(home.title);
+const cover = { path: '/og.png', width: 1200, height: 630, alt: 'نشان بوملک روی آسمان شب تهران' };
+
+export function pageMeta(
+  site: string,
+  indexable: boolean,
+  page: Pick<typeof home, 'title' | 'description' | 'path'> = home,
+  image = cover,
+) {
+  const url = site + page.path;
+  const title = escape(page.title);
   // فقط تا تأیید مالکیت دامنه در اینماد
-  const pageTitle = indexable && site === 'https://boomelk.ir' ? '30260260' : title;
-  const description = escape(home.description);
+  const pageTitle = page === home && indexable && site === 'https://boomelk.ir' ? '30260260' : title;
+  const description = escape(page.description);
   return `<title>${pageTitle}</title>
 <meta name="description" content="${description}">
-<meta name="keywords" content="${escape(home.keywords.join(', '))}">
+${page === home ? `<meta name="keywords" content="${escape(home.keywords.join(', '))}">` : ''}
 <link rel="canonical" href="${url}">
 <meta name="robots" content="${indexable ? 'index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1' : 'noindex'}">
 <meta name="theme-color" content="#0E4D3F">
 <meta name="color-scheme" content="light">
 <meta name="application-name" content="بوملک">
-<meta property="og:type" content="website">
+<meta property="og:type" content="${page === home ? 'website' : 'article'}">
 <meta property="og:locale" content="fa_IR">
 <meta property="og:site_name" content="بوملک">
 <meta property="og:url" content="${url}">
 <meta property="og:title" content="${title}">
 <meta property="og:description" content="${description}">
-<meta property="og:image" content="${site}/og.png">
-<meta property="og:image:width" content="1200">
-<meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="نشان بوملک روی آسمان شب تهران">
+<meta property="og:image" content="${site}${escape(image.path)}">
+<meta property="og:image:width" content="${image.width}">
+<meta property="og:image:height" content="${image.height}">
+<meta property="og:image:alt" content="${escape(image.alt)}">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="/favicon.ico" sizes="any">
 <link rel="icon" type="image/svg+xml" href="/logo.svg">
@@ -67,7 +77,7 @@ export function sitemap(site: string) {
   // تاریخ ساخت لزوماً زمان ویرایش محتوای صفحه نیست.
   return `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-  <url><loc>${site}/</loc></url>
+${['/', ...guides.map(guidePath)].map((path) => `  <url><loc>${site}${path}</loc></url>`).join('\n')}
 </urlset>
 `;
 }

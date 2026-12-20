@@ -96,6 +96,12 @@ server {
     error_page 404 /404.html;
     location = /404.html { internal; }
     location ~ /\. { deny all; }
+    # Resolve the canonical directory URL without an internal redirect back to index.html.
+    location ~ "^/guides/[a-z0-9-]+/$" { try_files ${uri}index.html =404; }
+    location ~ "^/guides/([a-z0-9-]+)(?:\.html|/index\.html)?$" {
+        if (!-f $document_root/guides/$1/index.html) { return 404; }
+        return 301 /guides/$1/$is_args$args;
+    }
     # هماهنگ با sitePath در apps/site/src/siteRoutes.ts
     location ~ "^/(?:(?:ai|how|features|security|offline|download|download-phone|pricing|faq)/?)?$" {
         try_files /index.html =404;

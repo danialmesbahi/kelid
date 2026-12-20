@@ -4,22 +4,37 @@ import { toFaDigits } from '../../../packages/core/src/persian';
 import { onDiscountEnd, watchCatalog } from '../../../packages/ui/src/watchCatalog';
 import { catalogOffers, catalogStamp, pricingHtml } from '../build/pricing';
 import { activePlan, type Catalog } from '../../../packages/core/src/plans';
-import { linkSections } from './sections';
+import { linkSections, setupNavigation } from './sections';
+import { setupFilm, setupHighlights } from './film';
+import { setupAnalytics } from './analytics';
+
+declare const __SITE_GA_ID__: string;
+const valid = (c: unknown): c is Catalog & { trialDays: number } => {
+  const x = c as Partial<Catalog & { trialDays: number }> | null;
+  return !!x && Array.isArray(x.plans) && Array.isArray(x.terms) && typeof x.trialDays === 'number';
+};
+
+let initialized = false;
+setupNavigation(() => {
+  // The home DOM is reused, including its observers, video controls and selected plan.
+  if (!initialized) {
+    initialized = true;
+    if (__SITE_GA_ID__) setupAnalytics(__SITE_GA_ID__, import.meta.env.VITE_SITE_URL);
+    setupFilm();
+    setupHighlights();
+  }
+  return watchPricing();
+});
 
 // فقط رفتارهای پیش‌فرض مرورگر در لندینگ. متن و تصویر در HTML اصلی می‌مانند.
 for (const event of ['copy', 'cut', 'dragstart']) {
   document.addEventListener(event, (e) => e.preventDefault());
 }
 
-const box = document.getElementById('pricing-live');
-const api = box?.dataset.api;
-
-const valid = (c: unknown): c is Catalog & { trialDays: number } => {
-  const x = c as Partial<Catalog & { trialDays: number }> | null;
-  return !!x && Array.isArray(x.plans) && Array.isArray(x.terms) && typeof x.trialDays === 'number';
-};
-
-if (box && api) {
+function watchPricing() {
+  const box = document.getElementById('pricing-live');
+  const api = box?.dataset.api;
+  if (!box || !api) return;
   let cancelExpiry: (() => void) | undefined;
   const load = async (): Promise<unknown> => {
     const r = await fetch(api + '/plans', { credentials: 'omit', cache: 'no-cache', signal: AbortSignal.timeout(8000) });
@@ -51,5 +66,9 @@ if (box && api) {
       schema.textContent = JSON.stringify(data);
     }
   };
-  watchCatalog(load, render, import.meta.env.DEV && api.endsWith('/__demo') ? 1500 : undefined);
+  const stop = watchCatalog(load, render, import.meta.env.DEV && api.endsWith('/__demo') ? 1500 : undefined);
+  return () => {
+    stop();
+    cancelExpiry?.();
+  };
 }
