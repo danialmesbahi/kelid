@@ -9,7 +9,7 @@ import { home, pageMeta, siteOrigin } from './seo';
 
 const site = 'https://boomelk.ir';
 
-it('builds one public landing page with matching search, social and structured metadata', async () => {
+it('builds the temporary eNamad title while keeping branded social and structured metadata', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'boomelk-site-'));
   const read = (file: string) => readFileSync(join(dir, file), 'utf8');
   try {
@@ -37,7 +37,7 @@ it('builds one public landing page with matching search, social and structured m
     const html = read('index.html');
     expect(html.match(/<h1\b/g)).toHaveLength(1);
     expect(html.match(/<title>/g)).toHaveLength(1);
-    expect(html).toContain(`<title>${home.title}</title>`);
+    expect(html).toContain('<title>۳۰۲۶۰۲۶۰</title>');
     expect(html).toContain(`property="og:title" content="${home.title}"`);
     expect(html).toContain(`name="description" content="${home.description}"`);
     expect(html).toContain(`name="keywords" content="${home.keywords.join(', ')}"`);
@@ -70,6 +70,8 @@ it('builds one public landing page with matching search, social and structured m
 
 it('validates site origins and keeps previews out of search', () => {
   const tags = pageMeta('https://preview.example', false);
+  expect(pageMeta(site, false)).toContain(`<title>${home.title}</title>`);
+  expect(pageMeta('https://preview.example', true)).toContain(`<title>${home.title}</title>`);
   expect(tags).toContain('name="robots" content="noindex"');
   expect(tags).not.toContain('enamad');
   for (const url of [site + '?debug', site + '/pricing', 'ftp://boomelk.ir', 'https://user@boomelk.ir']) {
