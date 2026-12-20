@@ -60,7 +60,7 @@ async function checkLandingPreview(outDir: string, paths: string[]) {
   }
 }
 
-it('limits the temporary eNamad title to the production homepage and keeps guide metadata distinct', async () => {
+it('limits the temporary eNamad tag and title to the production homepage and keeps guide metadata distinct', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'boomelk-site-'));
   const read = (file: string) => readFileSync(join(dir, file), 'utf8');
   try {
@@ -84,6 +84,7 @@ it('limits the temporary eNamad title to the production homepage and keeps guide
     await checkLandingPreview(dir, paths);
     expect(pages.map((p) => p.replaceAll('\\', '/')).sort()).toEqual(['404.html', 'index.html', ...paths.map((p) => p.slice(1) + 'index.html')].sort());
     expect(read('404.html')).toContain('name="robots" content="noindex"');
+    expect(read('404.html')).not.toContain('name="enamad"');
     const robots = read('robots.txt');
     expect(robots).toContain('User-agent: OAI-SearchBot');
     expect(robots).toContain('User-agent: *\nAllow: /');
@@ -99,7 +100,8 @@ it('limits the temporary eNamad title to the production homepage and keeps guide
     expect(html).toContain(`name="keywords" content="${home.keywords.join(', ')}"`);
     expect(html).toContain(`rel="canonical" href="${site}/"`);
     expect(html).toContain('name="robots" content="index, follow');
-    expect(html).not.toContain('name="enamad"');
+    expect(html.match(/name="enamad"/g)).toHaveLength(1);
+    expect(html.match(/<head>[\s\S]*?<\/head>/)?.[0]).toContain('<meta name="enamad" content="30260260" />');
     expect(html).toContain('id="security"');
     expect(html).toContain('/art/privacy-320.webp');
     expect(html).toContain('/art/privacy-960.webp');
@@ -116,6 +118,7 @@ it('limits the temporary eNamad title to the production homepage and keeps guide
       expect(article).not.toContain('href="' + path.slice(0, -1) + '.html"');
       expect(html).toContain(`href="${path}"`);
       expect(article).toContain(`<title>${guide.title} | بوملک</title>`);
+      expect(article).not.toContain('name="enamad"');
       expect(article).toContain(`<h1>${guide.title}</h1>`);
       expect(article).toContain(`name="description" content="${guide.description}"`);
       expect(article).toContain(`rel="canonical" href="${site}${path}"`);
@@ -161,10 +164,11 @@ it('limits the temporary eNamad title to the production homepage and keeps guide
 
 it('validates site origins and keeps previews out of search', () => {
   const tags = pageMeta('https://preview.example', false);
-  expect(pageMeta(site, false)).toContain(`<title>${home.title}</title>`);
-  expect(pageMeta('https://preview.example', true)).toContain(`<title>${home.title}</title>`);
+  for (const meta of [tags, pageMeta(site, false), pageMeta('https://preview.example', true)]) {
+    expect(meta).toContain(`<title>${home.title}</title>`);
+    expect(meta).not.toContain('name="enamad"');
+  }
   expect(tags).toContain('name="robots" content="noindex"');
-  expect(tags).not.toContain('enamad');
   for (const url of [site + '?debug', site + '/pricing', 'ftp://boomelk.ir', 'https://user@boomelk.ir']) {
     expect(() => siteOrigin(url)).toThrow();
   }
