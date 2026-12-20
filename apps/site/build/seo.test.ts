@@ -93,7 +93,7 @@ it('limits the temporary eNamad title to the production homepage and keeps guide
     const html = read('index.html');
     expect(html.match(/<h1\b/g)).toHaveLength(1);
     expect(html.match(/<title>/g)).toHaveLength(1);
-    expect(html).toContain('<title>۳۰۲۶۰۲۶۰</title>');
+    expect(html).toContain('<title>30260260</title>');
     expect(html).toContain(`property="og:title" content="${home.title}"`);
     expect(html).toContain(`name="description" content="${home.description}"`);
     expect(html).toContain(`name="keywords" content="${home.keywords.join(', ')}"`);
