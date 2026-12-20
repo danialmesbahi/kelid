@@ -10,7 +10,7 @@ import { guidePath, guides } from './guides';
 
 const site = 'https://boomelk.ir';
 
-it('builds a single landing page and crawlable guides with unique search metadata', async () => {
+it('limits the temporary eNamad title to the production homepage and keeps guide metadata distinct', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'boomelk-site-'));
   const read = (file: string) => readFileSync(join(dir, file), 'utf8');
   try {
@@ -41,7 +41,7 @@ it('builds a single landing page and crawlable guides with unique search metadat
     const html = read('index.html');
     expect(html.match(/<h1\b/g)).toHaveLength(1);
     expect(html.match(/<title>/g)).toHaveLength(1);
-    expect(html).toContain(`<title>${home.title}</title>`);
+    expect(html).toContain('<title>۳۰۲۶۰۲۶۰</title>');
     expect(html).toContain(`property="og:title" content="${home.title}"`);
     expect(html).toContain(`name="description" content="${home.description}"`);
     expect(html).toContain(`name="keywords" content="${home.keywords.join(', ')}"`);
@@ -100,6 +100,8 @@ it('builds a single landing page and crawlable guides with unique search metadat
 
 it('validates site origins and keeps previews out of search', () => {
   const tags = pageMeta('https://preview.example', false);
+  expect(pageMeta(site, false)).toContain(`<title>${home.title}</title>`);
+  expect(pageMeta('https://preview.example', true)).toContain(`<title>${home.title}</title>`);
   expect(tags).toContain('name="robots" content="noindex"');
   expect(tags).not.toContain('enamad');
   for (const url of [site + '?debug', site + '/pricing', 'ftp://boomelk.ir', 'https://user@boomelk.ir']) {

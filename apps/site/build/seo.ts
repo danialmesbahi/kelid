@@ -29,8 +29,10 @@ const escape = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)}
 export function pageMeta(site: string, indexable: boolean, page: Pick<typeof home, 'title' | 'description' | 'path'> = home) {
   const url = site + page.path;
   const title = escape(page.title);
+  // فقط تا تأیید مالکیت دامنه در اینماد
+  const pageTitle = page === home && indexable && site === 'https://boomelk.ir' ? '۳۰۲۶۰۲۶۰' : title;
   const description = escape(page.description);
-  return `<title>${title}</title>
+  return `<title>${pageTitle}</title>
 <meta name="description" content="${description}">
 ${page === home ? `<meta name="keywords" content="${escape(home.keywords.join(', '))}">` : ''}
 <link rel="canonical" href="${url}">
