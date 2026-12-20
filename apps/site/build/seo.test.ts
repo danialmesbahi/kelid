@@ -3,12 +3,35 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, it, vi } from 'vitest';
-import { build } from 'vite';
+import { build, preview } from 'vite';
 import { DEFAULT_CATALOG, TRIAL_DAYS } from '../../../packages/core/src/plans';
 import { home, pageMeta, siteOrigin } from './seo';
 import { guidePath, guides } from './guides';
 
 const site = 'https://boomelk.ir';
+const root = fileURLToPath(new URL('../', import.meta.url));
+
+async function checkGuidePreview(outDir: string, paths: string[]) {
+  const server = await preview({
+    root, mode: 'preview-launch', logLevel: 'error', build: { outDir },
+    preview: { host: '127.0.0.1', port: 0 },
+  });
+  try {
+    const addr = server.httpServer.address();
+    if (!addr || typeof addr === 'string') throw new Error('Missing local preview port');
+    const origin = 'http://127.0.0.1:' + addr.port;
+    for (const path of paths) {
+      const alias = await fetch(origin + path + 'index.html?from=link', { redirect: 'manual' });
+      expect(alias.status).toBe(301);
+      expect(alias.headers.get('location')).toBe(path + '?from=link');
+      const response = await fetch(origin + path + '?from=link', { redirect: 'manual' });
+      expect(response.status).toBe(200);
+      expect(await response.text()).toContain(`rel="canonical" href="${site}${path}"`);
+    }
+  } finally {
+    await server.close();
+  }
+}
 
 it('limits the temporary eNamad title to the production homepage and keeps guide metadata distinct', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'boomelk-site-'));
@@ -21,16 +44,18 @@ it('limits the temporary eNamad title to the production homepage and keeps guide
     vi.stubEnv('VITE_SITE_API_URL', 'https://api.boomelk.ir');
     vi.stubGlobal('fetch', async () => Response.json({ ...DEFAULT_CATALOG, trialDays: TRIAL_DAYS }));
     await build({
-      root: fileURLToPath(new URL('../', import.meta.url)),
+      root,
       mode: 'web-launch',
       logLevel: 'error',
       build: { outDir: dir, copyPublicDir: false },
     });
 
+    vi.unstubAllGlobals();
     const pages = readdirSync(dir, { recursive: true, encoding: 'utf8' }).filter((name) => name.endsWith('.html'));
     const paths = guides.map(guidePath);
     expect(new Set(paths).size).toBe(3);
-    expect(pages.map((p) => p.replaceAll('\\', '/')).sort()).toEqual(['404.html', 'index.html', ...paths.map((p) => p.slice(1))].sort());
+    await checkGuidePreview(dir, paths);
+    expect(pages.map((p) => p.replaceAll('\\', '/')).sort()).toEqual(['404.html', 'index.html', ...paths.map((p) => p.slice(1) + 'index.html')].sort());
     expect(read('404.html')).toContain('name="robots" content="noindex"');
     const robots = read('robots.txt');
     expect(robots).toContain('User-agent: OAI-SearchBot');
@@ -56,7 +81,12 @@ it('limits the temporary eNamad title to the production homepage and keeps guide
     expect(html).not.toMatch(/localhost|{{|<!--@|noindex/);
     for (const guide of guides) {
       const path = guidePath(guide);
-      const article = read(path.slice(1));
+      const article = read(path.slice(1) + 'index.html');
+      expect(path).toMatch(/^\/guides\/[a-z-]+\/$/);
+      expect(html).toContain(`class="guide-link" href="${path}"`);
+      expect(article).toContain('<style>');
+      expect(article).not.toContain('rel="stylesheet"');
+      expect(article).not.toContain('href="' + path.slice(0, -1) + '.html"');
       expect(html).toContain(`href="${path}"`);
       expect(article).toContain(`<title>${guide.title} | بوملک</title>`);
       expect(article).toContain(`<h1>${guide.title}</h1>`);

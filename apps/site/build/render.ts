@@ -99,7 +99,7 @@ export interface Faq {
 }
 
 /** پرسش‌ها هم در صفحه‌اند و هم در داده‌های ساخت‌یافتهٔ گوگل (FAQPage)؛ برای همین یک جا نوشته می‌شوند. */
-export const faqs: Faq[] = [
+const faqs = (trial: string): Faq[] => [
   {
     q: 'بوملک چیست و به چه کاری می‌آید؟',
     a: 'بوملک (Boomelk) نرم‌افزار فایلینگ املاک و مدیریت ارتباط با مشتری (CRM) برای مشاوران و مدیران دفتر املاک است. فایل‌های فروش، رهن کامل و اجاره، مشتری‌ها، بازدیدها و قراردادها را یک‌جا نگه می‌دارد و برای هر مشتری ملک‌های متناسب با درخواستش را پیدا می‌کند.',
@@ -138,7 +138,7 @@ export const faqs: Faq[] = [
   },
   {
     q: 'دوره رایگان چطور است؟',
-    a: `هر دفتر تازه {{trial}} روز فرصت دارد امکانات بوملک را رایگان امتحان کند. برای شروع، انتخاب پلن یا ثبت کارت بانکی لازم نیست. قیمت‌ها را هر وقت بخواهید می‌توانید ببینید و اشتراک خودکار تمدید نمی‌شود.`,
+    a: `هر دفتر تازه ${trial} روز فرصت دارد امکانات بوملک را رایگان امتحان کند. برای شروع، انتخاب پلن یا ثبت کارت بانکی لازم نیست. قیمت‌ها را هر وقت بخواهید می‌توانید ببینید و اشتراک خودکار تمدید نمی‌شود.`,
   },
   {
     q: 'اگر اشتراکم تمام شود، اطلاعاتم پاک می‌شود؟',
@@ -150,16 +150,16 @@ export const faqs: Faq[] = [
   },
 ];
 
-export function faqHtml(): string {
+export function faqHtml(trial: string): string {
   // name یکسان: با باز شدن یک پرسش بقیه خودشان بسته می‌شوند، بی جاوااسکریپت.
-  return faqs.map((x, i) => `<details class="qa" name="faq"${i === 0 ? ' open' : ''}><summary><h3>${x.q}</h3>${icon('down', 'qa-i')}</summary><p>${x.a.replace('{{trial}}', '<span data-trial>{{trial}}</span>')}</p></details>`).join('\n');
+  return faqs(`<span data-trial>${trial}</span>`).map((x, i) => `<details class="qa" name="faq"${i === 0 ? ' open' : ''}><summary><h3>${x.q}</h3>${icon('down', 'qa-i')}</summary><p>${x.a}</p></details>`).join('\n');
 }
 
 /** مدت فیلم هوش مصنوعی (public/ai) به شکل ISO 8601؛ با هر رندر تازه به‌روز شود. */
 const AI_FILM_DURATION = 'PT22S';
 
 /** داده‌های ساخت‌یافته برای گوگل: سازمان، سایت، نرم‌افزار با قیمت‌ها، و پرسش‌ها. */
-export function jsonLd(c: SiteConfig, cat: Catalog): string {
+export function jsonLd(c: SiteConfig, cat: Catalog, trial: string): string {
   const data = {
     '@context': 'https://schema.org',
     '@graph': [
@@ -220,7 +220,7 @@ export function jsonLd(c: SiteConfig, cat: Catalog): string {
       {
         '@type': 'FAQPage',
         '@id': `${c.site}/#faq`,
-        mainEntity: faqs.map((x) => ({ '@type': 'Question', name: x.q, acceptedAnswer: { '@type': 'Answer', text: x.a } })),
+        mainEntity: faqs(trial).map((x) => ({ '@type': 'Question', name: x.q, acceptedAnswer: { '@type': 'Answer', text: x.a } })),
       },
     ],
   };
@@ -319,7 +319,7 @@ export function appDesktop(): string {
 }
 
 /** عکس واقعی یک صفحهٔ برنامه در اندازهٔ گوشی، برای کارت‌های «چهار قدم». */
-export function appShot(name: string): string {
+export function appShot(name: string, priority: 'lazy' | 'high' = 'lazy'): string {
   const labels: Record<string, string> = {
     'step-add': 'فرم ثبت مشخصات آپارتمان در بوملک',
     'step-clients': 'فهرست مشتری‌ها و نیاز هر متقاضی',
@@ -327,7 +327,7 @@ export function appShot(name: string): string {
     'step-deals': 'فهرست قراردادهای دفتر و وضعیت معامله‌ها',
   };
   if (!labels[name]) throw new Error('Unknown screenshot ' + name);
-  return `<img class="step-shot" src="/art/${name}-860.webp" width="860" height="1120" alt="${labels[name]}" loading="lazy" decoding="async">`;
+  return `<img class="step-shot" src="/art/${name}-860.webp" width="860" height="1120" alt="${labels[name]}" ${priority === 'high' ? 'fetchpriority="high"' : 'loading="lazy"'} decoding="async">`;
 }
 
 const CITY_NAMES: Array<[string, string]> = [

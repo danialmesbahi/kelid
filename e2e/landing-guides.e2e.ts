@@ -9,7 +9,16 @@ test('public guides are usable on phones and desktops without JavaScript', async
     const links = page.locator('footer a[href^="/guides/"]');
     await expect(links).toHaveCount(3);
     const paths = await links.evaluateAll((nodes) => nodes.map((node) => node.getAttribute('href')!));
+    const inPage = await page.locator('main a.guide-link').evaluateAll((nodes) => nodes.map((node) => node.getAttribute('href')!));
+    expect(inPage.sort()).toEqual([...paths].sort());
     for (const path of paths) {
+      expect(path).toMatch(/^\/guides\/[a-z-]+\/$/);
+      const old = path.slice(0, -1);
+      for (const alias of [old, old + '.html', path + 'index.html']) {
+        const redirect = await page.request.get(site + alias + '?from=bookmark', { maxRedirects: 0 });
+        expect(redirect.status()).toBe(301);
+        expect(redirect.headers().location).toBe(path + '?from=bookmark');
+      }
       const response = await page.goto(site + path);
       expect(response?.status()).toBe(200);
       await expect(page.locator('article h1')).toHaveCount(1);
@@ -26,7 +35,9 @@ test('public guides are usable on phones and desktops without JavaScript', async
         expect(overflow, path + ' ' + width).toBe(false);
       }
     }
-    expect((await page.goto(site + '/guides/unknown.html'))?.status()).toBe(404);
+    for (const unknown of ['/guides/unknown.html', '/guides/unknown/']) {
+      expect((await page.goto(site + unknown))?.status()).toBe(404);
+    }
   } finally {
     await page.close();
   }

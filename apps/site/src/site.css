@@ -789,6 +789,10 @@ h2 .mute { font-weight: 700; }
 }
 
 /* راهنماهای بوملک */
+.guide-link { text-decoration: underline; text-underline-offset: .25em; font-weight: 650; }
+.step-tx .guide-link { color: var(--pri-text); }
+.ai-cap .guide-link { color: var(--lit); }
+.guide-link:hover { text-decoration-thickness: 2px; }
 .guide-intro { padding-block: calc(var(--hdr) + clamp(36px, 5vw, 72px)) clamp(48px, 6vw, 80px); }
 .guide-intro .step-v { justify-self: center; width: min(100%, 368px); }
 .guide-intro .step-v::before { inset-inline: 0; }

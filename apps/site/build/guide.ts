@@ -1,7 +1,6 @@
-import { guidePath, guides, type Guide } from './guides';
+import { guidePath, guides, type Guide, type GuideSlug } from './guides';
 import { toFaDigits } from '../../../packages/core/src/persian';
 import { icon } from './icon';
-import { guideLayout } from './layout';
 import { appShot } from './render';
 import { pageMeta, structuredData } from './seo';
 
@@ -11,8 +10,13 @@ export function guideLinks(current?: Guide) {
     : `<a href="${guidePath(item)}">${item.label}</a>`).join('\n');
 }
 
-export function guideHtml(guide: Guide, site: string, indexable: boolean, landing: string) {
-  const { header, footer, styles } = guideLayout(landing);
+export function guideLink(slug: GuideSlug) {
+  const guide = guides.find((item) => item.slug === slug);
+  if (!guide) throw new Error('Missing guide ' + slug);
+  return `<a class="guide-link" href="${guidePath(guide)}">${guide.label}</a>`;
+}
+
+export function guideHead(guide: Guide, site: string, indexable: boolean) {
   const path = guidePath(guide);
   const url = site + path;
   const schema = structuredData({
@@ -31,18 +35,11 @@ export function guideHtml(guide: Guide, site: string, indexable: boolean, landin
       },
     ],
   });
+  return pageMeta(site, indexable, { path, title: guide.title + ' | بوملک', description: guide.description }) + '\n' + schema;
+}
 
-  return `<!doctype html>
-<html lang="fa-IR" dir="rtl" class="app">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-${pageMeta(site, indexable, { path, title: guide.title + ' | بوملک', description: guide.description })}
-${schema}
-${styles}
-</head>
-<body class="landing guide" id="top">
-${header}<main id="main" class="wrap">
+export function guideContent(guide: Guide) {
+  return `<main id="main" class="wrap">
   <article>
     <div class="step guide-intro">
       <div class="sec-hd">
@@ -51,7 +48,7 @@ ${header}<main id="main" class="wrap">
         <p class="lead">${guide.intro}</p>
         <a class="btn btn-lg btn-p" href="#example">شروع با یک نمونه${icon('down', 's')}</a>
       </div>
-      <div class="step-v">${appShot(guide.image).replace('loading="lazy"', 'fetchpriority="high"')}</div>
+      <div class="step-v">${appShot(guide.image, 'high')}</div>
     </div>
     <div class="guide-body">
       <aside id="example">
@@ -72,8 +69,5 @@ ${header}<main id="main" class="wrap">
       </nav>
     </div>
   </article>
-</main>
-${footer}
-</body>
-</html>`;
+</main>`;
 }

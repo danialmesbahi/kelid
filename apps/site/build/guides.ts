@@ -1,8 +1,10 @@
 import { VOICE_MAX_SECONDS } from '../../../packages/core/src/voice';
 import { toFaDigits } from '../../../packages/core/src/persian';
 
+export type GuideSlug = 'property-filing' | 'voice-listing' | 'real-estate-crm';
+
 export interface Guide {
-  slug: string;
+  slug: GuideSlug;
   label: string;
   title: string;
   description: string;
@@ -100,4 +102,4 @@ export const guides: Guide[] = [
   },
 ];
 
-export const guidePath = (guide: Guide) => '/guides/' + guide.slug + '.html';
+export const guidePath = (guide: Guide) => '/guides/' + guide.slug + '/';

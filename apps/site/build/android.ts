@@ -8,14 +8,18 @@ const url = '/download/' + file;
 const apk = fileURLToPath(new URL('../../mobile/release/' + file, import.meta.url));
 
 // فایل آزمایشی خارج از public می‌ماند تا در انتشار مخصوص وب کپی نشود.
-export function androidLinks(html: string, available: boolean) {
-  return html
-    .replaceAll('href="{{android}}"', available ? `href="${url}" download="${file}"` : 'href="{{app}}/?install=android"')
-    .replaceAll('{{androidLabel}}', available ? 'دانلود اندروید آزمایشی' : 'نصب نسخه وب اندروید')
-    .replaceAll(
-      '{{androidNote}}',
-      available ? 'اندروید را با فایل APK نصب کنید. این نسخه آزمایشی است و اطلاعات فقط روی همین گوشی می‌ماند.' : 'در اندروید با کروم نصب کنید.',
-    );
+export const apkAvailable = (webOnly: boolean) => !webOnly && existsSync(apk);
+
+export function androidDownload(app: string, available: boolean) {
+  return available ? {
+    attributes: `href="${url}" download="${file}"`,
+    label: 'دانلود اندروید آزمایشی',
+    note: 'اندروید را با فایل APK نصب کنید. این نسخه آزمایشی است و اطلاعات فقط روی همین گوشی می‌ماند.',
+  } : {
+    attributes: `href="${app}/?install=android"`,
+    label: 'نصب نسخه وب اندروید',
+    note: 'در اندروید با کروم نصب کنید.',
+  };
 }
 
 function serveApk(path: string): Connect.NextHandleFunction {
@@ -35,13 +39,9 @@ function serveApk(path: string): Connect.NextHandleFunction {
 }
 
 export function androidPreview(webOnly: boolean): Plugin {
-  const available = () => !webOnly && existsSync(apk);
   return {
     name: 'boomelk-android-preview',
     enforce: 'pre',
-    transformIndexHtml(html) {
-      return androidLinks(html, available());
-    },
     configureServer(server) {
       if (!webOnly) server.middlewares.use(serveApk(apk));
     },
@@ -49,7 +49,7 @@ export function androidPreview(webOnly: boolean): Plugin {
       server.middlewares.use(serveApk(resolve(server.config.root, server.config.build.outDir) + url));
     },
     writeBundle({ dir }) {
-      if (!dir || !available()) return;
+      if (!dir || !apkAvailable(webOnly)) return;
       mkdirSync(dir + '/download', { recursive: true });
       copyFileSync(apk, dir + url);
     },

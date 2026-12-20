@@ -1,28 +1,50 @@
+import type { Catalog } from '../../../packages/core/src/plans';
+import { toFaDigits } from '../../../packages/core/src/persian';
 import { sectionPath } from '../src/siteRoutes';
+import { androidDownload } from './android';
+import type { Guide } from './guides';
+import { guideContent, guideHead } from './guide';
+import { homeContent, homeScripts, platformScript } from './home';
+import { installGuide, navigationScript, siteFooter, siteHeader } from './navigation';
+import { notFoundContent, notFoundHead } from './notFound';
+import { heroPreload, jsonLd, type SiteConfig } from './render';
+import { pageMeta } from './seo';
 
-// Read the rendered landing page so download targets, branding and trial length stay in sync.
-export function landingLayout(landing: string) {
-  const header = landing.match(/<header\b[\s\S]*?(?=<main\b)/)?.[0];
-  const footer = landing.match(/<footer\b[\s\S]*?<\/footer>/)?.[0];
-  const styles = landing.split('</head>')[0]?.match(/<style>[\s\S]*?<\/style>|<link rel="stylesheet"[^>]*>|<link rel="preload"[^>]*as="font"[^>]*>/g);
-  if (!header || !footer || !styles) throw new Error('Missing landing layout');
-  return { header, footer, styles: styles.join('\n') };
+export type SiteCatalog = Catalog & { trialDays: number };
+export type SitePage = 'home' | '404' | Guide;
+export interface SiteProps {
+  cfg: SiteConfig;
+  catalog: SiteCatalog;
+  trial: string;
+  android: ReturnType<typeof androidDownload>;
+  link: (id: string) => string;
+  backToTop: string;
 }
 
-export function landingLinks(html: string) {
-  return html.replace(/href="#([\w-]+)"/g, (_, id: string) => `href="${sectionPath(id) ?? '/'}"`);
-}
-
-export function guideLayout(landing: string) {
-  const { header, footer, styles } = landingLayout(landing);
-  const skip = landing.match(/<a class="skip"[^>]*>.*?<\/a>/)?.[0];
-  const install = landing.match(/<aside class="iosg"[\s\S]*?<\/aside>/)?.[0];
-  const navigation = landing.match(/<script data-navigation>[\s\S]*?<\/script>/)?.[0];
-  if (!skip || !install || !navigation) throw new Error('Missing guide navigation');
-  return {
-    styles,
-    header: skip + '\n' + landingLinks(header),
-    // Only the scroll ring targets this article. Both brand marks still open the home page.
-    footer: landingLinks(footer).replace('class="ftr-up" href="/"', 'class="ftr-up" href="#top"') + '\n' + install + '\n' + navigation,
+// Every route renders the same components from source before Vite processes its assets.
+export function renderPage(shell: string, page: SitePage, cfg: SiteConfig, catalog: SiteCatalog, indexable: boolean, apk: boolean) {
+  const props: SiteProps = {
+    cfg, catalog, trial: toFaDigits(catalog.trialDays), android: androidDownload(cfg.app, apk),
+    link: (id) => page === 'home' ? '#' + id : sectionPath(id) ?? '/',
+    backToTop: page === '404' ? '/' : '#top',
   };
+  const head = page === 'home'
+    ? [heroPreload(), pageMeta(cfg.site, indexable), jsonLd(cfg, catalog, props.trial), platformScript].join('\n')
+    : page === '404' ? notFoundHead : guideHead(page, cfg.site, indexable);
+
+  const slots: Record<string, string> = {
+    head,
+    skip: page === '404' ? '' : '<a class="skip" href="#main">رفتن به محتوای اصلی</a>',
+    header: siteHeader(props),
+    content: page === 'home' ? homeContent(props) : page === '404' ? notFoundContent() : guideContent(page),
+    footer: siteFooter(props),
+    controls: page === '404' ? '' : [installGuide(cfg), navigationScript, page === 'home' ? homeScripts : ''].join('\n'),
+  };
+  return shell
+    .replace('{{pageClass}}', page === 'home' ? 'landing' : page === '404' ? 'not-found' : 'landing guide')
+    .replace('{{pageId}}', typeof page === 'object' ? 'top' : 'page')
+    .replace(/<!--@(\w+)-->/g, (_, key: string) => {
+      if (!(key in slots)) throw new Error('Unknown site slot ' + key);
+      return slots[key]!;
+    });
 }
