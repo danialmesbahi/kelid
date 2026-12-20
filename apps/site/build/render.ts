@@ -289,7 +289,7 @@ const heroSet = (name: string, widths: number[], ext: string) => widths.map((w) 
 
 /** میزی تنها روی تپه‌ای بالای تهرانِ مه‌گرفته در سپیده‌دم: «دفترتان هر جا باشید همراهتان است». نیمهٔ بالایش آسمان خالی است تا نوشته‌ها خوانا بمانند. */
 export function heroArt(): string {
-  const phone = (ext: string) => `<source media="${HERO_PORTRAIT}" type="image/${ext}" srcset="${heroSet('hero-phone', HERO_PHONE_WIDTHS, ext)}" sizes="${HERO_PHONE_SIZES}">`;
+  const phone = (ext: string) => `<source media="${HERO_PORTRAIT}" type="image/${ext}" srcset="${heroSet('hero-phone', HERO_PHONE_WIDTHS, ext)}" sizes="${HERO_PHONE_SIZES}" width="1024" height="1536">`;
   return `<div class="hero-art" aria-hidden="true"><picture>${phone('avif')}${phone('webp')}<source type="image/avif" srcset="${heroSet('hero', HERO_WIDTHS, 'avif')}" sizes="100vw"><img src="/art/hero-${HERO_WIDTHS[0]}.webp" srcset="${heroSet('hero', HERO_WIDTHS, 'webp')}" sizes="100vw" width="1536" height="1024" alt="" fetchpriority="high" decoding="async"></picture></div>`;
 }
 
@@ -301,7 +301,7 @@ export function heroPreload(): string {
 
 /** عکس واقعی برنامه (npm run shots) در قاب پنجرهٔ دسکتاپ؛ پیش‌نمایش همیشه همان طراحی امروز برنامه است. */
 export function appDesktop(): string {
-  return `<picture class="win-shot"><img src="/art/app-desktop-1280.webp" srcset="/art/app-desktop-1280.webp 1280w, /art/app-desktop-2560.webp 2560w" sizes="(min-width: 1280px) 1200px, 94vw" width="1280" height="800" alt="" decoding="async"></picture>`;
+  return `<picture class="win-shot"><img src="/art/app-desktop-1280.webp" srcset="/art/app-desktop-1280.webp 1280w, /art/app-desktop-2560.webp 2560w" sizes="(min-width: 1280px) 1200px, 94vw" width="1280" height="800" alt="" loading="lazy" decoding="async"></picture>`;
 }
 
 /** عکس واقعی یک صفحهٔ برنامه در اندازهٔ گوشی، برای کارت‌های «چهار قدم». */

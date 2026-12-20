@@ -1,4 +1,6 @@
-import { readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { guidePath, guides } from './build/guides';
+import { guideHtml, guideLinks } from './build/guideHtml';
+import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { defineConfig, loadEnv, type Plugin } from 'vite';
@@ -33,8 +35,11 @@ export default defineConfig(async ({ mode, command }) => {
     api: api === 'off' ? '' : api.replace(/\/+$/, ''),
   };
   const indexable = command === 'build' && mode !== 'preview-launch';
+  const gaId = indexable && mode === 'web-launch' ? env.VITE_SITE_GA_ID?.trim() ?? '' : '';
+  if (gaId && !/^G-[A-Z0-9]{10}$/.test(gaId)) throw new Error('Invalid public GA4 measurement ID');
   return {
     appType: 'mpa' as const,
+    define: { __SITE_GA_ID__: JSON.stringify(gaId) },
     plugins: [pageRoutes(sitePath), androidPreview(command === 'build' || webOnly), site(cfg, indexable, await catalogFor(mode === 'preview-launch' ? '' : cfg.api))],
     server: { port: 5175, strictPort: true },
     preview: { port: 4175, strictPort: true },
@@ -59,7 +64,7 @@ async function catalogFor(api: string, fallback = offline): Promise<SiteCatalog>
 }
 
 function site(cfg: SiteConfig, indexable: boolean, catalog: SiteCatalog): Plugin {
-  const parts: Record<string, () => string> = { metadata: () => pageMeta(cfg.site, indexable), skyline, appdesk: appDesktop, heroart: heroArt, heropreload: heroPreload, iphone, desktop, qr: () => qr(`${cfg.site}/download`), cities, offline: offlineArt, final: finalArt, faqart: faqArt, pricing: () => pricing(catalog, cfg.api), faq: faqHtml, jsonld: () => jsonLd(cfg, catalog) };
+  const parts: Record<string, () => string> = { guides: () => guideLinks(), metadata: () => pageMeta(cfg.site, indexable), skyline, appdesk: appDesktop, heroart: heroArt, heropreload: heroPreload, iphone, desktop, qr: () => qr(`${cfg.site}/download`), cities, offline: offlineArt, final: finalArt, faqart: faqArt, pricing: () => pricing(catalog, cfg.api), faq: faqHtml, jsonld: () => jsonLd(cfg, catalog) };
   const vars: Record<string, string> = { cover: COVER, site: cfg.site, app: cfg.app, appHost: new URL(cfg.app).host, windows: cfg.windows, mac: cfg.mac, menu: menuIcon, year: faYear() };
   return {
     name: 'kelid-site',
@@ -73,6 +78,19 @@ function site(cfg: SiteConfig, indexable: boolean, catalog: SiteCatalog): Plugin
       }
     },
     configureServer(server) {
+      server.middlewares.use(async (req, res, next) => {
+        const path = req.url?.split('?', 1)[0];
+        const guide = guides.find((page) => guidePath(page) === path);
+        if (!path || !guide || (req.method !== 'GET' && req.method !== 'HEAD')) return next();
+        try {
+          const source = guideHtml(guide, cfg.site, false, '<link rel="stylesheet" href="/src/site.css">');
+          const html = await server.transformIndexHtml(path, source);
+          res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
+          res.end(req.method === 'HEAD' ? undefined : html);
+        } catch (error) {
+          next(error);
+        }
+      });
       return () => {
         server.middlewares.use(missingPage(async () => notFoundHtml(await server.transformIndexHtml('/index.html', readFileSync(root + 'index.html', 'utf8')))));
       };
@@ -127,6 +145,12 @@ function site(cfg: SiteConfig, indexable: boolean, catalog: SiteCatalog): Plugin
       const font = assets.find((a) => a.endsWith('.woff2'));
       if (font) html = html.replace('</title>', `</title>\n<link rel="preload" href="/assets/${font}" as="font" type="font/woff2" crossorigin>`);
       writeFileSync(htmlPath, html);
+      const styles = html.match(/<style>[\s\S]*?<\/style>/g)?.join('\n');
+      if (!styles) throw new Error('Missing landing CSS for guides');
+      mkdirSync(resolve(out, 'guides'), { recursive: true });
+      for (const guide of guides) {
+        writeFileSync(out + guidePath(guide), guideHtml(guide, cfg.site, indexable, styles));
+      }
       writeFileSync(`${out}/404.html`, notFoundHtml(html));
       writeFileSync(`${out}/robots.txt`, robots(cfg.site, indexable));
       writeFileSync(`${out}/sitemap.xml`, sitemap(cfg.site));

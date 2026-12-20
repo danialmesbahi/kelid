@@ -1,4 +1,7 @@
+import { guidePath, guides } from './guides';
+
 export const home = {
+  path: '/',
   title: 'نرم‌افزار املاک بوملک | فایلینگ، CRM و ثبت ملک با هوش مصنوعی',
   keywords: [
     'نرم‌افزار املاک بوملک',
@@ -23,19 +26,19 @@ export function siteOrigin(value: string): string {
 
 const escape = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
-export function pageMeta(site: string, indexable: boolean) {
-  const url = site + '/';
-  const title = escape(home.title);
-  const description = escape(home.description);
+export function pageMeta(site: string, indexable: boolean, page: Pick<typeof home, 'title' | 'description' | 'path'> = home) {
+  const url = site + page.path;
+  const title = escape(page.title);
+  const description = escape(page.description);
   return `<title>${title}</title>
 <meta name="description" content="${description}">
-<meta name="keywords" content="${escape(home.keywords.join(', '))}">
+${page === home ? `<meta name="keywords" content="${escape(home.keywords.join(', '))}">` : ''}
 <link rel="canonical" href="${url}">
 <meta name="robots" content="${indexable ? 'index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1' : 'noindex'}">
 <meta name="theme-color" content="#0E4D3F">
 <meta name="color-scheme" content="light">
 <meta name="application-name" content="بوملک">
-<meta property="og:type" content="website">
+<meta property="og:type" content="${page === home ? 'website' : 'article'}">
 <meta property="og:locale" content="fa_IR">
 <meta property="og:site_name" content="بوملک">
 <meta property="og:url" content="${url}">
@@ -65,7 +68,7 @@ export function sitemap(site: string) {
   // تاریخ ساخت لزوماً زمان ویرایش محتوای صفحه نیست.
   return `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-  <url><loc>${site}/</loc></url>
+${['/', ...guides.map(guidePath)].map((path) => `  <url><loc>${site}${path}</loc></url>`).join('\n')}
 </urlset>
 `;
 }

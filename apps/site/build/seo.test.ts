@@ -6,14 +6,16 @@ import { expect, it, vi } from 'vitest';
 import { build } from 'vite';
 import { DEFAULT_CATALOG, TRIAL_DAYS } from '../../../packages/core/src/plans';
 import { home, pageMeta, siteOrigin } from './seo';
+import { guidePath, guides } from './guides';
 
 const site = 'https://boomelk.ir';
 
-it('builds one public landing page with matching search, social and structured metadata', async () => {
+it('builds a single landing page and crawlable guides with unique search metadata', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'boomelk-site-'));
   const read = (file: string) => readFileSync(join(dir, file), 'utf8');
   try {
     vi.stubEnv('NODE_ENV', 'production');
+    vi.stubEnv('VITE_SITE_GA_ID', '');
     vi.stubEnv('VITE_SITE_URL', site);
     vi.stubEnv('VITE_SITE_APP_URL', 'https://app.boomelk.ir');
     vi.stubEnv('VITE_SITE_API_URL', 'https://api.boomelk.ir');
@@ -26,13 +28,15 @@ it('builds one public landing page with matching search, social and structured m
     });
 
     const pages = readdirSync(dir, { recursive: true, encoding: 'utf8' }).filter((name) => name.endsWith('.html'));
-    expect(pages.sort()).toEqual(['404.html', 'index.html']);
+    const paths = guides.map(guidePath);
+    expect(new Set(paths).size).toBe(3);
+    expect(pages.map((p) => p.replaceAll('\\', '/')).sort()).toEqual(['404.html', 'index.html', ...paths.map((p) => p.slice(1))].sort());
     expect(read('404.html')).toContain('name="robots" content="noindex"');
     const robots = read('robots.txt');
     expect(robots).toContain('User-agent: OAI-SearchBot');
     expect(robots).toContain('User-agent: *\nAllow: /');
     expect(robots).toContain('Sitemap: ' + site + '/sitemap.xml');
-    expect(Array.from(read('sitemap.xml').matchAll(/<loc>([^<]+)<\/loc>/g), (m) => m[1])).toEqual([site + '/']);
+    expect(Array.from(read('sitemap.xml').matchAll(/<loc>([^<]+)<\/loc>/g), (m) => m[1])).toEqual([site + '/', ...paths.map((path) => site + path)]);
 
     const html = read('index.html');
     expect(html.match(/<h1\b/g)).toHaveLength(1);
@@ -49,7 +53,25 @@ it('builds one public landing page with matching search, social and structured m
     expect(html).toContain('/art/privacy-960.webp');
     expect(html).toContain('امنیت اطلاعات و حریم خصوصی');
     expect(html).toContain('<h3>چطور یک فایل یا مشتری را فقط خودم ببینم؟</h3>');
-    expect(html).not.toMatch(/localhost|{{|<!--@|noindex|href="\/guides/);
+    expect(html).not.toMatch(/localhost|{{|<!--@|noindex/);
+    for (const guide of guides) {
+      const path = guidePath(guide);
+      const article = read(path.slice(1));
+      expect(html).toContain(`href="${path}"`);
+      expect(article).toContain(`<title>${guide.title} | بوملک</title>`);
+      expect(article).toContain(`<h1>${guide.title}</h1>`);
+      expect(article).toContain(`name="description" content="${guide.description}"`);
+      expect(article).toContain(`rel="canonical" href="${site}${path}"`);
+      expect(article).toContain(`property="og:url" content="${site}${path}"`);
+      expect(article).toContain('name="robots" content="index, follow');
+      expect(article).not.toMatch(/localhost|{{|<!--@|noindex|<script src=|googletagmanager/);
+      const data = JSON.parse(article.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)![1]!);
+      expect(data['@graph']).toContainEqual(expect.objectContaining({ '@type': 'Article', headline: guide.title, mainEntityOfPage: site + path }));
+      expect(data['@graph']).toContainEqual(expect.objectContaining({ '@type': 'BreadcrumbList' }));
+      for (const other of paths.filter((p) => p !== path)) expect(article).toContain(`href="${other}"`);
+    }
+    const js = readdirSync(join(dir, 'assets')).filter((name) => name.endsWith('.js')).map((name) => read('assets/' + name)).join('');
+    expect(html + js).not.toMatch(/googletagmanager\.com|google-analytics\.com|ga-disable-/);
     for (const platform of ['windows', 'mac', 'android']) {
       expect(html).toContain('href="https://app.boomelk.ir/?install=' + platform + '"');
     }

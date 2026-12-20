@@ -5,6 +5,12 @@ import { onDiscountEnd, watchCatalog } from '../../../packages/ui/src/watchCatal
 import { catalogOffers, catalogStamp, pricingHtml } from '../build/pricing';
 import { activePlan, type Catalog } from '../../../packages/core/src/plans';
 import { linkSections } from './sections';
+import { setupFilm } from './film';
+import { setupAnalytics } from './analytics';
+
+declare const __SITE_GA_ID__: string;
+if (__SITE_GA_ID__) setupAnalytics(__SITE_GA_ID__, import.meta.env.VITE_SITE_URL);
+setupFilm();
 
 // فقط رفتارهای پیش‌فرض مرورگر در لندینگ. متن و تصویر در HTML اصلی می‌مانند.
 for (const event of ['copy', 'cut', 'dragstart']) {
