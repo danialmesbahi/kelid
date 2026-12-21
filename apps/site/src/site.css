@@ -34,7 +34,6 @@ h2 .mute { font-weight: 700; }
 }
 .not-found .hdr::before { animation: none; }
 .not-found .ftr { padding-top: 24px; }
-.not-found .ftr-col h3 { display: flex; align-items: center; min-height: 38px; }
 @media (min-width: 921px) {
   .not-found .ftr-grid { grid-template-columns: minmax(300px, 1.6fr) repeat(3, 1fr); }
 }
@@ -632,9 +631,33 @@ h2 .mute { font-weight: 700; }
 .ftr { --deep-ink: #FFFFFF; --deep-mute: rgba(255, 255, 255, .62); --deep-line: rgba(255, 255, 255, .09); padding-top: clamp(40px, 5vw, 64px); background: #041611; color: var(--deep-mute); }
 .ftr-grid { display: grid; grid-template-columns: 1.6fr repeat(3, 1fr); gap: 32px 40px; padding-bottom: 36px; }
 .ftr-b { display: flex; flex-direction: column; align-items: flex-start; gap: 16px; max-width: 380px; }
-.ftr-b p { font-size: 14.5px; line-height: 1.9; }
+.ftr-b .logo { color: var(--deep-ink); }
+.ftr-b p { font-size: 14.5px; line-height: 1.9; text-wrap: balance; }
+.ftr-socials { display: flex; flex-wrap: wrap; gap: 12px; }
+.ftr-socials a {
+  display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%;
+  color: var(--deep-ink); border: 1px solid rgba(255, 255, 255, .36);
+}
+.ftr-socials .ic { width: 22px; height: 22px; }
+.ftr-socials a:focus-visible { outline: 2px solid var(--lit); outline-offset: 3px; }
+.ftr-socials a:is(:hover, :focus-visible, :active) { color: var(--lit); border-color: currentColor; }
+@media (prefers-reduced-motion: no-preference) {
+  .ftr-socials a { transition: color .2s, border-color .2s; }
+  .ftr-socials .ic { transition: transform .25s var(--ease-expo); }
+  .ftr-socials a:is(:hover, :focus-visible) .ic { transform: rotate(-8deg) scale(1.1); }
+  .ftr-socials a:active .ic { transform: scale(.9); transition-duration: .1s; }
+  .ig-lens { transform-origin: center; animation: ig-focus 5s ease-in-out infinite; }
+  @keyframes ig-focus {
+    0%, 86%, 100% { transform: scale(1); }
+    91% { transform: scale(.64); }
+    96% { transform: scale(1.1); }
+  }
+}
 .ftr-col { display: flex; flex-direction: column; gap: 10px; }
 .ftr-col h3 { margin-bottom: 4px; font-size: 14px; font-weight: 800; color: var(--deep-ink); }
+@media (min-width: 921px) {
+  .ftr-col h3 { display: flex; align-items: center; min-height: 38px; }
+}
 .ftr-col a { width: fit-content; font-size: 14.5px; transition: color var(--t-fast); }
 .ftr-col a:hover, .ftr-up:hover { color: var(--lit); }
 .ftr-mid { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; padding-block: 22px; border-block: 1px solid var(--deep-line); }

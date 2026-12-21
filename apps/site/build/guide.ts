@@ -2,7 +2,7 @@ import { guidePath, guides, type Guide, type GuideSlug } from './guides';
 import { toFaDigits } from '../../../packages/core/src/persian';
 import { icon } from './icon';
 import { appShot } from './render';
-import { pageMeta, structuredData } from './seo';
+import { organization, pageMeta, product, structuredData } from './seo';
 
 export function guideLinks(current?: Guide) {
   return guides.filter((item) => item !== current).map((item) => current
@@ -22,19 +22,17 @@ export function guideHead(guide: Guide, site: string, indexable: boolean) {
   const image = guide.slug === 'voice-listing'
     ? { path: '/ai/poster.jpg', width: 1920, height: 1080, alt: 'تبدیل صدای مشاور به مشخصات ملک در فرم بوملک' }
     : { path: '/art/' + guide.image + '-860.webp', width: 860, height: 1120, alt: guide.label + ' در بوملک' };
-  const organization = site + '/#org';
+  const publisher = organization(site);
   const schema = structuredData({
     '@context': 'https://schema.org',
     '@graph': [
       {
         '@type': 'Article', '@id': url + '#article', mainEntityOfPage: url, headline: guide.title,
         description: guide.description, inLanguage: 'fa-IR', image: site + image.path,
-        url, author: { '@id': organization }, publisher: { '@id': organization },
-        isPartOf: { '@id': site + '/#site' }, about: { '@id': site + '/#software' },
+        url, author: { '@id': publisher['@id'] }, publisher: { '@id': publisher['@id'] },
+        isPartOf: { '@id': site + '/#site' }, about: product(site),
       },
-      {
-        '@type': 'Organization', '@id': organization, name: 'بوملک', url: site + '/', logo: site + '/icons/icon-192.png',
-      },
+      publisher,
       {
         '@type': 'BreadcrumbList', itemListElement: [
           { '@type': 'ListItem', position: 1, name: 'بوملک', item: site + '/' },

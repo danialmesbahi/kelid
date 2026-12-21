@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import type { Catalog } from '../../../packages/core/src/plans';
 import { icon } from './icon';
-import { home, structuredData } from './seo';
+import { home, organization, product, structuredData } from './seo';
 import { catalogOffers, catalogStamp, pricingHtml } from './pricing';
 
 export { icon };
@@ -157,13 +157,15 @@ export function faqHtml(trial: string): string {
 
 /** مدت فیلم هوش مصنوعی (public/ai) به شکل ISO 8601؛ با هر رندر تازه به‌روز شود. */
 const AI_FILM_DURATION = 'PT22S';
+// زمان اولین ثبت این نسخه از فیلم بوملک در گیت (df39b64) با بازسازی سایت تغییر نمی‌کند.
+const AI_FILM_UPLOAD_DATE = '2026-12-17T15:57:39+03:30';
 
 /** داده‌های ساخت‌یافته برای گوگل: سازمان، سایت، نرم‌افزار با قیمت‌ها، و پرسش‌ها. */
 export function jsonLd(c: SiteConfig, cat: Catalog, trial: string): string {
   const data = {
     '@context': 'https://schema.org',
     '@graph': [
-      { '@type': 'Organization', '@id': `${c.site}/#org`, name: 'بوملک', alternateName: 'Boomelk', url: `${c.site}/`, logo: `${c.site}/icons/icon-192.png` },
+      organization(c.site),
       { '@type': 'WebSite', '@id': `${c.site}/#site`, url: `${c.site}/`, name: 'بوملک', alternateName: ['Boomelk', 'نرم‌افزار املاک بوملک'], inLanguage: 'fa-IR', publisher: { '@id': `${c.site}/#org` } },
       {
         '@type': 'WebPage',
@@ -179,10 +181,7 @@ export function jsonLd(c: SiteConfig, cat: Catalog, trial: string): string {
       },
       {
         '@type': 'SoftwareApplication',
-        '@id': `${c.site}/#software`,
-        name: 'بوملک',
-        alternateName: 'نرم‌افزار املاک بوملک',
-        description: 'نرم‌افزار املاک بوملک برای مدیریت فایل، مشتری، بازدید و قرارداد. دسترسی آفلاین به فایل‌های ذخیره‌شده، پیشنهاد محله و خیابان و ثبت صوتی با هوش مصنوعی هنگام اتصال به اینترنت.',
+        ...product(c.site),
         featureList: [
           'ثبت خصوصی فایل و مشتری و کنترل دسترسی همکاران به شماره مالک',
           'پر کردن فرم فایل و مشتری با صدا و هوش مصنوعی',
@@ -198,7 +197,6 @@ export function jsonLd(c: SiteConfig, cat: Catalog, trial: string): string {
         applicationSubCategory: 'نرم‌افزار املاک',
         operatingSystem: c.windows ? 'Windows 10, Windows 11, macOS, Android, iOS (PWA), Web' : 'Web, iOS (PWA), Android (Web)',
         inLanguage: 'fa-IR',
-        url: `${c.site}/`,
         downloadUrl: c.windows ? new URL(c.windows, `${c.site}/`).href : undefined,
         image: `${c.site}/og.png`,
         publisher: { '@id': `${c.site}/#org` },
@@ -212,7 +210,7 @@ export function jsonLd(c: SiteConfig, cat: Catalog, trial: string): string {
         description: 'مشاور املاک مشخصات ملک را می‌گوید و هوش مصنوعی بوملک فرم را پر می‌کند. سپس محله و خیابان از نقشه شهر پیشنهاد می‌شود.',
         thumbnailUrl: `${c.site}/ai/poster.jpg`,
         contentUrl: `${c.site}/ai/film.mp4?v=74ef8cdfbe19`,
-        uploadDate: '2026-10-31',
+        uploadDate: AI_FILM_UPLOAD_DATE,
         duration: AI_FILM_DURATION,
         inLanguage: 'fa-IR',
         publisher: { '@id': `${c.site}/#org` },
