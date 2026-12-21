@@ -177,6 +177,9 @@ it('keeps the production verification code in metadata and identifies Boomelk ac
       '@type': 'WebSite', name: 'بوملک', alternateName: expect.arrayContaining(['Boomelk']), url: site + '/',
     }));
     expect(graph).toContainEqual(expect.objectContaining({ '@type': 'SoftwareApplication', ...software, keywords: home.keywords }));
+    const film = graph.find((item: { '@type': string }) => item['@type'] === 'VideoObject');
+    expect(film?.uploadDate).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:Z|[+-]\d{2}:\d{2})$/);
+    expect(new Date(film.uploadDate).toISOString()).toBe('2026-12-17T12:27:39.000Z');
     expect(graph).toContainEqual(expect.objectContaining({
       '@type': 'FAQPage',
       mainEntity: expect.arrayContaining([expect.objectContaining({ name: 'چطور یک فایل یا مشتری را فقط خودم ببینم؟' })]),
