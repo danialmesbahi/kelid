@@ -1,9 +1,12 @@
 import { KIND_FEATURES } from './format';
+import { hasDetailCue, spokenDetails, uncertainNumber } from './voiceDetails';
+import type { PropertyDetails, PropertyKey } from './propertyDetails';
 import type { PropertyKind } from './model';
 import { NUMBER_WORDS, spokenNumbers, type SpokenNumber } from './money';
 import { normalizeForSearch, toEnDigits, toFaDigits } from './persian';
 import { normalizePhone } from './store';
-import { VOICE_FEATURES, cleanVoiceDraft, slotOf, withSpokenPrices, type VoiceDraft, type VoiceForm } from './voice';
+import { featuresOf, featureEvidence } from './voiceFeatures';
+import { cleanVoiceDraft, slotOf, withSpokenPrices, type ListingDraft, type VoiceDraft, type VoiceForm } from './voice';
 
 // پر کردن فرم از متن گفته‌شده با قاعده، بی مدل زبانی.
 // مشاورها مشخصات را با الگوهای ثابتی می‌گویند («صد و بیست متر، دو خواب، طبقه سوم، قیمت هشت میلیارد»)؛
@@ -16,6 +19,11 @@ function norm(t: string): string {
     .replace(/ك/g, 'ک')
     .replace(/[ً-ْ]/g, '')
     .replace(/‌/g, ' ')
+    .replace(/(?:دهنه|دهانه) (?:اش|ش)(?=[\s،,.]|$)/g, 'دهنه')
+    // «سه متر و نیم» همان «سه و نیم متر» است؛ «سه متر و نیم طبقه» دو اندازه است.
+    .replace(/ متر و نیم(ه?)(?=$|[\s،,؛.])(?! طبقه)/g, ' و نیم متر$1')
+    // «سقفش سه و نیمه» واحد ندارد. «نیمه‌کاره» و «نیمه‌ساز» وضعیت بنا هستند.
+    .replace(/ و نیمه(?=$|[\s،,؛.!؟])(?! (?:کاره|ساز|تمام|طبقه))/g, ' و نیم')
     .replace(/خیابون/g, 'خیابان')
     .replace(/میدون/g, 'میدان')
     .replace(/خونه/g, 'خانه')
@@ -53,37 +61,11 @@ function unglue(w: string): string {
 
 const KIND_WORDS: Array<[PropertyKind, RegExp]> = [
   ['shop', /مغازه|تجاری|دکان|دکه|سوله/],
-  ['office', /دفتر(?! املاک| مشاور| مشاوره| اسناد)|(?<!(ساعت|وقت|تایم) )اداری|مطب/],
+  ['office', /دفتر(?!چه| املاک| مشاور| مشاوره| اسناد)|(?<!(ساعت|وقت|تایم) )اداری|مطب/],
   // «زیرزمین داره» امکان است، نه زمین.
   ['land', /(?<!زیر ?)زمین(?! بازی| فوتبال| ورزشی| تنیس| بسکتبال| چمن)|کلنگی/],
   ['villa', /ویلا|ویلایی|حیاط دار|خانه حیاط/],
   ['apartment', /آپارتمان|اپارتمان|پنت ?هاوس|سوئیت|سوییت|دوبلکس|تریپلکس|واحد(?! (اداری|تجاری))|برج|مسکونی/],
-];
-
-// همهٔ امکانات فرم برای هر نوع ملک، با گفتار خودمانی («جای ماشین»، «ایوون»، «دستشویی»، «آب و برق و گاز داره»).
-// متن از norm گذشته: نیم‌فاصله فاصله شده و «خونه» «خانه».
-const FEATURE_WORDS: Array<[string, RegExp]> = [
-  ['پارکینگ', /پارکینگ|جای ماشین|جا ?پارک/],
-  ['آسانسور', /آسانسور|اسانسور/],
-  ['انباری', /انباری?/],
-  ['بالکن', /بالکن|تراس|(?<!\S)(ایوان|ایوون)/],
-  ['لابی و نگهبان', /لابی|نگهبان|سرایدار/],
-  ['استخر و سونا', /استخر|سونا|جکوزی/],
-  ['روف گاردن', /روف ?گاردن|باغ (روی )?بام|پشت بام سبز/],
-  ['مستر', /(?<![آ-ی])(?:اتاق )?(?:خواب )?ما?ستر[هشم]?(?![آ-ی])/],
-  ['حیاط', /حیاط|(?<!\S)حیات(?! وحش)/],
-  ['زیرزمین', /زیر ?زمین/],
-  ['نبش', /(?<!\S)(دو ?|سه ?)?نبش/],
-  ['کرکره برقی', /کرکره(ش)? (برقی|اتوماتیک|ریموت)/],
-  ['سرویس بهداشتی', /سرویس (بهداشتی|فرنگی|ایرانی)|(?<!\S)(دستشویی|دستشوئی|توالت)/],
-  ['آشپزخانه', /آشپز ?خانه|آبدار ?خانه|(?<!\S)کیچن/],
-  ['سند تک‌برگ', /سند (تک ?برگ|تک برگه|تکبرگ)/],
-  ['دیوارکشی', /دیوار ?کشی|دیوار کشیده|(?<!\S)محصور|فنس ?کشی/],
-  ['آب', /(?<!\S)(انشعاب |کنتور )?آب(ش)?(?!\S)(?! و هوا| گرم| سرد| معدنی)/],
-  ['برق', /(?<!\S)(انشعاب |کنتور )?برق(ش)?(?!\S)/],
-  ['گاز', /(?<!\S)(انشعاب |کنتور )?گاز(ش)?(?!\S)|گاز ?کشی/],
-  // «جواز کسب» مغازه جواز ساخت نیست.
-  ['جواز ساخت', /جواز (ساخت|ساختمان)|جوازش? (داره|دارد|گرفته)|پروانه (ساخت|ساختمان)|مجوز ساخت/],
 ];
 
 const GLUED_BEDS: Record<string, number> = { یک: 1, یه: 1, دو: 2, سه: 3, چهار: 4, پنج: 5, شش: 6, شیش: 6 };
@@ -94,7 +76,7 @@ const ORDINALS: Record<string, number> = {
 };
 
 /** واژه‌هایی که بعد از «محله» یا «خیابان» نام نیستند. */
-const NOT_NAME = /^(و|که|با|از|در|تو|توی|به|برای|هست|است|داره|دارد|می|میخواد|متر|متری|خواب|طبقه|قیمت|رهن|اجاره|فروش|فروشی|نزدیک|حدود|یک|یه|خیلی|خوب|این|اون|همین|دنبال|حال|خانه|شهر|جا|جای|اینجا|اونجا|مشتری|مالک)$/;
+const NOT_NAME = /^(فقط|پلاک|واحدش|و|که|با|از|در|تو|توی|به|برای|هست|است|داره|دارد|می|میخواد|متر|متری|خواب|طبقه|قیمت|رهن|اجاره|فروش|فروشی|نزدیک|حدود|یک|یه|خیلی|خوب|این|اون|همین|دنبال|حال|خانه|شهر|جا|جای|اینجا|اونجا|مشتری|مالک)$/;
 /** تکهٔ دوم نام‌های دوکلمه‌ای (سعادت آباد، شهرک غرب، تهران پارس). */
 const NAME_TAIL = /^(آباد|اباد|شهر|پارس|غرب|شرق|شمالی|جنوبی|پارک|نو|کوچک|بزرگ|ده|سر|ویلا|بالا|پایین)$/;
 
@@ -120,12 +102,40 @@ function nameAfter(t: string, lead: RegExp): Array<{ lead: string; name: string 
   const words = t.replace(/[،,.:؛!?؟]/g, ' ').split(' ').filter(Boolean);
   words.forEach((w, i) => {
     if (!lead.test(w)) return;
+    // «بر خیابان، چهل متر» و «تو کوچه، فقط مالکیت» اسم خیابان ندارند.
+    if (/^(خیابان|کوچه)$/.test(w) && /^(?:متر|متره|مترمربع)$/.test(words[i + 2] ?? '') && spokenNumbers(words[i + 1]!).length) return;
     // «کوچه پنج»، «خیابان سی متری»: عدد هم نام کوچه است.
     const num = /^(کوچه|خیابان|بلوار)$/.test(w) && words[i + 1] && (/^\d+$/.test(words[i + 1]!) || wordNum(words[i + 1]!) !== undefined) ? words[i + 1] : undefined;
     const name = num ? (words[i + 2] === 'متری' ? `${num} متری` : num) : nameAt(words, i + 1);
     if (name) out.push({ lead: w, name });
   });
   return out;
+}
+
+// پایان «ه» را فقط با شاهد فهرست شهر حذف کن تا «فرمانیه» خراب نشود.
+function canonicalHood(value: string | undefined, hints: string[]) {
+  if (!value?.endsWith('ه')) return value;
+  const full = normalizeForSearch(value);
+  if (hints.some(h => normalizeForSearch(h) === full)) return value;
+  const stem = normalizeForSearch(value.slice(0, -1));
+  return hints.find(h => normalizeForSearch(h) === stem) ?? value;
+}
+
+// نشانی را از اجزای مکانی بساز؛ متن بعد از پلاک ممکن است نام یا تلفن مالک باشد.
+function listingAddress(t: string, streets: { lead: string; name: string }[], nums: SpokenNumber[], unit?: number) {
+  const parts = streets.map(({ lead, name }) => {
+    const label = lead + ' ' + name;
+    const start = t.indexOf(label);
+    if (start < 0 || lead === 'کوچه') return label;
+    const more = /^ ([آ-ی]+)(?=[،,.؛]| (?:کوچه|پلاک))/.exec(t.slice(start + label.length))?.[1];
+    return more && !NOT_NAME.test(more) && !NAME_STOP.test(more) && !spokenNumbers(more).length ? label + ' ' + more : label;
+  });
+  const plate = nums.filter(n => !n.money && Number.isInteger(n.value) && n.value > 0 && n.value < 100000 &&
+    /(?:^|[ ،,.])پلاک(?:ش| شماره)?[: ]*$/.test(before(t, n)) && !/^(?:نیست|نبود|متر|تومن|طبقه)/.test(after(t, n)));
+  const address = plate.length === 1
+    ? [...parts, 'پلاک ' + toFaDigits(plate[0]!.value), ...(unit ? ['واحد ' + toFaDigits(unit)] : [])].join('، ')
+    : undefined;
+  return { street: parts[0], address };
 }
 
 /** «سال ۹۳» یعنی ۱۳۹۳ و «سال ۴۰۵» یعنی ۱۴۰۵؛ مشاورها سال را کوتاه می‌گویند. سال آینده پذیرفته نیست. */
@@ -186,7 +196,7 @@ function dealIn(t: string, form: VoiceForm) {
   if (/(?<!\S)(رهن (و )?کامل|رهن کامله|رهن فول|فول رهن|فقط رهن)/.test(t)) return 'full' as const;
   if (/(?<!\S)((رهن|ودیعه) (و |، ?)?اجاره|پیش و پس|پیش پس|اجاره|کرایه)|(?<!\S)(رهن|ودیعه|پیش|پیشش)\s.*(?<!\S)(ماهی|ماهانه|ماهیانه|در ماه)/.test(t)) return 'rent' as const;
   // «ده سال پیش خریده» در فایل یعنی مالک خریده، نه اینکه فروشی است.
-  if (/(?<!\S)(فروش|بفروش|میفروش)/.test(t) || (form === 'client' && /(?<!\S)(خرید|بخره|خریدار)/.test(t))) return 'sale' as const;
+  if (/(?<!\S)(فروش|بفروش|می ?فروش)/.test(t) || (form === 'client' && /(?<!\S)(خرید|بخره|خریدار)/.test(t))) return 'sale' as const;
   // «پول پیش» تنها همان رهن است.
   if (/(?<!\S)(رهن|ودیعه|پول پیش)/.test(t)) return 'full' as const;
   // مشتری «مستاجر» است ولی مبلغی نگفته: رهن و اجاره رایج‌ترین حالت است.
@@ -202,22 +212,8 @@ function kindsOf(t: string): PropertyKind[] {
     .map((x) => x.k);
   // «ویلایی، دویست متر زمین»: زمینِ بعد از «متر» اندازهٔ همان ملک است، نه نوع دیگر.
   // «ویلا، زمین حداقل پونصد متر» هم همین است.
-  if (kinds.length > 1 && !/کلنگی/.test(t) && [...t.matchAll(/زمین/g)].every((m) => /متری? $/.test(t.slice(0, m.index)) || /^ش? (\S+ ){0,5}متر/.test(t.slice(m.index + m[0].length, m.index + 50)))) return kinds.filter((k) => k !== 'land');
+  if (kinds.length > 1 && !/کلنگی|کاربری|زمین(?:ی|ش)? (?:مسکونی|تجاری|اداری)/.test(t) && [...t.matchAll(/زمین/g)].every((m) => /متری? $/.test(t.slice(0, m.index)) || /^ش? ([^\s،,.]+ ){0,5}متر/.test(t.slice(m.index + m[0].length, m.index + 50)))) return kinds.filter((k) => k !== 'land');
   return kinds;
-}
-
-function featuresOf(t: string): string[] {
-  // «فول امکانات»، «همه امکانات رو داره»: در زبان بنگاه یعنی پارکینگ و آسانسور و انباری.
-  const full = /(فول|همه|تمام|کلیه) ?(ی )?امکانات/.test(t);
-  return FEATURE_WORDS.filter(([f, re]) => {
-    if (full && VOICE_FEATURES.indexOf(f) < 3) return true;
-    const m = re.exec(t);
-    if (!m) return false;
-    const pre = t.slice(Math.max(0, m.index - 8), m.index);
-    const post = t.slice(m.index + m[0].length, m.index + m[0].length + 16);
-    // «نه آسانسور داره نه پارکینگ»، «پارکینگ عمومی نزدیکشه»، «انباری مهم نیست»: نه منفی است نه مال همین واحد.
-    return !/(بدون|بی|(?:^|\s)نه)\s*$/.test(pre) && !/^\s*(هم )?(ندار|نداره|نیست|نمی|خرابه|خراب|عمومی|محله|شهرداری|مهم نیست|لازم نیست|نخواست|اشکال نداره)/.test(post);
-  }).map(([f]) => f);
 }
 
 /** نکته‌های رایج فایل که فیلد جدا ندارند ولی مشاورها همیشه می‌گویند؛ در توضیحات می‌مانند تا گم نشوند. */
@@ -229,6 +225,7 @@ const EXTRAS: Array<[RegExp, (m: RegExpExecArray) => string]> = [
   [/بازسازی ?(شده|کامل)|(?<!\S)بازسازیه/, () => 'بازسازی‌شده'],
   [/(?<!\S)(دو|سه) ?نبش/, (m) => `${m[1]}‌نبش`],
   [/(?:^|[،,.]\s*|(?:واحد|ملک|آپارتمان|خانه|ساختمان|ساختمون|ویلا|ویلایی|مغازه|زمین|حیاط)\s)(شمالی|جنوبی|شرقی|غربی)(?=\s|$|[،,.])/, (m) => m[1]!],
+  [/(?:نزدیک(?: به)?|دسترسی (?:خوب |عالی )?به|کنار) (?:ایستگاه )?مترو(?! ندار| نیست)/, () => 'دسترسی به مترو'],
   [/نورگیر|پر ?نور|نور (عالی|خوب)|نورش (خوبه|عالیه)/, () => 'نورگیر'],
   [/(?<!\S)(ویو|ویوی|چشم ?انداز)(?!\S*\s+(نداره|ندارد))/, () => 'ویو دارد'],
   [/(?<!\S)دهنه(?:ش)? (\S+(?: و \S+)?) متر|(?<!\S)(\S+(?: و \S+)?) متر دهنه/, (m) => `دهنه ${m[1] ?? m[2]} متر`],
@@ -465,7 +462,7 @@ export function bestTimeOf(t: string): string | undefined {
 const CITY_NAMES = /^(تهران|مشهد|اصفهان|شیراز|تبریز|کرج|اهواز|قم|کرمانشاه|ارومیه|رشت|زاهدان|همدان|کرمان|یزد|اردبیل|بندرعباس|بندر عباس|اراک|زنجان|سنندج|قزوین|خرم آباد|گرگان|ساری|بجنورد|بیرجند|ایلام|شهرکرد|یاسوج|سمنان|بوشهر|کیش|قشم|برازجان|گناوه|کنگان|عسلویه|دیر|جم)$/;
 
 // «در دسترسه»، «در حال ساخت»، «تو این ساختمون»: این‌ها بعد از «در/تو» محله نیستند.
-const LOOSE_STOP = /^(حد|حدود|طول|عرض|کنار|وسط|اول|آخر|نزدیکی|جوار|مقابل|انتظار|حین|دسترس|دسترسه|دسترسی|خدمت|حال|نظر|مورد|جریان|اختیار|اسرع|کل|ضمن|واقع|عوض|همون|همان|این|اون|آن|یه|یک|ساختمون|ساختمان|مجتمع|برج|خانه|شهر|بالا|پایین|طبقه|کوچه|خیابان|بلوار|مایه|مایه های|مایه‌های)$/;
+const LOOSE_STOP = /^(پاساژ|پاساژه|بافت|بافته|بافتیم|حد|حدود|طول|عرض|کنار|وسط|اول|آخر|نزدیکی|جوار|مقابل|انتظار|حین|دسترس|دسترسه|دسترسی|خدمت|حال|نظر|مورد|جریان|اختیار|اسرع|کل|ضمن|واقع|عوض|همون|همان|این|اون|آن|یه|یک|ساختمون|ساختمان|مجتمع|برج|خانه|شهر|بالا|پایین|طبقه|کوچه|خیابان|بلوار|مایه|مایه های|مایه‌های)$/;
 
 const NAME_STOP = /^(زیر|بالای|حداقل|حداکثر|حدود|بین|دنبال|بعد|قبل|فقط|ساعت|داره|دارن|دارد|گفت|گفته|میگه|برای|بری|مال|الان|خیلی|اینجا|اونجا|ولی|اما|یا|هم|تا|از|به|رو|را|صبح|عصر|ظهر|شب|طبقه|آپارتمان|واحد|تماس|زنگ|هست|است|هستن|هستند|که|و|با|شماره|تلفن|موبایل|مالک|صاحب|عصرها|صبح‌ها|صبحها|شبها|شب‌ها|ظهرها|خونه|خانه|ملک|فایل|دنبال|میخواد|می‌خواد|میخواهد|می‌خواهد|بود|باشه|خودش|ایشون|شمارش|شمارشون|تلفنش|موبایلش|همراهش|تماسش|مناسب|مناسبه|خانواده|زوج|زوجین|دانشجو|دانشجویی|سکونت|کار|سرمایه|سرمایه‌گذاری|مسکونی|شما|ما|من|همه|بچه|مجرد|متاهل|مستاجر|زندگی|بازدید|خرید|دیدن|عجله|فعلا|هنوز|دیگه|پول|بودجه|بودجش|نیاز|لازم|مشتری|جدی|جدیه|فوری|منتظر|دنبال|میخواست|زنگ|زد|خارج|ایران|شهرستان|تهران|اینجا|نیست|سفر|مسافرت|کشور|کشوره|مشاور|مشاوره|گفت|میگه|ساکن|مقیم|ساکنه|مقیمه|واسه|واسش|برا|براش|خریدار|متقاضی|نقد|پولش|مستاجره)$/;
 // «میخواد» فعل است ولی «میرزایی» و «میری» نام‌اند.
@@ -716,7 +713,7 @@ const WHO = '(کسی|هیچکی|هیچ کی|هیچکس|هیچ کس|بقیه|هم
 const THIS = '( (دیگه|هم|اینو|اینا|اینم|فایلو|فایلشو|مشتریو|مشتریشو|این فایلو|این مشتریو|این فایل رو|این مشتری رو))?';
 const RECORD = '(این|اینو|این یکی|این فایل|این مشتری|فایل|فایلش|فایلو|مشتری|مشتریش|مشتریو|ثبتش|اینم)( رو| را)?';
 const PRIVATE = new RegExp([
-  `(^|\\s)${RECORD} (خصوصی|شخصی)(?=\\s|$|[،,.])`,
+  `(^|\\s)${RECORD} (خصوصی|شخصی)(?:ه|ست)?(?! (?:نیست|نباشه|نکن))(?=\\s|$|[،,.])`,
   '(?<!(حیاط|ورودی|پارکینگ|مدرسه|مدرسه ی|بیمارستان|باغ|استخر|حمام|سرویس|راه|درب|در|آسانسور|بخش|کلاس|معلم|ماشین|بیمه|منطقه|ملک) )(خصوصی|شخصی) (باشه|باشد|بمونه|بماند|بشه|کن|کنید|کنین|کنش|ثبت\\S*|بذار\\S*|بزار\\S*|نگه ?دار\\S*|نگهش دار|بزن\\S*)(?=\\s|$|[،,.])',
   `(^|\\s)${WHO}${THIS} (نبینه|نبینن|نبینند|نبینید|نبینین|نفهمه|نفهمن|خبردار نشه|خبردار نشن|بهش دسترسی نداشته|دسترسی نداشته)`,
   `(^|\\s)به ${WHO} (نشون|نشان) (نده|ندید|ندین|ندهید)`,
@@ -726,7 +723,7 @@ const PRIVATE = new RegExp([
   '(^|\\s)بین (خودم|خودمون|خودمان)( \\S+){0,1} (بمونه|بماند|باشه|باشد)',
 ].join('|'));
 const PUBLIC = new RegExp([
-  `(^|\\s)${RECORD} (عمومی|همگانی)(?=\\s|$|[،,.])`,
+  `(^|\\s)${RECORD} (عمومی|همگانی)(?:ه|ست)?(?! (?:نیست|نباشه|نکن))(?=\\s|$|[،,.])`,
   '(^|\\s)(عمومی|همگانی) (باشه|باشد|بمونه|بماند|بشه|کن|کنید|کنین|کنش|ثبت\\S*|بذار\\S*|بزار\\S*|نگه ?دار\\S*|نگهش دار|بزن\\S*)(?=\\s|$|[،,.])',
   `(^|\\s)(همه|همگی|همه ی دفتر|همه دفتر|${WHO})( هم)?( بتونن| میتونن| می تونن| بتوانند)? (ببینن|ببینند|ببینید|ببینین|در جریان باشن)(?=\\s|$|[،,.])`,
   `(^|\\s)به (همه|${WHO})( هم)? (نشون|نشان) (بده|بدید|بدین|بدهید)`,
@@ -746,26 +743,31 @@ export function ruleDraft<F extends VoiceForm>(form: F, transcript: string, hint
   const phone = findPhone(said);
   // رقم‌های شماره از متن برداشته می‌شوند تا قیمت، متراژ یا اسم حساب نشوند؛ «شماره» می‌ماند تا اسمِ پیش از آن تمام شود.
   const t = phone ? `${said.slice(0, phone.start)} شماره، ${said.slice(phone.end)}`.replace(/\s+/g, ' ').trim() : said;
-  const nums = spokenNumbers(t);
+  const allNums = spokenNumbers(t);
+  const listingKind = form === 'listing' ? kindsOf(t)[0] : undefined;
+  const detail = form === 'listing' ? spokenDetails(t, allNums, listingKind) : undefined;
+  const nums = detail?.used.size ? allNums.filter(n => !detail.used.has(n)) : allNums;
   const raw: Record<string, unknown> = {};
   raw.private = visibilityOf(t);
   const deal = dealOf(t, form);
   if (deal) raw.deal = deal;
 
   // «پونصد متر تا دریا فاصله داره» متراژ نیست.
-  const areas = nums.filter((n) => !n.money && !/^متر( \S+){0,3} (فاصله|بالاتر|پایین تر|پایینتر|جلوتر|عقب تر|عقبتر)|^متر تا (دریا|ساحل|خیابان|بلوار|میدان|پارک|مدرسه|ایستگاه|مترو)/.test(after(t, n, 40)) &&
+  const areas = nums.filter((n) => !n.money &&
+    !(form === 'listing' && uncertainNumber(t, n)) && !/^متر( \S+){0,3} (فاصله|بالاتر|پایین تر|پایینتر|جلوتر|عقب تر|عقبتر)|^متر تا (دریا|ساحل|خیابان|بلوار|میدان|پارک|مدرسه|ایستگاه|مترو)/.test(after(t, n, 40)) &&
     // «خیابان سی متری»، «بیست متری اول»: نام خیابان است.
     !/(خیابان|کوچه|بلوار)$/.test(before(t, n)) && !/^متری (اول|دوم|سوم|چهارم|پنجم|ششم|هفتم|هشتم|نهم|دهم)(?=\s|$)/.test(after(t, n)) &&
     // «دهنه چهار متر»، «دوازده متر بر»: پهنای ملک است، نه متراژ.
     !/(?<!\S)(دهنه|دهنش|عرض|طول|ارتفاع|عمق|بر|برش)$/.test(before(t, n)) && !/^متر (دهنه|بر|عرض|طول|ارتفاع|عمق)(?=\s|$|[،,.])/.test(after(t, n)) &&
     // «سن بنا پنج سال» سن ساختمان است.
     ((/^(متر|متری|مترمربع)/.test(after(t, n)) && !/(متری|هر متر)$/.test(before(t, n))) || /(?<!(سن|عمر) )(متراژ|متراژش|زیربنا|زیربناش|بنا|مساحت|مساحتش)[:،]?$/.test(before(t, n))));
-  const bedrooms = nums.find((n) => !n.money && n.value < 20 && /^(تا )?(اتاق( خواب)?|خواب)/.test(after(t, n)));
+  const bedrooms = nums.find((n) => !n.money && n.value < 20 && !/^(?:تا )?(?:اتاق|خواب)(?:ش|اش|هاش|شون) مستر/.test(after(t, n)) && /^(تا )?(اتاق( خواب)?|خواب)/.test(after(t, n)));
   // «چهارخوابه» سرهم نوشته می‌شود و عدد جدا پیدا نمی‌شود.
   const glued = /(?:^|\s)(یک|یه|دو|سه|چهار|پنج|شش|شیش)\u200c?خوابه?(?=$|[\s،,.])/.exec(t);
   const bedroomsValue = bedrooms?.value ?? (glued ? GLUED_BEDS[glued[1]!] : /تک خواب/.test(t) ? 1 : /بدون خواب|استودیو/.test(t) ? 0 : undefined);
   const places = hintsIn(t, hints);
-  const streets = nameAfter(t, /^(خیابان|بلوار|کوچه|میدان)$/);
+  const streetText = listingKind === 'shop' ? t.replace(/(?:بر|لب|سر) خیابان(?=[،,؛.]| فقط|$)|(?:داخل|تو|توی) کوچه(?=[،,؛.]| فقط|$)/g, ' ') : t;
+  const streets = nameAfter(streetText, /^(خیابان|بلوار|کوچه|میدان)$/);
   // «منطقه هجده» بی فهرست محله: خود «منطقه ۱۸».
   const hoods = zonesOf(t)
     .concat(nameAfter(t, /^(محله|منطقه|محدوده|حوالی|شهرک)$/).map((x) => (x.lead === 'شهرک' ? `شهرک ${x.name}` : x.name)).filter((x) => !CITY_NAMES.test(x)));
@@ -776,23 +778,28 @@ export function ruleDraft<F extends VoiceForm>(form: F, transcript: string, hint
   }
 
   if (form === 'listing') {
-    const kind = kindsOf(t)[0];
+    const kind = listingKind;
+    raw.propertyDetails = detail?.details;
     if (kind) raw.kind = kind;
     // «منطقه مبارزان، محله سعدی»: «محله» دقیق‌تر است و برنده است.
     const said = nameAfter(t, /^محله$/)[0]?.name;
     const saidHood = said && !CITY_NAMES.test(said) ? (places.find((p) => normalizeForSearch(p) === normalizeForSearch(said)) ?? said) : undefined;
-    raw.neighborhood = saidHood ?? places[0] ?? hoods[0];
-    if (streets[0]) raw.street = `${streets[0].lead} ${streets[0].name}`;
+    const township = hoods.find(h => h.startsWith('شهرک '));
+    const place = places.find(p => !(detail?.details?.shopPosition === 'بازار' && p === 'بازار'));
+    raw.neighborhood = canonicalHood(saidHood ?? township ?? place ?? hoods[0], hints);
     // «دویست متر زمین، صد و هشتاد متر بنا»: برای خانه زیربنا مهم است، برای زمین خود زمین.
     const builtArea = areas.find((n) => /^(متر|متری|مترمربع) ?(بنا|زیربنا|مفید)/.test(after(t, n)) || /(زیربنا|زیربناش|بنا)[:،]?$/.test(before(t, n)));
     raw.area = (kind !== 'land' && builtArea ? builtArea : areas[0])?.value;
-    const landArea = builtArea && kind !== 'land' ? areas.find((n) => n !== builtArea && /^(متر|متری|مترمربع) زمین|^زمین/.test(after(t, n))) : undefined;
+    const landArea = builtArea && kind !== 'land' ? detail?.details?.plotArea ?? areas.find((n) => n !== builtArea && /^(متر|متری|مترمربع) زمین|^زمین/.test(after(t, n)))?.value : undefined;
     const notes: string[] = [];
-    if (landArea) notes.push(`زمین ${toFaDigits(landArea.value)} متر`);
+    if (landArea) notes.push(`زمین ${toFaDigits(landArea)} متر`);
     raw.bedrooms = bedroomsValue;
 
     const floorNum = nums.find((n) => !n.money && /طبقه( ی)?$/.test(before(t, n)));
-    const ord = [...t.matchAll(/طبقه( ی)? (?=([^\s،,.]+))/g)].map((m) => ORDINALS[m[2]!]).find((v) => v !== undefined);
+    // «طبقه سومه» همان «طبقه سوم» است. «ه» را فقط برای جستجو در اعداد ترتیبی بردار.
+    const ord = [...t.matchAll(/طبقه( ی)? (?=([^\s،,.؛!؟]+))/g)]
+      .map((m) => ORDINALS[m[2]!.replace(/ه$/, '')])
+      .find((v) => v !== undefined);
     raw.floor = /(?<!زیر )همکف/.test(t) ? 0 : /زیر ?همکف|زیرزمین|منفی/.test(t) ? undefined : (floorNum?.value ?? ord);
     raw.floorsTotal =
       // «واحد سه طبقه دوم»: سه شمارهٔ واحد است، نه تعداد طبقات.
@@ -800,7 +807,9 @@ export function ruleDraft<F extends VoiceForm>(form: F, transcript: string, hint
       nums.find((n) => !n.money && /طبقه( ی)? \S+ از$/.test(before(t, n)))?.value;
     // «طبقه آخر» یعنی بالاترین طبقهٔ همان ساختمان.
     if (raw.floor === undefined && /طبقه( ی)? (آخر|اخر|آخره)(?=\s|$|[،,.])/.test(t) && typeof raw.floorsTotal === 'number') raw.floor = raw.floorsTotal;
-    raw.unit = unitOf(t, nums);
+    const unit = unitOf(t, nums);
+    raw.unit = unit;
+    Object.assign(raw, listingAddress(t, streets, nums, unit));
 
     // «سال ۹۸ بازسازی شده» سال ساخت نیست؛ «ساخت سال ۸۵» بر «سال ۸۵» مقدم است.
     const years = nums.filter((n) => !n.money && Number.isInteger(n.value) && fullYear(n.value, year) && /(ساخت|ساختش|سال|سازه|مدل)[:،]?$/.test(before(t, n)) && !/^(سال|ساله|بازسازی|تعمیر|نوسازی|خرید|خریده|خریدم|خریدن)/.test(after(t, n)));
@@ -812,18 +821,30 @@ export function ruleDraft<F extends VoiceForm>(form: F, transcript: string, hint
     raw.yearBuilt = (built && fullYear(built.value, year)) ?? (age ? year - age.value : /نوساز|کلید نخورده/.test(t) ? year : undefined);
 
     // «سند تک‌برگ» آپارتمان تیک ندارد و در توضیحات می‌ماند؛ برای زمین تیک می‌خورد.
-    const extras = extrasOf(t);
-    const features = featuresOf(t).filter((f) => !extras.includes(f) || (kind !== undefined && KIND_FEATURES[kind].includes(f)));
+    const extras = extrasOf(t).flatMap(x => {
+      if (detail?.mentioned.has('frontage') && /^(بر|دهنه) /.test(x)) {
+        const width = detail.details?.frontage;
+        return width ? [x.split(' ')[0] + ' ' + toFaDigits(width) + ' متر'] : [];
+      }
+      if (detail?.details?.direction && /^(شمالی|جنوبی|شرقی|غربی)$/.test(x)) return [String(detail.details.direction)];
+      return [x];
+    });
+    const features = featuresOf(t).filter(f => {
+      if (kind && KIND_FEATURES[kind].includes(f)) return true;
+      if (f === 'سرویس بهداشتی' && detail?.details?.restroom) return false;
+      return !extras.includes(f);
+    });
     if (features.length) raw.features = features;
     if (/مقطوع|(?<!\S)قطعی(ه)?(?!\S)|قیمت نهایی|تخفیف نمیده|تخفیف نداره|کوتاه نمیاد|پایین نمیاد/.test(t)) raw.negotiable = false;
     else if (/قابل مذاکره|توافقی|جای چانه|چونه|تخفیف|میاد پایین|میاد پائین|کوتاه میاد|قابل جابجایی/.test(t)) raw.negotiable = true;
-    raw.ownerName = personOf(t, /(مالک|صاحب)/);
+    // «مالکش خانم احمدیه»؛ ه پایانی اسم‌هایی مثل «فاطمه» نباید جدا شود.
+    raw.ownerName = personOf(t, /(مالک|صاحب)/)?.replace(/([آ-ی]{3,}ی)ه$/, '$1');
     raw.ownerBestTime = bestTimeOf(t);
     raw.ownerPhone = phone?.phone;
     // «رزروه»، «بیعانه گرفته»: هنوز نرفته ولی قول داده شده.
     if (/(?<!\S)(رزرو|بیعانه|بیعونه)(?!\S* (نیست|نشده|نداره|نگرفته|ندادن|نداده))/.test(t)) raw.status = 'reserved';
     // شماره‌ای که کامل شنیده نشد گم نشود؛ مشاور خودش درستش می‌کند. نکته‌ای که خودش تیک امکانات شد تکرار نمی‌شود.
-    notes.push(...extras.filter((x) => !features.includes(x)));
+    notes.push(...extras.filter((x) => !features.includes(x) || x === 'بازسازی‌شده'));
     if (phone?.raw) notes.push(`شماره گفته‌شده (کامل شنیده نشد): ${toFaDigits(phone.raw)}`);
     if (notes.length) raw.description = notes.join('، ');
     Object.assign(raw, shortPrices(t, nums, false, raw.deal !== 'rent' && raw.deal !== 'full'));
@@ -870,9 +891,51 @@ export function ruleDraft<F extends VoiceForm>(form: F, transcript: string, hint
   return withSpokenPrices(form, t, cleanVoiceDraft(form, raw));
 }
 
-/** پیش‌نویس مدل جلوتر است؛ قاعده‌ها فقط جاهای خالی را پر می‌کنند. */
-export function mergeDrafts<F extends VoiceForm>(form: F, primary: VoiceDraft<F>, backup: VoiceDraft<F>): VoiceDraft<F> {
+/** گفته صریح درباره حریم فایل، امکانات و اندازه‌ها بر حدس مدل مقدم است. */
+export function mergeDrafts<F extends VoiceForm>(form: F, primary: VoiceDraft<F>, backup: VoiceDraft<F>, transcript?: string): VoiceDraft<F> {
   const out = { ...primary } as Record<string, unknown>;
   for (const [k, v] of Object.entries(backup)) if (out[k] === undefined) out[k] = v;
+  const t = transcript && norm(transcript);
+  const nums = form === 'listing' && t ? spokenNumbers(t) : [];
+  if (form === 'listing' && t) {
+    const rules = backup as ListingDraft;
+    if (rules.private !== undefined) out.private = rules.private;
+    const { denied, present } = featureEvidence(t);
+    const features = new Set([...(rules.features ?? []), ...((out.features as string[] | undefined) ?? [])]);
+    for (const feature of denied) features.delete(feature);
+    if (present.has('آبدارخانه') && !present.has('آشپزخانه')) features.delete('آشپزخانه');
+    if (features.size) out.features = [...features];
+    else delete out.features;
+    if (rules.address && /پلاک/.test(t)) out.address = rules.address;
+    if (rules.area && !Number.isInteger(rules.area)) out.area = rules.area;
+    if (out.area && !rules.area && nums.some(n => n.value === out.area && uncertainNumber(t, n))) delete out.area;
+    if (rules.kind === 'land' && /زمین(?:ی|ش)? (?:مسکونی|تجاری|اداری)/.test(t)) out.kind = rules.kind;
+  }
+  if (form === 'listing' && out.propertyDetails) {
+    const fromRules = 'propertyDetails' in backup ? backup.propertyDetails : undefined;
+    const details: PropertyDetails = { ...out.propertyDetails as PropertyDetails, ...fromRules };
+    if (t) {
+      const evidence = spokenDetails(t, nums, out.kind as PropertyKind | undefined);
+      for (const key of Object.keys(details) as PropertyKey[]) {
+        if (fromRules?.[key] !== undefined) continue;
+        const value = details[key];
+        if (evidence.mentioned.has(key) || !hasDetailCue(key, t)
+          || (typeof value === 'number' && !nums.some(n => n.value === value && !n.money && !uncertainNumber(t, n)))) delete details[key];
+      }
+      // حتی اگر مدل عدد را در دو خانه گذاشت، اندازه و تعداد فرعی نباید به فیلد اصلی نشت کند.
+      const fallback = backup as Record<string, unknown>;
+      const separate = (key: string, ...keys: PropertyKey[]) => {
+        if (typeof out[key] !== 'number' || !keys.some(k => details[k] === out[key])) return;
+        if (fallback[key] === undefined) delete out[key];
+        else out[key] = fallback[key];
+      };
+      separate('area', 'plotArea', 'yardArea', 'frontage', 'passage', 'height', 'mezzanine');
+      separate('floor', 'permittedFloors', 'unitsPerFloor', 'mezzanine');
+      separate('floorsTotal', 'permittedFloors');
+      separate('unit', 'unitsPerFloor');
+      separate('bedrooms', 'rooms');
+    }
+    out.propertyDetails = details;
+  }
   return cleanVoiceDraft(form, out);
 }

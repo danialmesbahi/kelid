@@ -48,6 +48,16 @@ class DeliveryTest(unittest.TestCase):
         config.start()
         self.addCleanup(config.stop)
 
+    def test_http_verification_only_serves_existing_site_proof(self):
+        template = (Path(__file__).parent / 'nginx.conf.template').read_text()
+        rendered = d.render(template, 'boomelk.ir', self.old, self.new, 3001).decode()
+        http = rendered.split('listen 443', 1)[0]
+        self.assertIn(r'location ~ "^/(?:30260260|۳۰۲۶۰۲۶۰)\.txt$"', http)
+        self.assertIn('if ($host != boomelk.ir) { return 308 https://$host$request_uri; }', http)
+        self.assertIn('try_files /site$uri =404;', http)
+        self.assertIn('location / { return 308 https://$host$request_uri; }', http)
+        self.assertNotIn('@older_assets', http)
+
     def test_artifact_origin(self):
         row = dict(head_sha=SHA, head_branch='main', event='push', head_repository=dict(full_name=d.REPO),
                    status='completed', conclusion='success', created_at='2025-01-01T00:00:00Z', id=RUN[0], run_attempt=RUN[1])

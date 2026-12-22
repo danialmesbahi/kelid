@@ -10,11 +10,12 @@ import { usePrefsContext } from '../App';
 import { useCanSetPrivate, VisibilityPick } from '../layout/Visibility';
 import { PlaceFields } from '../places/PlaceFields';
 import { CheckBox, Icon, Segmented, type IconName } from '@kelid/ui';
-import { DEFAULT_RENT_RATE, fullDepositOf, MAX_RENT_RATE, rateFromOffer, rentForDeposit, buildingAge, buildingAgeLabel, dealLabel, featuresFor, hasBedrooms, hasSpec, formatToman, listingPriceErrors, pricePerMeter, toEnDigits, toFaDigits, KIND_FEATURES, type DealType, type GeoPoint, type Listing, type ListingDraft, type ListingStatus, type NewListing, type Price, type PropertyKind } from '@kelid/core';
+import { areaLabel, detailInputs, fillDetailInputs, parsePropertyInputs, type PropertyInputs, type PropertyKey, DEFAULT_RENT_RATE, fullDepositOf, MAX_RENT_RATE, rateFromOffer, rentForDeposit, buildingAge, buildingAgeLabel, dealLabel, featuresFor, hasBedrooms, hasSpec, formatToman, listingPriceErrors, pricePerMeter, toEnDigits, toFaDigits, KIND_FEATURES, type DealType, type GeoPoint, type Listing, type ListingDraft, type ListingStatus, type NewListing, type Price, type PropertyKind } from '@kelid/core';
 import { VoiceFill } from '../voice/VoiceFill';
 import { applyDraft } from '../voice/revert';
 import { PhotoPick } from '../photos/PhotoPick';
 import { PhotoGallery } from '../photos/Gallery';
+import { PropertyFields } from './PropertyFields';
 import { LocationPick } from '../map/LocationPick';
 
 /** همهٔ فیلدهای فرم؛ کاور و تعداد عکس جدا مدیریت می‌شوند. */
@@ -70,6 +71,7 @@ type FormState = {
   deal: DealType; kind: PropertyKind; status: ListingStatus;
   city: string; neighborhood: string; street: string; address: string; location?: GeoPoint;
   area: string; bedrooms: string; floor: string; floorsTotal: string; unit: string; yearBuilt: string;
+  details: PropertyInputs;
   features: string[]; total: string; deposit: string; rent: string; negotiable: boolean; convert: boolean; altDeposit: string; altRent: string;
   /** نرخ ذخیره‌شدهٔ فایل؛ تا وقتی حالت دوم دست نخورده همین می‌ماند (حالت دوم فقط نمونه‌ای از روی آن است) */
   keptRate?: number;
@@ -83,6 +85,7 @@ function toState(l: Listing | undefined, officeCity: string): FormState {
     city: l?.city ?? officeCity, neighborhood: l?.neighborhood ?? '', street: l?.street ?? '', address: l?.address ?? '', location: l?.location,
     // خواب ۰ یعنی «ننوشته»؛ مثل فرم تازه خالی می‌ماند
     area: numText(l?.area), bedrooms: l?.bedrooms ? String(l.bedrooms) : '', floor: numText(l?.floor), floorsTotal: numText(l?.floorsTotal), unit: numText(l?.unit), yearBuilt: numText(l?.yearBuilt),
+    details: detailInputs(l?.propertyDetails),
     features: l?.features ?? [],
     total: amountText(l?.price.total), deposit: amountText(l?.price.deposit), rent: amountText(l?.price.monthlyRent), negotiable: l?.negotiable ?? false,
     convert: !!l?.convertRate, altDeposit: '', altRent: '', keptRate: l?.convertRate,
@@ -96,6 +99,7 @@ function withDraft(f: FormState, d: ListingDraft): FormState {
   const n = { ...f };
   if (d.deal) n.deal = d.deal;
   if (d.kind) n.kind = d.kind;
+  n.details = fillDetailInputs(n.details, n.kind, d.propertyDetails);
   for (const k of ['neighborhood', 'street', 'address', 'ownerName', 'ownerBestTime'] as const) if (d[k]) n[k] = d[k];
   for (const k of ['area', 'bedrooms', 'floor', 'floorsTotal', 'unit', 'yearBuilt'] as const) if (d[k] !== undefined) n[k] = numText(d[k]);
   // فهرست امکانات فقط همان امکانات ثابت فرم است؛ امکانی که در صحبت آمد و در فهرست نیست به توضیحات می‌رود.
@@ -128,7 +132,7 @@ function priceOf(f: FormState): Price {
     : { total: undefined, deposit: parseAmount(f.deposit), monthlyRent: undefined };
 }
 
-type Required = 'neighborhood' | 'area' | 'ownerPhone' | keyof Price;
+type Required = 'neighborhood' | 'area' | 'ownerPhone' | keyof Price | PropertyKey;
 const REQ_MSG = 'فیلدهای ستاره‌دار را پر کنید.';
 const PHONE_MSG = 'شماره مالک باید ۱۱ رقم باشد و با ۰ شروع شود؛ مثلاً ۰۹۱۲۳۴۵۶۷۸۹.';
 const PHONE_FOOT = 'شماره مالک درست نیست.';
@@ -140,7 +144,7 @@ function missing(f: FormState): Partial<Record<Required, string>> {
   if (!parseDecimal(f.area)) out.area = 'متراژ را بنویسید.';
   // شمارهٔ مالک اختیاری است؛ ولی اگر نوشته شد باید درست باشد (موبایل یا ثابت با کد شهر: ۱۱ رقم، با ۰)
   if (f.ownerPhone && !/^0\d{10}$/.test(toEnDigits(f.ownerPhone))) out.ownerPhone = PHONE_MSG;
-  return out;
+  return { ...out, ...parsePropertyInputs(f.kind, f.details).errors };
 }
 
 /** keep: امکاناتی که فایل از قبل با همین نوع ملک داشت. */
@@ -157,6 +161,7 @@ function toFields(f: FormState, keep: readonly string[] = []): ListingFields | s
     // مشخصاتی که این نوع ملک ندارد (مثلاً طبقهٔ زمین) با عوض شدن نوع پاک می‌شوند.
     area, bedrooms: hasBedrooms(f) ? (parseNum(f.bedrooms) ?? 0) : 0,
     floor: only(f, 'floor', f.floor), floorsTotal: only(f, 'floorsTotal', f.floorsTotal), unit: only(f, 'unit', f.unit), yearBuilt: only(f, 'yearBuilt', f.yearBuilt),
+    propertyDetails: parsePropertyInputs(f.kind, f.details).details,
     features: featuresFor(f.kind, f.features, keep), price, convertRate, negotiable: f.negotiable, description: f.description.trim() || undefined,
     owner: { name: f.ownerName.trim() || '—', phone: toEnDigits(f.ownerPhone).trim(), bestTime: f.ownerBestTime.trim() || undefined },
     private: f.private,
@@ -250,7 +255,7 @@ function ConvertField({ f, officeRate, onChange }: { f: FormState; officeRate: n
       </label>
       <div className="col" style={{ gap: 6 }}>
         <span className="sb">یعنی این قیمت هم قبول است:</span>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 14 }}>
+        <div style={grid(220)}>
           <AmountField label="رهن (تومان)" value={alt.altDeposit} onChange={edit('altDeposit')} example="1,000,000,000" />
           <AmountField label="اجاره ماهانه (تومان)" value={alt.altRent} onChange={edit('altRent')} example="30,000,000" />
         </div>
@@ -273,7 +278,7 @@ function Section({ legend, children, boxed }: { legend: string; children: ReactN
   );
 }
 
-const grid = (min: number) => ({ display: 'grid', gridTemplateColumns: `repeat(auto-fit, minmax(${min}px, 1fr))`, gap: 14 }) as const;
+const grid = (min: number) => ({ display: 'grid', gridTemplateColumns: `repeat(auto-fit, minmax(min(100%, ${min}px), 1fr))`, gap: 14 }) as const;
 
 /**
  * فرم مشترک ثبت و ویرایش فایل. اگر چیزی عوض شده و کاربر بی‌ذخیره بیرون برود، یک بار می‌پرسد.
@@ -302,7 +307,10 @@ export function ListingForm({ listing, title, submitLabel, cancelTo, showStatus,
   const validation = missing(f);
   const errs = showErrors ? validation : {};
   const invalid = Object.keys(errs);
-  const error = invalid.length === 0 ? saveError : invalid.length === 1 && errs.ownerPhone ? PHONE_FOOT : REQ_MSG;
+  const error = invalid.length === 0 ? saveError
+    : invalid.length === 1 && errs.ownerPhone ? PHONE_FOOT
+    : errs.neighborhood || errs.area || errs.total || errs.deposit || errs.monthlyRent ? REQ_MSG
+    : 'مقادیر مشخص‌شده را بررسی کنید.';
   const [custom, setCustom] = useState('');
   const [photos, setPhotos] = useState<File[]>([]);
   const saving = useRef(false);
@@ -371,14 +379,14 @@ export function ListingForm({ listing, title, submitLabel, cancelTo, showStatus,
 
   return (
     <div className="lf-page">
-      <form ref={formRef} onSubmit={submit} noValidate className="col lf-card">
+      <form ref={formRef} onSubmit={submit} noValidate className="col lf-card lf-listing">
         <header className="top lf-top">
           <FormExit fallback={cancelTo} />
           <span className="b lf-title">{title}</span>
         </header>
         {blocker.state === 'blocked' && <LeaveDialog onStay={() => blocker.reset()} onLeave={() => blocker.proceed()} />}
 
-        <div className="col enter" style={{ width: '100%', maxWidth: 760, margin: '0 auto', padding: '28px 20px 40px', gap: 36, flex: 1 }}>
+        <div className="col enter lf-body">
           {/* ثبت و ویرایش یک فرم‌اند: دستیار پر کردن در ویرایش هم فقط آنچه گفته شده را عوض می‌کند. */}
           <VoiceFill
             form="listing"
@@ -429,7 +437,7 @@ export function ListingForm({ listing, title, submitLabel, cancelTo, showStatus,
           <Section legend={`${no(3)}. مشخصات`}>
             <div style={grid(120)}>
               <label className="lbl">
-                <span>متراژ<Req /></span>
+                <span>{areaLabel(f.kind)}<Req /></span>
                 <input className="fld num" inputMode="decimal" value={f.area} onChange={(e) => set('area')(onlyDecimal(e.target.value))} aria-required="true" aria-invalid={!!errs.area} aria-describedby={errs.area ? 'err-area' : undefined} />
                 <FieldError id="err-area" text={errs.area} />
               </label>
@@ -448,18 +456,19 @@ export function ListingForm({ listing, title, submitLabel, cancelTo, showStatus,
                 </label>
               )}
             </div>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(170px, 1fr))', gap: 8 }}>
+            <PropertyFields kind={f.kind} values={f.details} errors={errs} onChange={set('details')} />
+            <div className="listing-features" role="group" aria-label="امکانات ملک">
               {allFeatures.map((x) => (
                 <label key={x} className="chk">
                   <CheckBox size={22} label={x} checked={f.features.includes(x)} onChange={(on) => set('features')(on ? [...f.features, x] : f.features.filter((y) => y !== x))} />
                   {x}
                 </label>
               ))}
-            </div>
-            <div className="rw" style={{ gap: 8 }}>
-              <input className="fld" value={custom} onChange={(e) => setCustom(e.target.value)} placeholder="امکان دیگر، مثلاً شومینه" aria-label="افزودن امکان دیگر"
-                onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addCustom(); } }} style={{ flex: 1 }} />
-              <button type="button" className="btn btn-s" onClick={addCustom} disabled={!custom.trim()}><Icon name="plus" size="s" />افزودن</button>
+              <div className="listing-feature-add">
+                <input className="fld" value={custom} onChange={(e) => setCustom(e.target.value)} placeholder="امکان دیگر، مثلاً شومینه" aria-label="افزودن امکان دیگر"
+                  onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addCustom(); } }} />
+                <button type="button" className="btn btn-s" onClick={addCustom} disabled={!custom.trim()}><Icon name="plus" size="s" />افزودن</button>
+              </div>
             </div>
           </Section>
 

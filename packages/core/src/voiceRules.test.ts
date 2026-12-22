@@ -22,6 +22,13 @@ describe('voice rules (no language model)', () => {
     expect(client('آپارتمان سه خواب برای خانم احمدی').bedroomsMin).toBe(3);
   });
 
+  it('understands the spoken copula on ordinal floors without treating a unit as a floor', () => {
+    expect(listing('دفتر کار، طبقه سومه.').floor).toBe(3);
+    expect(listing('آپارتمان طبقه دومه، دو خوابه').floor).toBe(2);
+    expect(listing('دفتر کار طبقه شیشمه از هشت طبقه')).toMatchObject({ floor: 6, floorsTotal: 8 });
+    expect(listing('آپارتمان، واحد سومه.').floor).toBeUndefined();
+  });
+
   it('reads a full sale file', () => {
     expect(
       listing('آپارتمان فروشی در سعادت آباد صد و بیست متر دو خواب طبقه سوم از پنج طبقه، ده سال ساخت، پارکینگ و آسانسور داره انباری نداره، قیمت هشت و نیم میلیارد قابل مذاکره، مالک آقای رضایی شماره صفر نهصد و دوازده سیصد و چهل و پنج شصت و هفت هشتاد و نه'),

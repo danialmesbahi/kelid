@@ -5,7 +5,7 @@ import { VOICE_MAX_SECONDS } from '@kelid/core/voice';
 import { showMessage } from './messages';
 import { useVoiceRecorder } from './useVoiceRecorder';
 import { ProgressFill } from './motion';
-import { dealLabel, formatArea, formatToman, toFaDigits, type ClientDraft, type ListingDraft, type VoiceDraft, type VoiceForm } from '@kelid/core';
+import { propertyDraftChips, dealLabel, formatArea, formatToman, toFaDigits, type ClientDraft, type ListingDraft, type VoiceDraft, type VoiceForm } from '@kelid/core';
 import { mergeDrafts, ruleDraft } from '@kelid/core/voiceRules';
 import { jalaliOf, tehranDayKey } from '@kelid/core/jalali';
 import { ApiError, apiRequest } from '@kelid/core/client';
@@ -61,6 +61,7 @@ function draftChips(form: VoiceForm, d: ListingDraft | ClientDraft): string[] {
     const l = d as ListingDraft;
     push(l.deal && dealLabel[l.deal]);
     push(l.kind && KIND[l.kind]);
+    out.push(...propertyDraftChips(l.propertyDetails));
     push(l.neighborhood);
     push(l.street && (/^(خیابان|خ\.|بلوار|کوچه|میدان)/.test(l.street) ? l.street : `خیابان ${l.street}`));
     push(l.address && 'نشانی کامل');
@@ -174,7 +175,7 @@ export function FillAssistant<F extends VoiceForm>({
     try {
       if (status !== 'signedIn') return apply(local());
       const r = await withToken((tok) => authApi.textFill(tok, { form, text: t, hints: hoods ?? [] }));
-      apply(mergeDrafts(form, r.fields, local()));
+      apply(mergeDrafts(form, r.fields, local(), t));
     } catch (e) {
       if (e instanceof ApiError && (e.code === 'offline' || e.code === 'no_ai' || e.code === 'ai_failed')) apply(local());
       else setPhase({ s: 'error', text: errorText(e) });

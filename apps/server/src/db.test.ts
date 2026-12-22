@@ -1325,6 +1325,7 @@ describe.skipIf(!appUrl || !ownerUrl)('database (PostgreSQL)', () => {
       buildApp({
         db: app,
         logLevel: 'silent',
+        corsOrigins: ['https://admin.boomelk.test', 'https://app.boomelk.test', 'null'],
         auth: { pool: app, sms, jwtSecret: 's'.repeat(48) },
         billing: { licenseKey: key, gateway, manual, publicUrl: 'http://kelid.test' },
       });
@@ -1677,13 +1678,93 @@ describe.skipIf(!appUrl || !ownerUrl)('database (PostgreSQL)', () => {
       await a.close();
     });
 
+    it('binds a trusted admin device to a secure cookie, origin, account version and absolute expiry', async () => {
+      const a = vApp();
+      const origin = 'https://admin.boomelk.test';
+      const untrusted = 'https://app.boomelk.test';
+      const admin = await newAdmin();
+      const payload = { phone: admin.phone, password: 'vendor-pass-1', code: totpAt(admin.secret, totpStep()), remember: true };
+      const url = '/admin/login';
+      for (const other of [untrusted, 'null', 'https://admin.other.test']) {
+        const denied = await a.inject({ method: 'POST', url, payload, headers: { origin: other } });
+        expect(denied.statusCode).toBe(403);
+        expect(denied.headers['access-control-allow-credentials']).toBeUndefined();
+        expect(denied.headers['set-cookie']).toBeUndefined();
+      }
+      const preflight = await a.inject({ method: 'OPTIONS', url, headers: { origin } });
+      expect(preflight.headers['access-control-allow-credentials']).toBe('true');
+      const bad = await a.inject({ method: 'POST', url, headers: { origin }, payload: { ...payload, code: 'x' } });
+      expect(bad.statusCode).toBe(401);
+      expect(bad.headers['set-cookie']).toBeUndefined();
+      const login = await a.inject({ method: 'POST', url, payload, headers: { origin } });
+      expect(login.statusCode).toBe(200);
+      const { token, expiresIn } = login.json();
+      expect(expiresIn).toBe(30 * 86400);
+      const set = String(login.headers['set-cookie']);
+      expect(set).toMatch(/^__Host-boomelk-admin=[\w-]+; Path=\/; Secure; HttpOnly; SameSite=Strict; Max-Age=2592000$/);
+      const headers = { authorization: 'Bearer ' + token, origin, cookie: set.split(';')[0]! };
+      const me = (h = headers) => a.inject({ method: 'GET', url: '/admin/me', headers: h });
+      expect((await me()).statusCode).toBe(200);
+      expect((await me({ ...headers, cookie: '' })).statusCode).toBe(401);
+      expect((await me({ ...headers, origin: untrusted })).statusCode).toBe(401);
+      expect((await me({ ...headers, authorization: '' })).statusCode).toBe(401);
+      const update = (sql: string) => withVendor(app, (db) => db.query('update vendor_devices set ' + sql + ' where id=$1', [token.slice(7)]));
+      await update('session_version = session_version + 1');
+      expect((await me()).statusCode).toBe(401);
+      await update("session_version = session_version - 1, expires_at = now() - interval '1 minute'");
+      expect((await me()).statusCode).toBe(401);
+      await update("expires_at = now() + interval '1 hour'");
+      const logout = await a.inject({ method: 'POST', url: '/admin/logout', headers });
+      expect(logout.statusCode).toBe(204);
+      expect(logout.headers['set-cookie']).toContain('Max-Age=0');
+      expect((await me()).statusCode).toBe(401);
+      await a.close();
+    });
+
+    it('counts successful voice and ad imports once per request, isolated by office', async () => {
+      const fetchAd = vi.spyOn(globalThis, 'fetch').mockImplementation(async (url) => {
+        if (String(url).includes('sheypoor')) return Response.json({ data: { attributes: {
+          title: 'آپارتمان', breadcrumbs: [{ type: 'category', title: 'املاک' }], description: 'private-ad',
+        } } });
+        return Response.json({ category: 'apartment-sell', data: { title: 'آپارتمان', description: 'private-ad' } });
+      });
+      onTestFinished(() => { fetchAd.mockRestore(); });
+      const a = buildApp({
+        db: app, logLevel: 'silent', auth: { pool: app, sms, jwtSecret: 's'.repeat(48) }, divarApiKey: 'test',
+        voice: {
+          async fill() { return { transcript: 'private-speech', fields: {} }; },
+          async fillText() { return { transcript: 'private-text', fields: {} }; },
+        },
+      });
+      const first = await signUp(a, freshPhone());
+      const second = await signUp(a, freshPhone());
+      const input = { form: 'listing', mime: 'audio/webm', audio: Buffer.alloc(1500).toString('base64') };
+      const responses = await Promise.all([
+        post(a, '/ai/voice', input, first.accessToken),
+        post(a, '/ai/voice', { ...input, form: 'client' }, first.accessToken),
+        post(a, '/ai/text', { form: 'listing', text: 'آپارتمان' }, first.accessToken),
+        post(a, '/ai/link', { url: 'https://divar.ir/v/x/AbCd12_x' }, first.accessToken),
+        post(a, '/ai/link', { url: 'https://www.sheypoor.com/v/x-469132551.html' }, second.accessToken),
+      ]);
+      expect(responses.map((r) => r.statusCode)).toEqual([200, 200, 200, 200, 200]);
+      expect((await post(a, '/ai/voice', { ...input, audio: 'A'.repeat(200) }, first.accessToken)).statusCode).toBe(400);
+      fetchAd.mockResolvedValueOnce(new Response(null, { status: 404 }));
+      expect((await post(a, '/ai/link', { url: 'https://divar.ir/v/x/AbCd12_x' }, first.accessToken)).statusCode).toBe(404);
+      const admin = await login(a, await newAdmin());
+      const result = await get(a, '/admin/offices/' + first.office.id, admin);
+      expect(result.json().usage).toMatchObject({ voice: 2, divar: 1, sheypoor: 0 });
+      expect(result.body).not.toMatch(/private-|AbCd12/);
+      expect((await get(a, '/admin/offices/' + second.office.id, admin)).json().usage).toMatchObject({ voice: 0, divar: 0, sheypoor: 1 });
+      await a.close();
+    });
+
     it('returns only live synced counts for the selected office and the offices role', async () => {
       const a = vApp();
       const first = await signUp(a, freshPhone());
       const second = await signUp(a, freshPhone());
       const token = await login(a, await newAdmin());
       const path = '/admin/offices/' + first.office.id;
-      expect((await get(a, path, token)).json().usage).toEqual({ listings: 0, clients: 0 });
+      expect((await get(a, path, token)).json().usage).toEqual({ listings: 0, clients: 0, voice: 0, divar: 0, sheypoor: 0 });
       await withOffice(app, first.office.id, (db) => db.query(
         `insert into entities (kind, id, fields, clocks) values
           ('listing','l1','{"description":"private-listing"}','{}'),
@@ -1697,9 +1778,9 @@ describe.skipIf(!appUrl || !ownerUrl)('database (PostgreSQL)', () => {
         "insert into entities (kind, id, fields, clocks) values ('client','c1','{}','{}')",
       ));
       const result = await get(a, path, token);
-      expect(result.json().usage).toEqual({ listings: 2, clients: 1 });
+      expect(result.json().usage).toEqual({ listings: 2, clients: 1, voice: 0, divar: 0, sheypoor: 0 });
       expect(result.body).not.toMatch(/private-listing|private-client/);
-      expect((await get(a, '/admin/offices/' + second.office.id, token)).json().usage).toEqual({ listings: 0, clients: 1 });
+      expect((await get(a, '/admin/offices/' + second.office.id, token)).json().usage).toEqual({ listings: 0, clients: 1, voice: 0, divar: 0, sheypoor: 0 });
       expect((await get(a, path, first.accessToken)).statusCode).toBe(401);
       const restricted = await newAdmin();
       await withVendor(app, (db) => db.query("update vendor_admins set roles=array['tickets'] where phone=$1", [restricted.phone]));
@@ -1724,7 +1805,7 @@ describe.skipIf(!appUrl || !ownerUrl)('database (PostgreSQL)', () => {
       const ext = await post(a, `/admin/offices/${s.office.id}/extend`, { days: 30, plan: 'pro', trial: false, note: 'کارت به کارت، رسید ۱۲۳' }, token);
       expect(ext.statusCode).toBe(200);
       const e = ext.json();
-      expect(e.usage).toEqual({ listings: 0, clients: 0 });
+      expect(e.usage).toEqual({ listings: 0, clients: 0, voice: 0, divar: 0, sheypoor: 0 });
       expect(e.office).toMatchObject({ plan: 'pro', seats: 10, trial: false, status: 'active' });
       expect(Math.abs(Date.parse(e.office.expiresAt) - (before + 30 * 86_400_000))).toBeLessThan(60_000);
       expect(e.notes[0]).toMatchObject({ kind: 'extend', admin: 'پشتیبان بوملک' });

@@ -146,6 +146,23 @@ describe('sync between two offline devices', () => {
     },
   );
 
+  it('syncs property details between devices and clears them on a kind change', async () => {
+    const server = new FakeServer();
+    const a = await device();
+    const b = await device();
+    const propertyDetails = { condition: 'کلنگی', frontage: 12.5, landUse: 'مسکونی' };
+    const l = await a.addListing({ ...listing(1), kind: 'land', propertyDetails });
+    await sync(a, server);
+    await sync(b, server);
+    expect((await b.getListing(l.id))?.propertyDetails).toEqual(propertyDetails);
+    expect((await b.listListings({ query: 'کلنگی' })).map((item) => item.id)).toEqual([l.id]);
+    await b.updateListing(l.id, { kind: 'apartment', propertyDetails: undefined });
+    await sync(b, server);
+    await sync(a, server);
+    expect((await a.getListing(l.id))?.propertyDetails).toBeUndefined();
+    expect(await a.listListings({ query: 'کلنگی' })).toEqual([]);
+  });
+
   it('keeps an unsent local edit when the server sends an older value', async () => {
     const server = new FakeServer();
     const a = await device();

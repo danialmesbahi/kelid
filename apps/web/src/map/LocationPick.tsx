@@ -1,6 +1,7 @@
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
 import { Icon } from '@kelid/ui';
-import { normalizeForSearch, toEnDigits, toFaDigits, type DealType, type GeoPoint } from '@kelid/core';
+import { normalizeForSearch, toEnDigits, toFaDigits, type ClientLocation, type DealType, type GeoPoint } from '@kelid/core';
+import { useBackClose } from '../layout/useBackClose';
 import { useSlow } from '../data';
 import type { KelidMap } from './engine';
 import { useCityPlaces } from '../places/hooks';
@@ -9,26 +10,65 @@ import { mapView } from './view';
 import { canonical, fullAddress, sameName, type Spot } from './near';
 import './map.css';
 
-// جای ملک روی نقشه: پین وسط نقشه ثابت است و مشاور نقشه را زیرش می‌کشد (مثل اسنپ)؛ برای دست لرزان و
-// انگشت روی گوشی از «کشیدن پین» ساده‌تر است. رنگ پین همان رنگ پلاک نوع معامله است.
-
 const round = (n: number) => Math.round(n * 1e6) / 1e6;
 
-export function LocationPick({ city: cityName, value, onChange, deal, hood, street, address: addressNow, onPlace }: {
+interface LocationProps {
   /** شهر فایل؛ نام محله و خیابان نزدیک پین به نوشتار فهرست همین شهر درمی‌آید */
   city: string;
   value?: GeoPoint; onChange: (p: GeoPoint | undefined) => void; deal: DealType;
   /** محله و خیابان فعلی فرم، و نوشتن پیشنهاد نقشه در آن‌ها */
   hood: string; street: string; address: string; onPlace: (p: { hood?: string; street?: string; address: string }) => void;
-}) {
+}
+
+export function LocationPick(props: LocationProps) {
+  return (
+    <section className="lp lp-inline" aria-label="موقعیت ملک">
+      <MapContent key={props.city} {...props} />
+    </section>
+  );
+}
+
+interface ClientPickerProps {
+  city: string;
+  deal: DealType;
+  hood: string;
+  value?: ClientLocation;
+  onPick: (point: ClientLocation) => void;
+  onClose: () => void;
+}
+
+export function ClientLocationDialog({ onClose, ...props }: ClientPickerProps) {
+  useBackClose(onClose);
+  const dialog = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const el = dialog.current!;
+    el.showModal();
+    return () => el.close();
+  }, []);
+  return (
+    <dialog ref={dialog} className="lp" aria-label="موقعیت مورد نظر مشتری" onCancel={onClose} onKeyDown={(e) => e.stopPropagation()}>
+      <MapContent {...props} onClose={onClose} />
+    </dialog>
+  );
+}
+
+function MapContent(props: LocationProps | ClientPickerProps) {
+  const { city: cityName, value: saved, deal, hood } = props;
+  const client = 'onPick' in props;
+  const street = client ? '' : props.street;
+  const addressNow = client ? '' : props.address;
+  const [value, setValue] = useState<GeoPoint | undefined>(saved);
+  const [manualHood, setManualHood] = useState<{ point: GeoPoint; name: string } | null>(null);
+  const [previous, setPrevious] = useState<GeoPoint | undefined>(saved);
+  if (previous !== saved) {
+    setPrevious(saved);
+    setValue(saved);
+  }
+  const locationRequest = useRef<symbol | null>(null);
   const box = useRef<HTMLDivElement>(null);
-  const frame = useRef<HTMLDivElement>(null);
   const mapRef = useRef<KelidMap | null>(null);
-  const pick = useRef(onChange);
-  useEffect(() => { pick.current = onChange; }, [onChange]);
   const [ready, setReady] = useState(false);
   const [moving, setMoving] = useState(false);
-  const [full, setFull] = useState(false);
   const [online, setOnline] = useState(() => navigator.onLine);
   const [failed, setFailed] = useState(false);
   const [retry, setRetry] = useState(0);
@@ -36,15 +76,16 @@ export function LocationPick({ city: cityName, value, onChange, deal, hood, stre
   const [locErr, setLocErr] = useState('');
   const slow = useSlow(!ready && online && !failed);
   // «این‌جا کجاست؟»: محله و خیابان نزدیک پین، به نوشتار فهرست شهر فایل
-  const [raw, setRaw] = useState<Spot | null>(null);
+  const [result, setResult] = useState<{ point: GeoPoint; spot: Spot } | null>(null);
+  const raw = result?.point === value ? result?.spot : undefined;
   const city = useCityPlaces(cityName);
   const spot = useMemo(() => (raw ? canonical(raw, city) : null), [raw, city]);
   const cities = loadCities();
   const view = useMemo(() => mapView(cityName, cities, value), [cityName, cities, value]);
   const canOpen = !!view;
-  // ممکن است کاربر در زمان بارگیری موتور نقشه شهر را عوض کند.
+  // بعد از قطع اینترنت از آخرین نقطه انتخابی ادامه بده.
   const currentView = useEffectEvent(() => view);
-  const went = useRef('');
+  const touched = useRef(false);
 
   useEffect(() => {
     const on = () => { setOnline(true); setFailed(false); };
@@ -60,42 +101,42 @@ export function LocationPick({ city: cityName, value, onChange, deal, hood, stre
     let dead = false;
     let theme: MutationObserver | undefined;
     void import('./engine')
-      .then(({ openMap, restyle, spotNear }) => {
+      .then(({ openMap, restyle }) => {
         const el = box.current;
         if (dead || !el) return;
         const start = currentView();
         if (!start) return;
-        map = openMap(el, start.center, start.zoom);
+        map = openMap(el, start.center, start.zoom, !client);
         mapRef.current = map;
+        setLocating(false);
+        setMoving(false);
+        setLocErr('');
         const m = map;
         let gotTile = false;
         let user = false;
-        // بعد از هر علامت زدن (و در ویرایش، از اول) وقتی کاشی‌ها رسیدند نشانی پیدا می‌شود
-        let want = start.zoom >= 16;
-        m.on('idle', () => {
-          if (!want) return;
-          want = false;
-          const at = m.getCenter();
-          void spotNear(m, at).then((s) => {
-            // تا نشانی برسد، پین جابه‌جا نشده باشد
-            const c = m.getCenter();
-            if (dead || c.lng !== at.lng || c.lat !== at.lat) return;
-            setRaw(s.hood || s.street ? s : null);
-          });
+        m.on('click', (e) => {
+          m.easeTo({ center: e.lngLat, zoom: Math.max(16, m.getZoom()), duration: 300 }, { pick: true });
         });
         m.on('data', (e) => { if (e.dataType === 'source' && 'tile' in e && e.tile) gotTile = true; });
         m.on('error', () => { if (!gotTile) setFailed(true); });
         m.once('load', () => setReady(true));
         // فقط حرکتی که خود مشاور داد پین را جابه‌جا می‌کند، نه باز شدن نقشه یا دکمهٔ بزرگ‌نمایی
-        m.on('movestart', (e) => { if (e.originalEvent || (e as { pick?: boolean }).pick) { user = true; setMoving(true); setRaw(null); } });
+        m.on('movestart', (e) => {
+          if (e.originalEvent || (e as { pick?: boolean }).pick) {
+            touched.current = true;
+            locationRequest.current = null;
+            setLocating(false);
+            setLocErr('');
+            user = true;
+            setMoving(true);
+          }
+        });
         m.on('moveend', () => {
           setMoving(false);
           if (!user) return;
           user = false;
           const p = m.getCenter();
-          pick.current({ lat: round(p.lat), lng: round(p.lng) });
-          want = true;
-          m.triggerRepaint();
+          setValue({ lat: round(p.lat), lng: round(p.wrap().lng) });
         });
         theme = new MutationObserver(() => restyle(m, el));
         theme.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
@@ -105,30 +146,31 @@ export function LocationPick({ city: cityName, value, onChange, deal, hood, stre
       dead = true;
       theme?.disconnect();
       mapRef.current = null;
-      went.current = '';
+      locationRequest.current = null;
       map?.remove();
       setReady(false);
     };
-  }, [online, retry, canOpen]);
+  }, [online, retry, canOpen, client]);
 
-  // با تغییر شهر یا پاک شدن پین، بدون ثبت مختصات برای ملک به مرکز شهر برگردیم.
+  // فقط نشانی آخرین پین قابل ثبت است، حتی اگر پاسخ پین قبلی دیرتر برسد.
   useEffect(() => {
-    const m = mapRef.current;
-    if (!m || !view) return;
-    if (!value) {
-      went.current = '';
-      m.jumpTo(view);
-      return;
-    }
-    const c = m.getCenter();
-    if (Math.abs(c.lat - value.lat) > 1e-5 || Math.abs(c.lng - value.lng) > 1e-5) m.jumpTo({ center: view.center, zoom: Math.max(m.getZoom(), 15) });
-  }, [value, view]);
+    const map = mapRef.current;
+    if (!map || !ready || !value || !online || failed) return;
+    let active = true;
+    void import('./engine')
+      .then(({ spotNear }) => spotNear(map, value))
+      .catch(() => ({}))
+      .then((spot) => {
+        if (active) setResult({ point: value, spot });
+      });
+    return () => { active = false; };
+  }, [ready, value, online, failed]);
 
   // محله یا خیابان در فرم نوشته شد و پین هنوز نخورده: نقشه همان‌جا برود تا مشاور فقط کمی جابه‌جایش کند.
   // جای محله از فهرست شهر دفتر است؛ خیابان روی کاشی‌های دور محله‌اش (یا محله‌های خود خیابان) پیدا می‌شود.
   useEffect(() => {
     const m = mapRef.current;
-    if (!m || !ready || value || !city) return;
+    if (!m || !ready || value || !city || touched.current) return;
     const hn = normalizeForSearch(hood);
     const h = hn ? city.hoodIndex.findIndex((x) => x.norm === hn) : -1;
     const name = street.trim();
@@ -137,160 +179,138 @@ export function LocationPick({ city: cityName, value, onChange, deal, hood, stre
     const bases = [...new Set([h, ...(city.streets[si]?.hoods ?? [])])].map((i) => city.hoodAt[i]).filter((x): x is [number, number] => !!x);
     const first = bases[0];
     if (!first) return;
-    const key = `${h}|${sn}`;
-    if (went.current === key) return;
     let live = true;
-    // تا تایپ تمام شود
-    const t = setTimeout(() => {
+    m.jumpTo({ center: first, zoom: 15 });
+    if (name) {
       void (async () => {
-        let to: { center: [number, number]; zoom: number } = { center: first, zoom: 15 };
-        if (name) {
-          const { streetNear } = await import('./engine');
-          for (const [lng, lat] of bases) {
-            const p = await streetNear(m, { lng, lat }, name).catch(() => undefined);
-            if (p) { to = { center: [p.lng, p.lat], zoom: 16.5 }; break; }
+        const { streetNear } = await import('./engine');
+        for (const [lng, lat] of bases) {
+          if (!live || touched.current) break;
+          const p = await streetNear(m, { lng, lat }, name).catch(() => undefined);
+          if (p && live && !touched.current) {
+            m.easeTo({ center: [p.lng, p.lat], zoom: 16.5, duration: 300 });
+            break;
           }
         }
-        if (!live) return;
-        went.current = key;
-        m.flyTo({ ...to, duration: 1000 });
       })();
-    }, 450);
-    return () => { live = false; clearTimeout(t); };
+    }
+    return () => { live = false; };
   }, [hood, street, city, ready, value]);
 
-  // بزرگ‌نمایی روی نقشه فقط نقشه را بزرگ کند، نه کل صفحه را: Ctrl/⌘ + چرخ (و نیشگون تاچ‌پد) روی برچسب نشانی،
-  // دکمه‌ها یا پیش از بار شدن نقشه به مرورگر نمی‌رسد و به خود نقشه داده می‌شود؛ نیشگون آیفون (gesture) هم.
-  useEffect(() => {
-    const el = frame.current;
-    if (!el) return;
-    const onWheel = (e: WheelEvent) => {
-      const m = mapRef.current;
-      const onMap = e.target instanceof Node && !!box.current?.contains(e.target);
-      if (onMap || !(e.ctrlKey || e.metaKey || (m && !m.cooperativeGestures.isEnabled()))) return;
-      e.preventDefault();
-      m?.getCanvas().dispatchEvent(new WheelEvent('wheel', e));
-    };
-    const noZoom = (e: Event) => e.preventDefault();
-    el.addEventListener('wheel', onWheel, { passive: false });
-    el.addEventListener('gesturestart', noZoom, { passive: false });
-    el.addEventListener('gesturechange', noZoom, { passive: false });
-    return () => {
-      el.removeEventListener('wheel', onWheel);
-      el.removeEventListener('gesturestart', noZoom);
-      el.removeEventListener('gesturechange', noZoom);
-    };
-  }, []);
-
-  // تمام‌صفحه: حرکت آزاد نقشه، Esc می‌بندد
-  useEffect(() => {
-    const m = mapRef.current;
-    if (full) m?.cooperativeGestures.disable();
-    else m?.cooperativeGestures.enable();
-    m?.resize();
-    if (!full) return;
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); setFull(false); } };
-    window.addEventListener('keydown', onKey, true);
-    return () => window.removeEventListener('keydown', onKey, true);
-  }, [full, ready]);
-
-  // نشانی کامل برای فیلد: رقم‌ها انگلیسی، مثل هر چیزی که در فیلد تایپ می‌شود
-  const address = spot ? toEnDigits(fullAddress(spot)) : '';
-  // زنجیرهٔ نشانی روی برچسب، بی محله (که درشت بالایش آمده)
-  const path = spot ? [spot.main, spot.street !== spot.hood ? spot.street : undefined, spot.number && `پلاک ${spot.number}`].filter((x): x is string => !!x) : [];
+  const address = spot?.hood || spot?.street ? toEnDigits(fullAddress(spot)) : '';
+  const detectedHood = client ? (value === props.value && props.value?.hood?.trim()) || spot?.hood?.trim() : '';
+  const typedHood = manualHood && manualHood.point === value ? manualHood.name : '';
+  const clientHood = (detectedHood || typedHood.trim()).slice(0, 200);
   const written = !!spot && (!spot.hood || sameName(hood, spot.hood)) && (!spot.street || sameName(street, spot.street)) && (!address || sameName(addressNow, address));
 
-  const zoom = (d: number) => mapRef.current?.easeTo({ zoom: mapRef.current.getZoom() + d, duration: 250 });
+  const zoom = (d: number) => {
+    touched.current = true;
+    mapRef.current?.easeTo({ zoom: mapRef.current.getZoom() + d, duration: 250 });
+  };
 
   const locate = () => {
     setLocErr('');
     if (!navigator.geolocation) return setLocErr('این دستگاه موقعیت‌یاب ندارد.');
+    const request = Symbol();
+    locationRequest.current = request;
     setLocating(true);
     navigator.geolocation.getCurrentPosition(
       (pos) => {
+        if (request !== locationRequest.current) return;
         setLocating(false);
         mapRef.current?.flyTo({ center: [pos.coords.longitude, pos.coords.latitude], zoom: 17, duration: 900 }, { pick: true });
       },
-      () => { setLocating(false); setLocErr('موقعیت شما پیدا نشد؛ اجازه موقعیت را بدهید یا نقشه را دستی بکشید.'); },
+      () => {
+        if (request !== locationRequest.current) return;
+        setLocating(false);
+        setLocErr('موقعیت پیدا نشد. روی نقشه بزنید یا دسترسی به موقعیت را فعال کنید.');
+      },
       { enableHighAccuracy: true, timeout: 12_000, maximumAge: 60_000 },
     );
   };
 
   const down = !online || failed;
+  const confirmed = !!value && value === saved && !client;
+  const canConfirm = !confirmed && !down && ready && !moving && !locating && !!value && !!spot;
+  const confirm = () => {
+    if (!canConfirm) return;
+    if (client) {
+      if (value === props.value && !typedHood.trim() && (!clientHood || props.value.hood)) return props.onClose();
+      const label = address || clientHood || `${value.lat}, ${value.lng}`;
+      props.onPick({ lat: value.lat, lng: value.lng, label: label.slice(0, 500), ...(clientHood && { hood: clientHood }) });
+      return;
+    }
+    props.onChange(value);
+    if (address && !written) props.onPlace({ hood: spot.hood, street: spot.street, address });
+  };
+
   return (
-    <div className={`lp${full ? ' full' : ''}`}>
+    <>
       <div className="lp-head">
-        <span className="lbl">جای ملک روی نقشه <span className="hint">اختیاری</span></span>
-        {full && <button type="button" className="btn btn-p" onClick={() => setFull(false)}><Icon name="check" size="s" thick />{value ? 'همین‌جاست' : 'بستن'}</button>}
+        <div>
+          <strong>{client ? 'موقعیت مورد نظر مشتری' : 'موقعیت ملک'}</strong>
+          <span className="xs mute">{[cityName, hood, street].filter(Boolean).join('، ')}</span>
+        </div>
+        {client ? <button type="button" className="btn btn-s" onClick={props.onClose}>انصراف</button>
+          : saved ? <button type="button" className="btn btn-s" onClick={() => {
+            locationRequest.current = null;
+            setLocating(false);
+            touched.current = false;
+            setValue(undefined);
+            setResult(null);
+            props.onChange(undefined);
+          }}>حذف موقعیت</button> : <span className="xs mute">اختیاری</span>}
       </div>
-      <div ref={frame} className="lp-box">
-        <div ref={box} className="lp-map" role="application" aria-label="نقشه؛ نقشه را بکشید تا پین روی جای ملک بنشیند" />
+      <div className="lp-box">
+        <div ref={box} className="lp-map" role="application" aria-label={client ? 'نقشه مشتری' : 'نقشه موقعیت ملک'} />
         {slow && <span className="skel lp-skel" aria-hidden="true" />}
         {down ? (
           <div className="lp-down">
             <Icon name="cloud" size="l" />
             <span className="sb">{online ? 'نقشه باز نشد.' : 'بدون اینترنت نقشه باز نمی‌شود.'}</span>
-            <span className="xs mute">بقیه فرم بدون نقشه هم ثبت می‌شود؛ جای ملک را بعداً هم می‌شود زد.</span>
+            <span className="xs mute">می‌توانید فرم را بدون موقعیت ذخیره کنید و بعدا نقشه را تکمیل کنید.</span>
             {online && <button type="button" className="btn btn-s" onClick={() => { setFailed(false); setRetry((n) => n + 1); }}>دوباره امتحان کنید</button>}
           </div>
         ) : (
           <>
             <div className={`lp-pin ${deal}${value ? ' on' : ''}${moving ? ' lift' : ''}`} aria-hidden="true">
-              {!value && !moving && ready && <span className="lp-tip pop-in">نقشه را بکشید تا پین روی ملک بنشیند</span>}
               <svg viewBox="0 0 40 52" width="40" height="52">
                 <path d="M20 51C20 51 3 32.5 3 19.5a17 17 0 0 1 34 0C37 32.5 20 51 20 51Z" />
                 <circle cx="20" cy="19.5" r="7" />
               </svg>
               <span className="lp-dot" />
             </div>
-            {spot && value && !moving && (
-              // برچسب نشانی مثل جاکلیدی از پین آویزان است؛ یک لمس، محله، خیابان و نشانی کامل را در فرم می‌نویسد.
-              <div className={`lp-tag ${deal}`} role="group" aria-label="نشانی پیشنهادی نقشه">
-                <span className="lp-tag-k">این‌جا</span>
-                <b className="lp-tag-h">{toFaDigits(spot.hood ?? spot.street ?? '')}</b>
-                {path.length > 0 && (
-                  <span className="lp-tag-path">
-                    {path.map((x, i) => (
-                      <span key={x} className="lp-tag-step">{i > 0 && <Icon name="chl" size="s" />}{toFaDigits(x)}</span>
-                    ))}
-                  </span>
-                )}
-                {spot.landmark && <span className="lp-tag-near"><Icon name="pin" size="s" />نزدیک {toFaDigits(spot.landmark)}</span>}
-                {written ? (
-                  <span className="lp-tag-ok"><Icon name="check" size="s" thick />محله، خیابان و نشانی در فرم نوشته شد</span>
-                ) : (
-                  <button type="button" className="lp-tag-go" onClick={() => onPlace({ hood: spot.hood, street: spot.street, address })}>
-                    <Icon name="edit" size="s" />{spot.hood && spot.street ? 'محله، خیابان و نشانی را بنویس' : 'در فرم بنویس'}
-                  </button>
-                )}
-              </div>
-            )}
             <div className="lp-ctl">
-              <button type="button" onClick={() => setFull((x) => !x)} aria-label={full ? 'کوچک کردن نقشه' : 'نقشه تمام‌صفحه'}><Icon name={full ? 'shrink' : 'expand'} size="s" /></button>
-              <span className="lp-grp">
-                <button type="button" onClick={() => zoom(1)} aria-label="بزرگ‌نمایی"><Icon name="plus" size="s" /></button>
-                <button type="button" onClick={() => zoom(-1)} aria-label="کوچک‌نمایی"><Icon name="minus" size="s" /></button>
-              </span>
-              <button type="button" onClick={locate} aria-label="جای فعلی من" aria-busy={locating} className={locating ? 'busy' : ''}><Icon name="locate" size="s" /></button>
+              <button type="button" disabled={!ready} onClick={() => zoom(1)} aria-label="بزرگ‌نمایی"><Icon name="plus" /></button>
+              <button type="button" disabled={!ready} onClick={() => zoom(-1)} aria-label="کوچک‌نمایی"><Icon name="minus" /></button>
             </div>
+            <button type="button" className="btn lp-locate" onClick={locate} disabled={!ready || locating} aria-busy={locating}>
+              <Icon name="locate" />{locating ? 'در حال جستجو…' : 'موقعیت من'}
+            </button>
             <span className="lp-attr">© OpenStreetMap</span>
           </>
         )}
       </div>
-      <div className="lp-foot" aria-live="polite">
-        {locErr ? (
-          <span className="xs" style={{ color: 'var(--bad)' }}>{locErr}</span>
-        ) : value ? (
-          <>
-            <span className="lp-ok"><Icon name="check" size="s" thick /></span>
-            <span className="sm sb">جای ملک علامت خورد</span>
-            <span className="sp" />
-            <button type="button" className="btn btn-s btn-sm" onClick={() => { setRaw(null); pick.current(undefined); }}>پاک کردن</button>
-          </>
-        ) : (
-          <span className="xs mute">نقشه را بکشید یا «جای فعلی من» را بزنید؛ وقتی در خود ملک هستید سریع‌تر است.</span>
-        )}
-      </div>
-    </div>
+      {!down && (
+        <div className="lp-foot">
+          <div role="status" className="lp-status sm">
+            {locErr ? <span style={{ color: 'var(--bad)' }}>{locErr}</span>
+              : !ready ? 'در حال بارگذاری نقشه…'
+              : moving || !value ? 'برای انتخاب موقعیت روی نقشه بزنید.'
+              : !spot ? 'در حال پیدا کردن نشانی…'
+              : client ? detectedHood || 'نام محله پیدا نشد. می‌توانید آن را وارد کنید.'
+              : address ? toFaDigits(address) : 'نشانی پیدا نشد. فقط موقعیت ثبت می‌شود.'}
+          </div>
+          {client && value && spot && !moving && !detectedHood && (
+            <input className="fld" aria-label="نام محله روی نقشه" placeholder="نام محله" maxLength={200}
+              value={typedHood} onChange={e => setManualHood({ point: value, name: e.target.value })}
+              onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); confirm(); } }} />
+          )}
+          <button type="button" className="btn btn-p btn-w btn-lg" onClick={confirm} disabled={!canConfirm}>
+            {confirmed && !moving ? 'موقعیت تأیید شد' : 'تأیید موقعیت'}
+          </button>
+        </div>
+      )}
+    </>
   );
 }

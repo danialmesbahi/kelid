@@ -32,6 +32,23 @@ test('reloading keeps the admin signed in and an old tab cannot erase a new sess
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('kelid.admin.session')!)?.token)).toBe('new-demo-session');
 });
 
+test('a trusted device stays signed in after eight hours but has a fixed end date', async ({ page }) => {
+  await page.clock.install();
+  await page.goto('/');
+  await page.getByRole('checkbox', { name: /۳۰ روز/ }).check();
+  await signIn(page);
+  const account = page.getByRole('button', { name: 'حساب کاربری' });
+  await expect(account).toBeVisible();
+  await page.clock.fastForward(9 * 3600000);
+  await page.reload();
+  await expect(account).toBeVisible();
+  await page.clock.fastForward(20 * 86400000);
+  await page.clock.fastForward(5 * 86400000);
+  await expect(account).toBeVisible();
+  await page.clock.fastForward(5 * 86400000);
+  await expect(page.getByRole('button', { name: 'ورود', exact: true })).toBeVisible();
+});
+
 test('the account button separates the phone from menu actions and restores keyboard focus', async ({ page }) => {
   await page.setViewportSize({ width: 1024, height: 720 });
   await login(page);
@@ -252,12 +269,38 @@ test('admin mobile filters, keyboard focus, long support messages and retry', as
   await expect(page.locator('.skel')).toHaveCount(0);
 });
 
+test('office usage keeps counts aligned within each group on desktop and mobile', async ({ page }) => {
+  await login(page);
+  await page.locator('a.ad-orow').first().click();
+  const card = page.getByRole('region', { name: 'آمار استفاده دفتر' });
+  await expect(card.locator('dd')).toHaveCount(5);
+  await page.evaluate(() => document.fonts.ready);
+  for (const width of [1600, 1024, 600, 560, 490, 390, 375, 320]) {
+    await page.setViewportSize({ width, height: 820 });
+    await expect(card.locator('.ad-usage-icon svg:visible')).toHaveCount(5);
+    const headings = await card.locator('.ad-usage-heading').evaluateAll((groups) =>
+      groups.map((group) => Math.round(group.firstElementChild!.getBoundingClientRect().right)));
+    if (width <= 600) expect(headings[0]).toBe(headings[1]);
+    const rows = await card.evaluate((el) => ({
+      overflow: el.scrollWidth - el.clientWidth,
+      tops: [...el.querySelectorAll('dl')].map((group) =>
+        [...group.querySelectorAll('dd')].map((item) => Math.round(item.getBoundingClientRect().top))),
+    }));
+    expect(rows.overflow).toBe(0);
+    expect(rows.tops.map((group) => new Set(group).size)).toEqual([1, 1]);
+    expect(rows.tops[0]![0] === rows.tops[1]![0]).toBe(width === 1600);
+  }
+});
+
 test('office actions validate the plan and reason, and suspension can be undone', async ({ page }) => {
   await login(page);
   await page.locator('a.ad-orow').first().click();
   const usage = page.getByRole('region', { name: 'آمار استفاده دفتر' });
   await expect(usage).toContainText(/فایل‌ها[۰-۹]+/);
   await expect(usage).toContainText(/مشتری‌ها[۰-۹]+/);
+  for (const name of ['هوش مصنوعی صدا', 'لینک دیوار', 'لینک شیپور']) {
+    await expect(usage.locator('.ad-feature').filter({ hasText: name })).toContainText(/[۰-۹]+ بار/);
+  }
   await page.getByRole('button', { name: 'تمدید یا تغییر پلن' }).click();
   const dialog = page.getByRole('dialog');
   await expect(dialog.getByRole('radio', { name: /تک‌نفره/ })).toBeDisabled();

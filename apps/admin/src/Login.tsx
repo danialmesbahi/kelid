@@ -1,5 +1,5 @@
 import { useRef, useState, type FormEvent } from 'react';
-import { Icon, Logo } from '@kelid/ui';
+import { CheckBox, Icon, Logo } from '@kelid/ui';
 import { phoneDigits, toEnDigits, toFaDigits } from '@kelid/core';
 import { api, ApiError, DEMO, type ManagerSetup } from './api';
 import { useAuth } from './auth';
@@ -22,6 +22,7 @@ export function Login() {
   useTheme();
   const otp = useRef<HTMLInputElement>(null);
   const { signIn, reason } = useAuth();
+  const [remember, setRemember] = useState(false);
   const [phone, setPhone] = useState('');
   const [password, setPassword] = useState('');
   const [code, setCode] = useState('');
@@ -52,7 +53,7 @@ export function Login() {
     setError('');
     try {
       // فقط سرور می‌تواند یک دعوت معتبر را تأیید کند. بدون کد هیچ نشستی صادر نمی‌شود.
-      if (code) await signIn(phone, password, code);
+      if (code) await signIn(phone, password, code, remember);
       else {
         const setup = await api.firstLogin(phone, password);
         setShow(false);
@@ -172,6 +173,12 @@ export function Login() {
                 {!DEMO && ' اگر رمز موقت دارید، این فیلد را خالی بگذارید.'}
               </span>
             </label>
+            {(DEMO || location.origin.startsWith('https://admin.')) && (
+              <label className="chk sm">
+                <CheckBox label="۳۰ روز در این دستگاه شخصی وارد بمانم" checked={remember} disabled={busy} onChange={setRemember} />
+                ۳۰ روز در این دستگاه شخصی وارد بمانم
+              </label>
+            )}
             {(error || reason) && (
               <p className={`vendor-feedback ${error ? 'bad' : ''}`} role="alert">
                 <Icon name={error ? 'warn' : 'lock'} size="s" />

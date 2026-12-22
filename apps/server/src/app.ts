@@ -5,6 +5,7 @@ import { LiveHub } from './sync/live';
 import { pageCsp, securityHeaders } from './headers';
 import { billingRoutes, type BillingOptions } from './billing/routes';
 import { catalogRoutes } from './billing/catalog';
+import { isDeviceOrigin } from './admin/devices';
 import { adminRoutes } from './admin/routes';
 import { betaRoutes } from './beta/routes';
 import { supportRoutes } from './support/routes';
@@ -64,6 +65,9 @@ export function buildApp({ db, logLevel = 'info', trustProxy = false, auth, cors
       const origin = req.headers.origin;
       if (!origin || !corsOrigins.includes(origin)) return;
       reply.header('access-control-allow-origin', origin).header('vary', 'Origin').header('access-control-expose-headers', 'retry-after');
+      if (req.url.startsWith('/admin/') && isDeviceOrigin(origin, corsOrigins)) {
+        reply.header('access-control-allow-credentials', 'true');
+      }
       if (req.method === 'OPTIONS') {
         return reply
           .status(204)
@@ -112,7 +116,7 @@ export function buildApp({ db, logLevel = 'info', trustProxy = false, auth, cors
     void app.register(catalogRoutes, { pool: auth.pool });
     if (billing) void app.register(billingRoutes, { appOrigins: corsOrigins, ...billing, pool: auth.pool, jwtSecret: auth.jwtSecret });
     const supportFiles = new SupportFiles(s3 ? new S3(s3) : null);
-    void app.register(adminRoutes, { pool: auth.pool, jwtSecret: auth.jwtSecret, hub, files: supportFiles });
+    void app.register(adminRoutes, { corsOrigins, pool: auth.pool, jwtSecret: auth.jwtSecret, hub, files: supportFiles });
     void app.register(betaRoutes, { pool: auth.pool, jwtSecret: auth.jwtSecret });
     void app.register(aiRoutes, { pool: auth.pool, jwtSecret: auth.jwtSecret, voice, divarApiKey });
     void app.register(supportRoutes, { pool: auth.pool, jwtSecret: auth.jwtSecret, files: supportFiles });

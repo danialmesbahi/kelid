@@ -14,6 +14,14 @@ function fakeFetch(content: string, transcript = 'آپارتمان فروشی س
 }
 
 describe('voice form filling', () => {
+  it('uses spoken property details and drops negated and unrelated model output', async () => {
+    const { impl } = fakeFetch(JSON.stringify({ kind: 'villa', ownerName: 'مالک خدا', propertyDetails: { plotArea: 120, heating: 'پکیج', rooms: 5 } }),
+      'ویلای شهرکی، ۳۰۰ متر زمین، ۱۲۰ متر بنا، پکیج نداره، مالک خدا');
+    const r = await new OpenAiVoice(cfg, impl).fill('listing', Buffer.alloc(2000), 'audio/webm', []);
+    expect(r.fields.propertyDetails).toEqual({ plotArea: 300, villaSetting: 'شهرکی' });
+    expect(r.fields.area).toBe(120);
+    expect(r.fields.ownerName).toBeUndefined();
+  });
   it('transcribes, extracts with a strict schema and cleans the result', async () => {
     const { calls, impl } = fakeFetch(JSON.stringify({ deal: 'sale', kind: 'apartment', neighborhood: 'سعادت‌آباد', area: 120, total: 'lots', street: null }));
     const r = await new OpenAiVoice(cfg, impl).fill('listing', Buffer.alloc(2000), 'audio/webm', ['سعادت‌آباد']);

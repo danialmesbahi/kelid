@@ -22,7 +22,7 @@ describe('voice draft', () => {
       deal: 'sale',
       kind: 'apartment',
       neighborhood: 'سعادت‌آباد',
-      area: 120,
+      area: 120.4,
       bedrooms: 2,
       floor: 0,
       total: 8_500_000_000,

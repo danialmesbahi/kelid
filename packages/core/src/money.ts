@@ -96,7 +96,7 @@ export function spokenNumbers(text: string): SpokenNumber[] {
         continue;
       }
       // «هزار و چهارصد» یعنی یک هزار و چهارصد؛ «میلیارد و دویست» هم یک میلیارد و دویست میلیون.
-      if (first < 0 && (scaleOf(w) ?? 0) >= 1000 && toks[j + 1]?.s === 'و') {
+      if (first < 0 && (scaleOf(w) ?? 0) >= 1000 && (toks[j + 1]?.s === 'و' || (w === 'هزار' && toks[j + 1]?.s.startsWith('متر')))) {
         first = j;
         current = 1;
       } else if (first < 0) break;

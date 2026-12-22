@@ -1,4 +1,5 @@
 import type { DealType, Listing, PropertyKind } from './model';
+import { areaLabel, propertyFacts } from './propertyDetails';
 import { toFaDigits } from './persian';
 
 const MILLION = 1_000_000;
@@ -79,11 +80,11 @@ export function hasSpec(kind: PropertyKind, spec: KindSpec): boolean {
 
 /** امکاناتی که فرم برای هر نوع ملک تیک‌شان را نشان می‌دهد. */
 export const KIND_FEATURES: Record<PropertyKind, readonly string[]> = {
-  apartment: ['پارکینگ', 'آسانسور', 'انباری', 'بالکن', 'لابی و نگهبان', 'استخر و سونا', 'روف گاردن', 'مستر'],
-  villa: ['پارکینگ', 'انباری', 'حیاط', 'استخر و سونا', 'بالکن', 'زیرزمین', 'مستر'],
-  shop: ['بالکن', 'انباری', 'پارکینگ', 'نبش', 'کرکره برقی', 'سرویس بهداشتی'],
-  office: ['پارکینگ', 'آسانسور', 'انباری', 'لابی و نگهبان', 'آشپزخانه', 'سرویس بهداشتی'],
-  land: ['سند تک‌برگ', 'دیوارکشی', 'نبش', 'آب', 'برق', 'گاز', 'جواز ساخت'],
+  apartment: ['پارکینگ', 'آسانسور', 'انباری', 'بالکن', 'لابی و نگهبان', 'استخر و سونا', 'روف گاردن', 'مستر', 'بازسازی‌شده', 'آیفون تصویری'],
+  villa: ['پارکینگ', 'انباری', 'حیاط', 'استخر و سونا', 'بالکن', 'زیرزمین', 'مستر', 'پایان کار', 'روف گاردن', 'آب', 'برق', 'گاز'],
+  shop: ['بالکن', 'انباری', 'پارکینگ', 'نبش', 'کرکره برقی', 'سرویس بهداشتی', 'ویترین', 'برق سه‌فاز', 'بالابر', 'زیرزمین'],
+  office: ['پارکینگ', 'آسانسور', 'انباری', 'لابی و نگهبان', 'آشپزخانه', 'سرویس بهداشتی', 'آبدارخانه', 'اتاق جلسه', 'سالن انتظار', 'فیبر نوری'],
+  land: ['سند تک‌برگ', 'دیوارکشی', 'نبش', 'آب', 'برق', 'گاز', 'جواز ساخت', 'دوبر', 'فاضلاب'],
 };
 const ALL_FEATURES = new Set(Object.values(KIND_FEATURES).flat());
 
@@ -168,12 +169,12 @@ export function pricePerMeter(total: number, area: number): number | undefined {
  * unit: شمارهٔ واحد هم بیاید (فقط برای دفتر؛ صفحهٔ مشتری نشانش نمی‌دهد).
  */
 export function listingFacts(l: Listing, unit = false): Array<[string, string]> {
-  const out: Array<[string, string]> = [['متراژ', `${formatArea(l.area)} متر`]];
+  const out: Array<[string, string]> = [[areaLabel(l.kind), `${formatArea(l.area)} متر`]];
   if (hasBedrooms(l)) out.push(['اتاق خواب', bedroomsLabel(l)]);
   const withUnit = unit && hasSpec(l.kind, 'unit') && l.unit !== undefined;
   if (withUnit) out.push(['طبقه و واحد', `${l.floor !== undefined ? `${floorLabel(l)} · ` : ''}واحد ${toFaDigits(l.unit!)}`]);
   else if (hasSpec(l.kind, 'floor')) out.push(['طبقه', floorLabel(l)]);
   else if (hasSpec(l.kind, 'floorsTotal')) out.push(['تعداد طبقات', l.floorsTotal ? toFaDigits(l.floorsTotal) : '—']);
   if (hasSpec(l.kind, 'yearBuilt')) out.push(['سال ساخت', l.yearBuilt ? toFaDigits(l.yearBuilt) : '—']);
-  return out;
+  return [...out, ...propertyFacts(l)];
 }

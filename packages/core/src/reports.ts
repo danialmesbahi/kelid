@@ -2,7 +2,7 @@
 import { dealCommission } from './deals';
 import { pricePerMeter } from './format';
 import { addDays, addJalaliMonths, jalaliOf, JALALI_MONTHS, startOfJalaliMonth, tehranDayKey } from './jalali';
-import { bestMatches } from './match';
+import { bestMatches, requestedNeighborhoods } from './match';
 import type { Client, Deal, DealStage, DealType, Listing, PropertyKind, Visit } from './model';
 import { normalizeForSearch } from './persian';
 
@@ -142,8 +142,8 @@ export function officeReport(data: Data, period: ReportPeriod, now = new Date())
     const p = place(l.neighborhood);
     if (p) p.listings++;
   }
-  for (const c of data.clients) for (const n of new Set(c.need.neighborhoods.map(normalizeForSearch))) {
-    const p = place(c.need.neighborhoods.find((x) => normalizeForSearch(x) === n) ?? n);
+  for (const c of data.clients) for (const n of new Set(requestedNeighborhoods(c.need).map(normalizeForSearch))) {
+    const p = place(requestedNeighborhoods(c.need).find((x) => normalizeForSearch(x) === n) ?? n);
     if (p) p.clients++;
   }
 

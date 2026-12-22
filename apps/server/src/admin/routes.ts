@@ -15,6 +15,7 @@ import { FILES_BODY_LIMIT, filesSchema, parseFiles, type FileIn, type SupportFil
 import { seatsUsed } from '../billing/routes';
 import { readCatalog } from '../billing/catalog';
 import { adminCatalogRoutes } from './catalog';
+import { forgetDevice, isDeviceOrigin, readDevice, rememberDevice } from './devices';
 import { securityRoutes } from './security';
 import { checkTotp } from './totp';
 import { managerRoutes } from './managers';
@@ -39,10 +40,13 @@ declare module 'fastify' {
   interface FastifyRequest {
     vendor: VendorAdmin | null;
     vendorVersion: number;
+    vendorDevice?: string;
+    vendorExpiry: number;
   }
 }
 
 export interface AdminOptions {
+  corsOrigins: string[];
   pool: Pool;
   jwtSecret: string;
   hub: LiveHub;
@@ -132,7 +136,7 @@ const sectionByRoute = new Map<string, VendorSection>([
   ['plans', 'plans'], ['terms', 'plans'], ['catalog', 'plans'], ['errors', 'beta'], ['feedback', 'beta'],
 ]);
 function allowed(admin: VendorAdmin, route: string) {
-  if (['/admin/me','/admin/stats','/admin/events','/admin/password','/admin/factor/setup','/admin/factor/confirm'].includes(route)) return true;
+  if (['/admin/me','/admin/logout','/admin/stats','/admin/events','/admin/password','/admin/factor/setup','/admin/factor/confirm'].includes(route)) return true;
   if (route === '/admin/plan-names') return hasRole(admin, 'offices') || hasRole(admin, 'payments');
   const group = route.split('/')[2] ?? '';
   if (group === 'managers') return hasRole(admin, 'all');
@@ -163,7 +167,7 @@ async function paymentStats(db: Db) {
   };
 }
 
-export async function adminRoutes(app: FastifyInstance, { pool, jwtSecret, hub, files }: AdminOptions) {
+export async function adminRoutes(app: FastifyInstance, { pool, jwtSecret, hub, files, corsOrigins }: AdminOptions) {
   const key = deriveKey(jwtSecret, 'vendor');
   const loginByIp = new RateLimiter(10, 10 * 60_000);
 
@@ -173,19 +177,33 @@ export async function adminRoutes(app: FastifyInstance, { pool, jwtSecret, hub, 
     admin,
   });
 
-  const requireVendor = async (req: FastifyRequest, reply: FastifyReply) => {
+  async function resolveSession(req: FastifyRequest) {
     const h = req.headers.authorization;
-    const p = h?.startsWith('Bearer ') ? readToken(key, h.slice(7)) : null;
-    if (!p || p.typ !== 'vendor' || typeof p.sub !== 'string') return reply.status(401).send({ error: 'unauthorized' });
+    if (!h?.startsWith('Bearer ')) return;
+    const token = h.slice(7);
+    if (token.startsWith('device.')) {
+      if (!isDeviceOrigin(req.headers.origin, corsOrigins)) return;
+      req.vendorDevice = token.slice(7);
+      return readDevice(pool, req, req.vendorDevice);
+    }
+    const p = readToken(key, token);
+    if (!p || p.typ !== 'vendor' || typeof p.sub !== 'string') return;
     const id = p.sub;
     const version = Number(p.ver ?? 0);
-    if (!Number.isSafeInteger(version)) return reply.status(401).send({ error: 'unauthorized' });
+    if (!Number.isSafeInteger(version)) return;
     // حسابی که غیرفعال شد همان لحظه بیرون می‌افتد، نه بعد از پایان عمر توکن.
     const admin = await withVendor(pool, async (db) => {
       const { rows } = await db.query<VendorAdmin>(`select id, name, phone, roles, ${ownerColumn} from vendor_admins where id = $1 and disabled_at is null and session_version = $2`, [id, version]);
       return rows[0];
     });
-    if (!admin) return reply.status(401).send({ error: 'unauthorized' });
+    if (admin) return { admin, version, expiry: accessExpiry(token) };
+  }
+
+  const requireVendor = async (req: FastifyRequest, reply: FastifyReply) => {
+    const found = await resolveSession(req);
+    if (!found) return reply.status(401).send({ error: 'unauthorized' });
+    const { admin, version, expiry } = found;
+    req.vendorExpiry = expiry;
     if (!allowed(admin, req.routeOptions.url ?? '')) return reply.status(403).send({ error: 'forbidden' });
     req.vendor = admin;
     req.vendorVersion = version;
@@ -201,7 +219,7 @@ export async function adminRoutes(app: FastifyInstance, { pool, jwtSecret, hub, 
     {
       schema: {
         body: body(
-          { phone: { type: 'string', maxLength: 30 }, password: { type: 'string', maxLength: PASSWORD_MAX }, code: { type: 'string', maxLength: 12 } },
+          { phone: { type: 'string', maxLength: 30 }, password: { type: 'string', maxLength: PASSWORD_MAX }, code: { type: 'string', maxLength: 12 }, remember: { type: 'boolean' } },
           ['phone', 'password', 'code'],
         ),
       },
@@ -209,7 +227,8 @@ export async function adminRoutes(app: FastifyInstance, { pool, jwtSecret, hub, 
     async (req, reply) => {
       const wait = loginByIp.take(req.ip);
       if (wait) return reply.status(429).header('retry-after', String(wait)).send({ error: 'too_many', retryAfter: wait });
-      const b = req.body as { phone: string; password: string; code: string };
+      const b = req.body as { phone: string; password: string; code: string; remember?: boolean };
+      if (b.remember && !isDeviceOrigin(req.headers.origin, corsOrigins)) return reply.code(403).send({ error: 'forbidden' });
       const phone = normalizePhone(b.phone);
       const code = toEnDigits(b.code).replace(/\s/g, '');
 
@@ -217,12 +236,19 @@ export async function adminRoutes(app: FastifyInstance, { pool, jwtSecret, hub, 
 
       if ('admin' in out) {
         req.log.info({ admin: out.admin.id }, 'vendor login');
+        reply.header('cache-control', 'no-store');
+        if (b.remember) return rememberDevice(pool, req, reply, out.admin, out.version);
         return session(out.admin, out.version);
       }
       if (out.error === 'locked') return reply.status(429).header('retry-after', String(out.retryAfter)).send({ error: 'locked', retryAfter: out.retryAfter });
       return reply.status(401).send({ error: 'bad_login' });
     },
   );
+
+  app.post('/admin/logout', { preHandler: requireVendor }, async (req, reply) => {
+    if (req.vendorDevice) await forgetDevice(pool, reply, req.vendorDevice);
+    return reply.code(204).send();
+  });
 
   app.get('/admin/me', { preHandler: requireVendor }, async (req) => ({ admin: req.vendor }));
 
@@ -235,7 +261,7 @@ export async function adminRoutes(app: FastifyInstance, { pool, jwtSecret, hub, 
     const admin = req.vendor!.id;
     if (!hub.hasVendorRoom(admin)) return reply.status(503).header('retry-after', '30').send({ error: 'busy' });
     await hub.ready();
-    const ttl = accessExpiry(req.headers.authorization!.slice(7)) - Date.now();
+    const ttl = req.vendorExpiry - Date.now();
     if (ttl <= 0) return reply.status(401).send({ error: 'unauthorized' });
 
     reply.hijack();
@@ -257,12 +283,13 @@ export async function adminRoutes(app: FastifyInstance, { pool, jwtSecret, hub, 
     const beat = setInterval(() => {
       if (!open) return;
       res.write(': \n\n');
-      withVendor(pool, (db) => db.query('select 1 from vendor_admins where id = $1 and disabled_at is null and session_version = $2', [admin, req.vendorVersion])).then(
-        (r) => r.rowCount || close(),
+      resolveSession(req).then(
+        (r) => r || close(),
         () => {},
       );
     }, VENDOR_BEAT_MS);
-    const expire = setTimeout(close, ttl);
+    // Reconnect long-lived device streams periodically without exceeding the timer limit.
+    const expire = setTimeout(close, Math.min(ttl, VENDOR_TTL * 1000));
     const remove = hub.addVendor({ admin, changed: (ids) => open && res.write(`data: ${JSON.stringify({ o: hasRole(req.vendor!, 'offices') ? ids : [] })}\n\n`), close });
     req.raw.on('close', close);
     res.on('error', close);

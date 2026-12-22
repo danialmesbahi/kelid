@@ -19,6 +19,13 @@ const base: ClientFormState = {
 };
 
 describe('client form sync', () => {
+  it('persists pins independently of typed neighborhoods and clears the last one', () => {
+    const locations = [{ lat: 35.7, lng: 51.4, hood: 'پونک', label: 'پونک، خیابان نمونه' }];
+    const state = { ...base, locations };
+    expect(clientSubmission(base, state).edited.need).toMatchObject({ locations, neighborhoods: ['ونک'] });
+    expect(clientSubmission(state, { ...state, locations: [] }).edited.need).not.toHaveProperty('locations');
+    expect(mergeClientForm(base, state, { ...base, name: 'نام تازه' }).locations).toEqual(locations);
+  });
   it('saves only the local note even if the new name has not reached the form yet', () => {
     const draft = { ...base, notes: 'عصر' };
     const remote = { ...base, name: 'رضا رضایی', private: true };

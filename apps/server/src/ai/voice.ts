@@ -76,6 +76,13 @@ export function voicePrompt(form: VoiceForm, hints: string[], year = thisYear(),
     `The current Solar Hijri year is ${year}.`,
     'Rules:',
     '- Fill only what was actually said or is unmistakably implied. Everything else is null. Never invent or guess values.',
+    ...(form === 'listing' ? [
+      '- Map colloquial Persian to the exact propertyDetails options. Use the last explicit correction. Skip uncertain alternatives, neighbours, wishes and negated features.',
+      '- Keep decimal metres. «دوبر» describes a corner or double-frontage lot, and does not specify frontage in metres. Distinguish آبدارخانه from آشپزخانه, and اتاق جلسه from work rooms.',
+      '- «فایل خصوصیه» means private=true. A private yard or entrance says nothing about visibility. Include the named street, alley, plaque and unit in address when supplied. Exclude contact info.',
+      '- Villa: area is زیربنا/اعیان, plotArea is زمین/عرصه, yardArea is حیاط. Land: area is the whole plot. Never use frontage (بر/دهنه), passage (گذر/عرض کوچه), height or mezzanine as area.',
+      '- «طبقه‌ای دو واحد» is unitsPerFloor, not unit or floor. «جواز سه طبقه» is permittedFloors. Office rooms are not bedrooms. «مالک خدا» and «مالک خداست» do not identify an owner.',
+    ] : []),
     '- Money is an integer in TOMAN. میلیون = 1,000,000; میلیارد = 1,000,000,000; هزار = 1,000; «تومن» = تومان. ریال ÷ 10. «هشت و نیم میلیارد» = 8500000000; «دو میلیارد و سیصد» = 2300000000; «یک و دویست» in a sale context = 1200000000.',
     '- The app has already converted spoken amounts and wrote each one right after it as [= N تومان]. Copy those N values exactly; do not recompute them.',
     '- «متری N» / «هر متر N» is a price per square meter: total = N × area.',
@@ -218,7 +225,7 @@ export class OpenAiVoice implements VoiceAi {
     })) as { choices?: Array<{ message?: { content?: unknown } }> };
     const content = out.choices?.[0]?.message?.content;
     const fields = withSpokenPrices(form, transcript, cleanVoiceDraft(form, parseJson(content)));
-    return { transcript, fields: mergeDrafts(form, fields, ruleDraft(form, transcript, [...hints, ...places], thisYear())) };
+    return { transcript, fields: mergeDrafts(form, fields, ruleDraft(form, transcript, [...hints, ...places], thisYear()), transcript) };
   }
 }
 
@@ -266,7 +273,7 @@ export class GeminiVoice implements VoiceAi {
     const transcript = typeof raw?.transcript === 'string' ? raw.transcript.trim().slice(0, 4000) : '';
     if (!transcript) return { transcript: '', fields: {} as VoiceDraft<F> };
     const fields = withSpokenPrices(form, transcript, cleanVoiceDraft(form, raw));
-    return { transcript, fields: mergeDrafts(form, fields, ruleDraft(form, transcript, [...hints, ...places], thisYear())) };
+    return { transcript, fields: mergeDrafts(form, fields, ruleDraft(form, transcript, [...hints, ...places], thisYear()), transcript) };
   }
 
   async fillText<F extends VoiceForm>(form: F, text: string, hints: string[], places: string[] = []): Promise<VoiceResult<F>> {
@@ -282,7 +289,7 @@ export class GeminiVoice implements VoiceAi {
     })) as { candidates?: Array<{ content?: { parts?: Array<{ text?: unknown }> } }> };
     const raw = (out.candidates?.[0]?.content?.parts ?? []).map((p) => (typeof p.text === 'string' ? p.text : '')).join('');
     const fields = withSpokenPrices(form, transcript, cleanVoiceDraft(form, parseJson(raw)));
-    return { transcript, fields: mergeDrafts(form, fields, ruleDraft(form, transcript, [...hints, ...places], thisYear())) };
+    return { transcript, fields: mergeDrafts(form, fields, ruleDraft(form, transcript, [...hints, ...places], thisYear()), transcript) };
   }
 }
 

@@ -5,6 +5,16 @@ import { showMessage } from './messages';
 import { showFailure } from './actions';
 import { router } from 'expo-router';
 import {
+  PROPERTY_FIELDS,
+  PROPERTY_GROUPS,
+  areaLabel,
+  detailInputs, fillDetailInputs,
+  detailLabel,
+  detailOptions,
+  kindLabel,
+  parsePropertyInputs,
+  type PropertyInputs,
+  type PropertyKey,
   buildingAge,
   buildingAgeLabel,
   featuresFor,
@@ -28,6 +38,7 @@ import { phoneDigits } from './auth/api';
 import { canSeeOwnerPhone, useAuth } from './auth/AuthContext';
 import { FillAssistant } from './fill';
 import { CheckRow, Field, FormPage, MoneyField, OptionCards, Section, amountText, numText, parseAmount, parseDecimal, parseNum } from './form';
+import { Picker } from './Picker';
 import { ListingPhotos, PhotoPick } from './photos';
 import { Icon, Segmented, T } from './ui';
 import { dealColor, font, useColors, usePrefs } from './theme';
@@ -66,6 +77,7 @@ type State = {
   floorsTotal: string;
   unit: string;
   yearBuilt: string;
+  details: PropertyInputs;
   features: string[];
   total: string;
   deposit: string;
@@ -93,6 +105,7 @@ function toState(l?: Listing, officeCity = ''): State {
     floorsTotal: numText(l?.floorsTotal),
     unit: numText(l?.unit),
     yearBuilt: numText(l?.yearBuilt),
+    details: detailInputs(l?.propertyDetails),
     features: l?.features ?? [],
     total: amountText(l?.price.total),
     deposit: amountText(l?.price.deposit),
@@ -112,14 +125,14 @@ function priceOf(f: State): Price {
     : { deposit: parseAmount(f.deposit), ...(f.deal === 'rent' ? { monthlyRent: parseAmount(f.rent) } : {}) };
 }
 
-type Errors = Partial<Record<'neighborhood' | 'area' | 'ownerPhone' | keyof Price, string>>;
+type Errors = Partial<Record<'neighborhood' | 'area' | 'ownerPhone' | keyof Price | PropertyKey, string>>;
 
 function check(f: State): Errors {
   const out: Errors = listingPriceErrors(f.deal, priceOf(f));
   if (!f.neighborhood.trim()) out.neighborhood = 'محله ملک را بنویسید.';
   if (!parseDecimal(f.area)) out.area = 'متراژ را بنویسید.';
   if (f.ownerPhone && !/^0\d{10}$/.test(toEnDigits(f.ownerPhone))) out.ownerPhone = 'شماره مالک باید ۱۱ رقم باشد و با ۰ شروع شود؛ مثلاً ۰۹۱۲۳۴۵۶۷۸۹.';
-  return out;
+  return { ...out, ...parsePropertyInputs(f.kind, f.details).errors };
 }
 
 function toFields(f: State, l?: Listing): ListingFields {
@@ -140,6 +153,7 @@ function toFields(f: State, l?: Listing): ListingFields {
     floorsTotal: only('floorsTotal', f.floorsTotal),
     unit: only('unit', f.unit),
     yearBuilt: only('yearBuilt', f.yearBuilt),
+    propertyDetails: parsePropertyInputs(f.kind, f.details).details,
     features: featuresFor(f.kind, f.features, l?.kind === f.kind ? l.features : []),
     price,
     // تبدیل رهن و اجاره فعلاً فقط در وب و ویندوز تنظیم می‌شود؛ اینجا دست نمی‌خورد.
@@ -156,6 +170,7 @@ function withDraft(f: State, d: ListingDraft): State {
   const n = { ...f };
   if (d.deal) n.deal = d.deal;
   if (d.kind) n.kind = d.kind;
+  n.details = fillDetailInputs(n.details, n.kind, d.propertyDetails);
   for (const k of ['neighborhood', 'street', 'address', 'ownerName', 'ownerBestTime'] as const) if (d[k]) n[k] = d[k];
   for (const k of ['area', 'bedrooms', 'floor', 'floorsTotal', 'unit', 'yearBuilt'] as const) if (d[k] !== undefined) n[k] = numText(d[k]);
   const extra: string[] = [];
@@ -211,7 +226,10 @@ export function ListingForm({
   const errors = showErrors ? validation : {};
   const [saving, setSaving] = useState(false);
   const [photos, setPhotos] = useState<NewPhoto[]>([]);
+  const { main, more } = PROPERTY_GROUPS[f.kind];
+  const [expanded, setExpanded] = useState(() => !!listing && PROPERTY_GROUPS[listing.kind].more.some((key) => !!listing.propertyDetails?.[key]));
   const [custom, setCustom] = useState('');
+  const [stackFeatures, setStackFeatures] = useState(false);
   const set =
     <K extends keyof State>(k: K) =>
     (v: State[K]) => {
@@ -237,6 +255,7 @@ export function ListingForm({
     setShowErrors(true);
     if (validation.neighborhood) return focus('neighborhood');
     if (validation.area) return focus('area');
+    for (const key of main) if (validation[key]) return focus(key);
     if (validation.total) return focus('total');
     if (validation.deposit) return focus('deposit');
     if (validation.monthlyRent) return focus('monthlyRent');
@@ -274,6 +293,7 @@ export function ListingForm({
         withLink={!listing}
         onDraft={(d) => {
           setBeforeFill((b) => b ?? f);
+          if (PROPERTY_GROUPS[d.kind ?? f.kind].more.some(key => d.propertyDetails?.[key] !== undefined)) setExpanded(true);
           setF((x) => withDraft(x, d));
         }}
         onUndo={() => {
@@ -316,7 +336,7 @@ export function ListingForm({
           <View style={{ width: '50%', paddingHorizontal: 7 }}>
             <Field
               inputRef={field('area')}
-              label="متراژ"
+              label={areaLabel(f.kind)}
               req
               value={f.area}
               onChange={(v) => set('area')(toEnDigits(v).replace(/[^\d.]/g, ''))}
@@ -341,18 +361,43 @@ export function ListingForm({
             </View>
           )}
         </View>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -4, rowGap: 8 }}>
-          {allFeatures.map((x) => (
-            <View key={x} style={{ width: '50%', paddingHorizontal: 4 }}>
-              <CheckRow
-                label={x}
-                value={f.features.includes(x)}
-                onChange={(on) => set('features')(on ? [...f.features, x] : f.features.filter((y) => y !== x))}
-              />
-            </View>
-          ))}
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -7, rowGap: 14 }}>
+          {(expanded ? [...main, ...more] : main).map((key) => {
+            const def = PROPERTY_FIELDS[key];
+            const label = detailLabel(key);
+            const value = f.details[key] ?? '';
+            const update = (v: string) => set('details')({ ...f.details, [key]: v });
+            return (
+              <View key={key} style={{ width: '50%', paddingHorizontal: 7 }}>
+                {'options' in def ? (
+                  <Picker label={label} value={value} options={detailOptions(def.options)} onChange={update} />
+                ) : (
+                  <Field inputRef={field(key)} label={label} value={value} error={errors[key]}
+                    keyboard={def.unit ? 'decimal-pad' : 'number-pad'}
+                    onChange={(v) => update(def.unit ? toEnDigits(v).replace(/[٫/,،]/g, '.').replace(/[^\d.]/g, '') : toEnDigits(v).replace(/\D/g, '').slice(0, 3))} />
+                )}
+              </View>
+            );
+          })}
         </View>
-        <View style={{ flexDirection: 'row', gap: 8 }}>
+        <Pressable accessibilityRole="button" accessibilityState={{ expanded }} onPress={() => setExpanded(!expanded)} style={{ paddingVertical: 10 }}>
+          <T w="semibold" color={c.priText}>{expanded ? 'جزئیات کمتر' : 'جزئیات بیشتر'} {kindLabel[f.kind]}</T>
+        </Pressable>
+        <View onLayout={(e) => setStackFeatures(e.nativeEvent.layout.width < 308)}>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -4, rowGap: 8 }}>
+            {allFeatures.map((x) => (
+              <View key={x} style={{ width: stackFeatures ? '100%' : '50%', paddingHorizontal: 4 }}>
+                <CheckRow
+                  label={x}
+                  value={f.features.includes(x)}
+                  style={{ paddingHorizontal: 8, gap: 8 }}
+                  onChange={(on) => set('features')(on ? [...f.features, x] : f.features.filter((y) => y !== x))}
+                />
+              </View>
+            ))}
+          </View>
+        </View>
+        <View style={{ flexDirection: stackFeatures ? 'column' : 'row', gap: 8 }}>
           <TextInput
             value={custom}
             onChangeText={setCustom}
@@ -361,7 +406,7 @@ export function ListingForm({
             placeholderTextColor={c.faint}
             accessibilityLabel="افزودن امکان دیگر"
             style={{
-              flex: 1,
+              flex: stackFeatures ? undefined : 1,
               height: 50,
               paddingHorizontal: 14,
               borderRadius: 12,
@@ -381,6 +426,7 @@ export function ListingForm({
             style={{
               flexDirection: 'row',
               alignItems: 'center',
+              justifyContent: 'center',
               gap: 8,
               height: 50,
               paddingHorizontal: 16,

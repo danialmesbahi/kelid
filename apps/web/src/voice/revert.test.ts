@@ -2,6 +2,17 @@ import { describe, expect, it } from 'vitest';
 import { applyDraft, revertDraft } from './revert';
 
 describe('revertDraft', () => {
+  it('preserves manual edits to a detail through rephrasing and undo', () => {
+    type Form = { details: Record<string, string> };
+    let cur: Form = { details: { deed: 'تک‌برگ' } };
+    const draft = applyDraft<Form, Form['details']>((update) => { cur = update(cur); },
+      (state, details) => ({ details: { ...state.details, ...details } }), { frontage: '8', height: '3' });
+    cur = { details: { ...cur.details, frontage: '9' } };
+    const next = draft.replace({ frontage: '8', height: '4' });
+    expect(cur.details).toEqual({ deed: 'تک‌برگ', frontage: '9', height: '4' });
+    next.undo();
+    expect(cur.details).toStrictEqual({ deed: 'تک‌برگ', frontage: '9' });
+  });
   it('undoes only what the draft set and keeps later manual edits', () => {
     const before = { area: '', phone: '', features: [] as string[], notes: 'x' };
     const after = { ...before, area: '120', features: ['پارکینگ'] };

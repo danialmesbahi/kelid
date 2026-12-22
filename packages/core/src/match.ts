@@ -1,6 +1,12 @@
 import type { ClientNeed, Listing } from './model';
 import { normalizeForSearch } from './persian';
 
+/** حذف پین فقط محله همان پین را حذف می‌کند و انتخاب دستی باقی می‌ماند. */
+export function requestedNeighborhoods(need: ClientNeed): string[] {
+  if (!need.locations?.length) return need.neighborhoods;
+  return [...new Set([...need.neighborhoods, ...need.locations.flatMap(p => p.hood ? [p.hood] : [])])];
+}
+
 export interface MatchResult {
   score: number;
   reasons: string[];
@@ -79,7 +85,8 @@ export function matchListing(l: Listing, need: ClientNeed): MatchResult {
   }
 
   const hood = normalizeForSearch(l.neighborhood);
-  if (need.neighborhoods.length === 0 || need.neighborhoods.some((n) => normalizeForSearch(n) === hood)) {
+  const neighborhoods = requestedNeighborhoods(need);
+  if (neighborhoods.length === 0 || neighborhoods.some((n) => normalizeForSearch(n) === hood)) {
     score += 30;
     reasons.push('محله');
   } else {

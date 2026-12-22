@@ -2,7 +2,7 @@ import { useWrite } from '../layout/useWrite';
 import { memo, useCallback, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { Art, CheckBox, Cover, Icon, Plaque, Segmented } from '@kelid/ui';
-import { bestMatches, dealLabel, describeMatch, formatToman, listingTitle, toFaDigits, type Client } from '@kelid/core';
+import { bestMatches, dealLabel, describeMatch, formatToman, listingTitle, requestedNeighborhoods, toFaDigits, type Client } from '@kelid/core';
 import { useQuery, useStore } from '../data';
 import { clientsQuery } from '../queries';
 import { PageSkeleton } from '../layout/PageSkeleton';
@@ -31,7 +31,8 @@ function needSummary(c: Client): string {
   const n = c.need;
   const parts = [needDeal[n.deal]];
   if (n.bedroomsMin) parts.push(`${toFaDigits(n.bedroomsMin)} خواب`);
-  if (n.neighborhoods[0]) parts.push(n.neighborhoods[0]);
+  const first = requestedNeighborhoods(n)[0];
+  if (first) parts.push(toFaDigits(first));
   if (n.budgetMax) parts.push(`تا ${formatToman(n.budgetMax)}`);
   return parts.join(' · ');
 }
@@ -243,7 +244,7 @@ export function ClientsPage() {
               <h3 id="nd" className="t3">دنبال چه می‌گردد</h3>
               <div className="facts" style={{ gridTemplateColumns: 'repeat(4, minmax(0, 1fr))' }}>
                 <div><small>معامله</small><b>{needDeal[cur.need.deal]}</b></div>
-                <div><small>محله‌ها</small><b style={{ fontSize: 15 }}>{cur.need.neighborhoods.join('، ') || 'فرقی ندارد'}</b></div>
+                <div><small>محله‌ها</small><b style={{ fontSize: 15 }}>{requestedNeighborhoods(cur.need).join('، ') || (cur.need.locations?.length ? 'روی نقشه' : 'فرقی ندارد')}</b></div>
                 <div><small>متراژ</small><b>{areaText(cur)}</b></div>
                 <div><small>بودجه</small><b style={{ fontSize: cur.need.rentMax ? 15 : undefined }}>{budgetText(cur)}</b></div>
               </div>

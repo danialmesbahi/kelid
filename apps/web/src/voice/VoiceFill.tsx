@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Icon, Skeleton } from '@kelid/ui';
-import { dealLabel, formatArea, formatToman, normalizeForSearch, toFaDigits, type ClientDraft, type ListingDraft, type VoiceDraft, type VoiceForm } from '@kelid/core';
+import { propertyDraftChips, dealLabel, formatArea, formatToman, normalizeForSearch, toFaDigits, type ClientDraft, type ListingDraft, type VoiceDraft, type VoiceForm } from '@kelid/core';
 import { mergeDrafts, ruleDraft } from '@kelid/core/voiceRules';
 import { VOICE_MAX_SECONDS } from '@kelid/core/voice';
 import { jalaliOf, tehranDayKey } from '@kelid/core/jalali';
@@ -34,6 +34,7 @@ export function draftChips(form: VoiceForm, d: ListingDraft | ClientDraft): stri
     const l = d as ListingDraft;
     push(l.deal && dealLabel[l.deal]);
     push(l.kind && KIND[l.kind]);
+    out.push(...propertyDraftChips(l.propertyDetails));
     push(l.neighborhood);
     push(l.street && (/^(خیابان|خ\.|بلوار|کوچه|میدان)/.test(l.street) ? l.street : `خیابان ${l.street}`));
     push(l.address && 'نشانی کامل');
@@ -264,7 +265,7 @@ export function VoiceFill<F extends VoiceForm>({ form, onDraft, withLink = true 
       if (status !== 'signedIn' || !api) return apply(local(), t);
       const r = await withToken((tok) => api.textFill(tok, { form, text: t, hints: hoods ?? [], places }));
       // اگر سرور چیزی نفهمید، قاعده‌های خود برنامه هم یک بار امتحان می‌کنند تا متن معقول بی‌نتیجه نماند.
-      apply({ ...r, fields: mergeDrafts(form, r.fields, local().fields) }, t);
+      apply({ ...r, fields: mergeDrafts(form, r.fields, local().fields, t) }, t);
     } catch (e) {
       if (!mounted.current) return;
       if (e instanceof ApiError && (e.code === 'offline' || e.code === 'no_ai' || e.code === 'ai_failed')) apply(local(), t);

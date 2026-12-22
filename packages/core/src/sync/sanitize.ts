@@ -1,3 +1,4 @@
+import { isPropertyDetails } from '../propertyDetails';
 import { completeMobile } from '../persian';
 import type { SyncKind } from './types';
 
@@ -21,6 +22,12 @@ const obj = (shape: Record<string, Check>, required: string[] = []): Check => (v
   Object.entries(v).every(([k, x]) => shape[k]?.(x) ?? false);
 const deal = oneOf('sale', 'rent', 'full');
 const propertyKind = oneOf('apartment', 'villa', 'shop', 'office', 'land');
+const clientLocation = obj({
+  lat: (v) => num(v) && Math.abs(v as number) <= 90,
+  lng: (v) => num(v) && Math.abs(v as number) <= 180,
+  label: (v) => typeof v === 'string' && !!v.trim() && v.length <= 500,
+  hood: (v) => typeof v === 'string' && v.length <= 200,
+}, ['lat', 'lng', 'label']);
 
 const SPECS: Record<SyncKind, Record<string, Check>> = {
   listing: {
@@ -39,6 +46,7 @@ const SPECS: Record<SyncKind, Record<string, Check>> = {
     convertRate: optNum,
     yearBuilt: optNum,
     location: (v) => v === null || (obj({ lat: num, lng: num }, ['lat', 'lng'])(v) && Math.abs((v as { lat: number }).lat) <= 90 && Math.abs((v as { lng: number }).lng) <= 180),
+    propertyDetails: (v) => v === null || isPropertyDetails(v),
     features: strList,
     price: obj({ total: optNum, deposit: optNum, monthlyRent: optNum }),
     negotiable: bool,
@@ -60,6 +68,7 @@ const SPECS: Record<SyncKind, Record<string, Check>> = {
       deal,
       kinds: (v) => Array.isArray(v) && v.every(propertyKind),
       neighborhoods: strList,
+      locations: (v) => Array.isArray(v) && v.length <= 200 && v.every(clientLocation),
       areaMin: optNum,
       areaMax: optNum,
       bedroomsMin: optNum,

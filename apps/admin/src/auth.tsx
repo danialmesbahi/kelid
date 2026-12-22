@@ -2,8 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { validRoles } from '@kelid/core/vendorAccess';
 import { api, ApiError, type Admin, type AdminApi, type AdminSession } from './api';
 
-// ورود روی همین دستگاه می‌ماند (localStorage) تا بستن و باز کردن برنامه گوشی دوباره رمز نخواهد (خواست مهدی)؛
-// عمر توکن را سرور می‌دهد (هشت ساعت) و بعدش، یا با «خروج»، دوباره رمز و کد لازم است.
+// برای دستگاه شخصی فقط شناسه در مرورگر می‌ماند. اعتبار ورود به کوکی HttpOnly هم وابسته است.
 const KEY = 'kelid.admin.session';
 
 interface Stored {
@@ -20,7 +19,7 @@ interface AuthValue {
   /** چرا بیرون آمد (زمان ورود تمام شد)، برای پیام صفحه ورود */
   reason: string | null;
   startSession: (r: AdminSession) => void;
-  signIn: (phone: string, password: string, code: string) => Promise<void>;
+  signIn: (phone: string, password: string, code: string, remember: boolean) => Promise<void>;
   signOut: (reason?: string) => void;
   /** تماس با سرور با توکن همین ورود؛ اگر سرور ورود را نپذیرفت، بیرون می‌آید. */
   call: <T>(fn: (api: AdminApi, token: string) => Promise<T>) => Promise<T>;
@@ -53,6 +52,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     } catch {
       /* حافظه مرورگر در دسترس نیست */
     }
+    const token = current.current?.token;
+    if (!why && token?.startsWith('device.')) void api?.logout(token).catch(() => {});
     current.current = null;
     setSession(null);
     setReason(why ?? null);
@@ -61,10 +62,29 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // پایان عمر توکن: بی‌صدا بیرون، با پیام روشن روی صفحه ورود.
   useEffect(() => {
     if (!session) return;
-    const t = setTimeout(() => {
-      if (current.current === session) signOut('زمان ورود تمام شد؛ دوباره وارد شوید.');
-    }, Math.max(0, session.exp - Date.now()));
-    return () => clearTimeout(t);
+    // ۳۰ روز از حداکثر زمان یک تایمر مرورگر بیشتر است.
+    let timer: ReturnType<typeof setTimeout>;
+    const check = () => {
+      clearTimeout(timer);
+      if (current.current !== session) return;
+      const left = session.exp - Date.now();
+      if (left <= 0) signOut('زمان ورود تمام شد. دوباره وارد شوید.');
+      else timer = setTimeout(check, Math.min(left, 2_147_483_647));
+    };
+    const storage = (e: StorageEvent) => {
+      if (e.key === KEY && e.newValue === null && current.current === session) {
+        current.current = null;
+        setSession(null);
+      }
+    };
+    check();
+    window.addEventListener('storage', storage);
+    window.addEventListener('pageshow', check);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener('storage', storage);
+      window.removeEventListener('pageshow', check);
+    };
   }, [session, signOut]);
 
   const startSession = useCallback((r: AdminSession) => {
@@ -79,9 +99,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setSession(s);
   }, []);
 
-  const signIn = useCallback(async (phone: string, password: string, code: string) => {
+  const signIn = useCallback(async (phone: string, password: string, code: string, remember: boolean) => {
     if (!api) throw new ApiError('server');
-    startSession(await api.login(phone, password, code));
+    startSession(await api.login(phone, password, code, remember));
   }, [startSession]);
 
   const call = useCallback(

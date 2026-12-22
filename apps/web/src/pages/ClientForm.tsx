@@ -4,7 +4,7 @@ import { Link, useBlocker, useNavigate, useParams } from 'react-router';
 import { Icon, Segmented, Switch, useClientForm, type ClientFormState as FormState, type IconName } from '@kelid/ui';
 import {
   bestMatches, formatToman, normalizeForSearch, normalizePhone, toEnDigits, toFaDigits,
-  type Client, type ClientDraft, type ClientTemperature, type DealType, type PropertyKind,
+  type Client, type ClientDraft, type ClientLocation, type ClientTemperature, type DealType, type PropertyKind,
 } from '@kelid/core';
 import { useQuery, useStore } from '../data';
 import { PageSkeleton } from '../layout/PageSkeleton';
@@ -18,6 +18,8 @@ import { VoiceFill } from '../voice/VoiceFill';
 import { applyDraft } from '../voice/revert';
 import { useCanSetPrivate, useMyId, VisibilityPick } from '../layout/Visibility';
 import { FormNotFound } from '../layout/FormNotFound';
+import { usePrefsContext } from '../App';
+import { ClientLocationDialog } from '../map/LocationPick';
 
 // همان کارت‌های فرم فایل، با زبان مشتری: او می‌خرد یا اجاره می‌کند.
 const DEALS: Array<{ value: DealType; cls: string; icon: IconName; label: string; hint: string }> = [
@@ -49,6 +51,7 @@ const numText = (n?: number) => (n === undefined ? '' : String(n));
 function toState(c?: Client): FormState {
   return {
     name: c?.name ?? '', phone: phoneDigits(c?.phone ?? ''), deal: c?.need.deal ?? 'sale', kinds: c?.need.kinds ?? ['apartment'], neighborhoods: c?.need.neighborhoods ?? [],
+    locations: c?.need.locations ?? [],
     areaMin: numText(c?.need.areaMin), areaMax: numText(c?.need.areaMax), bedroomsMin: numText(c?.need.bedroomsMin),
     budget: amountText(c?.need.budgetMax), rent: amountText(c?.need.rentMax),
     temperature: c?.temperature ?? 'warm', waiting: c?.waitingForNews ?? false, notes: c?.notes ?? '',
@@ -93,6 +96,19 @@ function AmountField({ label, value, onChange, example }: { label: string; value
   );
 }
 
+function NeighborhoodTag({ name, onEdit, onRemove }: { name: string; onEdit?: () => void; onRemove: () => void }) {
+  return (
+    <span className="tag ok client-hood">
+      {onEdit ? (
+        <button type="button" aria-label={`ویرایش موقعیت ${name} روی نقشه`} onClick={onEdit}>{name}</button>
+      ) : <span>{name}</span>}
+      <button type="button" className="client-hood-remove" aria-label={`حذف ${name}`} onClick={onRemove}>
+        <Icon name="x" size="s" />
+      </button>
+    </span>
+  );
+}
+
 function Section({ legend, children }: { legend: string; children: ReactNode }) {
   return (
     <fieldset className="col" style={{ border: 0, margin: 0, padding: 0, gap: 14 }}>
@@ -112,6 +128,10 @@ function ClientForm({ client, onSaved }: { client?: Client; onSaved: (c: Client,
   const data = useQuery('client-form', async (s) => ({ clients: await s.listClients(), listings: await s.listListings() }));
   const { f, setF, submission, dirty } = useClientForm(client, toState);
   const [hood, setHood] = useState('');
+  const { city } = usePrefsContext();
+  const [picking, setPicking] = useState<'new' | ClientLocation | null>(null);
+  const toast = useToast();
+  const locations = f.locations ?? [];
   const [error, setError] = useState('');
   const [nameErr, setNameErr] = useState(false);
   const [phoneErr, setPhoneErr] = useState(false);
@@ -142,7 +162,7 @@ function ClientForm({ client, onSaved }: { client?: Client; onSaved: (c: Client,
   const duplicate = phone.length >= 7 ? data?.clients.find((c) => c.id !== client?.id && normalizePhone(c.phone) === phone) : undefined;
 
   // پیشنهاد محله از فایل‌های خود دفتر؛ آنچه انتخاب شده یا با متن تایپ‌شده جور نیست کنار می‌رود.
-  const chosen = new Set(f.neighborhoods.map(normalizeForSearch));
+  const chosen = new Set([...f.neighborhoods, ...locations.flatMap(p => p.hood ? [p.hood] : [])].map(normalizeForSearch));
   const typed = normalizeForSearch(hood);
   const suggestions = [...new Set((data?.listings ?? []).map((l) => l.neighborhood))]
     .filter((n) => !chosen.has(normalizeForSearch(n)) && (!typed || normalizeForSearch(n).includes(typed)))
@@ -275,21 +295,22 @@ function ClientForm({ client, onSaved }: { client?: Client; onSaved: (c: Client,
           </Section>
 
           <Section legend="۳. کجا؟">
-            {f.neighborhoods.length > 0 && (
+            {(f.neighborhoods.length > 0 || locations.length > 0) && (
               <div className="rw" style={{ gap: 8, flexWrap: 'wrap' }} aria-label="محله‌های انتخاب‌شده">
                 {f.neighborhoods.map((n) => (
-                  <span key={n} className="tag ok" style={{ paddingLeft: 4 }}>
-                    {n}
-                    <button type="button" aria-label={`حذف ${n}`} onClick={() => set('neighborhoods')(f.neighborhoods.filter((x) => x !== n))}
-                      style={{ border: 0, background: 'transparent', color: 'inherit', width: 24, height: 24, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', borderRadius: 99 }}>
-                      <Icon name="x" size="s" />
-                    </button>
-                  </span>
+                  <NeighborhoodTag key={`name-${n}`} name={n}
+                    onRemove={() => set('neighborhoods')(f.neighborhoods.filter((x) => x !== n))} />
+                ))}
+                {locations.map((point, i) => (
+                  <NeighborhoodTag key={`pin-${point.lat},${point.lng}`}
+                    name={point.hood?.trim() || `موقعیت ${toFaDigits(i + 1)}`}
+                    onEdit={() => setPicking(point)}
+                    onRemove={() => set('locations')(locations.filter((_, j) => j !== i))} />
                 ))}
               </div>
             )}
             <div className="rw" style={{ gap: 8 }}>
-              <input className="fld" value={hood} onChange={(e) => setHood(e.target.value)} placeholder={f.neighborhoods.length ? 'محله دیگر' : 'نام محله؛ اگر فرقی ندارد خالی بگذارید'} aria-label="افزودن محله"
+              <input className="fld" value={hood} onChange={(e) => setHood(e.target.value)} placeholder={chosen.size ? 'محله دیگر' : 'نام محله؛ اگر فرقی ندارد خالی بگذارید'} aria-label="افزودن محله"
                 onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addHood(hood); } }} style={{ flex: 1 }} />
               <button type="button" className="btn btn-s" onClick={() => addHood(hood)} disabled={!hood.trim()}><Icon name="plus" size="s" />افزودن</button>
             </div>
@@ -301,6 +322,25 @@ function ClientForm({ client, onSaved }: { client?: Client; onSaved: (c: Client,
                 ))}
               </div>
             )}
+            <button type="button" className="btn btn-s" disabled={locations.length >= 200} onClick={() => setPicking('new')}>
+              <Icon name="pin" />افزودن موقعیت جدید
+            </button>
+            {picking !== null && <ClientLocationDialog
+              city={city} deal={f.deal} hood={hood.trim() || f.neighborhoods[0] || ''}
+              value={picking === 'new' ? undefined : picking}
+              onClose={() => setPicking(null)}
+              onPick={(point) => {
+                const next = [...locations];
+                const index = picking === 'new' ? next.length : next.findIndex(p => p.lat === picking.lat && p.lng === picking.lng);
+                if (index < 0) toast('این موقعیت قبلا حذف شده است.');
+                else if (next.some((p, i) => i !== index && p.lat === point.lat && p.lng === point.lng)) toast('این موقعیت قبلا اضافه شده است.');
+                else {
+                  next[index] = point;
+                  set('locations')(next);
+                }
+                setPicking(null);
+              }}
+            />}
           </Section>
 
           <Section legend="۴. اندازه">

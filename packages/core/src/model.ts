@@ -1,3 +1,5 @@
+import type { PropertyDetails } from './propertyDetails';
+
 /** نوع معامله؛ رنگ پلاک فایل از همین می‌آید. */
 export type DealType = 'sale' | 'rent' | 'full';
 
@@ -44,6 +46,7 @@ export interface Listing {
   yearBuilt?: number;
   /** جای ملک روی نقشه؛ مثل نشانی کامل فقط برای دفتر. */
   location?: GeoPoint;
+  propertyDetails?: PropertyDetails;
   features: string[];
   price: Price;
   /** رهن و اجاره / رهن کامل: قابل تبدیل با این نرخ (اجارهٔ ماهانهٔ هر ۱۰۰ میلیون تومان ودیعه). نبودنش یعنی تبدیل نمی‌شود. */
@@ -75,10 +78,16 @@ export interface Photo {
 
 export type ClientTemperature = 'hot' | 'warm' | 'cold';
 
+export interface ClientLocation extends GeoPoint {
+  label: string;
+  hood?: string;
+}
+
 export interface ClientNeed {
   deal: DealType;
   kinds: PropertyKind[];
   neighborhoods: string[];
+  locations?: ClientLocation[];
   areaMin?: number;
   areaMax?: number;
   bedroomsMin?: number;

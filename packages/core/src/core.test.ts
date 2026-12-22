@@ -154,8 +154,8 @@ describe('fields by property kind', () => {
     expect(listingFacts(l, true).map(([k]) => k)).toEqual(['متراژ', 'اتاق خواب', 'طبقه و واحد', 'سال ساخت']);
     expect(listingFacts(l, true)[2]![1]).toBe('۳ از ۵ · واحد ۹');
     expect(listingFacts(l).map(([k]) => k)).toEqual(['متراژ', 'اتاق خواب', 'طبقه', 'سال ساخت']);
-    expect(listingFacts({ ...l, kind: 'land' }).map(([k]) => k)).toEqual(['متراژ']);
-    expect(listingFacts({ ...l, kind: 'villa' }).map(([k]) => k)).toEqual(['متراژ', 'اتاق خواب', 'تعداد طبقات', 'سال ساخت']);
+    expect(listingFacts({ ...l, kind: 'land' }).map(([k]) => k)).toEqual(['متراژ زمین']);
+    expect(listingFacts({ ...l, kind: 'villa' }).map(([k]) => k)).toEqual(['متراژ زیربنا', 'اتاق خواب', 'تعداد طبقات', 'سال ساخت']);
   });
 });
 

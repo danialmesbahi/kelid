@@ -2,6 +2,7 @@ import { KIND_FEATURES } from './format';
 import type { ClientTemperature, DealType, PropertyKind } from './model';
 import { spokenAmounts, spokenNumbers } from './money';
 import { normalizePhone } from './store';
+import { cleanPropertyDetails, PROPERTY_FIELDS, type PropertyDetails } from './propertyDetails';
 
 export { annotateAmounts, spokenAmounts, type SpokenAmount } from './money';
 
@@ -15,6 +16,7 @@ export const VOICE_MAX_SECONDS = 55;
 
 /** پیش‌نویس فایل از روی صحبت؛ مبلغ‌ها به تومان. */
 export interface ListingDraft {
+  propertyDetails?: PropertyDetails;
   deal?: DealType;
   kind?: PropertyKind;
   neighborhood?: string;
@@ -70,8 +72,9 @@ const KINDS: PropertyKind[] = ['apartment', 'villa', 'shop', 'office', 'land'];
 const TEMPS: ClientTemperature[] = ['hot', 'warm', 'cold'];
 
 type Spec =
+  | { t: 'details'; d: string }
   | { t: 'text'; max: number; d: string }
-  | { t: 'int'; min: number; max: number; d: string }
+  | { t: 'int' | 'area'; min: number; max: number; d: string }
   | { t: 'bool'; d: string }
   | { t: 'enum'; of: readonly string[]; d: string }
   | { t: 'enums'; of: readonly string[]; d: string }
@@ -81,12 +84,13 @@ type Spec =
 const TOMAN = 1_000_000_000_000_000; // سقف معقول: هزار هزار میلیارد تومان
 
 const LISTING: Record<keyof ListingDraft, Spec> = {
+  propertyDetails: { t: 'details', d: 'Explicit details of this property only. Null for guessed, negated, ambiguous or conflicting information.' },
   deal: { t: 'enum', of: DEALS, d: 'sale = فروش, rent = رهن و اجاره (deposit + monthly rent), full = رهن کامل (deposit only)' },
   kind: { t: 'enum', of: KINDS, d: 'apartment = آپارتمان, villa = ویلایی/خانه, shop = مغازه, office = دفتر کار/اداری, land = زمین/کلنگی' },
   neighborhood: { t: 'text', max: 80, d: 'neighbourhood name only, as written in Persian (e.g. سعادت‌آباد)' },
   street: { t: 'text', max: 120, d: 'street / alley name' },
   address: { t: 'text', max: 300, d: 'full address if a precise one (plaque, unit, alley) was spoken' },
-  area: { t: 'int', min: 1, max: 1_000_000, d: 'area in square metres' },
+  area: { t: 'area', min: 1, max: 1_000_000, d: 'area in square metres' },
   bedrooms: { t: 'int', min: 0, max: 50, d: 'number of bedrooms (خواب)' },
   floor: { t: 'int', min: 0, max: 200, d: 'which floor the unit is on; همکف = 0' },
   floorsTotal: { t: 'int', min: 1, max: 200, d: 'total floors of the building' },
@@ -98,7 +102,7 @@ const LISTING: Record<keyof ListingDraft, Spec> = {
   rent: { t: 'int', min: 1, max: TOMAN, d: 'rent only: monthly rent in Toman' },
   negotiable: { t: 'bool', d: 'true if price is negotiable (قابل مذاکره، جای چانه دارد), false if fixed (مقطوع)' },
   description: { t: 'text', max: 2000, d: 'other useful details that fit no other field (light, renovation, view, access), as a short clean Persian sentence' },
-  ownerName: { t: 'text', max: 80, d: 'owner name, e.g. آقای رضایی' },
+  ownerName: { t: 'text', max: 80, d: 'Actual person named as owner. «مالک خدا» is a saying, never a person.' },
   ownerPhone: { t: 'phone', d: 'owner phone number, digits only' },
   ownerBestTime: { t: 'text', max: 80, d: 'best time to call the owner, e.g. عصرها' },
   status: { t: 'enum', of: ['active', 'reserved'], d: 'reserved = already promised to someone / owner took a deposit («رزرو»، «رزروه»، «بیعانه گرفته»، «بیعانه دادن»، «دست یکیه»، «فعلا نگهش داشتن»); active only if said it is still available («هنوز هست»، «موجوده»); otherwise null' },
@@ -126,9 +130,20 @@ const specs = (form: VoiceForm): Record<string, Spec> => (form === 'listing' ? L
 
 function jsonType(s: Spec): object {
   switch (s.t) {
+    case 'details':
+      return {
+        type: ['object', 'null'],
+        additionalProperties: false,
+        required: Object.keys(PROPERTY_FIELDS),
+        properties: Object.fromEntries(Object.entries(PROPERTY_FIELDS).map(([key, field]) => [key, 'options' in field
+          ? { description: field.label, type: ['string', 'null'], enum: [...field.options, null] }
+          : { description: [field.label, field.unit].join(' ').trim(), type: [field.unit ? 'number' : 'integer', 'null'] }])),
+      };
     case 'text':
     case 'phone':
       return { type: ['string', 'null'] };
+    case 'area':
+      return { type: ['number', 'null'] };
     case 'int':
       return { type: ['integer', 'null'] };
     case 'bool':
@@ -155,17 +170,28 @@ export function voiceSchema(form: VoiceForm): object {
 
 const text = (v: unknown, max: number) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, max) : '');
 
+/** برای آگهی و گفتار؛ نام‌هایی مانند خدایی و خدادادی نام واقعی‌اند. */
+export function placeholderOwner(value: string): boolean {
+  const name = value.normalize('NFKC').replace(/ك/g, 'ک').replace(/ي/g, 'ی')
+    .replace(/[\u064b-\u065fـ]/g, '').replace(/[^\p{L}]+/gu, ' ').trim();
+  return /^(?:(?:نام|مالک|مالکش|صاحب|اصلی|ملک|فقط|جناب|آقا|آقای|خانم) )*خدا(?:ست|س|وند|وندست|ونده|ستش|ی متعال)?(?:$| (?:است|هست|ه|مالک|متعال|و|بنده|ما|من|فروشنده|مشاور|این|تنها|صاحب|یکی|یکیست)(?: |$))/.test(name);
+}
+
 function clean(s: Spec, v: unknown): unknown {
   if (v === null || v === undefined) return undefined;
   switch (s.t) {
+    case 'details':
+      return cleanPropertyDetails(v);
     case 'text':
       return text(v, s.max) || undefined;
     case 'phone': {
       const p = typeof v === 'string' || typeof v === 'number' ? normalizePhone(String(v)) : '';
       return p.length >= 5 && p.length <= 15 ? p : undefined;
     }
+    case 'area':
     case 'int': {
-      const n = Math.round(typeof v === 'number' ? v : typeof v === 'string' ? Number(v) : NaN);
+      const value = typeof v === 'number' ? v : typeof v === 'string' ? Number(v) : NaN;
+      const n = s.t === 'area' ? Math.round(value * 100) / 100 : Math.round(value);
       return Number.isFinite(n) && n >= s.min && n <= s.max ? n : undefined;
     }
     case 'bool':
@@ -195,6 +221,14 @@ export function cleanVoiceDraft<F extends VoiceForm>(form: F, raw: unknown): Voi
   for (const [k, s] of Object.entries(specs(form))) {
     const v = clean(s, (raw as Record<string, unknown>)[k]);
     if (v !== undefined) out[k] = v;
+  }
+  if (form === 'listing') {
+    if (out.propertyDetails && out.kind) {
+      const details = cleanPropertyDetails(out.propertyDetails, out.kind as PropertyKind);
+      if (details) out.propertyDetails = details;
+      else delete out.propertyDetails;
+    }
+    if (typeof out.ownerName === 'string' && placeholderOwner(out.ownerName)) delete out.ownerName;
   }
   // نوع معامله گفته نشده ولی قیمت گفته شده: «اجاره» یعنی رهن و اجاره، «قیمت کل» یعنی فروش؛ وگرنه فیلد قیمت در فرم پنهان می‌ماند.
   if (form === 'listing' && !out.deal) {
@@ -277,5 +311,6 @@ export function withSpokenPrices<F extends VoiceForm>(form: F, transcript: strin
 
 /** چند فیلد از فرم را این صحبت پر کرد (برای پیام «۷ مورد پر شد»). */
 export function draftSize(d: ListingDraft | ClientDraft): number {
-  return Object.keys(d).length;
+  const details = 'propertyDetails' in d && d.propertyDetails;
+  return Object.keys(d).length + (details ? Object.keys(details).length - 1 : 0);
 }
