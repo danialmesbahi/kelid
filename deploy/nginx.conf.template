@@ -3,6 +3,13 @@ server {
     listen 80;
     server_name @DOMAIN@ app.@DOMAIN@ admin.@DOMAIN@ api.@DOMAIN@;
     location /.well-known/acme-challenge/ { root /var/www/html; }
+    # Serve only the existing eNamad proof on the public site without a redirect.
+    location ~ "^/(?:30260260|۳۰۲۶۰۲۶۰)\.txt$" {
+        if ($host != @DOMAIN@) { return 308 https://$host$request_uri; }
+        root /srv/boomelk/current;
+        try_files /site$uri =404;
+        expires -1;
+    }
     location / { return 308 https://$host$request_uri; }
 }
 

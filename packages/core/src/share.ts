@@ -1,3 +1,4 @@
+import { areaLabel, propertyFacts } from './propertyDetails';
 import type { Listing, PropertyKind } from './model';
 import { dealLabel, floorLabel, formatArea, formatToman, hasSpec, listingTitle } from './format';
 import { formatPlaque, toFaDigits } from './persian';
@@ -38,11 +39,12 @@ export function listingShareSections(l: Listing, officeCity = ''): ShareSection[
   if (notes.length) price.push(['', notes.join(' · ')]);
   out.push({ title: 'قیمت', icon: '💰', rows: price });
 
-  const specs: Array<[string, string]> = [['نوع ملک', kindLabel[l.kind]], ['متراژ', `${formatArea(l.area)} متر`]];
+  const specs: Array<[string, string]> = [['نوع ملک', kindLabel[l.kind]], [areaLabel(l.kind), `${formatArea(l.area)} متر`]];
   if (hasSpec(l.kind, 'bedrooms') && l.bedrooms > 0) specs.push(['اتاق خواب', toFaDigits(l.bedrooms)]);
   if (hasSpec(l.kind, 'floor') && l.floor !== undefined) specs.push(['طبقه', floorLabel(l)]);
   else if (hasSpec(l.kind, 'floorsTotal') && l.floorsTotal) specs.push(['تعداد طبقات', toFaDigits(l.floorsTotal)]);
   if (hasSpec(l.kind, 'yearBuilt') && l.yearBuilt) specs.push(['سال ساخت', toFaDigits(l.yearBuilt)]);
+  specs.push(...propertyFacts(l));
   out.push({ title: 'مشخصات', icon: '📐', rows: specs });
 
   if (l.features.length) out.push({ title: 'امکانات', icon: '✨', rows: l.features.map((f) => ['', f]) });

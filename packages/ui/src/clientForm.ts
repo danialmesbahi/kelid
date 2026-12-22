@@ -16,6 +16,7 @@ export type ClientFormState = {
   deal: DealType;
   kinds: PropertyKind[];
   neighborhoods: string[];
+  locations?: Client['need']['locations'];
   areaMin: string;
   areaMax: string;
   bedroomsMin: string;
@@ -49,6 +50,7 @@ function toClient(f: ClientFormState): NewClient {
       deal: f.deal,
       kinds: f.kinds,
       neighborhoods: f.neighborhoods,
+      ...(f.locations?.length ? { locations: f.locations } : {}),
       areaMin: numberOf(f.areaMin),
       areaMax: numberOf(f.areaMax),
       bedroomsMin: numberOf(f.bedroomsMin),

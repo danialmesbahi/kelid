@@ -15,6 +15,56 @@ const noteMark: Record<Note['kind'], { icon: 'msg' | 'cal' | 'lock' | 'check'; l
   resume: { icon: 'check', label: 'رفع تعلیق' },
 };
 
+function OfficeUsage({ usage }: { usage: OfficeDetail['usage'] }) {
+  const metric = (key: keyof typeof usage, label: string, icon: 'files' | 'users' | 'mic' | 'download', shortLabel?: string) => {
+    const tool = key !== 'listings' && key !== 'clients';
+    return (
+      <div className={tool ? 'ad-usage-stat ad-feature' : 'ad-usage-stat'}>
+        <dt className="sm mute">
+          <span className="ad-usage-icon"><Icon name={icon} /></span>
+          {shortLabel ? (
+            <>
+              <span className="ad-usage-full">{label}</span>
+              <span className="ad-usage-short">{shortLabel}</span>
+            </>
+          ) : label}
+        </dt>
+        <dd><b>{formatGrouped(usage[key])}</b>{tool && <span className="xs mute"> بار</span>}</dd>
+      </div>
+    );
+  };
+
+  return (
+    <section className="card ad-usage" aria-labelledby="office-usage">
+      <div className="ad-usage-groups">
+        <div>
+          <div className="ad-usage-heading">
+            <h2 id="office-usage" className="b">آمار استفاده دفتر</h2>
+            <span className="xs mute">آخرین همگام‌سازی</span>
+          </div>
+          <dl>
+            {metric('listings', 'فایل‌ها', 'files')}
+            {metric('clients', 'مشتری‌ها', 'users')}
+          </dl>
+        </div>
+        {usage.voice != null && (
+          <div>
+            <div className="ad-usage-heading">
+              <h3 className="b">استفاده از ابزارها</h3>
+              <span className="xs mute">دفعات موفق از زمان فعال شدن آمار</span>
+            </div>
+            <dl>
+              {metric('voice', 'هوش مصنوعی صدا', 'mic', 'ثبت صوتی')}
+              {metric('divar', 'لینک دیوار', 'download')}
+              {metric('sheypoor', 'لینک شیپور', 'download')}
+            </dl>
+          </div>
+        )}
+      </div>
+    </section>
+  );
+}
+
 /** یک دفتر: اشتراک، همکاران، پرداخت‌ها و سابقه پشتیبانی؛ تمدید، تعلیق و یادداشت از همین‌جا. */
 export function OfficePage() {
   const { id = '' } = useParams();
@@ -151,24 +201,7 @@ export function OfficePage() {
           </div>)}
         </div>
 
-        {usage && (
-          <section className="card ad-usage" aria-labelledby="office-usage">
-            <div>
-              <h2 id="office-usage" className="b">آمار استفاده دفتر</h2>
-              <span className="xs mute">بر اساس آخرین همگام‌سازی</span>
-            </div>
-            <div className="ad-usage-stat">
-              <Icon name="files" />
-              <span className="sm">فایل‌ها</span>
-              <b>{formatGrouped(usage.listings)}</b>
-            </div>
-            <div className="ad-usage-stat">
-              <Icon name="users" />
-              <span className="sm">مشتری‌ها</span>
-              <b>{formatGrouped(usage.clients)}</b>
-            </div>
-          </section>
-        )}
+        {usage && <OfficeUsage usage={usage} />}
 
         <div className="ad-split">
           <section className="card ad-card" aria-labelledby="ad-notes">

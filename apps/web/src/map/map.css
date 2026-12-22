@@ -1,15 +1,33 @@
-/* جای ملک روی نقشه (فرم فایل) */
-.lp { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
-.lp-head { display: flex; align-items: center; gap: 12px; min-height: 24px; }
-.lp-head .lbl { flex-direction: row; align-items: baseline; gap: 8px; }
-
-.lp-box {
-  position: relative; height: 380px; overflow: hidden; isolation: isolate;
-  /* نیشگون روی برچسب و دکمه‌های نقشه هم صفحه را بزرگ نکند */
-  touch-action: pan-x pan-y;
-  border: 1px solid var(--line); border-radius: 18px; background: var(--map-land);
-  box-shadow: var(--sh);
+.lp.lp-inline {
+  display: grid; width: 100%; height: auto; margin: 0; min-width: 0;
+  grid-template-columns: minmax(0, 1fr); grid-template-rows: auto clamp(248px, 38dvh, 380px) auto;
+  box-shadow: none; border-radius: 16px; border: 1px solid var(--line); overscroll-behavior: auto;
 }
+.lp-inline .lp-box { touch-action: pan-y pinch-zoom; }
+.lp-inline .lp-head, .lp-inline .lp-foot { padding: 12px; grid-template-columns: minmax(0, 1fr); }
+.lp-inline .lp-down { overflow: auto; padding: 10px; }
+.lp-inline .lp-attr { bottom: 2px; }
+.lp-inline .lp-locate.btn { bottom: 24px; }
+.lp-inline .lp-status { min-width: 0; overflow-wrap: anywhere; }
+@media (max-width: 360px) {
+  .lp-inline .lp-head { flex-wrap: wrap; gap: 6px; }
+  .lp-inline .lp-head > div { max-width: 100%; }
+}
+.lp {
+  width: min(760px, 94vw); height: min(760px, 92dvh); max-width: none; max-height: none;
+  padding: 0; margin: auto; border: 0; border-radius: 22px; box-shadow: var(--sh-lg);
+  color: var(--ink); background: var(--paper); overflow: hidden; overscroll-behavior: contain;
+}
+.lp[open] { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; }
+.lp::backdrop { background: rgba(0, 0, 0, .5); }
+.lp-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; min-width: 0;
+  padding: max(12px, env(safe-area-inset-top)) 16px 12px; border-bottom: 1px solid var(--line);
+}
+.lp-head > div { display: grid; min-width: 0; }
+.lp-head span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lp-head .btn { flex: none; min-height: 44px; }
+.lp-box { position: relative; overflow: hidden; isolation: isolate; background: var(--map-land); touch-action: none; }
 /* سبک خود کتابخانه (بعداً بار می‌شود) position را relative می‌کند؛ با این انتخاب‌گر قوی‌تر جای نقشه می‌ماند */
 .lp .lp-map { position: absolute; inset: 0; }
 .lp-map:focus-visible { outline: 2px solid var(--pri-text); outline-offset: -2px; border-radius: inherit; }
@@ -17,8 +35,7 @@
 
 /* پین: قطره‌ای به رنگ پلاک، نوکش دقیقاً وسط نقشه. موقع کشیدن کمی بلند می‌شود و سایه‌اش کوچک. */
 .lp-pin {
-  /* نوک پین روی مرکز نقشه است که با فاصلهٔ پایینی (engine.ts) در ۳۸٪ ارتفاع نشسته، تا برچسب نشانی زیرش جا شود */
-  position: absolute; left: 50%; top: 38%; z-index: 2; width: 40px; height: 52px; margin: -52px 0 0 -20px;
+  position: absolute; left: 50%; top: 50%; z-index: 2; width: 40px; height: 52px; margin: -52px 0 0 -20px;
   pointer-events: none; color: var(--sale);
 }
 .lp-pin.rent { color: var(--rent); }
@@ -46,33 +63,21 @@
   opacity: 0; transform: scale(.3); transition: opacity 200ms ease, transform 320ms cubic-bezier(.2, .8, .2, 1);
 }
 .lp-pin.on:not(.lift)::after { opacity: 1; transform: none; }
-.lp-tip {
-  position: absolute; bottom: calc(100% + 10px); left: 50%; translate: -50% 0; white-space: nowrap;
-  padding: 7px 12px; border-radius: 10px; background: var(--ink); color: var(--paper);
-  font-size: 13px; font-weight: 600; box-shadow: var(--sh-lg);
-}
-.lp-tip::after {
-  content: ""; position: absolute; top: 100%; left: 50%; margin-left: -6px;
-  border: 6px solid transparent; border-top-color: var(--ink);
-}
-
 /* دکمه‌های نقشه: ستون کنار نقشه، هم‌شکل دکمه‌های خود برنامه */
 .lp-ctl { position: absolute; top: 12px; inset-inline-end: 12px; z-index: 3; display: flex; flex-direction: column; gap: 8px; }
 .lp-ctl button {
-  display: grid; place-items: center; width: 40px; height: 40px; padding: 0;
+  display: grid; place-items: center; width: 44px; height: 44px; padding: 0;
   border: 1px solid color-mix(in srgb, var(--line) 80%, transparent); border-radius: 12px;
   background: color-mix(in srgb, var(--paper) 86%, transparent); color: var(--ink);
   -webkit-backdrop-filter: blur(10px) saturate(1.4); backdrop-filter: blur(10px) saturate(1.4);
   box-shadow: 0 6px 16px -8px rgba(18, 20, 18, .28), var(--sh); transition: background-color var(--t-fast) ease;
 }
 .lp-ctl button:hover { background: var(--paper); }
-.lp-grp { display: flex; flex-direction: column; border-radius: 12px; box-shadow: 0 6px 16px -8px rgba(18, 20, 18, .28), var(--sh); }
-.lp-grp button { box-shadow: none; }
-.lp-grp button:first-child { border-end-start-radius: 0; border-end-end-radius: 0; border-bottom: 0; }
-.lp-grp button:last-child { border-start-start-radius: 0; border-start-end-radius: 0; }
-.lp-ctl button.busy .ic { animation: lp-pulse 1s ease-in-out infinite; }
-@keyframes lp-pulse { 50% { opacity: .35; } }
 
+.lp .lp-locate {
+  position: absolute; bottom: 14px; inset-inline-end: 12px; z-index: 3; min-height: 44px;
+  background: var(--paper); color: var(--pri-text); box-shadow: var(--sh-lg); border: 1px solid var(--line);
+}
 .lp-attr {
   position: absolute; bottom: 6px; inset-inline-start: 8px; z-index: 2; direction: ltr;
   padding: 1px 6px; border-radius: 6px; background: color-mix(in srgb, var(--paper) 75%, transparent);
@@ -86,88 +91,23 @@
 .lp-down .ic { color: var(--faint); margin-bottom: 4px; }
 .lp-down .btn { margin-top: 8px; height: 38px; }
 
-.lp-foot { display: flex; align-items: center; gap: 8px; min-height: 34px; }
-.lp-foot .btn { height: 34px; padding: 0 12px; font-size: 13.5px; }
-.lp-ok { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--pri-tint); color: var(--pri-text); }
 
-/* راهنمای «با دو انگشت / Ctrl» خود کتابخانه، با قلم و رنگ برنامه */
-.lp .maplibregl-cooperative-gesture-screen {
-  font-family: inherit; font-size: 15px; font-weight: 600; line-height: 1.8; padding: 24px;
-  background: color-mix(in srgb, var(--deep) 62%, transparent); color: var(--deep-ink);
+.lp-foot {
+  border-top: 1px solid var(--line); padding: 12px 16px max(12px, env(safe-area-inset-bottom));
+  display: grid; gap: 10px; align-items: center;
 }
-
-/* تمام‌صفحه */
-.lp.full {
-  position: fixed; inset: 0; z-index: 80; gap: 0; padding: 0;
-  background: var(--paper); animation: kl-fadein 160ms ease both;
+.lp-status { line-height: 1.7; max-height: 3.4em; overflow: auto; }
+@media (max-width: 680px), (max-height: 540px) {
+  .lp { width: 100%; height: 100dvh; border-radius: 0; }
 }
-.lp.full .lp-head {
-  padding: 10px 16px; padding-top: max(10px, env(safe-area-inset-top)); border-bottom: 1px solid var(--line);
-  justify-content: space-between; min-height: 64px;
-}
-.lp.full .lp-box { flex: 1; height: auto; border: 0; border-radius: 0; box-shadow: none; }
-.lp.full .lp-foot { padding: 10px 16px; padding-bottom: max(10px, env(safe-area-inset-bottom)); border-top: 1px solid var(--line); }
-
-@media (max-width: 640px) {
-  .lp-box { border-radius: 16px; }
+@media (max-height: 480px) {
+  .lp-head { padding-block: 4px; }
+  .lp-foot { grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; padding-block: 6px max(6px, env(safe-area-inset-bottom)); }
+  .lp-ctl { flex-direction: row; }
+  .lp-down { padding: 4px; overflow: auto; }
+  .lp-down .ic { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {
   .lp-pin svg, .lp-dot, .lp-pin::after { transition: none; }
   .lp-pin.lift svg { transform: none; }
-  .lp-ctl button.busy .ic { animation: none; }
-  .lp.full { animation: none; }
-}
-
-/* برچسب نشانی: مثل جاکلیدی با نخ از پین آویزان است و با کمی تاب می‌آید */
-.lp-tag {
-  position: absolute; top: calc(38% + 16px); left: 50%; z-index: 3; translate: -50% 0;
-  display: flex; flex-direction: column; align-items: stretch; gap: 3px; width: min(360px, calc(100% - 24px));
-  padding: 18px 16px 14px; border: 1px solid var(--line); border-radius: 20px;
-  background: var(--paper); color: var(--ink); box-shadow: var(--sh-lg), 0 2px 6px rgba(18, 20, 18, .08);
-  transform-origin: 50% -16px; animation: lp-swing 620ms cubic-bezier(.3, 1.4, .5, 1) both;
-}
-/* نخ و سوراخ جاکلیدی */
-.lp-tag::before {
-  content: ""; position: absolute; bottom: 100%; left: 50%; width: 2px; height: 18px; margin-left: -1px;
-  background: linear-gradient(var(--line2), var(--mute)); border-radius: 2px;
-}
-.lp-tag::after {
-  content: ""; position: absolute; top: 6px; left: 50%; width: 8px; height: 8px; margin-left: -4px;
-  border-radius: 50%; background: var(--sunk); box-shadow: inset 0 1px 1px rgba(18, 20, 18, .25);
-}
-.lp-tag-k { font-size: 11.5px; font-weight: 700; color: var(--sale); }
-.lp-tag.rent .lp-tag-k { color: var(--rent); }
-.lp-tag.full .lp-tag-k { color: var(--full); }
-.app.dark .lp-tag-k { color: var(--pri-text); }
-.lp-tag-h { font-size: 19px; line-height: 1.45; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-/* زنجیرهٔ نشانی از بزرگ به کوچک: خیابان اصلی ‹ خیابان یا کوچه ‹ پلاک */
-.lp-tag-path { display: flex; flex-wrap: wrap; align-items: center; row-gap: 2px; font-size: 14px; font-weight: 600; color: var(--ink2); }
-.lp-tag-step { display: inline-flex; align-items: center; white-space: nowrap; }
-.lp-tag-step .ic { width: 14px; height: 14px; margin: 0 3px; color: var(--faint); }
-.lp-tag-near { display: flex; align-items: center; gap: 4px; font-size: 12.5px; color: var(--mute); }
-.lp-tag-near .ic { width: 14px; height: 14px; flex: none; }
-.lp .lp-tag-go {
-  display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 44px; margin-top: 10px; padding: 0 14px;
-  border: 0; border-radius: 13px; background: var(--sale); color: var(--deep-ink); font-weight: 700; font-size: 14.5px;
-  transition: filter var(--t-fast) ease;
-}
-.lp-tag.rent .lp-tag-go { background: var(--rent); }
-.lp-tag.full .lp-tag-go { background: var(--full); }
-.lp-tag-go:hover { filter: brightness(1.1); }
-.lp-tag-ok {
-  display: flex; align-items: center; justify-content: center; gap: 6px; height: 44px; margin-top: 10px; padding: 0 10px;
-  border-radius: 13px; background: var(--pri-tint); color: var(--pri-text); font-size: 13.5px; font-weight: 600;
-}
-@keyframes lp-swing {
-  0% { opacity: 0; transform: translateY(-10px) rotate(-7deg); }
-  45% { opacity: 1; transform: rotate(3.5deg); }
-  72% { transform: rotate(-1.5deg); }
-  100% { transform: none; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .lp-tag { animation: none; }
-}
-/* گوشی: بزرگ‌نمایی با دو انگشت؛ ستون دکمه‌ها کوتاه می‌شود تا با برچسب نشانی روی هم نیفتد */
-@media (max-width: 640px) {
-  .lp:not(.full) .lp-grp { display: none; }
 }

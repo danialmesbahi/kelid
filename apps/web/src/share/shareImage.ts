@@ -111,7 +111,10 @@ export async function renderShareImage(store: KelidStore, l: Listing, office: st
 
   // ارتفاع کارت به محتوا بستگی دارد (امکانات یا نام دفتر ممکن است نباشند)
   const featuresH = l.features.length ? 84 : 0;
-  const H = PAD + photoH + 538 + featuresH;
+  const rowH = 132;
+  const rows = Math.ceil(facts.length / 4);
+  const columns = Math.ceil(facts.length / rows);
+  const H = PAD + photoH + 538 + featuresH + (rows - 1) * rowH;
 
   const canvas = document.createElement('canvas');
   canvas.width = W;
@@ -216,25 +219,27 @@ export async function renderShareImage(store: KelidStore, l: Listing, office: st
 
   // ── مشخصات در خانه‌های کنار هم، مثل جدول «مشخصات» صفحهٔ فایل
   y += 40;
-  const boxH = 132;
+  const boxH = rows * rowH;
   ctx.fillStyle = t.sunk;
   ctx.beginPath();
   ctx.roundRect(PAD, y, inner, boxH, 26);
   ctx.fill();
-  const colW = inner / facts.length;
   facts.forEach(([k, v], i) => {
-    const cx = right - colW * i - colW / 2;
+    const row = Math.floor(i / columns);
+    const col = i % columns;
+    const top = y + row * rowH;
+    const colW = inner / Math.min(columns, facts.length - row * columns);
+    const cx = right - colW * (col + 0.5);
     ctx.textAlign = 'center';
     font(ctx, 26, 500);
     ctx.fillStyle = t.mute;
-    ctx.fillText(k, cx, y + 50);
+    ctx.fillText(k, cx, top + 50, colW - 24);
     font(ctx, 36, 800);
     ctx.fillStyle = t.ink;
-    ctx.fillText(fit(ctx, v, colW - 24), cx, y + 100);
-    if (i > 0) {
-      ctx.fillStyle = t.line;
-      ctx.fillRect(right - colW * i - 1, y + 28, 2, boxH - 56);
-    }
+    ctx.fillText(v, cx, top + 100, colW - 24);
+    ctx.fillStyle = t.line;
+    if (col > 0) ctx.fillRect(right - colW * col - 1, top + 28, 2, rowH - 56);
+    else if (row > 0) ctx.fillRect(PAD + 28, top - 1, inner - 56, 2);
   });
   y += boxH;
 

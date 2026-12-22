@@ -1,3 +1,6 @@
+const fields = (v: unknown): v is Record<string, unknown> =>
+  !!v && typeof v === 'object' && !Array.isArray(v);
+
 /**
  * برگرداندن یک پر کردن خودکار بی پاک کردن ویرایش دستی کاربر:
  * - فیلدی که پیش‌نویس عوض کرده و از آن موقع دست نخورده، به مقدار پیش از پیش‌نویس برمی‌گردد.
@@ -12,8 +15,12 @@ export function revertDraft<T extends object>(cur: T, before: T, after: T, notes
     const a = after[k];
     const c = cur[k];
     if (Object.is(a, b)) continue;
-    if (Object.is(c, a)) out[k] = b;
-    else if (Array.isArray(a) && Array.isArray(b) && Array.isArray(c)) {
+    if (Object.is(c, a)) {
+      if (Object.hasOwn(before, k)) out[k] = b;
+      else delete out[k];
+    } else if (k === 'details' && fields(a) && fields(b) && fields(c)) {
+      out[k] = revertDraft(c, b, a);
+    } else if (Array.isArray(a) && Array.isArray(b) && Array.isArray(c)) {
       const added = new Set(a.filter((x) => !b.includes(x)));
       out[k] = c.filter((x) => !added.has(x)) as T[keyof T];
     } else if (notes.includes(k) && typeof a === 'string' && typeof b === 'string' && typeof c === 'string' && c.startsWith(a) && /^[\s،,.]/.test(c.slice(a.length))) {
@@ -58,7 +65,17 @@ function place<T extends object, D>(setF: (fn: (x: T) => T) => void, withDraft: 
         const out = { ...withDraft(base, d2) };
         const wouldBe = withDraft(b, d2);
         for (const k of Object.keys(out) as Array<keyof T>) {
-          if (!same(cur[k], a[k]) && same(wouldBe[k], a[k])) out[k] = cur[k];
+          const current = cur[k], prev = a[k], predicted = wouldBe[k], next = out[k];
+          if (k === 'details' && fields(current) && fields(prev) && fields(predicted) && fields(next)) {
+            const edited: Record<string, unknown> = { ...next };
+            for (const key of Object.keys(predicted)) {
+              if (!same(current[key], prev[key]) && same(predicted[key], prev[key])) {
+                if (Object.hasOwn(current, key)) edited[key] = current[key];
+                else delete edited[key];
+              }
+            }
+            out[k] = edited as T[keyof T];
+          } else if (!same(current, prev) && same(predicted, prev)) out[k] = current;
         }
         return [base, out];
       }),

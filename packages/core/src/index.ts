@@ -1,4 +1,5 @@
 export * from './model';
+export * from './propertyDetails';
 export * from './listingPrice';
 export * from './id';
 export * from './persian';

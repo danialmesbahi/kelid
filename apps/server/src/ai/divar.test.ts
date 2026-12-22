@@ -31,6 +31,13 @@ function post(deal: 'فروش مسکونی' | 'اجارهٔ مسکونی', rows:
 }
 
 describe('divar link', () => {
+  it('does not turn the saying مالک خدا into a contact', () => {
+    const body = post('فروش مسکونی', []);
+    body.sections.push({ section_name: 'DESCRIPTION', widgets: [{ widget_type: 'DESCRIPTION_ROW', data: { text: 'مالک خدا، بازدید عصر' } }] });
+    const text = divarText(body);
+    expect(text).toContain('مالک خدا');
+    expect(ruleDraft('listing', text, [], 1405).ownerName).toBeUndefined();
+  });
   it('accepts only divar ad links', () => {
     expect(divarToken('https://divar.ir/v/آپارتمان-نمونه/AbCd12_x')).toBe('AbCd12_x');
     expect(divarToken(' http://www.divar.ir/v/AbCd12_x?utm=1 ')).toBe('AbCd12_x');

@@ -139,7 +139,7 @@ export function FileDetailPage() {
           <section aria-labelledby="fx" className="col" style={{ gap: 12 }}>
             <h2 id="fx" className="t2">مشخصات</h2>
             {/* فقط مشخصاتی که این نوع ملک دارد؛ زمین طبقه و سال ساخت ندارد. */}
-            <div className="facts" style={{ gridTemplateColumns: `repeat(${facts.length}, minmax(0, 1fr))` }}>
+            <div className="facts fd-specs">
               {facts.map(([k, v]) => <div key={k}><small>{k}</small><b>{v}</b></div>)}
             </div>
           </section>

@@ -7,7 +7,8 @@ import { nodeSqliteDriver, openEncrypted } from './nodeDriver';
 import { SqlStore } from './sqlStore';
 import { migrations } from './schema';
 import { seed } from '../seed';
-import { matchListing } from '../match';
+import { matchListing, requestedNeighborhoods } from '../match';
+import { sanitizeFields } from '../sync/sanitize';
 import { MemoryStore, normalizePhone, type KelidStore, type NewClient } from '../store';
 
 const dirs: string[] = [];
@@ -45,6 +46,26 @@ async function clientScenario(store: KelidStore) {
 }
 
 describe('clients on SqlStore', () => {
+  it('round-trips customer pins in SQLite, outbox and sync without flattening manual neighborhoods', async () => {
+    const file = tempFile();
+    const db = openEncrypted(Database as never, file, 'k');
+    const store = await SqlStore.open(nodeSqliteDriver(db), seed);
+    const point = { lat: 35.7, lng: 51.4, label: 'تهران، ونک', hood: 'ونک' };
+    const need = { ...tenant.need, locations: [point, { lat: 35.701, lng: 51.41, label: '35.701, 51.41' }] };
+    const c = await store.addClient({ ...tenant, need });
+    const row = db.prepare("SELECT payload FROM outbox WHERE entity_id = ?").get(c.id) as { payload: string };
+    expect(sanitizeFields('client', JSON.parse(row.payload)).need).toEqual(need);
+    db.close();
+    const again = openEncrypted(Database as never, file, 'k');
+    const restored = (await (await SqlStore.open(nodeSqliteDriver(again), seed)).getClient(c.id))!;
+    expect(restored.need).toEqual(need);
+    expect(requestedNeighborhoods(restored.need)).toEqual(['پونک', 'ونک']);
+    expect(sanitizeFields('client', { need: tenant.need })).toEqual({ need: tenant.need });
+    for (const invalid of [{ ...point, lat: 91 }, { ...point, lng: -181 }, { ...point, label: 3 }, null]) {
+      expect(sanitizeFields('client', { need: { ...need, locations: [invalid] } })).not.toHaveProperty('need');
+    }
+    again.close();
+  });
   it('adds, edits, archives and restores with outbox rows of only changed fields', async () => {
     const db = openEncrypted(Database as never, tempFile(), 'k');
     const store = await SqlStore.open(nodeSqliteDriver(db), seed);

@@ -1,3 +1,4 @@
+import { propertyFacts } from './propertyDetails';
 import { newId } from './id';
 import type { Client, Deal, DealType, Listing, Todo, Visit, Photo } from './model';
 import { completeMobile, normalizeForSearch, toEnDigits } from './persian';
@@ -97,7 +98,7 @@ export interface KelidStore {
 
 export function searchText(l: Listing): string {
   const plaque = l.plaque === null ? '' : String(l.plaque).padStart(3, '0');
-  return normalizeForSearch(`${plaque} ${listingTitle(l)} ${l.neighborhood} ${l.street}`);
+  return normalizeForSearch(`${plaque} ${listingTitle(l)} ${l.neighborhood} ${l.street} ${propertyFacts(l).flat().join(' ')}`);
 }
 
 /** شماره تلفن برای مقایسه: ارقام لاتین، بدون فاصله و خط، و ۹۸+ به جای ۰. */
@@ -120,7 +121,7 @@ export function changedClientFields(cur: NewClient, next: NewClient): Partial<Ne
 }
 
 export function clientSearchText(c: Pick<Client, 'name' | 'phone' | 'need'>): string {
-  return normalizeForSearch(`${c.name} ${c.need.neighborhoods.join(' ')} ${normalizePhone(c.phone)}`);
+  return normalizeForSearch([c.name, ...c.need.neighborhoods, ...(c.need.locations ?? []).map(p => p.label), normalizePhone(c.phone)].join(' '));
 }
 
 /**

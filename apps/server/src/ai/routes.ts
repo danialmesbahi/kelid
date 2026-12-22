@@ -3,10 +3,12 @@ import type { Pool } from '../db';
 import { authGuard } from '../auth/routes';
 import { RateLimiter } from '../auth/rateLimit';
 import { requireActive } from '../billing/subscription';
+import { countUsage } from '../sync/usage';
 import { TEXT_MAX, VOICE_MIMES, type VoiceAi, type VoiceResult } from './voice';
 import { DivarError, divarToken, fetchDivar } from './divar';
 import { fetchSheypoor, sheypoorId } from './sheypoor';
 import { ruleDraft } from '@kelid/core/voiceRules';
+import { cleanVoiceDraft } from '@kelid/core/voice';
 import { jalaliOf, tehranDayKey } from '@kelid/core/jalali';
 
 // صدای حدود دو دقیقه با opus زیر یک مگابایت است؛ سقف برای ضبط‌های mp4 آیفون جا دارد.
@@ -73,7 +75,9 @@ export async function aiRoutes(app: FastifyInstance, { pool, jwtSecret, voice, d
     const hints = [...new Set((b.hints ?? []).map((h) => h.trim()).filter(Boolean))].slice(0, 40);
     const places = [...new Set((b.places ?? []).map((h) => h.trim()).filter(Boolean))];
     try {
-      return await selected.fill(b.form, bytes, b.mime, hints, places);
+      const result = await selected.fill(b.form, bytes, b.mime, hints, places);
+      await countUsage(pool, req.auth!.off, 'voice').catch(() => req.log.warn('voice usage unavailable'));
+      return result;
     } catch (e) {
       req.log.error({ err: e }, 'voice fill failed');
       return reply.status(502).send({ error: 'ai_failed' });
@@ -124,6 +128,9 @@ export async function aiRoutes(app: FastifyInstance, { pool, jwtSecret, voice, d
     }
     const r = filled ?? { transcript: ad.text, fields: ruleDraft('listing', ad.text, [...hints, ...places], jalaliOf(tehranDayKey()).y) };
     // توضیحات فایل همان متن توضیحات آگهی است، نه خلاصهٔ قاعده‌ها یا هوش مصنوعی.
-    return { transcript: r.transcript, fields: ad.description ? { ...r.fields, description: ad.description } : r.fields, description: ad.description };
+    await countUsage(pool, req.auth!.off, token ? 'divar' : 'sheypoor').catch(() => req.log.warn('link usage unavailable'));
+    const fields = cleanVoiceDraft('listing', r.fields);
+    if (ad.description) fields.description = ad.description;
+    return { transcript: r.transcript, fields, description: ad.description };
   });
 }

@@ -623,6 +623,30 @@ export const migrations: readonly string[] = [
     add column revision uuid not null default gen_random_uuid(),
     add column removed_by_owner boolean not null default false;
   `,
+  `
+  create table office_feature_usage (
+    office_id uuid primary key default kelid_office() references offices(id) on delete cascade,
+    voice int not null default 0,
+    divar int not null default 0,
+    sheypoor int not null default 0
+  );
+  alter table office_feature_usage enable row level security;
+  alter table office_feature_usage force row level security;
+  create policy office_only on office_feature_usage
+    using (office_id = kelid_office()) with check (office_id = kelid_office());
+
+  create table vendor_devices (
+    id uuid primary key default gen_random_uuid(),
+    admin_id uuid not null references vendor_admins(id) on delete cascade,
+    secret_hash bytea not null unique,
+    session_version int not null,
+    expires_at timestamptz not null
+  );
+  create index vendor_devices_expiry on vendor_devices(expires_at);
+  alter table vendor_devices enable row level security;
+  alter table vendor_devices force row level security;
+  create policy vendor_only on vendor_devices using (kelid_vendor()) with check (kelid_vendor());
+  `,
 ];
 
 /** migrationهای اجرانشده را در یک تراکنش اجرا می‌کند؛ قفل advisory دو نمونهٔ هم‌زمان سرور را پشت هم می‌گذارد. */

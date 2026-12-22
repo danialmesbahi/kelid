@@ -36,6 +36,7 @@ function rowToListing(r: Row): Listing {
     unit: n(r.unit),
     convertRate: n(r.convert_rate),
     city: s(r.city) || undefined,
+    propertyDetails: r.property_details ? JSON.parse(s(r.property_details)) : undefined,
     yearBuilt: n(r.year_built),
     location: r.lat === null || r.lat === undefined || r.lng === null || r.lng === undefined ? undefined : { lat: Number(r.lat), lng: Number(r.lng) },
     features: JSON.parse(s(r.features) || '[]') as string[],
@@ -60,11 +61,12 @@ function listingValues(l: Listing): SqlValue[] {
     l.description ?? null, l.owner.name, l.owner.phone, l.owner.bestTime ?? null, l.cover, l.photoCount,
     searchText(l), l.private ? 1 : 0, l.createdBy ?? null, l.createdAt, l.updatedAt, l.unit ?? null,
     l.location?.lat ?? null, l.location?.lng ?? null, l.convertRate ?? null, l.city || null,
+    l.propertyDetails ? JSON.stringify(l.propertyDetails) : null,
   ];
 }
 
 const LISTING_COLS =
-  'id, plaque, deal, status, kind, neighborhood, street, address, area, bedrooms, floor, floors_total, year_built, features, price_total, price_deposit, price_rent, negotiable, description, owner_name, owner_phone, owner_best_time, cover, photo_count, search, private, created_by, created_at, updated_at, unit, lat, lng, convert_rate, city';
+  'id, plaque, deal, status, kind, neighborhood, street, address, area, bedrooms, floor, floors_total, year_built, features, price_total, price_deposit, price_rent, negotiable, description, owner_name, owner_phone, owner_best_time, cover, photo_count, search, private, created_by, created_at, updated_at, unit, lat, lng, convert_rate, city, property_details';
 const LISTING_PH = LISTING_COLS.split(',').map(() => '?').join(', ');
 // ویرایش به شمار عکس‌ها دست نمی‌زند؛ آن را فقط کارهای عکس عوض می‌کنند و ممکن است هم‌زمان اجرا شوند.
 const LISTING_KEEP = new Set(['id', 'plaque', 'photo_count', 'created_by', 'created_at']);
@@ -865,6 +867,7 @@ export class SqlStore implements KelidStore, Syncable {
           unit: v('unit', cur?.unit),
           convertRate: v('convertRate', cur?.convertRate),
           city: v('city', cur?.city) || undefined,
+          propertyDetails: v('propertyDetails', cur?.propertyDetails),
           yearBuilt: v('yearBuilt', cur?.yearBuilt),
           location: v('location', cur?.location),
           features: v('features', cur?.features ?? []) ?? [],

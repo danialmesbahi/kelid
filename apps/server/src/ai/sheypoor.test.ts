@@ -38,6 +38,13 @@ function listing(deal: 'sale' | 'rent', rows: object[], price: object[] | null =
 }
 
 describe('sheypoor link', () => {
+  it('keeps the original saying without setting an owner name', () => {
+    const body = listing('sale', []);
+    body.data.attributes.description = 'مالِک خداست، بازدید عصر';
+    const text = sheypoorText(body, 1405);
+    expect(sheypoorDescription(body)).toBe(body.data.attributes.description);
+    expect(ruleDraft('listing', text, [], 1405).ownerName).toBeUndefined();
+  });
   it('accepts only sheypoor ad links', () => {
     expect(sheypoorId('https://www.sheypoor.com/v/فروش-آپارتمان-85-متر-469132551.html')).toBe('469132551');
     expect(sheypoorId(' http://sheypoor.com/v/%D9%81%D8%B1%D9%88%D8%B4-469132551.html?utm=1 ')).toBe('469132551');

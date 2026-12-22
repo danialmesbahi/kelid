@@ -55,7 +55,7 @@ const config = {
         // پوستهٔ برنامه، SQLite (wasm) و فونت‌ها از قبل ذخیره می‌شوند تا بدون اینترنت هم باز شود.
         globPatterns: ['**/*.{js,css,html,wasm,woff2,png,ico,webmanifest}'],
         // محله و خیابان هزار شهر از قبل دانلود نمی‌شود؛ هر دفتر فقط شهر خودش را یک بار می‌گیرد و نگه می‌دارد.
-        // موتور نقشه هم (۱.۶ مگابایت) بی اینترنت به کاری نمی‌آید؛ فقط وقتی فرم فایل باز شد گرفته می‌شود.
+        // موتور نقشه هم (۱.۶ مگابایت) بی اینترنت به کاری نمی‌آید؛ فقط وقتی خود نقشه باز شد گرفته می‌شود.
         globIgnores: ['**/assets/places/**', '**/assets/map/**'],
         runtimeCaching: [
           { urlPattern: /\/assets\/places\//, handler: 'CacheFirst', options: { cacheName: 'kelid-places', expiration: { maxEntries: 8 } } },

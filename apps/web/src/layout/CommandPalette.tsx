@@ -2,7 +2,7 @@ import { SectionSkeleton } from './PageSkeleton';
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import { Icon, Kbd, Plaque, type IconName } from '@kelid/ui';
-import { listingPlace, headlinePrice, listingTitle, normalizeForSearch, normalizePhone, filterListings, toEnDigits } from '@kelid/core';
+import { clientSearchText, requestedNeighborhoods, listingPlace, headlinePrice, listingTitle, normalizeForSearch, normalizePhone, filterListings, toEnDigits } from '@kelid/core';
 import { leaveLayer } from './useBackClose';
 import { useQuery } from '../data';
 import { paletteQuery } from '../queries';
@@ -43,7 +43,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
     // «۰۹۱۲ ۳۴۵» با فاصله هم باید شماره را پیدا کند؛ اگر بیشتر جستجو رقم است، بی‌فاصله هم مقایسه می‌کنیم.
     const digits = toEnDigits(q).replace(/\D/g, '');
     const phoneQ = digits.length >= 3 && digits.length * 2 > q.replace(/\s/g, '').length ? digits : '';
-    const clients = data.clients.filter((c) => !nq || normalizeForSearch(`${c.name} ${c.need.neighborhoods.join(' ')} ${normalizePhone(c.phone)}`).includes(nq) || (!!phoneQ && normalizePhone(c.phone).includes(phoneQ))).slice(0, 3);
+    const clients = data.clients.filter((c) => !nq || clientSearchText(c).includes(nq) || (!!phoneQ && normalizePhone(c.phone).includes(phoneQ))).slice(0, 3);
     const actions = ACTIONS.filter((a) => !nq || normalizeForSearch(a.label).includes(nq));
     return [
       ...files.map((l) => ({
@@ -52,7 +52,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
       })),
       ...clients.map((c) => ({
         key: c.id, group: 'مشتری‌ها', to: `/clients?c=${c.id}`,
-        render: () => (<><span className="av" style={{ width: 32, height: 32, fontSize: 13 }}>{c.name.replace(/^(آقای|خانم|خانوادهٔ?)\s*/, '').charAt(0)}</span><span className="col sp" style={{ lineHeight: 1.45 }}><span className="sb">{c.name}</span><span className="xs mute">{c.need.neighborhoods.join('، ')}</span></span></>),
+        render: () => (<><span className="av" style={{ width: 32, height: 32, fontSize: 13 }}>{c.name.replace(/^(آقای|خانم|خانوادهٔ?)\s*/, '').charAt(0)}</span><span className="col sp" style={{ lineHeight: 1.45 }}><span className="sb">{c.name}</span><span className="xs mute">{requestedNeighborhoods(c.need).join('، ')}</span></span></>),
       })),
       ...actions.map((a) => ({
         key: a.to, group: 'کارها', to: a.to,

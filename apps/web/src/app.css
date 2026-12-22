@@ -436,6 +436,11 @@ button.nav { border: 0; background: none; width: 100%; text-align: right; font-f
 /* کنار منوی کناری، جای .main را می‌گیرند */
 .shell > .lf-page, .shell > .ro-page, .shell > .rterr { flex: 999 1 640px; min-width: 0; }
 .lf-card { flex: 1; min-width: 0; background: var(--paper); border: 1px solid var(--line); border-radius: 20px; }
+.lf-listing { container: listing / inline-size; }
+.lf-body { width: 100%; max-width: 760px; margin: 0 auto; padding: 28px 20px 40px; gap: 36px; flex: 1; }
+.lf-body fieldset, .lf-body .lbl, .lf-body .fld { min-inline-size: 0; }
+.lf-body legend, .lf-body .chk { max-inline-size: 100%; overflow-wrap: anywhere; }
+.lf-listing .tag.bad { max-width: 100%; height: auto; min-height: 28px; white-space: normal; overflow-wrap: anywhere; }
 .lf-top { position: sticky; top: 0; z-index: 2; background: var(--paper); border-radius: 20px 20px 0 0; }
 /* «برگشت» سر جای همیشگی (راست) و نام فرم کنارش با خط جداکننده؛ آن طرف نوار جای دکمهٔ «فایل جدید» است و عنوان آنجا با دکمه اشتباه می‌شد */
 .lf-title { font-size: 20px; font-weight: 800; color: var(--ink); min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-inline-start: 14px; border-inline-start: 1px solid var(--line2); line-height: 1.5; cursor: default; }
@@ -563,6 +568,85 @@ button.nav { border: 0; background: none; width: 100%; text-align: right; font-f
 }
 /* عنوان فایل کنار پلاک؛ روی کامپیوتر پایهٔ کوچک‌تر تا وضعیت و «شروع معامله» در پنجرهٔ باریک هم کنارش جا شوند */
 .fd-title { flex: 1 1 360px; min-width: 0; }
+.tag.client-hood { padding-inline-end: 4px; max-width: 100%; min-height: 28px; height: auto; white-space: normal; }
+.client-hood > :first-child { min-width: 0; text-align: start; overflow-wrap: anywhere; }
+.client-hood button { border: 0; background: transparent; padding: 0; color: inherit; font: inherit; border-radius: 99px; }
+.client-hood-remove { display: inline-flex; align-items: center; justify-content: center; flex: 0 0 24px; height: 24px; }
+.property-fields { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; gap: 14px; }
+.property-more, .property-grid { min-width: 0; }
+.property-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 155px), 1fr));
+  gap: 14px;
+}
+.property-grid .lbl { min-width: 0; }
+@media (min-width: 561px) {
+  .property-grid:has(> :nth-child(5):last-child) { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .property-grid:has(> :nth-child(5):last-child) > * { grid-column: span 2; }
+  .property-grid:has(> :nth-child(5):last-child) > :nth-child(-n + 2) { grid-column: span 3; }
+}
+.property-more summary { cursor: pointer; color: var(--pri-text); padding-block: 8px; }
+.property-more[open] summary { margin-bottom: 8px; }
+.property-more .property-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); }
+.listing-features {
+  container: amenities / inline-size;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 170px), 1fr));
+  gap: 8px;
+}
+.listing-features .chk { min-width: 0; overflow-wrap: anywhere; }
+.listing-feature-add { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px; margin-top: 6px; }
+/* دو گزینه با عرض ۱۵۰ و فاصله ۸ پیکسل */
+@container amenities (width < 308px) {
+  .listing-feature-add { grid-template-columns: minmax(0, 1fr); }
+}
+.facts.fd-specs {
+  display: flex;
+  flex-wrap: wrap;
+  background: var(--line);
+  gap: 1px;
+}
+.facts.fd-specs > div {
+  flex: 1 0 min(100%, 132px);
+  border: 0;
+  background: var(--paper);
+  overflow-wrap: anywhere;
+}
+@media (max-width: 560px) {
+  .property-grid, .property-more .property-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .property-grid .lbl { justify-content: end; }
+  .property-grid label.lbl { text-wrap: balance; }
+  .property-grid .lbl:last-child:nth-child(odd) { grid-column: 1 / -1; }
+  .property-grid .kp-trigger { padding-inline: 10px; gap: 4px; }
+  .listing-features { grid-template-columns: repeat(auto-fill, minmax(min(100%, 150px), 1fr)); }
+  .listing-features .chk { gap: 8px; padding: 4px 8px; line-height: 1.5; }
+  .facts.fd-specs > div { flex-basis: 45%; }
+}
+/* عرض واقعی فرم بعد از بزرگ‌نمایی نوشته‌ها هم ملاک است. */
+@container listing (width < 348px) {
+  .lf-listing .lf-top { padding-inline: 12px; gap: 8px; }
+  .lf-listing .btn-back { padding-inline: 10px; }
+  .lf-listing .lf-title { font-size: 18px; padding-inline-start: 10px; }
+  .lf-body { padding: 18px 12px 32px; gap: 26px; }
+  .lf-body .lf-drop { padding: 18px 10px; }
+  .lf-body .lf-drop > .rw { width: 100%; }
+  .lf-body .lf-drop .btn, .lf-body .lp-inline .lp-foot .btn {
+    width: 100%; min-width: 0; min-height: 46px; height: auto;
+    padding: 8px 10px; white-space: normal; overflow-wrap: anywhere;
+  }
+  .lf-body .loc-head { flex-wrap: wrap; gap: 8px; padding: 10px; }
+  .lf-body .loc-head .btn { width: 100%; }
+  .lf-body .loc-pc, .lf-body .loc-grid, .lf-body .property-grid, .lf-body .property-more .property-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .lf-body .dealopt { gap: 8px; padding-inline: 10px 44px; }
+  .lf-body .dealopt-ic { width: 40px; height: 40px; }
+  .lf-body .dealopt-ok { inset-inline-end: 10px; }
+  .lf-body .seg-fill { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .lf-body .seg-fill button:last-child:nth-child(odd) { grid-column: 1 / -1; }
+  .lf-body .fld-wrap { display: grid; gap: 4px; }
+  .lf-body .fld-tag { position: static; justify-self: start; }
+}
 .fd-am { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px 20px; }
 @media (min-width: 768px) {
   .fd-title { flex-basis: 220px; }

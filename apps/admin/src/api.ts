@@ -67,7 +67,7 @@ export interface Member {
 }
 
 export interface OfficeDetail {
-  usage: { listings: number; clients: number };
+  usage: { listings: number; clients: number; voice: number; divar: number; sheypoor: number };
   office: Office;
   members: Member[];
   invites: Array<{ name: string; phone: string; role: string; createdAt: string }>;
@@ -290,7 +290,8 @@ export interface AdminApi {
   changePassword(token: string, current: string, password: string): Promise<void>;
   setupFactor(token: string, password: string, code: string): Promise<ManagerSetup>;
   confirmFactor(token: string, ticket: string, code: string): Promise<void>;
-  login(phone: string, password: string, code: string): Promise<AdminSession>;
+  login(phone: string, password: string, code: string, remember?: boolean): Promise<AdminSession>;
+  logout(token: string): Promise<void>;
   me(token: string): Promise<Admin>;
   stats(token: string): Promise<Stats>;
   offices(token: string, q: string, status: OfficeFilter | null): Promise<Office[]>;
@@ -334,14 +335,15 @@ const URL_ = (import.meta.env.VITE_ADMIN_API_URL as string | undefined) || (impo
 export const DEMO = import.meta.env.DEV && URL_ === 'demo';
 
 function httpApi(base: string): AdminApi {
-  async function call<T>(method: 'GET' | 'POST', path: string, token: string | null, body?: object): Promise<T> {
+  async function call<T>(method: 'GET' | 'POST', path: string, token: string | null, body?: object, remember = false): Promise<T> {
     let res: Response;
     try {
       res = await fetch(base + path, {
         method,
         headers: { ...(token ? { authorization: `Bearer ${token}` } : {}), ...(body ? { 'content-type': 'application/json' } : {}) },
         body: body ? JSON.stringify(body) : undefined,
-        credentials: 'omit',
+        credentials: remember || token?.startsWith('device.') ? 'include' : 'omit',
+        keepalive: path === '/admin/logout',
         cache: 'no-store',
       });
     } catch {
@@ -371,7 +373,8 @@ function httpApi(base: string): AdminApi {
     changePassword: (token, current, password) => call('POST', '/admin/password', token, { current, password }),
     setupFactor: (token, password, code) => call('POST', '/admin/factor/setup', token, { password, code }),
     confirmFactor: (token, ticket, code) => call('POST', '/admin/factor/confirm', token, { ticket, code }),
-    login: (phone, password, code) => call('POST', '/admin/login', null, { phone, password, code }),
+    login: (phone, password, code, remember = false) => call('POST', '/admin/login', null, { phone, password, code, remember }, remember),
+    logout: (t) => call('POST', '/admin/logout', t),
     me: async (t) => (await call<{ admin: Admin }>('GET', '/admin/me', t)).admin,
     stats: (t) => call('GET', '/admin/stats', t),
     offices: async (t, q, status) =>
@@ -395,7 +398,7 @@ function httpApi(base: string): AdminApi {
     ticketFile: async (t, office, id, file) => {
       let res: Response;
       try {
-        res = await fetch(`${base}/admin/tickets/${office}/${id}/files/${file}`, { headers: { authorization: `Bearer ${t}` }, credentials: 'omit', cache: 'no-store' });
+        res = await fetch(`${base}/admin/tickets/${office}/${id}/files/${file}`, { headers: { authorization: `Bearer ${t}` }, credentials: t.startsWith('device.') ? 'include' : 'omit', cache: 'no-store' });
       } catch {
         throw new ApiError('offline');
       }
@@ -426,7 +429,7 @@ function httpApi(base: string): AdminApi {
           res = await fetch(`${base}/admin/events`, {
             headers: { authorization: `Bearer ${token}`, accept: 'text/event-stream' },
             signal: ctl.signal,
-            credentials: 'omit',
+            credentials: token.startsWith('device.') ? 'include' : 'omit',
             cache: 'no-store',
           });
         } catch {
@@ -586,7 +589,7 @@ function demoApi(): AdminApi {
     };
     return {
       office,
-      usage: { listings: members * 24 + i, clients: members * 15 + i },
+      usage: { listings: members * 24 + i, clients: members * 15 + i, voice: members * 7, divar: i * 3, sheypoor: i },
       members: team,
       invites: i === 0 ? [{ name: 'سارا نوری', phone: '09130000000', role: 'agent', createdAt: iso(-1) }] : [],
       payments: pays,
@@ -745,12 +748,13 @@ function demoApi(): AdminApi {
     changePassword: () => Promise.reject(new ApiError('unauthorized')),
     setupFactor: () => Promise.reject(new ApiError('unauthorized')),
     confirmFactor: () => Promise.reject(new ApiError('unauthorized')),
-    login: (phone, password, code) =>
+    logout: async () => {},
+    login: (phone, password, code, remember) =>
       wait(() => {
         // صفحه‌کلید فارسی هم باید کار کند: ۰۹۱۲… و ۱۲۳۴۵۶ همان ارقام انگلیسی‌اند.
         const en = (s: string) => toEnDigits(s).replace(/\D/g, '');
         if (en(phone).slice(-10) !== '9120000000' || toEnDigits(password) !== '12345678' || en(code).length !== 6) throw new ApiError('bad_login');
-        return { token: 'demo', expiresIn: 8 * 3600, admin: me };
+        return { token: 'demo', expiresIn: remember ? 30 * 86400 : 8 * 3600, admin: me };
       }, 500),
     me: () => wait(() => me, 60),
     // پیش‌نمایش سروری ندارد؛ اتصال «زنده» همیشه باز است و کار خود همین صفحه بی‌واسطه دیده می‌شود.

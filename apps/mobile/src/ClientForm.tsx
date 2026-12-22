@@ -51,6 +51,7 @@ function toState(c?: Client): State {
     deal: c?.need.deal ?? 'sale',
     kinds: c?.need.kinds ?? ['apartment'],
     neighborhoods: c?.need.neighborhoods ?? [],
+    locations: c?.need.locations ?? [],
     areaMin: numText(c?.need.areaMin),
     areaMax: numText(c?.need.areaMax),
     bedroomsMin: numText(c?.need.bedroomsMin),
