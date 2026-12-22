@@ -10,7 +10,7 @@ export function linkSections(root: ParentNode) {
 }
 
 const pageTags = [
-  'title', 'link[rel="canonical"]', 'meta[name="description"]', 'meta[name="keywords"]', 'meta[name="enamad"]',
+  'title', 'link[rel="canonical"]', 'meta[name="description"]', 'meta[name="keywords"]',
   'meta[property^="og:"]', 'script[type="application/ld+json"]', 'link[rel="preload"][as="image"]',
 ].join(',');
 
