@@ -45,11 +45,6 @@ const escape = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)}
 
 const cover = { path: '/og.png', width: 1200, height: 630, alt: 'نشان بوملک روی آسمان شب تهران' };
 
-// فقط تا تأیید مالکیت دامنه در اینماد
-export function enamadCodeFor(site: string, indexable: boolean) {
-  return indexable && site === 'https://boomelk.ir' ? '30260260' : '';
-}
-
 export function pageMeta(
   site: string,
   indexable: boolean,
@@ -58,10 +53,8 @@ export function pageMeta(
 ) {
   const url = site + page.path;
   const title = escape(page.title);
-  const enamadCode = page === home ? enamadCodeFor(site, indexable) : '';
-  const verification = enamadCode ? `<meta name="enamad" content="${enamadCode}" />\n` : '';
   const description = escape(page.description);
-  return `${verification}<title>${title}</title>
+  return `<title>${title}</title>
 <meta name="description" content="${description}">
 ${page === home ? `<meta name="keywords" content="${escape(home.keywords.join(', '))}">` : ''}
 <link rel="canonical" href="${url}">

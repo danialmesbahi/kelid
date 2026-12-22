@@ -23,9 +23,7 @@ async function checkLandingPreview(outDir: string, paths: string[]) {
     const origin = 'http://127.0.0.1:' + addr.port;
     for (const path of ['/30260260.txt', '/۳۰۲۶۰۲۶۰.txt']) {
       const file = await fetch(origin + path, { redirect: 'manual' });
-      expect(file.status, path).toBe(200);
-      expect(file.headers.get('content-type')).toMatch(/^text\/plain\b/);
-      expect((await file.arrayBuffer()).byteLength, path).toBe(0);
+      expect(file.status, path).toBe(404);
     }
     const links = new Set<string>();
     const assets = new Set<string>();
@@ -75,7 +73,7 @@ async function checkLandingPreview(outDir: string, paths: string[]) {
   }
 }
 
-it('keeps the production verification code in metadata and identifies Boomelk across the landing and guides', async () => {
+it('identifies Boomelk without publishing temporary domain verification tags or files', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'boomelk-site-'));
   const read = (file: string) => readFileSync(join(dir, file), 'utf8');
   try {
@@ -111,14 +109,13 @@ it('keeps the production verification code in metadata and identifies Boomelk ac
     expect(html.match(/<title>/g)).toHaveLength(1);
     expect(html).toContain(`<title>${home.title}</title>`);
     expect(home.title).toContain('بوملک');
-    expect(html.match(/30260260/g)).toHaveLength(1);
+    expect(html).not.toMatch(/30260260|۳۰۲۶۰۲۶۰/);
     expect(html).toContain(`property="og:title" content="${home.title}"`);
     expect(html).toContain(`name="description" content="${home.description}"`);
     expect(html).toContain(`name="keywords" content="${home.keywords.join(', ')}"`);
     expect(html).toContain(`rel="canonical" href="${site}/"`);
     expect(html).toContain('name="robots" content="index, follow');
-    expect(html.match(/name="enamad"/g)).toHaveLength(1);
-    expect(html.match(/<head>[\s\S]*?<\/head>/)?.[0]).toContain('<meta name="enamad" content="30260260" />');
+    expect(html).not.toContain('name="enamad"');
     expect(html).toContain('id="security"');
     expect(html).toContain('/art/privacy-320.webp');
     expect(html).toContain('/art/privacy-960.webp');
