@@ -42,8 +42,8 @@ export function siteHeader({ link, trial }: SiteProps) {
 </div>`;
 }
 
-const enamadCode = 'i7JVsFDlWRrWfBlLYnizR1T6THrceqIp';
-const enamadQuery = `id=9337962&amp;Code=${enamadCode}`;
+// Keep the issuer's HTML verbatim, including quoting and query separators.
+const enamadSeal = `<a referrerpolicy='origin' target='_blank' href='https://trustseal.enamad.ir/?id=9337962&Code=i7JVsFDlWRrWfBlLYnizR1T6THrceqIp'><img referrerpolicy='origin' src='https://trustseal.enamad.ir/logo.aspx?id=9337962&Code=i7JVsFDlWRrWfBlLYnizR1T6THrceqIp' alt='' style='cursor:pointer' code='i7JVsFDlWRrWfBlLYnizR1T6THrceqIp'></a>`;
 
 export function siteFooter({ link, trial, cfg, backToTop }: SiteProps) {
   const { app, windows, mac } = cfg;
@@ -81,11 +81,7 @@ export function siteFooter({ link, trial, cfg, backToTop }: SiteProps) {
       </nav>
     </div>
     <div class="ftr-mid">
-      <a class="ftr-enamad" referrerpolicy="origin" target="_blank" rel="noopener"
-         href="https://trustseal.enamad.ir/?${enamadQuery}">
-        <img referrerpolicy="origin" src="https://trustseal.enamad.ir/logo.aspx?${enamadQuery}"
-             code="${enamadCode}" alt="استعلام اینماد بوملک" width="100" height="108" loading="lazy">
-      </a>
+      <div class="ftr-enamad">${enamadSeal}</div>
     </div>
     <div class="ftr-bar">
       <p>© ${faYear()} بوملک · ساخته‌شده برای مشاوران املاک ایران</p>
@@ -123,14 +119,6 @@ export function installGuide({ app }: SiteProps['cfg']) {
 }
 
 export const navigationScript = `<script data-navigation>
-// Keep the verification link readable while the remote image is pending or unavailable.
-const seal = document.querySelector('.ftr-enamad img');
-if (seal && !seal.naturalWidth) {
-  const label = document.createElement('span');
-  label.textContent = seal.alt;
-  seal.before(label);
-  seal.addEventListener('load', () => label.remove(), { once: true });
-}
 document.addEventListener('click', (event) => {
   if (event.defaultPrevented || event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
   if (!event.target.closest?.('[data-dev="ios"]')) return;
