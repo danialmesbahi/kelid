@@ -3,6 +3,7 @@ import { expect, test } from '@playwright/test';
 test('the three default billing periods share one row on phones and switch prices without JavaScript', async ({ browser }) => {
   const page = await browser.newPage({ javaScriptEnabled: false, reducedMotion: 'reduce' });
   try {
+    await page.route('https://trustseal.enamad.ir/logo.aspx?*', route => route.abort());
     await page.goto('http://localhost:5276/pricing');
     await page.evaluate(() => document.fonts.ready);
     const options = page.locator('.period label');

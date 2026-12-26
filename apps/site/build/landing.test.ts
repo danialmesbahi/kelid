@@ -48,7 +48,7 @@ describe('Boomelk landing film', () => {
 describe('landing page downloads', () => {
   it('identifies the Safari installation as the PWA on every download button and in the guide', () => {
     const buttons = Array.from(template.matchAll(/(?:data-dev="ios"|popovertarget="ios-guide")>(.*?)<\/(?:a|button)>/g), (m) => m[1]);
-    expect(buttons).toHaveLength(4);
+    expect(buttons).toHaveLength(3);
     for (const label of buttons) expect(label).toContain('نسخه PWA');
     expect(template).toMatch(/<h3 id="iosg-t">.*نسخه PWA<\/h3>/);
     expect(renderTestPage('404')).toContain('نسخه PWA و اندروید');
@@ -56,7 +56,7 @@ describe('landing page downloads', () => {
 
   it('links each Android button directly to the offline APK', () => {
     const html = renderTestPage('home', true);
-    expect(html.match(/href="\/download\/Boomelk-preview\.apk" download="Boomelk-preview\.apk"/g)).toHaveLength(4);
+    expect(html.match(/href="\/download\/Boomelk-preview\.apk" download="Boomelk-preview\.apk"/g)).toHaveLength(3);
     expect(html).toContain('این نسخه آزمایشی است');
     expect(html).not.toContain('{{android');
     expect(html).toContain('popovertarget="ios-guide"');
@@ -77,7 +77,8 @@ describe('custom 404', () => {
     expect(page).toContain('class="hdr"');
     expect(page).toContain('id="menu" popover');
     expect(page).toContain('href="/pricing"');
-    expect(page).toContain('href="/download/Boomelk-preview.apk"');
+    expect(page).toContain('href="/download-phone"');
+    expect(page).toContain('class="ftr-enamad"');
     expect(page).toContain('class="ftr"');
     expect(page).toContain('class="lost-number"');
     expect(page).toContain('صفحه‌ای با این نشانی پیدا نشد');
