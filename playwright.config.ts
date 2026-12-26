@@ -12,6 +12,9 @@ export default defineConfig({
   reporter: process.env.CI ? [['github'], ['list']] : 'list',
   use: {
     baseURL: 'http://localhost:4173',
+    // Keep local pages independent of the live seal service. The footer tests
+    // supply both the successful image and the 403 response via page.route.
+    launchOptions: { args: ['--host-resolver-rules=MAP trustseal.enamad.ir ~NOTFOUND'] },
     locale: 'fa-IR',
     timezoneId: 'Asia/Tehran',
     trace: 'retain-on-failure',
