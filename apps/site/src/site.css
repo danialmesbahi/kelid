@@ -661,15 +661,18 @@ h2 .mute { font-weight: 700; }
 .ftr-col a { width: fit-content; font-size: 14.5px; transition: color var(--t-fast); }
 .ftr-col a:hover, .ftr-up:hover { color: var(--lit); }
 .ftr-mid { display: flex; padding-block: 20px; border-block: 1px solid var(--deep-line); }
-.ftr .ftr-enamad {
-  display: grid; place-items: center; width: 116px; height: 124px; padding: 8px; border-radius: 16px;
+.ftr-enamad {
+  width: 116px; height: 124px; border-radius: 16px;
   background: #fff; color: #0e4d3f; font-size: 14px; font-weight: 700; text-align: center;
 }
-.ftr-enamad > * { grid-area: 1 / 1; }
-.ftr-enamad span { text-wrap: balance; text-decoration: underline; text-underline-offset: .25em; }
-.ftr-enamad img { object-fit: contain; }
-.ftr-enamad span + img { visibility: hidden; }
-.ftr-enamad:focus-visible { outline: 2px solid var(--lit); outline-offset: 4px; }
+.ftr-enamad a { display: grid; place-items: center; height: 100%; padding: 8px; border-radius: inherit; }
+/* The label stays under the image and remains clickable if the issuer sends no image. */
+.ftr-enamad a::before {
+  content: 'استعلام اینماد بوملک'; grid-area: 1 / 1;
+  text-wrap: balance; text-decoration: underline; text-underline-offset: .25em;
+}
+.ftr-enamad img { grid-area: 1 / 1; width: 100px; height: auto; max-height: 108px; object-fit: contain; background: #fff; }
+.ftr-enamad a:focus-visible { outline: 2px solid var(--lit); outline-offset: 4px; }
 .ftr-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding-block: 22px 28px; font-size: 13.5px; }
 .ftr-up { display: inline-flex; align-items: center; gap: 8px; color: var(--deep-ink); transition: color var(--t-fast); }
 .ftr-up .ic { transform: rotate(180deg); }

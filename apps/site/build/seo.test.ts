@@ -96,6 +96,13 @@ it('identifies Boomelk without publishing temporary domain verification tags or 
     expect(new Set(paths).size).toBe(3);
     await checkLandingPreview(dir, paths);
     expect(pages.map((p) => p.replaceAll('\\', '/')).sort()).toEqual(['404.html', 'index.html', ...paths.map((p) => p.slice(1) + 'index.html')].sort());
+    // Compare the built response itself, before the browser normalizes HTML.
+    const issuedSeal = `<a referrerpolicy='origin' target='_blank' href='https://trustseal.enamad.ir/?id=9337962&Code=i7JVsFDlWRrWfBlLYnizR1T6THrceqIp'><img referrerpolicy='origin' src='https://trustseal.enamad.ir/logo.aspx?id=9337962&Code=i7JVsFDlWRrWfBlLYnizR1T6THrceqIp' alt='' style='cursor:pointer' code='i7JVsFDlWRrWfBlLYnizR1T6THrceqIp'></a>`;
+    for (const page of pages) {
+      const source = read(page);
+      expect(source, page).toContain(issuedSeal);
+      expect(source.match(/trustseal\.enamad\.ir\/logo\.aspx/g), page).toHaveLength(1);
+    }
     expect(read('404.html')).toContain('name="robots" content="noindex"');
     expect(read('404.html')).not.toContain('name="enamad"');
     const robots = read('robots.txt');
