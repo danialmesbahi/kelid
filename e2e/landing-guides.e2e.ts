@@ -1,10 +1,12 @@
 import { expect, test } from '@playwright/test';
 
 const site = 'http://localhost:5276';
+const sealImage = 'https://trustseal.enamad.ir/logo.aspx?*';
 
 test('public guides are usable on phones and desktops without JavaScript', async ({ browser }) => {
   const page = await browser.newPage({ javaScriptEnabled: false });
   try {
+    await page.route(sealImage, route => route.abort());
     await page.goto(site);
     const links = page.locator('footer a[href^="/guides/"]');
     await expect(links).toHaveCount(3);
@@ -47,12 +49,28 @@ for (const width of [375, 768, 1366]) {
   test(`guides share the landing navigation and footer at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 812 });
     await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.route(sealImage, (route) =>
+      route.fulfill({ path: 'apps/site/public/icons/icon-192.png', contentType: 'image/png' }));
     await page.goto(site);
     const layout = async () => {
       await page.evaluate(() => document.fonts.ready);
+      const seal = page.getByRole('link', { name: 'استعلام اینماد بوملک' });
+      await expect(seal).toHaveAttribute('target', '_blank');
+      await expect(seal).toHaveAttribute('referrerpolicy', 'origin');
+      await expect(seal).toHaveAttribute('href', /^https:\/\/trustseal\.enamad\.ir\/\?id=9337962&Code=\w+$/);
+      const img = seal.locator('img');
+      const href = new URL((await seal.getAttribute('href'))!);
+      await expect(img).toHaveAttribute('src', href.origin + '/logo.aspx' + href.search);
+      await expect(img).toHaveAttribute('code', href.searchParams.get('Code')!);
+      await expect(img).toHaveAttribute('referrerpolicy', 'origin');
+      await expect(page.locator('.ftr-dl')).toHaveCount(0);
+      const right = async (selector: string) => page.locator(selector).evaluate(el => el.getBoundingClientRect().right);
+      expect(await right('.ftr-enamad')).toBeCloseTo(await right('.ftr-grid'), 0);
       return page.locator('.hdr, #menu, .ftr').evaluateAll((nodes) => nodes.map((node) => ({
         height: node.clientHeight,
-        links: Array.from(node.querySelectorAll('a:not(.ftr-up)'), (a) => [a.textContent?.trim(), a.getAttribute('href')]),
+        links: Array.from(node.querySelectorAll('a:not(.ftr-up)'), (a) => [
+          a.textContent?.trim() || a.querySelector('img')?.alt, a.getAttribute('href'),
+        ]),
       })));
     };
     await expect(page.locator('.hdr-cta')).toHaveAttribute('href', '/download');
@@ -74,10 +92,9 @@ for (const width of [375, 768, 1366]) {
       }
       await page.locator('.guide-intro .btn').click();
       await expect(page.locator('#example')).toBeInViewport({ ratio: 1 });
-      await page.locator('.ftr-dl [data-dev="ios"]').click();
-      await expect(page.locator('#ios-guide')).toBeVisible();
-      await expect(page.locator('.ftr-up')).toBeHidden();
-      await page.locator('.iosg-x').click();
+      await page.locator('.ftr-enamad').scrollIntoViewIfNeeded();
+      await expect(page.locator('.ftr-enamad img')).toHaveJSProperty('naturalWidth', 192);
+      await expect(page.locator('.ftr-enamad img')).toBeVisible();
       await page.locator('.ftr-up').click();
       await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
       await expect(page).toHaveURL(site + path + '#top');
@@ -88,6 +105,19 @@ for (const width of [375, 768, 1366]) {
     await expect(page.locator('#pricing')).toBeInViewport();
   });
 }
+
+test('a failed eNamad image leaves a usable verification link', async ({ page }) => {
+  await page.route(sealImage, route => route.fulfill({ status: 403 }));
+  await page.goto(site);
+  const seal = page.locator('.ftr-enamad');
+  const denied = page.waitForResponse(response => response.status() === 403 && response.url().startsWith('https://trustseal.enamad.ir/'));
+  await seal.scrollIntoViewIfNeeded();
+  await denied;
+  await expect(seal).toHaveText('استعلام اینماد بوملک');
+  await expect(seal.locator('span')).toBeVisible();
+  await expect(seal.locator('span')).toHaveCSS('color', 'rgb(14, 77, 63)');
+  await expect(seal).toHaveAttribute('href', /^https:\/\/trustseal\.enamad\.ir\/\?id=9337962&Code=/);
+});
 
 for (const width of [390, 1366]) {
   test(`landing and guide links preserve the document, history, SEO and plan at ${width}px`, async ({ page }) => {

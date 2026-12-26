@@ -42,7 +42,10 @@ export function siteHeader({ link, trial }: SiteProps) {
 </div>`;
 }
 
-export function siteFooter({ link, trial, cfg, android, backToTop }: SiteProps) {
+const enamadCode = 'i7JVsFDlWRrWfBlLYnizR1T6THrceqIp';
+const enamadQuery = `id=9337962&amp;Code=${enamadCode}`;
+
+export function siteFooter({ link, trial, cfg, backToTop }: SiteProps) {
   const { app, windows, mac } = cfg;
   return `<footer class="ftr">
   <div class="wrap ftr-in">
@@ -78,25 +81,11 @@ export function siteFooter({ link, trial, cfg, android, backToTop }: SiteProps) 
       </nav>
     </div>
     <div class="ftr-mid">
-      <div class="ftr-dl">
-        ${windows ? `
-        <a href="${windows}" download>${brand('win')}ویندوز</a>
-        <a href="${mac}" download>${brand('mac')}مک</a>
-        ` : `
-        <a href="${app}/?install=windows">${brand('win')}ویندوز</a>
-        <a href="${app}/?install=mac">${brand('mac')}مک</a>
-        `}
-        <a href="${link('download-phone')}" data-dev="ios">${brand('mac')}نسخه PWA</a>
-        <a ${android.attributes}>${brand('and')}${android.label}</a>
-      </div>
-      ${windows ? `
-      <!-- جای نمادهای رسمی: کد هر نماد بعد از صدور، به جای همین کارت گذاشته می‌شود -->
-      <ul class="ftr-seals" aria-label="نمادهای اعتماد">
-        <li><span class="seal">${icon('shield')}</span><span><b>اینماد</b><small>نماد اعتماد الکترونیکی</small></span></li>
-        <li><span class="seal">${icon('card')}</span><span><b>زرین‌پال</b><small>پرداخت امن</small></span></li>
-        <li><span class="seal">${icon('check')}</span><span><b>ساماندهی</b><small>نشان ملی ثبت</small></span></li>
-      </ul>
-      ` : ''}
+      <a class="ftr-enamad" referrerpolicy="origin" target="_blank" rel="noopener"
+         href="https://trustseal.enamad.ir/?${enamadQuery}">
+        <img referrerpolicy="origin" src="https://trustseal.enamad.ir/logo.aspx?${enamadQuery}"
+             code="${enamadCode}" alt="استعلام اینماد بوملک" width="100" height="108" loading="lazy">
+      </a>
     </div>
     <div class="ftr-bar">
       <p>© ${faYear()} بوملک · ساخته‌شده برای مشاوران املاک ایران</p>
@@ -134,6 +123,14 @@ export function installGuide({ app }: SiteProps['cfg']) {
 }
 
 export const navigationScript = `<script data-navigation>
+// Keep the verification link readable while the remote image is pending or unavailable.
+const seal = document.querySelector('.ftr-enamad img');
+if (seal && !seal.naturalWidth) {
+  const label = document.createElement('span');
+  label.textContent = seal.alt;
+  seal.before(label);
+  seal.addEventListener('load', () => label.remove(), { once: true });
+}
 document.addEventListener('click', (event) => {
   if (event.defaultPrevented || event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
   if (!event.target.closest?.('[data-dev="ios"]')) return;
