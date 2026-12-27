@@ -4,7 +4,7 @@ import { useFieldFocus } from './useFieldFocus';
 import { showMessage } from './messages';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ApiError } from '@kelid/core/client';
-import { toFaDigits } from '@kelid/core';
+import { toEnDigits, toFaDigits } from '@kelid/core';
 import { ProgressFill, useMotionValue } from './motion';
 import { authApi, phoneDigits, type DeviceLimit, type Session } from './auth/api';
 import { useAuth } from './auth/AuthContext';
@@ -443,7 +443,7 @@ export function Login() {
     });
 
   const onCode = (raw: string) => {
-    const v = raw.replace(/\D/g, '').slice(0, LEN);
+    const v = toEnDigits(raw).replace(/\D/g, '').slice(0, LEN);
     setCode(v);
     if (error) setError('');
     // رقم ششم = ورود، بی زدن دکمه (پر شدن خودکار از پیامک هم همین‌طور)
@@ -644,14 +644,15 @@ export function Login() {
                     value={code}
                     onChangeText={onCode}
                     keyboardType="number-pad"
-                    textContentType="oneTimeCode"
-                    autoComplete="sms-otp"
+                    autoComplete="one-time-code"
+                    importantForAutofill="yes"
+                    autoCorrect={false}
                     autoFocus
                     maxLength={LEN}
                     editable={!busy}
                     caretHidden
                     accessibilityLabel="کد شش‌رقمی"
-                    style={{ position: 'absolute', top: 0, bottom: 0, left: 0, right: 0, opacity: 0.01, color: 'transparent' }}
+                    style={{ position: 'absolute', top: 0, bottom: 0, left: 0, right: 0, color: 'transparent' }}
                   />
                 </Pressable>
                 <Message error={error}>

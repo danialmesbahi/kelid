@@ -1,4 +1,5 @@
-import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode, type RefObject } from 'react';
+import { useEffect, useEffectEvent, useId, useRef, useState, type FormEvent, type ReactNode, type RefObject } from 'react';
+import { flushSync } from 'react-dom';
 import { Icon, Logo, watchCatalog } from '@kelid/ui';
 import { formatDate, toEnDigits, toFaDigits, TRIAL_DAYS } from '@kelid/core';
 import { usePrefsContext } from '../App';
@@ -115,7 +116,9 @@ export function Login({ onDone }: { onDone: (mode: AuthMode) => void }) {
   const [showPrices, setShowPrices] = useState(false);
   const catalog = useCatalog();
   const trialDays = catalog.trialDays ?? TRIAL_DAYS;
-  const [busy, setBusy] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [sending, setSending] = useState(false);
+  const busy = submitting || sending;
   const [error, setError] = useState('');
   // کدام فیلد قرمز شود: رمز اشتباه نباید شماره را هم اشتباه نشان دهد.
   const [errCode, setErrCode] = useState('');
@@ -161,9 +164,7 @@ export function Login({ onDone }: { onDone: (mode: AuthMode) => void }) {
   useEffect(() => {
     bodyRef.current?.closest('form')?.scrollTo(0, 0);
     bodyRef.current?.scrollTo(0, 0);
-    // فوکوس ورودی کد برای پیشنهاد پیامک روی صفحه‌کلید گوشی لازم است.
-    if (step === 'code') return codeRef.current?.focus({ preventScroll: true });
-    if (isPhone) return;
+    if (isPhone || step === 'code') return;
     if (step === 'phone' && existing) passRef.current?.focus();
     else bodyRef.current?.querySelector<HTMLInputElement>('input:not([readonly])')?.focus();
   }, [step, flow, isPhone, existing]);
@@ -224,7 +225,7 @@ export function Login({ onDone }: { onDone: (mode: AuthMode) => void }) {
   const replaceDevice = async () => {
     if (!api || !limit || busy) return;
     if (!pick) return reject('no_device', 'یکی از دستگاه‌ها را برای خروج انتخاب کنید.');
-    setBusy(true);
+    setSubmitting(true);
     setError('');
     try {
       await limit.then(await api.replaceDevice(limit.ticket, pick));
@@ -232,7 +233,7 @@ export function Login({ onDone }: { onDone: (mode: AuthMode) => void }) {
       if (askDevice(e, limit.then)) return;
       fail(e);
     } finally {
-      setBusy(false);
+      setSubmitting(false);
     }
   };
 
@@ -247,7 +248,7 @@ export function Login({ onDone }: { onDone: (mode: AuthMode) => void }) {
   const logIn = async () => {
     if (!api || busy || !validPhone()) return;
     if (!password) return passwordMissing(false), passRef.current?.focus();
-    setBusy(true);
+    setSubmitting(true);
     setError('');
     try {
       await finish(await api.login(phone, password, deviceLabel()), 'login');
@@ -256,7 +257,7 @@ export function Login({ onDone }: { onDone: (mode: AuthMode) => void }) {
       fail(e);
       passRef.current?.select();
     } finally {
-      setBusy(false);
+      setSubmitting(false);
     }
   };
 
@@ -264,26 +265,30 @@ export function Login({ onDone }: { onDone: (mode: AuthMode) => void }) {
     if (!api || busy || !validPhone()) return;
     sms.start();
     // ویرایش رمز یا برگشت به همان شماره تا مهلت ارسال دوباره، پیامک تازه مصرف نمی‌کند.
-    if (step === 'otp' && sentTo === phone && resendAt > Date.now()) {
+    const reuse = step === 'otp' && sentTo === phone && resendAt > Date.now();
+    // Focus while the tap still has user activation. After an await, iOS can
+    // focus the field without opening the keyboard or its SMS suggestions.
+    flushSync(() => {
+      setSending(!reuse);
       setNow(Date.now());
       setCode('');
-      return go('code');
-    }
-    setBusy(true);
-    setError('');
+      go('code');
+    });
+    codeRef.current?.focus({ preventScroll: true });
+    if (reuse) return;
     try {
       const { retryAfter } = await api.requestOtp(phone);
       setSentTo(phone);
       setResendAt(Date.now() + retryAfter * 1000);
       setNow(Date.now());
-      setCode('');
-      if (step !== 'code') go('code');
     } catch (e) {
       sms.cancel();
+      setCode('');
+      if (step === 'otp') go('otp');
       if (e instanceof ApiError && e.code === 'too_many' && step === 'code') setResendAt(Date.now() + (e.retryAfter ?? 60) * 1000);
       fail(e);
     } finally {
-      setBusy(false);
+      setSending(false);
     }
   };
 
@@ -349,16 +354,16 @@ export function Login({ onDone }: { onDone: (mode: AuthMode) => void }) {
     } else await finish(s, 'login');
   };
 
-  const verify = async (value = code) => {
+  const verify = async () => {
     if (!api || busy) return;
-    if (value.length !== LEN) {
-      reject('bad_code', value ? `کد ${toFaDigits(LEN)} رقم است؛ همه رقم‌ها را بنویسید.` : 'کد پیامک‌شده را بنویسید.');
+    if (code.length !== LEN) {
+      reject('bad_code', code ? `کد ${toFaDigits(LEN)} رقم است؛ همه رقم‌ها را بنویسید.` : 'کد پیامک‌شده را بنویسید.');
       return codeRef.current?.focus();
     }
-    setBusy(true);
+    setSubmitting(true);
     setError('');
     try {
-      const r = await api.verify(phone, value, deviceLabel(), flow === 'signup' ? 'signup' : undefined);
+      const r = await api.verify(phone, code, deviceLabel(), flow === 'signup' ? 'signup' : undefined);
       setSentTo('');
       if ('existing' in r) return showLogin();
       if ('session' in r) {
@@ -384,7 +389,7 @@ export function Login({ onDone }: { onDone: (mode: AuthMode) => void }) {
       fail(e);
       codeRef.current?.focus();
     } finally {
-      setBusy(false);
+      setSubmitting(false);
     }
   };
 
@@ -401,7 +406,7 @@ export function Login({ onDone }: { onDone: (mode: AuthMode) => void }) {
     const mode = pending.user.hasPassword === false ? 'existing' : 'login';
     if (skip) return void finish(pending, mode);
     if (!validNewPassword()) return;
-    setBusy(true);
+    setSubmitting(true);
     setError('');
     try {
       await api.setPassword(pending.accessToken, password);
@@ -410,7 +415,7 @@ export function Login({ onDone }: { onDone: (mode: AuthMode) => void }) {
     } catch (e) {
       fail(e);
     } finally {
-      setBusy(false);
+      setSubmitting(false);
     }
   };
 
@@ -419,7 +424,7 @@ export function Login({ onDone }: { onDone: (mode: AuthMode) => void }) {
     if (!api || busy || !invite) return;
     if (!name.trim()) return void fail(new ApiError('bad_name'));
     if (!validNewPassword()) return;
-    setBusy(true);
+    setSubmitting(true);
     setError('');
     try {
       await finish(await api.join(ticket, name.trim(), password, deviceLabel()), 'join');
@@ -428,7 +433,7 @@ export function Login({ onDone }: { onDone: (mode: AuthMode) => void }) {
       if (e instanceof ApiError && e.code === 'not_found') setInvite(null);
       signupError(e);
     } finally {
-      setBusy(false);
+      setSubmitting(false);
     }
   };
 
@@ -436,7 +441,7 @@ export function Login({ onDone }: { onDone: (mode: AuthMode) => void }) {
     if (!api || busy) return;
     if (!ticket) return signupError(new ApiError('expired'));
     if (!validNewPassword()) return;
-    setBusy(true);
+    setSubmitting(true);
     setError('');
     try {
       const session = await api.signup(ticket, name.trim(), office.trim(), city.trim(), password, deviceLabel());
@@ -444,7 +449,7 @@ export function Login({ onDone }: { onDone: (mode: AuthMode) => void }) {
     } catch (e) {
       signupError(e);
     } finally {
-      setBusy(false);
+      setSubmitting(false);
     }
   };
 
@@ -489,9 +494,16 @@ export function Login({ onDone }: { onDone: (mode: AuthMode) => void }) {
     const v = toEnDigits(raw).replace(/\D/g, '').slice(0, LEN);
     setCode(v);
     if (error) setError('');
-    // رقم ششم = ورود، بدون زدن دکمه (پر شدن خودکار از پیامک هم همین‌طور)
-    if (v.length === LEN) void verify(v);
   }
+
+  // A keyboard suggestion can fill all six digits while the send is still pending.
+  // Only a new value or the end of that send should trigger verification.
+  const verifyFilledCode = useEffectEvent(() => {
+    if (step === 'code') void verify();
+  });
+  useEffect(() => {
+    if (!sending && code.length === LEN) verifyFilledCode();
+  }, [sending, code]);
 
   async function pasteCode() {
     const input = codeRef.current;
@@ -692,10 +704,10 @@ export function Login({ onDone }: { onDone: (mode: AuthMode) => void }) {
               <span className="eb">{flow === 'signup' ? 'ثبت‌نام دفتر تازه' : forgot ? 'فراموشی رمز' : 'ورود با کد'}</span>
               {heading('کد پیامک‌شده را بنویسید')}
               <p className="wl-lead wl-keep">
-                به <b className="lg-num" dir="ltr">{formatPhone(phone)}</b> فرستادیم.{' '}
+                {sending ? 'در حال ارسال به' : 'کد را به'} <b className="lg-num" dir="ltr">{formatPhone(phone)}</b>{sending ? '… ' : ' فرستادیم. '}
                 <button type="button" className="lnk lg-link" onClick={goBack} disabled={busy}>تغییر شماره</button>
               </p>
-              <div className={`lg-otp${error ? ' bad' : ''}${busy ? ' busy' : ''}${shake ? ' shake' : ''}`} onAnimationEnd={() => setShake(false)} onClick={() => codeRef.current?.focus()}>
+              <div className={`lg-otp${error ? ' bad' : ''}${submitting ? ' busy' : ''}${shake ? ' shake' : ''}`} onAnimationEnd={() => setShake(false)} onClick={() => codeRef.current?.focus()}>
                 <input
                   ref={codeRef}
                   className="lg-otp-in"
@@ -704,6 +716,9 @@ export function Login({ onDone }: { onDone: (mode: AuthMode) => void }) {
                   type="text"
                   inputMode="numeric"
                   autoComplete="one-time-code"
+                  pattern="[0-9]{6}"
+                  autoCorrect="off"
+                  spellCheck={false}
                   enterKeyHint="done"
                   maxLength={LEN}
                   value={code}
@@ -713,12 +728,12 @@ export function Login({ onDone }: { onDone: (mode: AuthMode) => void }) {
                     if (pasted.length < LEN) return;
                     e.preventDefault();
                     const value = pastedCode(pasted);
-                    if (!busy && value) onCode(value);
+                    if (!submitting && value) onCode(value);
                   }}
                   aria-label="کد شش‌رقمی"
                   aria-invalid={!!error}
                   aria-describedby={error ? 'lg-otp-error lg-msg' : 'lg-msg'}
-                  readOnly={busy}
+                  readOnly={submitting}
                 />
                 {Array.from({ length: LEN }, (_, i) => (
                   <span key={i} className={`lg-cell${i < code.length ? ' on' : ''}${i === Math.min(code.length, LEN - 1) ? ' cur' : ''}`} aria-hidden="true">
@@ -733,7 +748,7 @@ export function Login({ onDone }: { onDone: (mode: AuthMode) => void }) {
                     چسباندن کد
                   </button>
                 )}
-                {left > 0 ? (
+                {sending ? null : left > 0 ? (
                   <span className="mute">ارسال دوباره تا <b className="lg-num">{clock(left)}</b></span>
                 ) : (
                   <button type="button" className="lnk lg-link" onClick={() => void sendCode()} disabled={busy}>
@@ -833,7 +848,7 @@ export function Login({ onDone }: { onDone: (mode: AuthMode) => void }) {
           <span className="sp" />
           <button type="submit" className="btn btn-p btn-lg wl-primary" disabled={busy} aria-busy={busy}>
             {busy
-              ? step === 'otp' ? 'در حال فرستادن…' : 'لحظه‌ای صبر کنید…'
+              ? sending ? 'در حال فرستادن…' : 'لحظه‌ای صبر کنید…'
               : step === 'phone' ? 'ورود'
               : step === 'otp' ? (ticket ? 'ادامه' : flow === 'signup' ? 'دریافت کد تأیید' : 'دریافت کد')
               : step === 'details' ? 'ادامه'
