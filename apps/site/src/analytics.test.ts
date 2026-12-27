@@ -40,7 +40,7 @@ it('only loads the public tag after opt-in and disables it when consent is withd
   expect(reload).toHaveBeenCalledOnce();
 });
 
-it.each(['/pricing?key=example', '/#private', '/admin', 'https://app.example.org/', 'https://admin.example.org/'])(
+it.each(['/trial?key=example', '/#private', '/admin', 'https://app.example.org/', 'https://admin.example.org/'])(
   'skips non-public locations and parameters even with saved consent: %s', (path) => {
     const { scripts } = fixture(path, true);
     setupAnalytics(id, origin);

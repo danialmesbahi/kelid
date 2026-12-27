@@ -219,7 +219,8 @@ h2 .mute { font-weight: 700; }
 
 .hero-phone { display: none; }
 .plats { margin-top: 22px; padding: 6px 16px; border-radius: 99px; font-size: 14px; font-weight: 500; color: var(--ink2); background: color-mix(in srgb, var(--paper) 72%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--paper) 80%, transparent); -webkit-backdrop-filter: blur(10px) saturate(1.4); backdrop-filter: blur(10px) saturate(1.4); animation: kl-up 1s var(--ease-expo) .5s both; }
-.plats .os-logo { width: 16px; height: 16px; margin: 0 6px 0 2px; vertical-align: -3px; opacity: .85; }
+.plats a { font-weight: 800; color: var(--pri-text); }
+.plats a:hover { text-decoration: underline; text-underline-offset: 4px; }
 @media (max-width: 420px) { .plats { padding: 6px 12px; font-size: 12.5px; white-space: nowrap; } }
 
 /* ── سرتیتر بخش‌ها ── */
@@ -515,88 +516,48 @@ h2 .mute { font-weight: 700; }
 .dl-web { display: inline-flex; align-items: center; gap: 8px; color: var(--pri-text) !important; font-weight: 600; }
 .dl-web:hover { text-decoration: underline; }
 
-/* ── قیمت: سالانه پیش‌فرض، پلن دفتر برجسته در رنگ شب صفحهٔ اول با قاب طلایی چرخان ── */
-@property --pa { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
-.pricing { display: flex; flex-direction: column; align-items: center; margin-top: 36px; }
-.pricing-live { display: contents; }
-.period { position: relative; display: inline-flex; flex-wrap: wrap; justify-content: center; max-width: 100%; padding: 5px; border-radius: 26px; background: var(--paper); box-shadow: 0 0 0 1px var(--line), 0 10px 30px -18px rgba(0, 0, 0, .35); }
-.period input { position: absolute; opacity: 0; pointer-events: none; }
-.period label { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 46px; padding: 0 22px; border-radius: 99px; font-weight: 700; color: var(--ink2); cursor: pointer; transition: color var(--t-med), background-color var(--t-med); white-space: nowrap; }
-.period label { flex: 1 1 auto; min-height: 46px; height: auto; white-space: normal; overflow-wrap: anywhere; }
-.period input:checked + label { background: var(--ink); color: var(--paper); }
-.period input:focus-visible + label { outline: 2px solid var(--pri-text); outline-offset: 3px; }
-.period-note { display: none; }
-.period-perk { padding: 2px 11px; border-radius: 99px; font-size: 12.5px; font-weight: 600; text-align: center; background: linear-gradient(180deg, #F8D98F, #EDBD5B); color: #1A1A14; }
-
-.plans { display: grid; grid-template-columns: repeat(var(--n, 3), 1fr); gap: 20px; align-items: stretch; width: 100%; margin-top: 48px; }
-.plan {
-  min-width: 0; overflow-wrap: anywhere;
-  position: relative; isolation: isolate; display: flex; flex-direction: column; gap: 18px; padding: 30px 28px; border-radius: 30px; overflow: hidden;
-  background: linear-gradient(180deg, var(--paper), var(--paper2)); box-shadow: 0 0 0 1px var(--line), 0 24px 50px -36px rgba(0, 0, 0, .35);
-  transition: transform var(--t-med) var(--ease-out), box-shadow var(--t-med) var(--ease-out);
+/* ── دعوت به شروع دوره رایگان ── */
+.trial-banner {
+  display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); align-items: center; gap: 32px;
+  padding: clamp(36px, 5.5vw, 72px); border-radius: 32px; overflow: hidden;
+  background: radial-gradient(ellipse 42% 105% at 22% 50%, #206456, transparent), linear-gradient(115deg, #0c4036, #071f1a);
+  color: var(--night-ink);
 }
-.plan:not(.hot):hover { transform: translateY(-6px); box-shadow: 0 0 0 1px color-mix(in srgb, var(--pri) 40%, var(--line)), 0 40px 70px -36px rgba(0, 0, 0, .45); }
-.plan.hot {
-  margin-block: -18px; padding: 50px 30px 34px; overflow: visible; color: var(--night-ink);
-  background: radial-gradient(90% 46% at 50% 0%, rgba(246, 207, 124, .24), transparent 70%), radial-gradient(60% 40% at 100% 100%, rgba(58, 154, 127, .28), transparent 70%), linear-gradient(180deg, #0B3329, #051410);
-  box-shadow: 0 50px 90px -34px rgba(6, 20, 15, .85), 0 0 80px -30px rgba(246, 207, 124, .55);
+.trial-copy h2 { color: inherit; }
+.trial-copy h2 span { color: var(--lit); white-space: nowrap; }
+.trial-copy p { margin-top: 16px; max-width: 30em; font-size: clamp(16px, 1.4vw, 18px); color: var(--night-mute); line-height: 1.95; text-wrap: pretty; }
+.trial-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 16px 24px; margin-top: 28px; }
+.trial-actions span { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; color: var(--night-mute); }
+.trial-actions span .ic { flex: none; color: var(--lit); }
+.trial-art {
+  position: relative; display: grid; place-items: center; justify-self: center;
+  font-size: clamp(14px, 1.8vw, 22px); width: 12em; height: 10em;
 }
-/* قاب طلایی که آرام دور کارت می‌چرخد */
-.plan.hot::before {
-  content: ""; position: absolute; inset: 0; z-index: 2; padding: 1.5px; border-radius: inherit; pointer-events: none;
-  background: conic-gradient(from var(--pa), rgba(246, 207, 124, .15), #F6CF7C 10%, rgba(246, 207, 124, .15) 24%, rgba(125, 208, 181, .55) 50%, rgba(246, 207, 124, .15) 76%, #F6CF7C 90%, rgba(246, 207, 124, .15));
-  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
-  animation: kl-spin 7s linear infinite;
+.trial-calendar {
+  display: grid; place-items: center; width: 1.8em; height: 1.72em; padding-top: .38em; position: relative;
+  transform: rotate(-9deg); font-size: 5em; font-weight: 900; line-height: 1; border-radius: .25em;
+  color: var(--pri-text); background: linear-gradient(#f9db94, #edb651 24%, #fffdf7 24%, #f5efdf);
+  box-shadow: inset 0 2px 3px #fff8, 0 .045em #c6bead, 0 .075em #fff8e7, 0 .11em #b6b29f, .03em .24em .36em #031b1799;
 }
-@keyframes kl-spin { to { --pa: 360deg; } }
-.plan-badge { position: absolute; z-index: 3; top: -16px; right: 50%; translate: 50% 0; display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 16px; border-radius: 99px; background: linear-gradient(180deg, #F8D98F, #EDBD5B); color: #1A1A14; font-size: 13px; font-weight: 800; white-space: nowrap; box-shadow: 0 10px 24px -8px rgba(246, 207, 124, .9); }
-.plan .plan-badge { max-width: 92%; white-space: normal; text-align: center; min-height: 32px; height: auto; }
-.plan-hd { display: flex; align-items: center; gap: 14px; }
-.plan-ic { flex: none; display: grid; place-items: center; width: 56px; height: 56px; padding: 3px; border-radius: 16px; background: var(--pri-tint); color: var(--pri-text); }
-.hot .plan-ic { --pri-text: var(--lit); --brass: var(--night-ink); background: rgba(246, 207, 124, .14); color: var(--lit); box-shadow: inset 0 0 0 1px rgba(246, 207, 124, .3); }
-.plan-name { font-size: 22px; font-weight: 800; line-height: 1.3; }
-.plan-blurb { color: var(--mute); font-size: 14.5px; }
-.hot .plan-blurb { color: var(--night-mute); }
-.plan-price { display: flex; flex-direction: column; gap: 6px; padding: 18px 0 2px; border-top: 1px dashed var(--line2); }
-.hot .plan-price { border-top-color: rgba(255, 255, 255, .14); }
-.pp { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
-.pp b { white-space: nowrap; font-size: clamp(27px, 2.7vw, 36px); font-weight: 900; line-height: 1.1; font-feature-settings: normal; font-variant-numeric: proportional-nums; }
-.pp b.long { font-size: 24px; }
-.hot .pp b { background: linear-gradient(180deg, #FFF1C9 10%, #F6CF7C 55%, #E2AC48); -webkit-background-clip: text; background-clip: text; color: transparent; }
-.pp span { font-size: 13px; line-height: 1.35; color: var(--mute); }
-.pwas { display: flex; align-items: center; gap: 8px; }
-.pwas s { color: var(--faint); font-size: 15px; }
-.hot .pwas s { color: rgba(255, 255, 255, .45); }
-.save { display: inline-flex; align-items: center; height: 24px; padding: 0 10px; border-radius: 99px; background: var(--pri-tint); color: var(--pri-text); font-size: 12.5px; font-weight: 800; }
-.hot .save { background: rgba(246, 207, 124, .16); color: var(--lit); }
-.pnote { font-size: 13.5px; color: var(--mute); text-wrap: balance; }
-.hot :is(.pp span, .pnote, .plan-safe) { color: var(--night-mute); }
-.plan .btn { gap: 8px; }
-.plan .btn .ic { transition: translate var(--t-med) var(--ease-out); }
-.plan .btn:hover .ic { translate: -4px 0; }
-.plan-safe { display: flex; align-items: center; justify-content: center; gap: 6px; margin-top: -8px; font-size: 13px; color: var(--mute); }
-.plan-safe .ic { color: var(--ok); }
-.hot .plan-safe .ic { color: var(--lit); }
-.plan-seats { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 16px; background: var(--sunk); }
-.hot .plan-seats { background: rgba(255, 255, 255, .06); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .08); }
-.avs { flex: none; display: flex; padding-inline-start: 8px; }
-.avs .av { width: 30px; height: 30px; margin-inline-start: -8px; font-size: 12px; background: var(--pri-tint); color: var(--pri-text); box-shadow: 0 0 0 2px var(--sunk); }
-.hot .avs .av { background: #1C4A3E; color: #CFE9DF; box-shadow: 0 0 0 2px #0B2E25; }
-.avs .av.plus { background: var(--paper); color: var(--mute); }
-.plan-feats { list-style: none; display: flex; flex-direction: column; gap: 11px; margin: 0; padding: 0; font-size: 14.5px; }
-.plan-feats li { display: flex; align-items: flex-start; gap: 10px; line-height: 1.6; }
-.plan-feats .ic { flex: none; width: 20px; height: 20px; margin-top: 1px; padding: 3px; border-radius: 50%; background: var(--pri-tint); color: var(--pri-text); stroke-width: 3; }
-.hot .plan-feats .ic { background: rgba(246, 207, 124, .16); color: var(--lit); }
-.plan-city { position: absolute; z-index: -1; inset-inline: 0; bottom: 0; width: 100%; height: 64px; border-radius: 0 0 30px 30px; fill: rgba(255, 255, 255, .05); }
-.plan-city .lit { fill: var(--lit); opacity: .5; }
-.hot .plan-feats { padding-bottom: 34px; }
-@media (prefers-reduced-motion: reduce) { .plan.hot::before { animation: none; } }
-/* دوره فقط با CSS؛ قانون‌های هر مدت (.per-<شناسه>) کنار خود بخش قیمت ساخته می‌شوند (build/pricing.ts). */
-.assure { list-style: none; display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; width: 100%; margin: 40px 0 0; padding: 0; }
-.assure li { display: flex; align-items: flex-start; gap: 14px; padding: 18px; border-radius: 18px; background: var(--paper2); border: 1px solid var(--line); }
-.assure .ic { flex: none; margin-top: 2px; color: var(--pri-text); }
-.assure b { display: block; }
-.assure span { color: var(--mute); font-size: 14.5px; line-height: 1.7; }
+.trial-calendar::before, .trial-calendar::after {
+  content: ""; position: absolute; top: -.11em; width: .12em; height: .36em; border-radius: 1em;
+  background: linear-gradient(90deg, #5a625f, white 35%, #9da8a2 75%, #58635e); box-shadow: 0 .025em .03em #422a1677;
+}
+.trial-calendar::before { left: 22%; }
+.trial-calendar::after { right: 22%; }
+.trial-art .mark { position: absolute; width: 3.3em; bottom: -.2em; right: .6em; transform: rotate(11deg); filter: drop-shadow(0 6px 10px #001b1680); }
+.trial-art .ic { position: absolute; top: 0; left: -.7em; width: 1.65em; height: 1.65em; color: var(--lit); fill: currentColor; }
+@media (max-width: 760px) {
+  .trial-banner {
+    grid-template-columns: 1fr; gap: 26px; text-align: center; padding: 36px 20px; border-radius: 24px;
+    background: radial-gradient(ellipse 76% 54% at 50% 16%, #206456, transparent), linear-gradient(#0c4036, #071f1a);
+  }
+  .trial-art { grid-row: 1; font-size: 12px; }
+  .trial-copy p { margin-inline: auto; }
+  .trial-actions { flex-direction: column; margin-top: 22px; }
+  .trial-actions .btn { width: min(100%, 300px); }
+  .trial-actions span { font-size: 13px; }
+}
 
 /* ── پرسش‌ها ── */
 .faq { display: grid; grid-template-columns: 1fr 1.5fr; gap: 48px; align-items: start; }
@@ -700,7 +661,7 @@ h2 .mute { font-weight: 700; }
 
 /* نمایش تدریجی هنگام اسکرول، فقط با CSS؛ مرورگری که نمی‌تواند، همه‌چیز را از اول نشان می‌دهد. */
 @supports (animation-timeline: view()) {
-  .sec-hd, .step-tx, .step-v, .more, .plan, .qa, .assure li, .pts li, .night h2, .final-in > * {
+  .sec-hd, .step-tx, .step-v, .more, .trial-banner, .qa, .pts li, .night h2, .final-in > * {
     animation: kl-reveal linear both; animation-timeline: view(); animation-range: entry 0% entry 40%;
   }
   @keyframes kl-reveal { from { opacity: 0; translate: 0 36px; } }
@@ -747,11 +708,8 @@ h2 .mute { font-weight: 700; }
   .dlx-grid { grid-template-columns: 1fr; }
 }
 @media (max-width: 920px) {
-  .plans { grid-template-columns: 1fr; max-width: 520px; gap: 28px; }
-  .plan.hot { margin-block: 0; }
   .ftr-grid { grid-template-columns: repeat(3, 1fr); }
   .ftr-b { grid-column: 1 / -1; max-width: 560px; }
-  .assure { grid-template-columns: 1fr; max-width: 520px; }
 }
 
 /* چهار قدم روی تبلت هم یک‌درمیان کنار تصویر می‌مانند. */
@@ -791,19 +749,8 @@ h2 .mute { font-weight: 700; }
   .dlc-art { height: 250px; padding-top: 28px; }
   .dlc-body { padding: 22px 20px 22px; }
   .dlc-qr .qr { width: 80px; height: 80px; }
-  .plan { padding: 28px 20px; }
-  .plan.hot { padding: 40px 20px 30px; }
-  .pp b { font-size: 30px; }
   .ftr-grid { grid-template-columns: 1fr 1fr; gap: 32px 20px; }
   .ftr-col:last-child { grid-column: 1 / -1; }
-  .period { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); width: 100%; max-width: 520px; padding: 4px; }
-  .period:has(label:nth-of-type(4)) { grid-template-columns: repeat(auto-fit, minmax(min(100%, 114px), 1fr)); }
-  .period label { min-height: 44px; padding: 4px; font-size: 14px; text-align: center; }
-  .period input:checked + label { background: var(--pri); color: var(--pri-ink); }
-  .period-perk { display: none; }
-  .period-note { display: block; margin-top: 14px; min-height: 24px; font-size: 14px; line-height: 24px; font-weight: 600; color: var(--pri-text); text-align: center; }
-  .period-note .ic { vertical-align: middle; color: var(--brass-text); }
-  .plans { margin-top: 26px; }
   .ftr-bar { flex-direction: column-reverse; align-items: flex-start; }
 }
 

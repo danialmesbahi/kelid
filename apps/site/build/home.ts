@@ -1,8 +1,8 @@
 import type { SiteProps } from './layout';
 import { guideLink } from './guide';
-import { brand, cities, desktop, faqArt, faqHtml, finalArt, heroArt, icon, iphone, mark, offlineArt, pricing, qr, skyline, appShot } from './render';
+import { brand, cities, desktop, faqArt, faqHtml, finalArt, heroArt, icon, iphone, mark, offlineArt, qr, skyline, appShot } from './render';
 
-export function homeContent({ cfg, catalog, trial, android }: SiteProps) {
+export function homeContent({ cfg, trial, android }: SiteProps) {
   const { app, windows, mac } = cfg;
   return `<main id="main">
 <section class="hero" id="top" aria-labelledby="hero-t">
@@ -20,7 +20,7 @@ export function homeContent({ cfg, catalog, trial, android }: SiteProps) {
       <a class="btn btn-lg btn-gold os-and" ${android.attributes}>${brand('and')}${android.label}</a>
       <a class="btn btn-lg btn-ghost" href="#how">${icon('play')}ببینید چطور کار می‌کند</a>
     </div>
-    <p class="plats"><span data-trial>${trial}</span> روز رایگان · بدون کارت بانکی · ویندوز، مک، گوشی و وب</p>
+    <p class="plats"><a href="#trial">${trial} روز رایگان</a> · بدون نیاز به کارت بانکی</p>
   </div>
 
   <div class="wrap stage" aria-hidden="true">
@@ -177,7 +177,7 @@ export function homeContent({ cfg, catalog, trial, android }: SiteProps) {
   <div class="sec-hd center">
     <p class="eb">${windows ? `دانلود و نصب نرم‌افزار املاک بوملک` : `نسخه وب نرم‌افزار املاک بوملک`}</p>
     <h2 id="dl-t">${windows ? `بوملک را روی همه دستگاه‌های دفتر نصب کنید.` : `بوملک را روی رایانه و گوشی باز کنید.`}</h2>
-    <p class="lead"><span data-trial>${trial}</span> روز رایگان، بدون کارت بانکی. با اتصال به اینترنت، فایل‌های رایانه و گوشی همگام می‌شوند.</p>
+    <p class="lead">با اتصال به اینترنت، فایل‌های دفتر روی رایانه و گوشی همگام می‌شوند.</p>
   </div>
   <!-- کارت و دکمهٔ دستگاه بیننده را اسکریپت سرصفحه (data-os) جلو می‌آورد؛ بی آن ویندوز. -->
   <div class="dlx-grid">
@@ -220,19 +220,21 @@ export function homeContent({ cfg, catalog, trial, android }: SiteProps) {
   <a class="dl-web" href="${app}" rel="noopener">${icon('show', 's')}نمی‌خواهید نصب کنید؟ نسخه وب را باز کنید${icon('chl', 's')}</a>
 </section>
 
-<section class="sec wrap" id="pricing" aria-labelledby="price-t">
-  <div class="sec-hd center">
-    <p class="eb">قیمت نرم‌افزار املاک بوملک</p>
-    <h2 id="price-t">پلن مناسب <span class="mute">دفترتان را انتخاب کنید.</span></h2>
-    <p class="lead">مدت اشتراک را انتخاب کنید و قیمت و امکانات پلن‌ها را مقایسه کنید. <span data-trial>${trial}</span> روز اول رایگان است.</p>
-  </div>
-  <div class="pricing">
-    ${pricing(catalog, cfg.api)}
-    <ul class="assure">
-      <li>${icon('card')}<span><b>بدون کارت بانکی</b><span data-trial>${trial}</span> روز همه‌چیز رایگان؛ بعد اگر خواستید بخرید.</span></li>
-      <li>${icon('shield')}<span><b>اطلاعاتتان می‌ماند</b>اگر تمدید نکنید هم چیزی پاک نمی‌شود.</span></li>
-      <li>${icon('lock')}<span><b>پرداخت امن</b>از داخل برنامه، با درگاه زرین‌پال.</span></li>
-    </ul>
+<section class="sec wrap" id="trial" aria-labelledby="trial-t">
+  <div class="trial-banner">
+    <div class="trial-copy">
+      <h2 id="trial-t"><span>${trial} روز رایگان</span> با بوملک</h2>
+      <p>یک ملک را با صدا ثبت کنید. بعد مشخصات مشتری را بنویسید تا بوملک فایل‌های مناسبش را از بین ملک‌های دفتر پیشنهاد بدهد.</p>
+      <div class="trial-actions">
+        <a class="btn btn-lg btn-gold" href="${app}">شروع رایگان در وب${icon('chl', 's')}</a>
+        <span>${icon('shield', 's')}بدون کارت بانکی و تمدید خودکار</span>
+      </div>
+    </div>
+    <div class="trial-art" aria-hidden="true">
+      ${icon('spark')}
+      <div class="trial-calendar">${trial}</div>
+      ${mark('trial')}
+    </div>
   </div>
 </section>
 
@@ -262,7 +264,7 @@ export function homeContent({ cfg, catalog, trial, android }: SiteProps) {
       <a class="btn btn-lg btn-gold os-phone" href="#download-phone">نصب رایگان روی گوشی</a>
       <a class="btn btn-lg btn-gold os-ios" href="#download-phone" data-dev="ios">${brand('mac')}نصب رایگان نسخه PWA</a>
       <a class="btn btn-lg btn-gold os-and" ${android.attributes}>${brand('and')}${android.label}</a>
-      <a class="btn btn-lg btn-ghost" href="#pricing">دیدن قیمت‌ها</a>
+      <a class="btn btn-lg btn-ghost" href="${app}">شروع ${trial} روز رایگان</a>
     </div>
   </div>
 </section>
