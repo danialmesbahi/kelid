@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { devices, expect, test } from '@playwright/test';
 
 test('landing links open the web install guide and the Safari action fits a short phone', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 600 });
@@ -26,11 +26,14 @@ test('landing links open the web install guide and the Safari action fits a shor
   expect(await action.evaluate((el) => el.clientHeight >= 52 && el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight)).toBe(true);
 });
 
-test('install guide follows the system theme, keeps other parameters and supports a browser prompt', async ({ page }) => {
+test('Chrome on Windows uses its install icon, keeps other parameters and supports a browser prompt', async ({ page }) => {
   await page.emulateMedia({ colorScheme: 'dark' });
   await page.goto('/?install=mac&keep=1');
-  const dialog = page.getByRole('dialog', { name: 'نصب بوملک روی مک' });
-  await expect(dialog).toContainText('Add to Dock');
+  const dialog = page.getByRole('dialog', { name: 'نصب بوملک روی ویندوز' });
+  await expect(dialog.locator('.install-chrome .install-arrow')).toBeInViewport();
+  await expect(dialog).not.toContainText('Add to Dock');
+  await dialog.locator('summary').click();
+  await expect(dialog.getByText('Install page as app', { exact: true })).toBeVisible();
   await expect(page.locator('html')).toHaveClass(/dark/);
   await page.emulateMedia({ colorScheme: 'light' });
   await expect(page.locator('html')).not.toHaveClass(/dark/);
@@ -45,4 +48,49 @@ test('install guide follows the system theme, keeps other parameters and support
   await page.getByRole('button', { name: 'نصب بوملک', exact: true }).click();
   await expect(page).toHaveURL('/');
   await expect(page.locator('.install-guide')).toHaveCount(0);
+});
+
+const macChrome = devices['Desktop Chrome'].userAgent.replace(/Windows NT[^)]+/, 'Macintosh; Intel Mac OS X 10_15_7');
+for (const [name, userAgent, icon, instruction] of [
+  ['Safari', devices['Desktop Safari'].userAgent, 'safari', 'Add to Dock'],
+  ['Chrome', macChrome, 'chrome', 'کروم'],
+  ['Edge', devices['Desktop Edge'].userAgent, 'edge', 'نوار آدرس اج'],
+] as const) {
+  test.describe(name + ' desktop guide', () => {
+    test.use({ userAgent });
+    test('matches the current browser and keeps the pointer clear of the steps', async ({ page }) => {
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      await page.goto('/?install=windows&keep=1');
+      const dialog = page.getByRole('dialog', { name: 'نصب بوملک روی ' + (icon === 'edge' ? 'ویندوز' : 'مک') });
+      await expect(dialog.locator('ol')).toContainText(instruction);
+      await expect(dialog.locator('.install-' + icon + ' span svg')).toBeVisible();
+      if (icon === 'safari') await expect(dialog).not.toContainText('کروم');
+      for (const [width, height] of [[1366, 768], [850, 580], [375, 560], [320, 480]]) {
+        await page.setViewportSize({ width, height });
+        await expect(dialog.locator('.install-arrow')).toBeInViewport({ ratio: 1 });
+        await expect(dialog.getByRole('button', { name: 'ادامه در مرورگر' })).toBeInViewport({ ratio: 1 });
+        expect(await dialog.evaluate(el => {
+          const hint = el.querySelector('.install-hint')!.getBoundingClientRect();
+          const card = el.querySelector('.install-card')!.getBoundingClientRect();
+          return hint.top < 15 && hint.left >= 0 && hint.bottom <= card.top && el.scrollWidth <= el.clientWidth;
+        })).toBe(true);
+      }
+      await dialog.getByRole('button', { name: 'ادامه در مرورگر' }).click();
+      await expect(dialog).toHaveCount(0);
+      await expect(page).toHaveURL('/?keep=1');
+    });
+  });
+}
+
+test.describe('mobile install', () => {
+  test.use({ userAgent: devices['Pixel 7'].userAgent });
+  test('a desktop link on Android shows phone steps without a desktop pointer', async ({ page }) => {
+    await page.goto('/?install=mac');
+    const dialog = page.getByRole('dialog', { name: 'نصب بوملک روی اندروید' });
+    await expect(dialog).toContainText('افزودن به صفحه اصلی');
+    await expect(dialog.locator('.install-hint')).toHaveCount(0);
+    await page.evaluate(() => window.dispatchEvent(new Event('appinstalled')));
+    await expect(dialog).toHaveCount(0);
+    await expect(page).toHaveURL('/');
+  });
 });
