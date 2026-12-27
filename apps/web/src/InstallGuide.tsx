@@ -5,9 +5,10 @@ interface InstallPrompt extends Event {
   prompt(): Promise<{ outcome: 'accepted' | 'dismissed' }>;
 }
 
+const browserApi = navigator as Navigator & { install?: () => Promise<unknown>; standalone?: boolean };
 const target = new URLSearchParams(location.search).get('install');
 const requested = !window.kelid && (target === 'windows' || target === 'mac' || target === 'android')
-  && !matchMedia('(display-mode: standalone)').matches && !(navigator as Navigator & { standalone?: boolean }).standalone;
+  && !matchMedia('(display-mode: standalone)').matches && !browserApi.standalone;
 
 // A download link can be opened on a different device. Prefer the current browser.
 function detectGuide() {
@@ -38,59 +39,31 @@ function ToolbarIcon({ browser }: { browser: Toolbar }) {
   );
 }
 
-function ToolbarHint({ browser }: { browser: Toolbar }) {
-  return (
-    <div className={`install-hint install-${browser}`} aria-hidden="true">
-      <svg className="install-arrow" viewBox="0 0 80 62" fill="none" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round">
-        <path d="M3 56C43 56 65 36 65 5m-12 14L65 4l11 15" />
-      </svg>
-      <span><ToolbarIcon browser={browser} />{browser === 'safari' ? 'اشتراک‌گذاری' : 'نصب برنامه'}</span>
-    </div>
-  );
-}
-
-function Steps({ guide }: { guide: ReturnType<typeof detectGuide> }) {
-  if (guide === 'android') return <ol>
-    <li>در کروم، منوی سه‌نقطه را باز کنید.</li>
-    <li>«افزودن به صفحه اصلی» و سپس «نصب» را بزنید.</li>
-  </ol>;
-  if (guide === 'ios') return <ol>
-    <li>این صفحه را در سافاری باز کنید و روی دکمه اشتراک‌گذاری <ToolbarIcon browser="safari" /> بزنید.</li>
-    <li><bdi>Add to Home Screen</bdi> را انتخاب کنید و <bdi>Add</bdi> را بزنید.</li>
-  </ol>;
-  const { browser } = guide;
-  if (browser === 'other') return <p>برای نصب، همین صفحه را در کروم{guide.device === 'مک' ? ' یا سافاری' : ' یا اج'} باز کنید.</p>;
-  const safari = browser === 'safari';
-  return (
-    <>
-      <ol>
-        <li>
-          {safari ? 'بالای سافاری روی اشتراک‌گذاری' : `در نوار آدرس ${browser === 'edge' ? 'اج' : 'کروم'} روی آیکون نصب`}
-          {' '}<ToolbarIcon browser={browser} /> بزنید.
-        </li>
-        <li>{safari ? <><bdi>Add to Dock</bdi> را انتخاب کنید و <bdi>Add</bdi> را بزنید.</> : <>در پنجره بازشده، دکمه «نصب» (<bdi>Install</bdi>) را بزنید.</>}</li>
-      </ol>
-      <details>
-        <summary>آیکون را نمی‌بینید؟</summary>
-        <p className="sm">{safari
-          ? <>در <bdi>macOS 14</bdi> و بالاتر، از منوی <bdi>File</bdi> هم می‌توانید <bdi>Add to Dock</bdi> را انتخاب کنید.</>
-          : browser === 'edge'
-            ? <>از منوی سه‌نقطه، بخش <bdi>Apps</bdi> را باز کنید و نصب این سایت را بزنید.</>
-            : <>از منوی سه‌نقطه کروم، <bdi>Cast, save, and share</bdi> و بعد <bdi>Install page as app</bdi> را انتخاب کنید.</>}
-        </p>
-      </details>
-    </>
-  );
+function ManualInstall({ guide }: { guide: ReturnType<typeof detectGuide> }) {
+  if (guide === 'android') return <>در منوی سه‌نقطه کروم، «افزودن به صفحه اصلی» و بعد «نصب» را بزنید.</>;
+  if (guide === 'ios') return <>در سافاری، از منوی اشتراک‌گذاری <bdi>Add to Home Screen</bdi> و بعد <bdi>Add</bdi> را بزنید.</>;
+  switch (guide.browser) {
+    case 'safari': return <>در سافاری از منوی <bdi>File</bdi> گزینه <bdi>Add to Dock</bdi> و بعد <bdi>Add</bdi> را بزنید.</>;
+    case 'edge': return <>از منوی سه‌نقطه اج، <bdi>Apps</bdi> و بعد <bdi>Install this site as an app</bdi> را بزنید.</>;
+    case 'chrome': return <>از منوی سه‌نقطه کروم، <bdi>Cast, save, and share</bdi> و بعد <bdi>Install page as app</bdi> را بزنید.</>;
+    default: return <>برای نصب، همین صفحه را در کروم{guide.device === 'مک' ? ' یا سافاری' : ' یا اج'} باز کنید.</>;
+  }
 }
 
 export function InstallGuide() {
   const dialog = useRef<HTMLDialogElement>(null);
+  const title = useRef<HTMLHeadingElement>(null);
   const [open, setOpen] = useState(requested);
-  const [install, setInstall] = useState<InstallPrompt | null>(null);
+  const [deferred, setDeferred] = useState<InstallPrompt | null>(null);
+  const [native, setNative] = useState(() => window.isSecureContext && typeof browserApi.install === 'function'
+    && !!document.querySelector('link[rel="manifest"]'));
+  const [prompting, setPrompting] = useState(false);
+  const [help, setHelp] = useState(false);
 
   function finish() {
+    if (!dialog.current) return;
     setOpen(false);
-    setInstall(null);
+    setDeferred(null);
     const url = new URL(location.href);
     url.searchParams.delete('install');
     history.replaceState(history.state, '', url.pathname + url.search + url.hash);
@@ -100,10 +73,13 @@ export function InstallGuide() {
     const node = dialog.current;
     if (!node || !open) return;
     function ready(event: Event) {
+      if (typeof (event as InstallPrompt).prompt !== 'function') return;
       event.preventDefault();
-      setInstall(event as InstallPrompt);
+      setDeferred(event as InstallPrompt);
+      setHelp(false);
     }
     node.showModal();
+    title.current?.focus({ preventScroll: true });
     window.addEventListener('beforeinstallprompt', ready);
     window.addEventListener('appinstalled', finish);
     return () => {
@@ -114,12 +90,25 @@ export function InstallGuide() {
   }, [open]);
 
   async function prompt() {
-    if (!install) return;
-    setInstall(null);
+    if (prompting || (!native && !deferred)) return;
+    setPrompting(true);
+    // Both APIs require a user gesture. A deferred prompt is single use.
     try {
-      if ((await install.prompt()).outcome === 'accepted') finish();
-    } catch {
-      // اگر مرورگر درخواست مستقیم را نپذیرد، راهنمای نصب دستی همچنان در دسترس است.
+      if (native && browserApi.install) {
+        await browserApi.install();
+        finish();
+      } else if (deferred) {
+        setDeferred(null);
+        if ((await deferred.prompt()).outcome === 'accepted') finish();
+      }
+    } catch (error) {
+      if (!(error instanceof DOMException && error.name === 'AbortError')) {
+        setNative(false);
+        setHelp(true);
+      }
+    } finally {
+      setPrompting(false);
+      title.current?.focus({ preventScroll: true });
     }
   }
 
@@ -127,24 +116,34 @@ export function InstallGuide() {
   const guide = detectGuide();
   const device = guide === 'ios' ? 'آیفون یا آیپد' : guide === 'android' ? 'اندروید' : guide.device;
   const toolbar = typeof guide === 'object' && guide.browser !== 'other' ? guide.browser : null;
+  const direct = native || !!deferred || prompting;
   return (
-    <dialog className="install-guide" ref={dialog} onCancel={finish} aria-modal="true" aria-labelledby="install-title">
-      {toolbar && <ToolbarHint browser={toolbar} />}
+    <dialog className="install-guide" ref={dialog} onCancel={finish} aria-modal="true" aria-labelledby="install-title" aria-describedby="install-description">
       <div className="card install-card">
         <header className="rw">
           <Logo size={42} />
-          <h2 className="t2" id="install-title" tabIndex={-1}>نصب بوملک روی {device}</h2>
+          <h2 className="t2" id="install-title" ref={title} tabIndex={-1}>نصب بوملک روی {device}</h2>
         </header>
-        <Steps guide={guide} />
-        {install && (
-          <button className="btn btn-lg btn-p" type="button" onClick={prompt}>
-            {toolbar && <ToolbarIcon browser={toolbar} />}
-            نصب بوملک
+        <p className="install-body" id="install-description" role="status">
+          {direct ? (prompting ? 'نصب را در پنجره مرورگر تأیید کنید.' : 'دکمه زیر را بزنید و نصب را در مرورگر تأیید کنید.')
+            : help ? <ManualInstall guide={guide} /> : 'برای نصب بوملک از منوی مرورگر استفاده کنید.'}
+        </p>
+        <div className="install-actions">
+          {direct ? (
+            <button className="btn btn-lg btn-p" type="button" onClick={prompt} disabled={prompting}>
+              {toolbar && <ToolbarIcon browser={toolbar} />}
+              نصب بوملک
+            </button>
+          ) : (
+            <button className="btn btn-lg btn-p" type="button" onClick={() => setHelp(!help)} aria-controls="install-description" aria-expanded={help}>
+              {!help && toolbar && <ToolbarIcon browser={toolbar} />}
+              {help ? 'بستن راهنما' : 'راهنمای نصب'}
+            </button>
+          )}
+          <button className="btn btn-lg btn-g" type="button" onClick={finish}>
+            ادامه در مرورگر
           </button>
-        )}
-        <button className="btn btn-lg btn-s" type="button" onClick={finish}>
-          ادامه در مرورگر
-        </button>
+        </div>
       </div>
     </dialog>
   );

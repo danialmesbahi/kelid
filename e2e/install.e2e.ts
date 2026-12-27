@@ -1,4 +1,4 @@
-import { devices, expect, test } from '@playwright/test';
+import { devices, expect, test, type Locator } from '@playwright/test';
 
 test('landing links open the web install guide and the Safari action fits a short phone', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 600 });
@@ -26,71 +26,132 @@ test('landing links open the web install guide and the Safari action fits a shor
   expect(await action.evaluate((el) => el.clientHeight >= 52 && el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight)).toBe(true);
 });
 
-test('Chrome on Windows uses its install icon, keeps other parameters and supports a browser prompt', async ({ page }) => {
-  await page.emulateMedia({ colorScheme: 'dark' });
-  await page.goto('/?install=mac&keep=1');
-  const dialog = page.getByRole('dialog', { name: 'نصب بوملک روی ویندوز' });
-  await expect(dialog.locator('.install-chrome .install-arrow')).toBeInViewport();
-  await expect(dialog).not.toContainText('Add to Dock');
-  await dialog.locator('summary').click();
-  await expect(dialog.getByText('Install page as app', { exact: true })).toBeVisible();
-  await expect(page.locator('html')).toHaveClass(/dark/);
-  await page.emulateMedia({ colorScheme: 'light' });
-  await expect(page.locator('html')).not.toHaveClass(/dark/);
-  await page.keyboard.press('Escape');
-  await expect(dialog).toHaveCount(0);
-  await expect(page).toHaveURL('/?keep=1');
-  await page.goto('/?install=windows');
-  await expect(page.getByRole('dialog', { name: 'نصب بوملک روی ویندوز' })).toBeVisible();
-  await page.evaluate(() => {
-    window.dispatchEvent(Object.assign(new Event('beforeinstallprompt'), { prompt: async () => ({ outcome: 'accepted' }) }));
-  });
-  await page.getByRole('button', { name: 'نصب بوملک', exact: true }).click();
-  await expect(page).toHaveURL('/');
-  await expect(page.locator('.install-guide')).toHaveCount(0);
-});
-
-const macChrome = devices['Desktop Chrome'].userAgent.replace(/Windows NT[^)]+/, 'Macintosh; Intel Mac OS X 10_15_7');
-for (const [name, userAgent, icon, instruction] of [
-  ['Safari', devices['Desktop Safari'].userAgent, 'safari', 'Add to Dock'],
-  ['Chrome', macChrome, 'chrome', 'کروم'],
-  ['Edge', devices['Desktop Edge'].userAgent, 'edge', 'نوار آدرس اج'],
-] as const) {
-  test.describe(name + ' desktop guide', () => {
-    test.use({ userAgent });
-    test('matches the current browser and keeps the pointer clear of the steps', async ({ page }) => {
-      await page.emulateMedia({ reducedMotion: 'reduce' });
-      await page.goto('/?install=windows&keep=1');
-      const dialog = page.getByRole('dialog', { name: 'نصب بوملک روی ' + (icon === 'edge' ? 'ویندوز' : 'مک') });
-      await expect(dialog.locator('ol')).toContainText(instruction);
-      await expect(dialog.locator('.install-' + icon + ' span svg')).toBeVisible();
-      if (icon === 'safari') await expect(dialog).not.toContainText('کروم');
-      for (const [width, height] of [[1366, 768], [850, 580], [375, 560], [320, 480]]) {
-        await page.setViewportSize({ width, height });
-        await expect(dialog.locator('.install-arrow')).toBeInViewport({ ratio: 1 });
-        await expect(dialog.getByRole('button', { name: 'ادامه در مرورگر' })).toBeInViewport({ ratio: 1 });
-        expect(await dialog.evaluate(el => {
-          const hint = el.querySelector('.install-hint')!.getBoundingClientRect();
-          const card = el.querySelector('.install-card')!.getBoundingClientRect();
-          return hint.top < 15 && hint.left >= 0 && hint.bottom <= card.top && el.scrollWidth <= el.clientWidth;
-        })).toBe(true);
-      }
-      await dialog.getByRole('button', { name: 'ادامه در مرورگر' }).click();
-      await expect(dialog).toHaveCount(0);
-      await expect(page).toHaveURL('/?keep=1');
-    });
-  });
+async function expectCompactDialog(dialog: Locator) {
+  await expect(dialog.getByRole('button')).toHaveCount(2);
+  await expect(dialog.getByRole('status')).toBeVisible();
+  await expect(dialog.locator('ol, details, .install-arrow, .install-hint, .install-example')).toHaveCount(0);
+  await expect(dialog.getByRole('button').first()).toBeInViewport({ ratio: 1 });
+  await expect(dialog.getByRole('button', { name: 'ادامه در مرورگر' })).toBeInViewport({ ratio: 1 });
+  expect(await dialog.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
 }
 
-test.describe('mobile install', () => {
-  test.use({ userAgent: devices['Pixel 7'].userAgent });
-  test('a desktop link on Android shows phone steps without a desktop pointer', async ({ page }) => {
-    await page.goto('/?install=mac');
-    const dialog = page.getByRole('dialog', { name: 'نصب بوملک روی اندروید' });
-    await expect(dialog).toContainText('افزودن به صفحه اصلی');
-    await expect(dialog.locator('.install-hint')).toHaveCount(0);
+test.describe('manual guide and deferred prompt', () => {
+  test.beforeEach(async ({ page }) => {
+    await page.addInitScript(() => Object.defineProperty(navigator, 'install', { value: undefined }));
+  });
+
+  test('Chrome uses the same compact dialog when a prompt becomes available', async ({ page }) => {
+    await page.emulateMedia({ colorScheme: 'dark' });
+    await page.goto('/?install=mac&keep=1');
+    const dialog = page.getByRole('dialog', { name: 'نصب بوملک روی ویندوز' });
+    await expectCompactDialog(dialog);
+    await expect(page.locator('html')).toHaveClass(/dark/);
+    await page.emulateMedia({ colorScheme: 'light' });
+    await expect(page.locator('html')).not.toHaveClass(/dark/);
+    await page.keyboard.press('Escape');
+    await expect(dialog).toHaveCount(0);
+    await expect(page).toHaveURL('/?keep=1');
+    await page.goto('/?install=windows');
+    await expect(dialog).toBeVisible();
+    await page.evaluate(() => {
+      window.dispatchEvent(Object.assign(new Event('beforeinstallprompt'), { prompt: async () => ({ outcome: 'accepted' }) }));
+    });
+    await expect(dialog.getByRole('status')).toHaveText('دکمه زیر را بزنید و نصب را در مرورگر تأیید کنید.');
+    await expectCompactDialog(dialog);
+    const install = dialog.getByRole('button', { name: 'نصب بوملک', exact: true });
+    await expect(install.locator('svg')).toHaveCount(1);
+    await install.click();
+    await expect(page).toHaveURL('/');
+    await expect(dialog).toHaveCount(0);
+  });
+
+  const macChrome = devices['Desktop Chrome'].userAgent.replace(/Windows NT[^)]+/, 'Macintosh; Intel Mac OS X 10_15_7');
+  for (const [name, userAgent, device, instruction] of [
+    ['Safari', devices['Desktop Safari'].userAgent, 'مک', 'Add to Dock'],
+    ['Chrome', macChrome, 'مک', 'Install page as app'],
+    ['Edge', devices['Desktop Edge'].userAgent, 'ویندوز', 'Apps'],
+    ['Android', devices['Pixel 7'].userAgent, 'اندروید', 'افزودن به صفحه اصلی'],
+    ['iOS', devices['iPhone 14'].userAgent, 'آیفون یا آیپد', 'Add to Home Screen'],
+  ] as const) {
+    test.describe(name + ' without direct installation', () => {
+      test.use({ userAgent });
+      test('shows only the two actions and a short explanation for this device', async ({ page }) => {
+        await page.goto('/?install=windows&keep=1');
+        const dialog = page.getByRole('dialog', { name: 'نصب بوملک روی ' + device });
+        await expectCompactDialog(dialog);
+        await dialog.getByRole('button', { name: 'راهنمای نصب' }).click();
+        await expect(dialog.getByRole('status')).toContainText(instruction);
+        for (const [width, height] of [[1366, 768], [375, 560], [320, 480], [667, 320]]) {
+          await page.setViewportSize({ width, height });
+          await expectCompactDialog(dialog);
+        }
+        await dialog.getByRole('button', { name: 'بستن راهنما' }).click();
+        await expect(dialog.getByRole('status')).not.toContainText(instruction);
+        await dialog.getByRole('button', { name: 'ادامه در مرورگر' }).click();
+        await expect(dialog).toHaveCount(0);
+        await expect(page).toHaveURL('/?keep=1');
+      });
+    });
+  }
+
+  test('cancelled prompts are not reused and large text leaves both actions visible', async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem('kelid.textSize', '2'));
+    await page.setViewportSize({ width: 320, height: 480 });
+    await page.goto('/?install=windows');
+    const dialog = page.getByRole('dialog', { name: 'نصب بوملک روی ویندوز' });
+    await expect(dialog).toBeVisible();
+    await page.evaluate(() => {
+      window.dispatchEvent(Object.assign(new Event('beforeinstallprompt'), { prompt: async () => ({ outcome: 'dismissed' }) }));
+    });
+    const install = dialog.getByRole('button', { name: 'نصب بوملک', exact: true });
+    await expect(install).toBeInViewport({ ratio: 1 });
+    await install.click();
+    await expect(install).toHaveCount(0);
+    await dialog.getByRole('button', { name: 'راهنمای نصب' }).click();
+    await expectCompactDialog(dialog);
     await page.evaluate(() => window.dispatchEvent(new Event('appinstalled')));
     await expect(dialog).toHaveCount(0);
     await expect(page).toHaveURL('/');
   });
+});
+
+test('the browser install API runs only on click, without requiring a toolbar icon or deferred event', async ({ page }) => {
+  await page.addInitScript(() => Object.defineProperty(navigator, 'install', { value: async () => {
+    if (!navigator.userActivation.isActive) throw new Error('User activation required');
+    sessionStorage.setItem('install-clicked', 'yes');
+  } }));
+  await page.goto('/?install=windows&keep=1#anchor');
+  const install = page.getByRole('button', { name: 'نصب بوملک', exact: true });
+  await expect(install).toBeVisible();
+  await expect(page.locator('.install-example')).toHaveCount(0);
+  expect(await page.evaluate(() => sessionStorage.getItem('install-clicked'))).toBeNull();
+  for (const [width, height] of [[1600, 900], [740, 480], [320, 480]]) {
+    await page.setViewportSize({ width, height });
+    await expect(install).toBeInViewport({ ratio: 1 });
+    await expectCompactDialog(page.locator('.install-guide'));
+  }
+  await install.click();
+  await expect(page).toHaveURL('/?keep=1#anchor');
+  expect(await page.evaluate(() => sessionStorage.getItem('install-clicked'))).toBe('yes');
+});
+
+test('unavailable native install returns to the matching manual guide', async ({ page }) => {
+  await page.addInitScript(() => Object.defineProperty(navigator, 'install', { value: async () => {
+    throw new DOMException('Unavailable', 'NotAllowedError');
+  } }));
+  await page.goto('/?install=windows');
+  await page.getByRole('button', { name: 'نصب بوملک', exact: true }).click();
+  await expect(page.locator('.install-card [role=status]')).toContainText('Install page as app');
+  await expectCompactDialog(page.locator('.install-guide'));
+});
+
+test('the dev server used by the landing has a manifest and leaves normal sign-in alone', async ({ page }) => {
+  await page.goto('http://localhost:5277/');
+  await expect(page.locator('.install-guide')).toHaveCount(0);
+  const manifest = await page.locator('link[rel=manifest]').evaluate(async (el: HTMLLinkElement) => {
+    const response = await fetch(el.href);
+    return response.json();
+  });
+  expect(manifest).toMatchObject({ id: './', display: 'standalone', start_url: './' });
+  expect(await page.evaluate(() => navigator.serviceWorker.getRegistrations().then(list => list.length))).toBe(0);
 });
