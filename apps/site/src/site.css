@@ -539,10 +539,10 @@ h2 .mute { font-weight: 700; }
 }
 .trial-calendar { position: relative; }
 .trial-calendar img { display: block; width: 100%; height: auto; }
-/* Keep the trial length live and align its relief to the tilt of the page. */
+/* Optically center the Persian digits in the paper area clear of the raised owl badge. */
 .trial-calendar span {
-  position: absolute; left: 49%; top: 53%; transform: translate(-50%, -50%) rotate(-4.5deg) skewX(3deg);
-  font-size: 4.45em; font-weight: 900; line-height: 1; color: var(--pri-text);
+  position: absolute; left: 52.5%; top: 56%; transform: translate(-50%, -50%) rotate(-4.5deg) skewX(3deg);
+  font-size: 3.65em; font-weight: 900; line-height: 1; color: var(--pri-text);
   text-shadow: 0 .012em #06372c, -.01em .025em #052d24, -.015em .042em .04em #34200952;
 }
 @media (max-width: 760px) {
