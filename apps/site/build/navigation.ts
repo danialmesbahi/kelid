@@ -10,7 +10,6 @@ const sections = [
   ['how', 'چطور کار می‌کند'],
   ['features', 'امکانات'],
   ['security', 'امنیت', 'امنیت اطلاعات'],
-  ['download', 'دانلود'],
   ['faq', 'پرسش‌ها'],
 ] as const;
 

@@ -54,6 +54,8 @@ for (const width of [375, 768, 1366]) {
     await page.goto(site);
     const layout = async () => {
       await page.evaluate(() => document.fonts.ready);
+      await expect(page.locator('.hdr a[href="/download"]')).toHaveCount(1);
+      await expect(page.locator('#menu a[href="/download"]')).toHaveCount(1);
       const seal = page.locator('a.ftr-enamad');
       await expect(seal).toHaveAccessibleName('استعلام اینماد بوملک');
       await expect(seal.locator(':scope > *')).toHaveCount(1);
