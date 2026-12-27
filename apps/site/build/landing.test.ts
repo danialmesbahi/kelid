@@ -1,7 +1,6 @@
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_CATALOG } from '../../../packages/core/src/plans';
 import { renderTestPage } from './testPage';
 import { heroArt, heroPreload, jsonLd } from './render';
 
@@ -22,7 +21,7 @@ it('shares content-versioned hero sources between preload, AVIF and WebP fallbac
 
 describe('Boomelk landing film', () => {
   const site = 'https://boomelk.ir';
-  const metadata = jsonLd({ site, app: '', windows: '', mac: '', api: '' }, DEFAULT_CATALOG, '۱۴');
+  const metadata = jsonLd({ site, app: '', windows: '', mac: '' }, '۱۴');
 
   it('keeps the landing copy and video metadata on the current brand', () => {
     for (const html of [template, metadata, renderTestPage('404')]) {
@@ -43,6 +42,14 @@ describe('Boomelk landing film', () => {
       }
     }
   });
+});
+
+it('offers the free trial without a public plan selector or price links', () => {
+  expect(template).toContain('<span>۱۴ روز رایگان</span> با بوملک');
+  expect(template).toContain('href="#trial">۱۴ روز رایگان</a>');
+  expect(template).toContain('href="https://app.boomelk.ir">شروع رایگان<');
+  expect(template).toContain('href="https://app.boomelk.ir">شروع ۱۴ روز رایگان');
+  expect(template).not.toMatch(/تومان|تعرفه|قیمت اشتراک|دیدن قیمت|pricing|name="period"|data-plan-icon/);
 });
 
 describe('landing page downloads', () => {
@@ -76,7 +83,7 @@ describe('custom 404', () => {
     expect(page).toContain('name="robots" content="noindex"');
     expect(page).toContain('class="hdr"');
     expect(page).toContain('id="menu" popover');
-    expect(page).toContain('href="/pricing"');
+    expect(page).toContain('href="/trial"');
     expect(page).toContain('href="/download-phone"');
     expect(page).toContain('class="ftr-enamad"');
     expect(page).toContain('class="ftr"');

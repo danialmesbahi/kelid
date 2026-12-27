@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { effectiveSaving, giftText, withDiscount, activePlan, withGlobalDiscount, bestTerm, DEFAULT_CATALOG, decodeLicense, encodeLicense, forSale, licenseInfo, isDowngrade, isEarlyRenewal, monthlyOf, priceOf, quoteOf, dayValueOf, seatsFor, termDays, type LicensePayload } from './plans';
+import { effectiveSaving, giftText, withDiscount, activePlan, withGlobalDiscount, bestTerm, DEFAULT_CATALOG, planArtKind, decodeLicense, encodeLicense, forSale, licenseInfo, isDowngrade, isEarlyRenewal, monthlyOf, priceOf, quoteOf, dayValueOf, seatsFor, termDays, type LicensePayload } from './plans';
 
 const DAY = 86_400_000;
 const now = Date.parse('2026-10-08T12:00:00Z');
@@ -11,6 +11,14 @@ const solo = plan('solo');
 const [month, half, year] = [term('month'), term('half'), term('year')];
 
 describe('plans', () => {
+  it('keeps the original icon choices and chooses named suggestions before capacity', () => {
+    expect(DEFAULT_CATALOG.plans.map(planArtKind)).toEqual(['solo', 'office', 'large']);
+    expect(planArtKind({ name: 'دفتر طلايي', seats: 1 })).toBe('crown');
+    expect(planArtKind({ name: 'حرفه‌ای', seats: 1 })).toBe('briefcase');
+    expect(planArtKind({ name: 'دفتر الماس', seats: 18, icon: 'pin' })).toBe('pin');
+    expect(planArtKind({ name: 'ناشناس', seats: 18 })).toBe('large');
+  });
+
   it('falls back to the other public discount at expiry, including in a cached catalog', () => {
     const early = new Date(now + DAY).toISOString();
     const late = new Date(now + 2 * DAY).toISOString();

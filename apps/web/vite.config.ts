@@ -30,6 +30,9 @@ const config = {
     // نصب روی گوشی و کار بدون اینترنت. Service Worker را خود برنامه فقط در وب ثبت می‌کند (main.tsx)، نه در ویندوز.
     VitePWA({
       injectRegister: false,
+      // Serve the same install manifest on localhost. registerPwa still skips
+      // development so the service worker won't cache the dev server.
+      devOptions: { enabled: true },
       // نسخهٔ تازه با تأیید کاربر فعال می‌شود (pwa.tsx)، نه با تازه شدن ناگهانی صفحه
       registerType: 'prompt',
       includeAssets: ['favicon.ico', 'icons/apple-touch-icon.png'],

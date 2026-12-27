@@ -91,6 +91,28 @@ test('phone signup accepts an approved WebOTP even if it arrives before the SMS 
   await expect(page.getByLabel('نام شما')).toBeVisible();
 });
 
+test('the send tap focuses an editable OTP field and a fast keyboard suggestion survives the response', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 667 });
+  await page.goto('http://localhost:5277/');
+  await page.getByRole('button', { name: 'ورود با کد پیامکی' }).click();
+  await page.locator('input[type=tel]').fill('09120000029');
+  // At the end of the submit event, before the demo server has replied, simulate
+  // one keyboard replacement using Arabic digits rather than six keystrokes.
+  await page.evaluate(() => {
+    window.addEventListener('submit', () => {
+      const field = document.activeElement;
+      if (!(field instanceof HTMLInputElement) || field.autocomplete !== 'one-time-code' ||
+          field.inputMode !== 'numeric' || field.readOnly || field.disabled || getComputedStyle(field).opacity !== '1') return;
+      field.setRangeText('١٢٣٤٥٦', 0, 0, 'end');
+      field.dispatchEvent(new InputEvent('input', { inputType: 'insertReplacementText', bubbles: true }));
+      document.documentElement.dataset.earlyCode = field.value;
+    }, { once: true });
+  });
+  await page.getByRole('button', { name: 'دریافت کد', exact: true }).click();
+  await expect(page.locator('html')).toHaveAttribute('data-early-code', '123456');
+  await expect(page.getByRole('heading', { name: 'این شماره هنوز در بوملک حساب ندارد' })).toBeVisible();
+});
+
 test('mobile paste reads only on tap, ignores ambiguous codes and accepts a repeated SMS code', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 568 });
   await page.addInitScript(() => {

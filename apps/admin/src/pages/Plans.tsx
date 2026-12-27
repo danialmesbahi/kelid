@@ -13,7 +13,7 @@ const iconOptions: PlanIcon[] = ['auto', ...(Object.keys(PLAN_ICONS) as PlanArtK
 type Editing = { kind: 'plan'; item: Plan | null } | { kind: 'term'; item: Term | null } | null;
 
 /**
- * پلن‌ها و مدت‌های خرید؛ همان که دفترها در صفحه خرید برنامه و کارت‌های قیمت سایت می‌بینند.
+ * پلن‌ها و مدت‌های اشتراک در صفحه خرید برنامه.
  * حذف بعد از تأیید، برگشت‌پذیر است؛ دفترهایی که پلن حذف‌شده را دارند تا پایان اعتبار نگهش می‌دارند.
  */
 export function Plans() {
@@ -90,7 +90,7 @@ export function Plans() {
           <span className="eb">فروش اشتراک</span>
           <h1 className="t1">پلن‌ها و قیمت‌ها</h1>
           <span className="mute sm ad-sub">
-            تغییرات پلن‌ها در برنامه و سایت بوملک نمایش داده می‌شوند. پرداخت‌های در جریان با مبلغ قبلی تکمیل می‌شوند.
+            دفترها تغییرات پلن‌ها را در صفحه خرید برنامه می‌بینند. پرداخت‌های در جریان با مبلغ قبلی تکمیل می‌شوند.
           </span>
         </div>
         {!discounts && <div className="rw ad-acts">
@@ -434,7 +434,7 @@ function PlanDialog({ full, plan, discount, terms, onClose, onSave }: { full: bo
         )}
 
         <label className="lbl">
-          ویژگی‌های کارت در برنامه و سایت
+          ویژگی‌های کارت پلن در برنامه
           <textarea className="fld" rows={4} value={withoutHehHamza(features)} onChange={(e) => setFeatures(e.target.value)} placeholder="هر خط یک ویژگی" />
         </label>
 
@@ -444,7 +444,7 @@ function PlanDialog({ full, plan, discount, terms, onClose, onSave }: { full: bo
           <div className="chk ad-chk">
             <span className="col sp">
               <span className="sm sb">برای فروش نشان داده شود</span>
-              <span className="xs mute">خاموش: از سایت و صفحه خرید برنامه می‌رود؛ دفترهایی که دارندش نگهش می‌دارند.</span>
+              <span className="xs mute">با خاموش کردن این گزینه، پلن از صفحه خرید حذف می‌شود و اشتراک فعلی دفترها حفظ می‌شود.</span>
             </span>
             <Switch checked={shown} onChange={setShown} label="برای فروش نشان داده شود" />
           </div>
@@ -514,7 +514,7 @@ function TermDialog({ term, plan, onClose, onSave }: { term: Term | null; plan: 
         <div className="chk ad-chk">
           <span className="col sp">
             <span className="sm sb">برای فروش نشان داده شود</span>
-            <span className="xs mute">خاموش: در سایت و صفحه خرید انتخاب‌کردنی نیست.</span>
+            <span className="xs mute">با خاموش کردن این گزینه، این مدت از صفحه خرید حذف می‌شود.</span>
           </span>
           <Switch checked={shown} onChange={setShown} label="برای فروش نشان داده شود" />
         </div>

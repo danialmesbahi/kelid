@@ -54,6 +54,8 @@ for (const width of [375, 768, 1366]) {
     await page.goto(site);
     const layout = async () => {
       await page.evaluate(() => document.fonts.ready);
+      await expect(page.locator('.hdr a[href="/download"]')).toHaveCount(1);
+      await expect(page.locator('#menu a[href="/download"]')).toHaveCount(1);
       const seal = page.locator('a.ftr-enamad');
       await expect(seal).toHaveAccessibleName('استعلام اینماد بوملک');
       await expect(seal.locator(':scope > *')).toHaveCount(1);
@@ -106,9 +108,9 @@ for (const width of [375, 768, 1366]) {
       await expect(page).toHaveURL(site + path + '#top');
     }
     if (width <= 768) await page.locator('.hdr-menu').click();
-    await page.locator(width <= 768 ? '#menu a[href="/pricing"]' : '.hdr-nav a[href="/pricing"]').click();
-    await expect(page).toHaveURL(site + '/pricing');
-    await expect(page.locator('#pricing')).toBeInViewport();
+    await page.locator(width <= 768 ? '#menu a[href="/trial"]' : '.hdr-nav a[href="/trial"]').click();
+    await expect(page).toHaveURL(site + '/trial');
+    await expect(page.locator('#trial')).toBeInViewport();
   });
 }
 
@@ -149,7 +151,7 @@ for (const javaScriptEnabled of [true, false]) {
 }
 
 for (const width of [390, 1366]) {
-  test(`landing and guide links preserve the document, history, SEO and plan at ${width}px`, async ({ page }) => {
+  test(`landing and guide links preserve the document, history, SEO and the open FAQ at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 844 });
     await page.emulateMedia({ reducedMotion: 'reduce' });
     const navigations: string[] = [];
@@ -160,11 +162,11 @@ for (const width of [390, 1366]) {
     });
     const filing = '/guides/property-filing/';
     const crm = '/guides/real-estate-crm/';
-    await page.goto(site + '/pricing');
+    await page.goto(site + '/trial');
     const header = await page.locator('.hdr').elementHandle();
     const title = await page.title();
     const schema = async () => JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!)['@graph'];
-    await page.locator('label[for="p-half"]').click();
+    await page.locator('.qa summary').nth(1).click();
     const entry = page.locator('a.guide-link[href="' + filing + '"]');
     await entry.scrollIntoViewIfNeeded();
     const y = await page.evaluate(() => window.scrollY);
@@ -183,21 +185,21 @@ for (const width of [390, 1366]) {
     await page.goBack();
     await expect(page).toHaveURL(site + filing);
     await page.goBack();
-    await expect(page).toHaveURL(site + '/pricing');
+    await expect(page).toHaveURL(site + '/trial');
     await expect.poll(() => page.evaluate(() => window.scrollY)).toBeCloseTo(y, 0);
     await page.goForward();
     await expect(page).toHaveURL(site + filing);
     if (width < 768) await page.locator('.hdr-menu').click();
-    await page.locator(width < 768 ? '#menu a[href="/pricing"]' : '.hdr-nav a[href="/pricing"]').click();
-    await expect(page).toHaveURL(site + '/pricing');
-    await expect(page.locator('#pricing')).toBeInViewport();
-    await expect(page.locator('#p-half')).toBeChecked();
+    await page.locator(width < 768 ? '#menu a[href="/trial"]' : '.hdr-nav a[href="/trial"]').click();
+    await expect(page).toHaveURL(site + '/trial');
+    await expect(page.locator('#trial')).toBeInViewport();
+    await expect(page.locator('.qa').nth(1)).toHaveJSProperty('open', true);
     await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', site + '/');
     expect(await schema()).toContainEqual(expect.objectContaining({ '@type': 'SoftwareApplication' }));
     await expect(page).toHaveTitle(title);
     await expect(page.locator('meta[property="og:image"]')).toHaveAttribute('content', site + '/og.png');
     expect(await header?.evaluate((el) => el === document.querySelector('.hdr'))).toBe(true);
-    expect(navigations).toEqual([site + '/pricing']);
+    expect(navigations).toEqual([site + '/trial']);
     expect(fetched).toEqual([site + filing, site + crm]);
   });
 }

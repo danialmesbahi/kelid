@@ -38,7 +38,6 @@ export default defineConfig({
     },
     {
       command: 'npm run dev -w @kelid/site -- --port 5276',
-      env: { VITE_SITE_API_URL: 'http://localhost:5275/__demo' },
       url: 'http://localhost:5276',
       reuseExistingServer: false,
     },

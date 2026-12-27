@@ -4,7 +4,6 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, it, vi } from 'vitest';
 import { build, preview } from 'vite';
-import { DEFAULT_CATALOG, TRIAL_DAYS } from '../../../packages/core/src/plans';
 import { home, pageMeta, siteOrigin } from './seo';
 import { guidePath, guides } from './guides';
 
@@ -24,6 +23,11 @@ async function checkLandingPreview(outDir: string, paths: string[]) {
     for (const path of ['/30260260.txt', '/۳۰۲۶۰۲۶۰.txt']) {
       const file = await fetch(origin + path, { redirect: 'manual' });
       expect(file.status, path).toBe(404);
+    }
+    for (const path of ['/pricing', '/pricing/']) {
+      const moved = await fetch(origin + path + '?from=old', { redirect: 'manual' });
+      expect(moved.status).toBe(301);
+      expect(moved.headers.get('location')).toBe('/trial?from=old');
     }
     const links = new Set<string>();
     const assets = new Set<string>();
@@ -82,7 +86,8 @@ it('identifies Boomelk without publishing temporary domain verification tags or 
     vi.stubEnv('VITE_SITE_URL', site);
     vi.stubEnv('VITE_SITE_APP_URL', 'https://app.boomelk.ir');
     vi.stubEnv('VITE_SITE_API_URL', 'https://api.boomelk.ir');
-    vi.stubGlobal('fetch', async () => Response.json({ ...DEFAULT_CATALOG, trialDays: TRIAL_DAYS }));
+    const requests = vi.fn();
+    vi.stubGlobal('fetch', requests);
     await build({
       root,
       mode: 'web-launch',
@@ -90,6 +95,7 @@ it('identifies Boomelk without publishing temporary domain verification tags or 
       build: { outDir: dir, copyPublicDir: false },
     });
 
+    expect(requests).not.toHaveBeenCalled();
     vi.unstubAllGlobals();
     const pages = readdirSync(dir, { recursive: true, encoding: 'utf8' }).filter((name) => name.endsWith('.html'));
     const paths = guides.map(guidePath);
@@ -99,6 +105,8 @@ it('identifies Boomelk without publishing temporary domain verification tags or 
     const sealQuery = 'id=9337962&amp;Code=i7JVsFDlWRrWfBlLYnizR1T6THrceqIp';
     for (const page of pages) {
       const source = read(page);
+      expect(source, page).not.toMatch(/href="[/#]pricing|قیمت اشتراک|AggregateOffer|priceCurrency|"offers"|pricing-live|data-plan-icon/);
+      expect(source, page).toContain('۱۴ روز استفاده رایگان');
       expect(source, page).toContain(`href="https://trustseal.enamad.ir/?${sealQuery}"`);
       expect(source, page).toContain(`src="https://trustseal.enamad.ir/logo.aspx?${sealQuery}"`);
       expect(source, page).toContain('alt="استعلام اینماد بوملک"');
@@ -176,6 +184,7 @@ it('identifies Boomelk without publishing temporary domain verification tags or 
       for (const other of paths.filter((p) => p !== path)) expect(article).toContain(`href="${other}"`);
     }
     const js = readdirSync(join(dir, 'assets')).filter((name) => name.endsWith('.js')).map((name) => read('assets/' + name)).join('');
+    expect(js).not.toContain('/plans');
     expect(html + js).not.toMatch(/googletagmanager\.com|google-analytics\.com|ga-disable-/);
     for (const platform of ['windows', 'mac', 'android']) {
       expect(html).toContain('href="https://app.boomelk.ir/?install=' + platform + '"');

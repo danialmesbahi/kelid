@@ -1,10 +1,8 @@
 // تکه‌های HTML که موقع ساخت تولید می‌شوند تا صفحه بی هیچ جاوااسکریپتی کامل به مرورگر و گوگل برسد.
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
-import type { Catalog } from '../../../packages/core/src/plans';
 import { icon } from './icon';
 import { home, organization, product, structuredData } from './seo';
-import { catalogOffers, catalogStamp, pricingHtml } from './pricing';
 
 export { icon };
 
@@ -17,8 +15,6 @@ export interface SiteConfig {
   windows: string;
   /** نصب‌کنندهٔ مک (dmg). */
   mac: string;
-  /** سرور بوملک؛ فهرست پلن‌ها و قیمت‌ها از GET /plans آن می‌آید. خالی = فقط فهرست زمان ساخت. */
-  api: string;
 }
 
 // همان مولد تصادفی صحنهٔ آشنایی برنامه؛ با دانهٔ ثابت تا هر ساخت همان شهر را بکشد.
@@ -86,13 +82,6 @@ export function skyline(): string {
 </div>`;
 }
 
-/** بخش قیمت؛ مرورگر اگر فهرست سرور فرق داشت با src/live.ts از نو می‌سازدش. */
-export function pricing(c: Catalog & { trialDays: number }, api: string): string {
-  return `<div id="pricing-live" class="pricing-live" data-v="${catalogStamp(c, c.trialDays)}"${api ? ` data-api="${api}"` : ''}>
-${pricingHtml(c, c.trialDays)}
-</div>`;
-}
-
 export interface Faq {
   q: string;
   a: string;
@@ -134,15 +123,15 @@ const faqs = (trial: string): Faq[] => [
   },
   {
     q: 'چند نفر از همکاران می‌توانند با هم کار کنند؟',
-    a: 'تعداد همکاران به پلن شما بستگی دارد. اگر پلن امکان افزودن نفر داشته باشد، هزینه هر نفر را با انتخاب دوره پرداخت در بخش قیمت‌ها می‌بینید. مدیر دفتر همکاران را با شماره موبایل دعوت می‌کند.',
+    a: 'تعداد همکاران به اشتراک دفتر بستگی دارد. مدیر دفتر می‌تواند همکاران را با شماره موبایل دعوت کند و دسترسی هر نفر را مشخص کند.',
   },
   {
-    q: 'دوره رایگان چطور است؟',
-    a: `هر دفتر تازه ${trial} روز فرصت دارد امکانات بوملک را رایگان امتحان کند. برای شروع، انتخاب پلن یا ثبت کارت بانکی لازم نیست. قیمت‌ها را هر وقت بخواهید می‌توانید ببینید و اشتراک خودکار تمدید نمی‌شود.`,
+    q: 'دوره رایگان از چه زمانی شروع می‌شود؟',
+    a: `با ثبت‌نام دفتر تازه، دوره رایگان ${trial} روزه شروع می‌شود. نیازی به کارت بانکی ندارید. بعد از ثبت‌نام می‌توانید جزئیات اشتراک را در پنل ببینید. تمدید خودکار نیست.`,
   },
   {
     q: 'اگر اشتراکم تمام شود، اطلاعاتم پاک می‌شود؟',
-    a: 'نه. اطلاعات دفتر سر جایش می‌ماند و همچنان می‌توانید همه‌چیز را ببینید؛ فقط ثبت و ویرایش تا تمدید اشتراک بسته می‌شود.',
+    a: 'اطلاعات دفتر حفظ می‌شود و همچنان می‌توانید آن را ببینید. برای ثبت یا ویرایش اطلاعات باید اشتراک را تمدید کنید.',
   },
   {
     q: 'بوملک با سایت‌های آگهی ملک چه فرقی دارد؟',
@@ -152,7 +141,7 @@ const faqs = (trial: string): Faq[] => [
 
 export function faqHtml(trial: string): string {
   // name یکسان: با باز شدن یک پرسش بقیه خودشان بسته می‌شوند، بی جاوااسکریپت.
-  return faqs(`<span data-trial>${trial}</span>`).map((x, i) => `<details class="qa" name="faq"${i === 0 ? ' open' : ''}><summary><h3>${x.q}</h3>${icon('down', 'qa-i')}</summary><p>${x.a}</p></details>`).join('\n');
+  return faqs(trial).map((x, i) => `<details class="qa" name="faq"${i === 0 ? ' open' : ''}><summary><h3>${x.q}</h3>${icon('down', 'qa-i')}</summary><p>${x.a}</p></details>`).join('\n');
 }
 
 /** مدت فیلم هوش مصنوعی (public/ai) به شکل ISO 8601؛ با هر رندر تازه به‌روز شود. */
@@ -160,8 +149,8 @@ const AI_FILM_DURATION = 'PT22S';
 // زمان اولین ثبت این نسخه از فیلم بوملک در گیت (df39b64) با بازسازی سایت تغییر نمی‌کند.
 const AI_FILM_UPLOAD_DATE = '2026-12-17T15:57:39+03:30';
 
-/** داده‌های ساخت‌یافته برای گوگل: سازمان، سایت، نرم‌افزار با قیمت‌ها، و پرسش‌ها. */
-export function jsonLd(c: SiteConfig, cat: Catalog, trial: string): string {
+/** داده‌های ساخت‌یافته برای گوگل: سازمان، سایت، نرم‌افزار، و پرسش‌ها. */
+export function jsonLd(c: SiteConfig, trial: string): string {
   const data = {
     '@context': 'https://schema.org',
     '@graph': [
@@ -200,7 +189,6 @@ export function jsonLd(c: SiteConfig, cat: Catalog, trial: string): string {
         downloadUrl: c.windows ? new URL(c.windows, `${c.site}/`).href : undefined,
         image: `${c.site}/og.png`,
         publisher: { '@id': `${c.site}/#org` },
-        offers: catalogOffers(cat),
       },
       {
         '@type': 'VideoObject',

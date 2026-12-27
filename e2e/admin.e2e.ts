@@ -405,14 +405,14 @@ async function openTrialPlans(web: Page) {
   await expect(web.locator('.pl-terms')).toBeVisible({ timeout: 10000 });
 }
 
-test('the landing page and checkout follow the same admin catalog, including new terms and private codes', async ({ page, context, request }) => {
+test('checkout follows admin changes to terms and private codes while the landing page stays price-free', async ({ page, context, request }) => {
   await login(page, 'plans');
   const landing = await context.newPage();
   const web = await context.newPage();
   const errors: string[] = [];
   for (const p of [page, landing, web]) p.on('pageerror', (e) => errors.push(e.message));
-  await landing.goto('http://localhost:5276/pricing');
-  await landing.locator('label[for="p-month"]').click();
+  await landing.goto('http://localhost:5276/');
+  await expect(landing.locator('#trial')).toContainText('۱۴ روز رایگان');
   await openTrialPlans(web);
   await page.bringToFront();
   const office = page.locator('.ad-pc').nth(1);
@@ -420,9 +420,6 @@ test('the landing page and checkout follow the same admin catalog, including new
   await page.getByRole('radio', { name: 'تاج' }).check();
   await page.getByRole('button', { name: 'ذخیره', exact: true }).click();
   await expect(office.locator('[data-plan-icon]')).toHaveAttribute('data-plan-icon', 'crown');
-  await landing.bringToFront();
-  await expect(landing.locator('.plan').nth(1).locator('[data-plan-icon]')).toHaveAttribute('data-plan-icon', 'crown');
-  await page.bringToFront();
   for (const [tab, button, off] of [['تخفیف عمومی', 'تعریف تخفیف', '12'], ['کد تخفیف', 'ساخت کد', '25']] as const) {
     await page.getByRole('tab', { name: tab }).click();
     await office.getByRole('button', { name: button }).click();
@@ -445,13 +442,8 @@ test('the landing page and checkout follow the same admin catalog, including new
   const publicPlans = await request.get('/__demo/plans');
   expect(await publicPlans.text()).not.toMatch(/PANEL25|codeOff|hash|codes/);
   await landing.bringToFront();
-  const card = landing.locator('.plan').nth(1);
-  await expect(card.locator('[data-plan-icon]')).toHaveAttribute('data-plan-icon', 'crown');
-  await expect(landing.locator('#p-month')).toBeChecked();
-  const period = landing.locator('.period label').filter({ hasText: 'سه‌ماهه' });
-  await expect(period).toContainText('۷ روز هدیه');
-  await period.click();
-  await expect(card.locator('.pnote:visible')).toContainText('۱۳٬۲۰۰٬۰۰۰ تومان برای ۳ ماه و ۷ روز');
+  await expect(landing.locator('body')).not.toContainText(/تومان|سه‌ماهه|PANEL25/);
+  await expect(landing.locator('[data-plan-icon]')).toHaveCount(0);
   await web.bringToFront();
   await expect(web.locator('.pl-card').nth(1).locator('[data-plan-icon]')).toHaveAttribute('data-plan-icon', 'crown');
   await web.locator('.pl-term').filter({ hasText: 'سه‌ماهه' }).click();
@@ -517,7 +509,7 @@ test('a full discount code activates the subscription without a bank payment', a
   expect(errors).toEqual([]);
 });
 
-test('all-plan offers reach the site and checkout while the shared code stays private', async ({ page, context, request }) => {
+test('all-plan offers reach checkout while prices and the shared code stay off the landing page', async ({ page, context, request }) => {
   const web = await context.newPage();
   const landing = await context.newPage();
   const errors: string[] = [];
@@ -558,10 +550,9 @@ test('all-plan offers reach the site and checkout while the shared code stays pr
   const plans = await request.get('/__demo/plans');
   expect(await plans.text()).not.toMatch(/TOGETHER30|globalCode|codeDiscounts|hash|codes/);
   await landing.bringToFront();
-  await landing.goto('http://localhost:5276/pricing');
-  await landing.locator('label[for="p-month"]').click();
-  await expect(landing.locator('.plan .pnote:visible')).toContainText(['۱٬۷۰۰٬۰۰۰', '۴٬۰۰۰٬۰۰۰', '۸٬۴۱۵٬۰۰۰']);
-  await expect(landing.locator('body')).not.toContainText('TOGETHER30');
+  await landing.goto('http://localhost:5276/');
+  await expect(landing.locator('#trial')).toContainText('۱۴ روز رایگان');
+  await expect(landing.locator('body')).not.toContainText(/تومان|TOGETHER30/);
   await web.bringToFront();
   await openTrialPlans(web);
   await web.locator('.pl-term').first().click();

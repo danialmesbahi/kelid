@@ -1,7 +1,7 @@
 import { sectionPath, siteBookmark, sitePath } from './siteRoutes';
 
 // Keep normal anchors for bookmarks, opening new tabs and browsers without JS.
-export function linkSections(root: ParentNode) {
+function linkSections(root: ParentNode) {
   root.querySelectorAll<HTMLAnchorElement>('a[href^="#"]').forEach((link) => {
     const id = link.hash.slice(1);
     const path = sectionPath(id);
@@ -42,14 +42,14 @@ function showTarget(id: string, focus: boolean, smooth: boolean) {
 
 // The shared header, menu, footer and install popover stay mounted. Only the four
 // pre-rendered pages linked in the footer are eligible for in-document navigation.
-export function setupNavigation(mountHome: () => (() => void) | undefined) {
+export function setupNavigation(initHome: () => void) {
   const guides = new Set(Array.from(document.querySelectorAll<HTMLAnchorElement>('.ftr a[href^="/guides/"]'), (a) => a.pathname));
   const pagePath = (url: URL) => sitePath.test(url.pathname) ? '/' : url.pathname;
   let current = pagePath(new URL(location.href));
   let page = readPage(document, current);
   const pages = new Map([[current, page]]);
   let pending: AbortController | undefined;
-  let unmountHome: (() => void) | undefined;
+  let homeReady = false;
 
   function mount() {
     const home = current === '/';
@@ -57,9 +57,11 @@ export function setupNavigation(mountHome: () => (() => void) | undefined) {
     document.body.id = home ? 'page' : 'top';
     document.querySelector('.ftr-up')?.setAttribute('href', '#top');
     document.querySelector('.skip')?.setAttribute('href', '#main');
-    if (home) {
-      linkSections(document);
-      unmountHome = mountHome();
+    // The same home DOM and its observers are reused when returning from a guide.
+    if (home) linkSections(document);
+    if (home && !homeReady) {
+      initHome();
+      homeReady = true;
     }
   }
 
@@ -83,8 +85,6 @@ export function setupNavigation(mountHome: () => (() => void) | undefined) {
         history.pushState(null, '', url);
       }
       if (changed) {
-        unmountHome?.();
-        unmountHome = undefined;
         old.querySelector('video')?.pause();
         page.tags.forEach((tag) => tag.remove());
         page = pages.get(path)!;

@@ -25,11 +25,12 @@
 /* شش خانهٔ کد: یک input واقعی و شفاف رویشان، تا چسباندن، پر شدن خودکار از پیامک و صفحه‌خوان درست کار کنند. */
 .lg-otp { position: relative; display: grid; grid-template-columns: repeat(6, minmax(0, 64px)); gap: 10px; direction: ltr; justify-content: start; max-width: 440px; }
 html[dir="rtl"] .lg-otp { justify-content: end; }
-.lg-otp .lg-otp-in {
+.app .lg-otp .lg-otp-in {
   position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; border: 0; outline: 0; padding: 0; margin: 0;
-  background: transparent; color: transparent; caret-color: transparent; font-size: 16px; letter-spacing: 60px; opacity: .01;
+  background: transparent; color: transparent; caret-color: transparent; -webkit-text-fill-color: transparent; font-size: 16px;
 }
 .lg-cell {
+  position: relative; z-index: 2; pointer-events: none;
   display: grid; place-items: center; height: 72px; border: 1.5px solid var(--line2); border-radius: 16px; background: var(--paper);
   font-size: 30px; font-weight: 800; color: var(--ink);
   transition: border-color var(--t-fast) ease, box-shadow var(--t-med) ease, background-color var(--t-fast) ease, transform var(--t-med) var(--ease-spring);

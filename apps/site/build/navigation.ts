@@ -6,11 +6,10 @@ import type { SiteProps } from './layout';
 
 const sections = [
   ['ai', 'هوش مصنوعی'],
+  ['trial', 'شروع رایگان'],
   ['how', 'چطور کار می‌کند'],
   ['features', 'امکانات'],
   ['security', 'امنیت', 'امنیت اطلاعات'],
-  ['download', 'دانلود'],
-  ['pricing', 'قیمت'],
   ['faq', 'پرسش‌ها'],
 ] as const;
 
@@ -37,7 +36,7 @@ export function siteHeader({ link, trial }: SiteProps) {
   </nav>
   <div class="menu-ft">
     <a class="btn btn-lg btn-w menu-cta" href="${link('download')}">${icon('download')}دانلود رایگان</a>
-    <p><span data-trial>${trial}</span> روز رایگان · بدون کارت بانکی</p>
+    <p>${trial} روز رایگان · بدون کارت بانکی</p>
   </div>
 </div>`;
 }
@@ -60,7 +59,6 @@ export function siteFooter({ link, trial, cfg, backToTop }: SiteProps) {
         <a href="${link('how')}">بوملک چطور کار می‌کند</a>
         <a href="${link('features')}">امکانات نرم‌افزار املاک</a>
         <a href="${link('offline')}">کار بدون اینترنت</a>
-        <a href="${link('pricing')}">قیمت اشتراک</a>
       </nav>
       <nav class="ftr-col" aria-labelledby="fc2"><h3 id="fc2">دانلود</h3>
         ${windows ? `
@@ -75,7 +73,7 @@ export function siteFooter({ link, trial, cfg, backToTop }: SiteProps) {
       </nav>
       <nav class="ftr-col" aria-labelledby="fc3"><h3 id="fc3">راهنما</h3>
         <a href="${link('faq')}">پرسش‌های پرتکرار</a>
-        <a href="${link('pricing')}"><span data-trial>${trial}</span> روز استفاده رایگان</a>
+        <a href="${link('trial')}">${trial} روز استفاده رایگان</a>
         <a href="${link('security')}">امنیت اطلاعات دفتر</a>
         ${guideLinks()}
       </nav>
@@ -158,7 +156,7 @@ document.querySelectorAll('#menu a').forEach((link) => {
   window.addEventListener('scroll', schedule, { passive: true });
   window.addEventListener('resize', schedule);
   window.addEventListener('pageshow', schedule);
-  // تغییر پلن‌ها و باز شدن پاسخ پرسش‌ها هم ارتفاع صفحه را عوض می‌کنند.
+  // باز و بسته شدن پاسخ پرسش‌ها هم ارتفاع صفحه را عوض می‌کنند.
   if ('ResizeObserver' in window) new ResizeObserver(schedule).observe(document.body);
   root.classList.add('scroll-ready');
   update();

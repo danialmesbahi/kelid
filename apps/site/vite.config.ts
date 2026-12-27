@@ -7,10 +7,9 @@ import { pageRoutes } from '../../scripts/pageRoutes.mts';
 import { sitePath } from './src/siteRoutes';
 import { androidPreview, apkAvailable } from './build/android';
 import { guidePath, guides } from './build/guides';
-import { renderPage, type SiteCatalog, type SitePage } from './build/layout';
+import { renderPage, type SitePage } from './build/layout';
 import { robots, siteOrigin, sitemap } from './build/seo';
 import { missingPage } from './build/notFound';
-import { DEFAULT_CATALOG, TRIAL_DAYS } from '../../packages/core/src/plans';
 import type { SiteConfig } from './build/render';
 
 const root = fileURLToPath(new URL('.', import.meta.url));
@@ -20,20 +19,18 @@ for (const guide of guides) pages.set(guidePath(guide) + 'index.html', guide);
 const entries = [...pages.keys()].map((path) => normalizePath(resolve(root, path.slice(1))));
 
 // نشانی‌های عمومی را هنگام انتشار می‌گیریم تا پیش‌نمایش به دامنه‌ای خارج از پروژه وصل نشود.
-export default defineConfig(async ({ mode, command }) => {
+export default defineConfig(({ mode, command }) => {
   const env = loadEnv(mode, root, 'VITE_SITE_');
   if (command === 'build') releaseConfig.client('site', { ...env, NODE_ENV: process.env.NODE_ENV }, mode);
   const webOnly = mode === 'preview-launch' || mode === 'web-launch';
   const windows = env.VITE_SITE_WINDOWS_URL?.trim() ?? '';
   const mac = env.VITE_SITE_MAC_URL?.trim() ?? '';
   const desktop = !webOnly && windows && mac;
-  const api = env.VITE_SITE_API_URL ?? (mode === 'development' ? 'http://localhost:3000' : '');
   const cfg: SiteConfig = {
     site: env.VITE_SITE_URL ? siteOrigin(env.VITE_SITE_URL) : '',
     app: (env.VITE_SITE_APP_URL || 'http://localhost:5173').replace(/\/+$/, ''),
     windows: desktop ? windows : '',
     mac: desktop ? mac : '',
-    api: api === 'off' ? '' : api.replace(/\/+$/, ''),
   };
   const indexable = command === 'build' && mode !== 'preview-launch';
   const gaId = indexable && mode === 'web-launch' ? env.VITE_SITE_GA_ID?.trim() ?? '' : '';
@@ -41,33 +38,22 @@ export default defineConfig(async ({ mode, command }) => {
   return {
     appType: 'mpa' as const,
     define: { __SITE_GA_ID__: JSON.stringify(gaId) },
-    plugins: [pageRoutes(sitePath), androidPreview(command === 'build' || webOnly), site(cfg, indexable, command === 'build' || webOnly, await catalogFor(mode === 'preview-launch' ? '' : cfg.api))],
+    plugins: [pageRoutes(sitePath), androidPreview(command === 'build' || webOnly), site(cfg, indexable, command === 'build' || webOnly)],
     server: { port: 5175, strictPort: true },
     preview: { port: 4175, strictPort: true },
     build: { outDir: 'dist', emptyOutDir: true, assetsInlineLimit: 0, rolldownOptions: { input: entries } },
   };
 });
 
-/** پلن‌ها و قیمت‌ها از همان سروری که پنل بوملک عوضشان می‌کند؛ بی سرور (توسعه، CI) فهرست پیش‌فرض. */
-const offline = { ...DEFAULT_CATALOG, trialDays: TRIAL_DAYS };
-async function catalogFor(api: string, fallback = offline): Promise<SiteCatalog> {
-  if (!api) return fallback;
-  try {
-    const r = await fetch(`${api}/plans`, { signal: AbortSignal.timeout(4000) });
-    const c = (await r.json()) as SiteCatalog;
-    if (r.ok && Array.isArray(c.plans) && c.plans.length && Array.isArray(c.terms) && c.terms.length) return { plans: c.plans, terms: c.terms, trialDays: Number.isInteger(c.trialDays) ? c.trialDays : TRIAL_DAYS };
-  } catch {
-    /* پایین */
-  }
-  console.warn(`[site] ${api}/plans unreachable; using the last available catalog`);
-  return fallback;
-}
-
 // Serve directory URLs from the same entry in dev and preview. Redirect only external aliases.
-const guideRoutes: Connect.NextHandleFunction = (req, res, next) => {
+const siteRedirects: Connect.NextHandleFunction = (req, res, next) => {
   const url = req.url ?? '';
   const path = url.split('?', 1)[0]!;
   if (req.method !== 'GET' && req.method !== 'HEAD') return next();
+  if (path === '/pricing' || path === '/pricing/') {
+    res.writeHead(301, { Location: '/trial' + url.slice(path.length) });
+    return res.end();
+  }
   for (const guide of guides) {
     const target = guidePath(guide);
     const base = target.slice(0, -1);
@@ -83,7 +69,7 @@ const guideRoutes: Connect.NextHandleFunction = (req, res, next) => {
   next();
 };
 
-function site(cfg: SiteConfig, indexable: boolean, webOnly: boolean, catalog: SiteCatalog): Plugin {
+function site(cfg: SiteConfig, indexable: boolean, webOnly: boolean): Plugin {
   return {
     name: 'kelid-site',
     enforce: 'pre',
@@ -103,7 +89,7 @@ function site(cfg: SiteConfig, indexable: boolean, webOnly: boolean, catalog: Si
     },
     configureServer(server) {
       const render = (path: string) => server.transformIndexHtml(path, readFileSync(template, 'utf8'));
-      server.middlewares.use(guideRoutes);
+      server.middlewares.use(siteRedirects);
       server.middlewares.use(async (req, res, next) => {
         const path = req.url?.split('?', 1)[0];
         if (!path || typeof pages.get(path) !== 'object' || (req.method !== 'GET' && req.method !== 'HEAD')) return next();
@@ -118,7 +104,7 @@ function site(cfg: SiteConfig, indexable: boolean, webOnly: boolean, catalog: Si
       return () => { server.middlewares.use(missingPage(() => render('/404.html'))); };
     },
     configurePreviewServer(server) {
-      server.middlewares.use(guideRoutes);
+      server.middlewares.use(siteRedirects);
       const path = resolve(server.config.root, server.config.build.outDir, '404.html');
       const handleMissing = missingPage(() => readFileSync(path, 'utf8'));
       server.middlewares.use((req, res, next) => req.url?.split('?')[0] === '/404.html' ? handleMissing(req, res, next) : next());
@@ -126,11 +112,10 @@ function site(cfg: SiteConfig, indexable: boolean, webOnly: boolean, catalog: Si
     },
     transformIndexHtml: {
       order: 'pre',
-      async handler(html, ctx) {
+      handler(html, ctx) {
         const page = pages.get(ctx.path);
         if (!page) throw new Error('Unknown site entry ' + ctx.path);
-        if (ctx.server && cfg.api.endsWith('/__demo')) catalog = await catalogFor(cfg.api, catalog);
-        return renderPage(html, page, cfg, catalog, indexable, apkAvailable(webOnly));
+        return renderPage(html, page, cfg, indexable, apkAvailable(webOnly));
       },
     },
     writeBundle(opts) {

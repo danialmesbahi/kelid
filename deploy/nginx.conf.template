@@ -102,8 +102,9 @@ server {
         if (!-f $document_root/guides/$1/index.html) { return 404; }
         return 301 /guides/$1/$is_args$args;
     }
+    location ~ "^/pricing/?$" { return 301 /trial$is_args$args; }
     # هماهنگ با sitePath در apps/site/src/siteRoutes.ts
-    location ~ "^/(?:(?:ai|how|features|security|offline|download|download-phone|pricing|faq)/?)?$" {
+    location ~ "^/(?:(?:ai|how|features|security|offline|download|download-phone|trial|faq)/?)?$" {
         try_files /index.html =404;
     }
     add_header Strict-Transport-Security "max-age=31536000" always;

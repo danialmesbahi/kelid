@@ -105,11 +105,12 @@ export function App() {
   useModalScrollLock();
   return (
     <PrefsContext.Provider value={prefs}>
+      {/* Listen for the browser install prompt without waiting for authentication or SQLite. */}
+      <InstallGuide />
       <AuthProvider>
         <StoreProvider>
           <ToastProvider>
             <Gate welcomed={prefs.welcomed} />
-            <InstallGuide />
           </ToastProvider>
         </StoreProvider>
       </AuthProvider>
