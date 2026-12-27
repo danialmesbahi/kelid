@@ -72,6 +72,27 @@ export function homeContent({ cfg, trial, android }: SiteProps) {
   </div>
 </section>
 
+<section class="sec wrap" id="trial" aria-labelledby="trial-t">
+  <div class="trial-banner">
+    <div class="trial-copy">
+      <h2 id="trial-t"><span>${trial} روز رایگان</span> با بوملک</h2>
+      <p>یک ملک را با صدا ثبت کنید. بعد مشخصات مشتری را بنویسید تا بوملک فایل‌های مناسبش را از بین ملک‌های دفتر پیشنهاد بدهد.</p>
+      <div class="trial-actions">
+        <a class="btn btn-lg btn-gold" href="${app}">شروع رایگان در وب${icon('chl', 's')}</a>
+        <span>${icon('shield', 's')}بدون کارت بانکی و تمدید خودکار</span>
+      </div>
+    </div>
+    <div class="trial-art" aria-hidden="true">
+      <div class="trial-calendar">
+        <img src="/art/trial-calendar-320.webp" srcset="/art/trial-calendar-320.webp 320w, /art/trial-calendar-640.webp 640w"
+          sizes="(max-width: 760px) 168px, clamp(192px, 24vw, 300px)"
+          width="640" height="640" alt="" loading="lazy" decoding="async">
+        <span>${trial}</span>
+      </div>
+    </div>
+  </div>
+</section>
+
 <section class="sec wrap flow" id="how" aria-labelledby="how-t">
   <div class="sec-hd">
     <p class="eb">فایلینگ املاک و مدیریت مشتریان (CRM)</p>
@@ -218,27 +239,6 @@ export function homeContent({ cfg, trial, android }: SiteProps) {
     </article>
   </div>
   <a class="dl-web" href="${app}" rel="noopener">${icon('show', 's')}نمی‌خواهید نصب کنید؟ نسخه وب را باز کنید${icon('chl', 's')}</a>
-</section>
-
-<section class="sec wrap" id="trial" aria-labelledby="trial-t">
-  <div class="trial-banner">
-    <div class="trial-copy">
-      <h2 id="trial-t"><span>${trial} روز رایگان</span> با بوملک</h2>
-      <p>یک ملک را با صدا ثبت کنید. بعد مشخصات مشتری را بنویسید تا بوملک فایل‌های مناسبش را از بین ملک‌های دفتر پیشنهاد بدهد.</p>
-      <div class="trial-actions">
-        <a class="btn btn-lg btn-gold" href="${app}">شروع رایگان در وب${icon('chl', 's')}</a>
-        <span>${icon('shield', 's')}بدون کارت بانکی و تمدید خودکار</span>
-      </div>
-    </div>
-    <div class="trial-art" aria-hidden="true">
-      <div class="trial-calendar">
-        <img src="/art/trial-calendar-320.webp" srcset="/art/trial-calendar-320.webp 320w, /art/trial-calendar-640.webp 640w"
-          sizes="(max-width: 760px) 168px, clamp(192px, 24vw, 300px)"
-          width="640" height="640" alt="" loading="lazy" decoding="async">
-        <span>${trial}</span>
-      </div>
-    </div>
-  </div>
 </section>
 
 <section class="sec wrap" id="faq" aria-labelledby="faq-t">

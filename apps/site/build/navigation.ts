@@ -6,11 +6,11 @@ import type { SiteProps } from './layout';
 
 const sections = [
   ['ai', 'هوش مصنوعی'],
+  ['trial', 'شروع رایگان'],
   ['how', 'چطور کار می‌کند'],
   ['features', 'امکانات'],
   ['security', 'امنیت', 'امنیت اطلاعات'],
   ['download', 'دانلود'],
-  ['trial', 'شروع رایگان'],
   ['faq', 'پرسش‌ها'],
 ] as const;
 

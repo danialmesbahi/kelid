@@ -11,6 +11,7 @@ test('the public trial and web app link work even without JavaScript', async ({ 
     await expect(page.locator('.ftr a[href="#trial"]')).toHaveText('۱۴ روز استفاده رایگان');
     await page.locator('.plats a').click();
     const trial = page.locator('#trial');
+    await expect(page.locator('#ai + #trial + #how')).toHaveCount(1);
     await expect(trial).toBeInViewport();
     await expect(trial.getByRole('heading')).toHaveText('۱۴ روز رایگان با بوملک');
     const calendar = trial.locator('.trial-calendar');
