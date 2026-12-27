@@ -640,7 +640,7 @@ button.nav { border: 0; background: none; width: 100%; text-align: right; font-f
   .property-grid .lbl { justify-content: end; }
   .property-grid label.lbl { text-wrap: balance; }
   .property-grid .lbl:last-child:nth-child(odd) { grid-column: 1 / -1; }
-  .property-grid .kp-trigger { padding-inline: 10px; gap: 4px; }
+  .property-grid .kp-trigger { padding-inline: 10px 12px; gap: 4px; }
   .listing-features { grid-template-columns: repeat(auto-fill, minmax(min(100%, 150px), 1fr)); }
   .listing-features .chk { gap: 8px; padding: 4px 8px; line-height: 1.5; }
   .facts.fd-specs > div { flex-basis: 45%; }
