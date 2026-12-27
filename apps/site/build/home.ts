@@ -231,9 +231,12 @@ export function homeContent({ cfg, trial, android }: SiteProps) {
       </div>
     </div>
     <div class="trial-art" aria-hidden="true">
-      ${icon('spark')}
-      <div class="trial-calendar">${trial}</div>
-      ${mark('trial')}
+      <div class="trial-calendar">
+        <img src="/art/trial-calendar-320.webp" srcset="/art/trial-calendar-320.webp 320w, /art/trial-calendar-640.webp 640w"
+          sizes="(max-width: 760px) 168px, clamp(192px, 24vw, 300px)"
+          width="640" height="640" alt="" loading="lazy" decoding="async">
+        <span>${trial}</span>
+      </div>
     </div>
   </div>
 </section>

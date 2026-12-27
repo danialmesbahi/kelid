@@ -13,13 +13,16 @@ test('the public trial and web app link work even without JavaScript', async ({ 
     const trial = page.locator('#trial');
     await expect(trial).toBeInViewport();
     await expect(trial.getByRole('heading')).toHaveText('۱۴ روز رایگان با بوملک');
+    const calendar = trial.locator('.trial-calendar');
+    await expect(calendar.locator('span')).toHaveText('۱۴');
+    await calendar.locator('img').evaluate((image: HTMLImageElement) => image.decode());
     await expect(trial).toContainText('بدون کارت بانکی و تمدید خودکار');
     const app = await page.locator('.dl-web').getAttribute('href');
     await expect(trial.getByRole('link')).toHaveAttribute('href', app!);
     for (const width of [320, 375, 430, 760, 768, 1081, 1366]) {
       await page.setViewportSize({ width, height: 840 });
       await page.evaluate(() => document.fonts.ready);
-      const overflow = await page.locator('.hdr-in, .plats, .trial-banner, .trial-copy, .trial-actions, .trial-actions a').evaluateAll(
+      const overflow = await page.locator('.hdr-in, .plats, .trial-banner, .trial-art, .trial-calendar, .trial-copy, .trial-actions, .trial-actions a').evaluateAll(
         nodes => nodes.filter(node => node.scrollWidth > node.clientWidth + 1).map(node => node.className),
       );
       expect(overflow, String(width)).toEqual([]);
