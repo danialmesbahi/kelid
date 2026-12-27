@@ -78,7 +78,7 @@ export function homeContent({ cfg, trial, android }: SiteProps) {
       <h2 id="trial-t"><span>${trial} روز رایگان</span> با بوملک</h2>
       <p>یک ملک را با صدا ثبت کنید. بعد مشخصات مشتری را بنویسید تا بوملک فایل‌های مناسبش را از بین ملک‌های دفتر پیشنهاد بدهد.</p>
       <div class="trial-actions">
-        <a class="btn btn-lg btn-gold" href="${app}">شروع رایگان در وب${icon('chl', 's')}</a>
+        <a class="btn btn-lg btn-gold" href="${app}">شروع رایگان${icon('chl', 's')}</a>
         <span>${icon('shield', 's')}بدون کارت بانکی و تمدید خودکار</span>
       </div>
     </div>

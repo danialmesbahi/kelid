@@ -47,7 +47,7 @@ describe('Boomelk landing film', () => {
 it('offers the free trial without a public plan selector or price links', () => {
   expect(template).toContain('<span>۱۴ روز رایگان</span> با بوملک');
   expect(template).toContain('href="#trial">۱۴ روز رایگان</a>');
-  expect(template).toContain('href="https://app.boomelk.ir">شروع رایگان در وب');
+  expect(template).toContain('href="https://app.boomelk.ir">شروع رایگان<');
   expect(template).toContain('href="https://app.boomelk.ir">شروع ۱۴ روز رایگان');
   expect(template).not.toMatch(/تومان|تعرفه|قیمت اشتراک|دیدن قیمت|pricing|name="period"|data-plan-icon/);
 });

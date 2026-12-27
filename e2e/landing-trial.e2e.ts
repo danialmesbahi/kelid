@@ -19,7 +19,7 @@ test('the public trial and web app link work even without JavaScript', async ({ 
     await calendar.locator('img').evaluate((image: HTMLImageElement) => image.decode());
     await expect(trial).toContainText('بدون کارت بانکی و تمدید خودکار');
     const app = await page.locator('.dl-web').getAttribute('href');
-    await expect(trial.getByRole('link')).toHaveAttribute('href', app!);
+    await expect(trial.getByRole('link', { name: 'شروع رایگان', exact: true })).toHaveAttribute('href', app!);
     for (const width of [320, 375, 430, 760, 768, 1081, 1366]) {
       await page.setViewportSize({ width, height: 840 });
       await page.evaluate(() => document.fonts.ready);
