@@ -54,10 +54,11 @@ for (const width of [375, 768, 1366]) {
     await page.goto(site);
     const layout = async () => {
       await page.evaluate(() => document.fonts.ready);
-      const seal = page.locator('.ftr-enamad a');
+      const seal = page.locator('a.ftr-enamad');
       await expect(seal).toHaveAccessibleName('استعلام اینماد بوملک');
       await expect(seal.locator(':scope > *')).toHaveCount(1);
       await expect(seal).toHaveAttribute('target', '_blank');
+      await expect(seal).toHaveAttribute('rel', 'noopener');
       await expect(seal).toHaveAttribute('referrerpolicy', 'origin');
       await expect(seal).toHaveAttribute('href', /^https:\/\/trustseal\.enamad\.ir\/\?id=9337962&Code=\w+$/);
       const img = seal.locator('img');
@@ -65,8 +66,8 @@ for (const width of [375, 768, 1366]) {
       await expect(img).toHaveAttribute('src', href.origin + '/logo.aspx' + href.search);
       await expect(img).toHaveAttribute('code', href.searchParams.get('Code')!);
       await expect(img).toHaveAttribute('referrerpolicy', 'origin');
-      await expect(img).toHaveAttribute('alt', '');
-      await expect(img).not.toHaveAttribute('loading');
+      await expect(img).toHaveAttribute('alt', 'استعلام اینماد بوملک');
+      await expect(img).toHaveAttribute('loading', 'lazy');
       await expect(page.locator('.ftr-dl')).toHaveCount(0);
       const right = async (selector: string) => page.locator(selector).evaluate(el => el.getBoundingClientRect().right);
       expect(await right('.ftr-enamad')).toBeCloseTo(await right('.ftr-grid'), 0);
@@ -99,6 +100,7 @@ for (const width of [375, 768, 1366]) {
       await page.locator('.ftr-enamad').scrollIntoViewIfNeeded();
       await expect(page.locator('.ftr-enamad img')).toHaveJSProperty('naturalWidth', 192);
       await expect(page.locator('.ftr-enamad img')).toBeVisible();
+      await expect(page.locator('.ftr-enamad')).toHaveText('');
       await page.locator('.ftr-up').click();
       await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
       await expect(page).toHaveURL(site + path + '#top');
@@ -111,20 +113,36 @@ for (const width of [375, 768, 1366]) {
 }
 
 for (const javaScriptEnabled of [true, false]) {
-  test(`an eNamad 403 leaves the original link usable with JS=${javaScriptEnabled}`, async ({ browser }) => {
-    const page = await browser.newPage({ javaScriptEnabled });
+  test(`eNamad uses native alt text on failure with JS=${javaScriptEnabled}`, async ({ browser }) => {
+    const page = await browser.newPage({ javaScriptEnabled, reducedMotion: 'reduce' });
+    const { promise: release, resolve } = Promise.withResolvers<void>();
     try {
-      await page.route(sealImage, route => route.fulfill({ status: 403, contentType: 'text/html', body: 'Forbidden' }));
+      await page.route(sealImage, async route => {
+        await release;
+        await route.fulfill({ status: 403, contentType: 'text/html', body: 'Forbidden' });
+      });
+      const requested = page.waitForRequest(sealImage);
+      await page.goto(site, { waitUntil: 'domcontentloaded' });
+      const seal = page.locator('a.ftr-enamad');
+      const img = seal.locator('img');
+      await seal.scrollIntoViewIfNeeded();
+      await requested;
+      await expect(img).toHaveJSProperty('complete', false);
+      await expect(seal).toHaveText('');
+      expect(await seal.evaluate(el => getComputedStyle(el, '::before').content)).toBe('none');
       const denied = page.waitForResponse(sealImage);
-      await page.goto(site);
+      resolve();
       expect((await denied).status()).toBe(403);
-      const seal = page.locator('.ftr-enamad a');
+      await expect(img).toHaveJSProperty('complete', true);
+      await expect(img).toHaveJSProperty('naturalWidth', 0);
+      await expect(img).toBeVisible();
+      await expect(img).toHaveAttribute('alt', 'استعلام اینماد بوملک');
       await expect(seal).toHaveAccessibleName('استعلام اینماد بوملک');
       await expect(seal).toHaveCSS('color', 'rgb(14, 77, 63)');
-      await expect(seal.locator('img')).not.toBeVisible();
       await expect(seal).toHaveAttribute('href', /^https:\/\/trustseal\.enamad\.ir\/\?id=9337962&Code=/);
       await seal.click({ trial: true });
     } finally {
+      resolve();
       await page.close();
     }
   });
