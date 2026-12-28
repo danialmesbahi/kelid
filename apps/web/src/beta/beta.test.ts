@@ -20,6 +20,7 @@ describe('beta reports', () => {
     expect(currentPage('#/calendar?day=1405-07-17')).toBe('/calendar');
     expect(currentPage('')).toBe('/');
     expect(currentPage('/files/private/edit?f=data')).toBe('/files/:id/edit');
+    expect(currentPage('/folders/private-123')).toBe('/folders/:id');
     expect(currentPage('/clients/new')).toBe('/clients/new');
     expect(currentPage('/support/private#detail')).toBe('/support/:id');
     expect(currentPage('/unknown/private')).toBe('/');

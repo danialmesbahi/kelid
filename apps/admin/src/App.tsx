@@ -38,6 +38,8 @@ const router = createBrowserRouter([
       { path: 'tickets', element: <Tickets /> },
       { path: 'tickets/:office/:id', element: <TicketPage /> },
       { path: 'managers', element: <Managers /> },
+      { path: 'mag', lazy: async () => ({ Component: (await import('./mag/Magazine')).Magazine }) },
+      { path: 'mag/:id', lazy: async () => ({ Component: (await import('./mag/EditorRoute')).MagEditor }) },
       { path: 'beta', element: <Beta /> },
     ],
   },

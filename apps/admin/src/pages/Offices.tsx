@@ -165,8 +165,8 @@ export function Offices() {
                         </span>
                       </span>
                       <span className="col">
-                        <span className="sm">{dateText(o.expiresAt)}</span>
-                        <span className={`xs ${o.status === 'expired' ? 'ad-bad' : o.status === 'ending' ? 'ad-warn' : 'mute'}`}>{leftText(o.expiresAt)}</span>
+                        <span className="sm">{o.plan === 'free' ? 'بدون انقضا' : dateText(o.expiresAt)}</span>
+                        <span className={`xs ${o.status === 'expired' ? 'ad-bad' : o.status === 'ending' ? 'ad-warn' : 'mute'}`}>{o.plan !== 'free' && leftText(o.expiresAt)}</span>
                       </span>
                       <span className="sm mute">
                         {ago(o.lastSeenAt)}

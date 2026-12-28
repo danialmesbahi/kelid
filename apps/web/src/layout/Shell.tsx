@@ -21,6 +21,7 @@ import { NewFileIcon } from './NewFileIcon';
 const NAV: Array<{ to: string; icon: IconName; label: string }> = [
   { to: '/', icon: 'today', label: 'امروز' },
   { to: '/files', icon: 'files', label: 'فایل‌ها' },
+  { to: '/folders', icon: 'folder', label: 'پوشه‌ها' },
   { to: '/clients', icon: 'users', label: 'مشتری‌ها' },
   { to: '/calendar', icon: 'cal', label: 'تقویم' },
   { to: '/deals', icon: 'deal', label: 'قراردادها' },
@@ -59,6 +60,10 @@ let lastTab: string | undefined;
 
 function useActiveTab(): string | undefined {
   const { pathname, key } = useLocation();
+  if (pathname.startsWith('/folders/')) {
+    lastTab = '/folders';
+    return lastTab;
+  }
   if (NAV.some((n) => n.to === pathname)) {
     lastTab = pathname;
     return pathname;
@@ -240,7 +245,7 @@ function TopBack() {
   const q = new URLSearchParams(search);
   const step = (state as { step?: unknown } | null)?.step;
   const plansOwn = pathname === '/plans' && (q.has('pay') || (typeof step === 'number' && step > 0));
-  const own = /^\/(files|support)\/[^/]+$/.test(pathname) || (narrow && pathname === '/clients' && !!q.get('c')) || plansOwn;
+  const own = /^\/(files|folders|support)\/[^/]+$/.test(pathname) || (narrow && pathname === '/clients' && !!q.get('c')) || plansOwn;
   if (!can || pathname === '/' || own) return null;
   return (
     <div className="page-back">

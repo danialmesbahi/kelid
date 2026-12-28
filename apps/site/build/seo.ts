@@ -69,8 +69,8 @@ ${page === home ? `<meta name="keywords" content="${escape(home.keywords.join(',
 <meta property="og:title" content="${title}">
 <meta property="og:description" content="${description}">
 <meta property="og:image" content="${site}${escape(image.path)}">
-<meta property="og:image:width" content="${image.width}">
-<meta property="og:image:height" content="${image.height}">
+${image.width && image.height ? `<meta property="og:image:width" content="${image.width}">
+<meta property="og:image:height" content="${image.height}">` : ''}
 <meta property="og:image:alt" content="${escape(image.alt)}">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" type="image/png" sizes="192x192" href="${iconPath}">
@@ -85,14 +85,14 @@ export function structuredData(data: object) {
 
 export function robots(site: string, indexable: boolean) {
   // دسترسی جست‌وجوی ChatGPT مستقل از ربات آموزش مدل است.
-  return `User-agent: OAI-SearchBot\nUser-agent: *\nAllow: /\n${indexable ? '\nSitemap: ' + site + '/sitemap.xml\n' : ''}`;
+  return `User-agent: OAI-SearchBot\nUser-agent: *\nAllow: /\n${indexable ? '\nSitemap: ' + site + '/sitemap.xml\nSitemap: ' + site + '/mag/sitemap.xml\n' : ''}`;
 }
 
 export function sitemap(site: string) {
   // تاریخ ساخت لزوماً زمان ویرایش محتوای صفحه نیست.
   return `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-${['/', ...guides.map(guidePath)].map((path) => `  <url><loc>${site}${path}</loc></url>`).join('\n')}
+${['/', ...guides.map(guidePath), '/mag/'].map((path) => `  <url><loc>${site}${path}</loc></url>`).join('\n')}
 </urlset>
 `;
 }

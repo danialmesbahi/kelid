@@ -60,7 +60,7 @@ export function currentPage(route = typeof location === 'undefined' ? '' : locat
   const path = route.replace(/^#/, '').split(/[?#]/, 1)[0] || '/';
   if (!webPath.test(path)) return '/';
   if (path === '/clients/new') return path;
-  return path.replace(/^\/(files|clients|support)\/[^/]+/, '/$1/:id').slice(0, 200);
+  return path.replace(/^\/(files|folders|clients|support)\/[^/]+/, '/$1/:id').slice(0, 200);
 }
 
 const changed = new Set<() => void>();

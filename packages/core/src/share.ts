@@ -1,15 +1,9 @@
 import { areaLabel, propertyFacts } from './propertyDetails';
-import type { Listing, PropertyKind } from './model';
-import { dealLabel, floorLabel, formatArea, formatToman, hasSpec, listingTitle } from './format';
+import type { Listing } from './model';
+import { dealLabel, floorLabel, formatArea, formatToman, hasSpec, kindLabel, listingTitle } from './format';
 import { formatPlaque, toFaDigits } from './persian';
 
-export const kindLabel: Record<PropertyKind, string> = {
-  apartment: 'آپارتمان',
-  villa: 'خانه ویلایی',
-  shop: 'مغازه',
-  office: 'دفتر کار',
-  land: 'زمین',
-};
+export { kindLabel } from './format';
 
 /** یک دسته از مشخصات فایل برای فرستادن به مشتری. */
 export type ShareSection = { title: string; icon: string; rows: Array<[string, string]> };

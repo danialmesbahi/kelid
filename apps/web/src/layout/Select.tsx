@@ -69,18 +69,14 @@ function useVisibleBox() {
     vv.addEventListener('scroll', update);
     // تا برگه باز است صفحهٔ زیرین تکان نخورد؛ iOS با فوکوس جعبهٔ نوشتن صفحه را جابه‌جا می‌کند.
     // جای اسکرول صفحه و هر قاب اسکرول‌خور دور فیلد را نگه می‌داریم و بعد از بستن همان‌جا برمی‌گردانیم.
-    const html = document.documentElement;
-    const was = html.style.overflow;
     const winY = scrollY;
     const opener = document.activeElement;
     const frames: Array<[Element, number]> = [];
     for (let el = opener?.parentElement; el; el = el.parentElement) if (el.scrollTop > 0) frames.push([el, el.scrollTop]);
-    html.style.overflow = 'hidden';
     return () => {
       cancelAnimationFrame(raf);
       vv.removeEventListener('resize', update);
       vv.removeEventListener('scroll', update);
-      html.style.overflow = was;
       const back = () => {
         scrollTo({ top: winY, behavior: 'instant' });
         for (const [el, top] of frames) el.scrollTop = top;
@@ -106,6 +102,13 @@ export function PhoneSheet({ label, tall, typing, onClose, onKeyDown, action, ch
   useBackClose(onClose);
   const sheet = useRef<HTMLDivElement>(null);
   const drag = useRef<{ y: number; t: number; dy: number } | null>(null);
+  // useModalScrollLock locks the page. Keep the tabs painted behind the sheet but out of the tab order.
+  useLayoutEffect(() => {
+    const tabs = document.querySelector<HTMLElement>('.shell > .mtab');
+    if (!tabs || tabs.inert) return;
+    tabs.inert = true;
+    return () => { tabs.inert = false; };
+  }, []);
   // صفحه‌خوان و صفحه‌کلید: فوکوس با باز شدن داخل برگه می‌رود و بعد از بستن به دکمه‌ای که آن را باز کرد برمی‌گردد
   useEffect(() => {
     const prev = document.activeElement instanceof HTMLElement ? document.activeElement : null;
@@ -226,7 +229,9 @@ export function Select<T extends string>({ value, options, onChange, label, plac
 
   // گزینهٔ فعال همیشه در دید بماند
   useEffect(() => {
-    list.current?.querySelector(`[data-i="${active}"]`)?.scrollIntoView({ block: 'nearest' });
+    const box = list.current;
+    if (!box || box.scrollHeight <= box.clientHeight) return;
+    box.querySelector(`[data-i="${active}"]`)?.scrollIntoView({ block: 'nearest' });
   }, [active, ready]);
 
   const onKey = (e: KeyboardEvent) => {

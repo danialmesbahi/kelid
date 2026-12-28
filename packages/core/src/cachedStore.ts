@@ -1,10 +1,11 @@
 import type { KelidStore } from './store';
 
-type Table = 'listings' | 'clients' | 'visits' | 'todos' | 'photos' | 'deals';
-const ALL: readonly Table[] = ['listings', 'clients', 'visits', 'todos', 'photos', 'deals'];
+type Table = 'listings' | 'clients' | 'visits' | 'todos' | 'photos' | 'deals' | 'folders';
+const ALL: readonly Table[] = ['listings', 'clients', 'visits', 'todos', 'photos', 'deals', 'folders'];
 
 // هر خواندن به کدام جدول‌ها وابسته است. getPhoto عمداً نیست: بایت‌های کامل حجیم‌اند و photos.ts حافظهٔ جدا دارد.
 const READS = {
+  registeredFiles: ['listings'],
   listListings: ['listings'],
   getListing: ['listings'],
   hasSampleData: ['listings'],
@@ -12,6 +13,7 @@ const READS = {
   getClient: ['clients'],
   listVisits: ['visits'],
   getVisit: ['visits'],
+  listFolders: ['folders'],
   listTodos: ['todos'],
   listPhotos: ['photos'],
   coverThumbs: ['photos'],
@@ -31,6 +33,8 @@ const WRITES = {
   restoreClient: ['clients'],
   addVisit: ['visits'],
   updateVisit: ['visits'],
+  saveFolder: ['folders'],
+  deleteFolder: ['folders'],
   addTodo: ['todos'],
   setTodoDone: ['todos'],
   deleteTodo: ['todos'],
@@ -111,6 +115,7 @@ export class CachedStore implements KelidStore {
     }
   }
 
+  registeredFiles = () => this.read('registeredFiles', []);
   listListings: KelidStore['listListings'] = (...a) => this.read('listListings', a);
   // اگر فهرست کامل در حافظه هست، یک فایل یا مشتری از همان برداشته می‌شود و به دیتابیس نمی‌رود.
   getListing: KelidStore['getListing'] = (id) => this.fromList('listListings', id) ?? this.read('getListing', [id]);
@@ -119,6 +124,9 @@ export class CachedStore implements KelidStore {
   getClient: KelidStore['getClient'] = (id) => this.fromList('listClients', id) ?? this.read('getClient', [id]);
   listVisits: KelidStore['listVisits'] = (...a) => this.read('listVisits', a);
   getVisit: KelidStore['getVisit'] = (...a) => this.read('getVisit', a);
+  listFolders: KelidStore['listFolders'] = () => this.read('listFolders', []);
+  saveFolder: KelidStore['saveFolder'] = (...a) => this.write('saveFolder', a);
+  deleteFolder: KelidStore['deleteFolder'] = (...a) => this.write('deleteFolder', a);
   listTodos: KelidStore['listTodos'] = (...a) => this.read('listTodos', a);
   listPhotos: KelidStore['listPhotos'] = (...a) => this.read('listPhotos', a);
   coverThumbs: KelidStore['coverThumbs'] = (...a) => this.read('coverThumbs', a);

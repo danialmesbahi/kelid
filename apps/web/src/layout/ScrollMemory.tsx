@@ -7,9 +7,33 @@ const positions = new Map<string, number>();
 const trail: Location[] = [];
 let currentKey = '';
 let pending = 0; // هر جابه‌جایی تازه، تلاش‌های برگرداندن قبلی را بی‌اثر می‌کند
+let paging = false;
 
 function scrollToY(y: number) {
   window.scrollTo({ top: y, behavior: 'instant' });
+}
+
+/** Keep the outgoing list mounted while scrolling, even if the next page has just one row. */
+export function scrollBeforePageChange(changePage: () => void) {
+  const id = ++pending;
+  const from = window.scrollY;
+  if (!paging) positions.set(currentKey, from);
+  paging = true;
+  const start = performance.now();
+  const duration = matchMedia('(prefers-reduced-motion: reduce)').matches || from <= 1 ? 0 : 240;
+  function step(now: number) {
+    if (id !== pending) return;
+    const elapsed = Math.max(0, now - start);
+    if (elapsed >= duration) {
+      scrollToY(0);
+      changePage();
+      paging = false;
+      return;
+    }
+    scrollToY(from * (1 - elapsed / duration) ** 3);
+    requestAnimationFrame(step);
+  }
+  step(start);
 }
 
 /** فهرست‌ها کمی بعد کامل ساخته می‌شوند؛ چند فریم صبر می‌کنیم تا صفحه آن‌قدر بلند شود. */
@@ -36,9 +60,15 @@ export function ScrollMemory() {
   useEffect(() => {
     // مرورگر خودش جای اسکرول را برنگرداند؛ این کار با ماست
     if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
-    const onScroll = () => positions.set(currentKey, window.scrollY);
+    const onScroll = () => {
+      if (!paging) positions.set(currentKey, window.scrollY);
+    };
     window.addEventListener('scroll', onScroll, { passive: true });
-    return () => window.removeEventListener('scroll', onScroll);
+    return () => {
+      window.removeEventListener('scroll', onScroll);
+      pending++;
+      paging = false;
+    };
   }, []);
 
   useLayoutEffect(() => {
@@ -46,6 +76,7 @@ export function ScrollMemory() {
     const before = trail.at(-2);
     if (prev?.key === location.key) return; // StrictMode اثر را دوبار اجرا می‌کند
     currentKey = location.key;
+    paging = false;
     pending++;
     trail.push(location);
     if (trail.length > 3) trail.shift();

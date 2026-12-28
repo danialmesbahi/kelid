@@ -296,7 +296,7 @@ function MapContent(props: LocationProps | ClientPickerProps) {
           <div role="status" className="lp-status sm">
             {locErr ? <span style={{ color: 'var(--bad)' }}>{locErr}</span>
               : !ready ? 'در حال بارگذاری نقشه…'
-              : moving || !value ? 'برای انتخاب موقعیت روی نقشه بزنید.'
+              : moving || !value ? 'نقشه را بکشید یا روی محل مورد نظر بزنید.'
               : !spot ? 'در حال پیدا کردن نشانی…'
               : client ? detectedHood || 'نام محله پیدا نشد. می‌توانید آن را وارد کنید.'
               : address ? toFaDigits(address) : 'نشانی پیدا نشد. فقط موقعیت ثبت می‌شود.'}

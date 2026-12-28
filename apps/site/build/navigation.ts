@@ -52,7 +52,16 @@ export function siteFooter({ link, trial, cfg, backToTop }: SiteProps) {
       <div class="ftr-b">
         <a class="logo" href="${link('top')}" aria-label="بوملک، صفحه اول">${mark('f')}<b>بوملک</b></a>
         <p>${introduction} فایل‌های ذخیره‌شده را بدون اینترنت هم می‌بینید.</p>
-        ${socialLinks()}
+        <div class="ftr-links">
+          <a class="ftr-mag" href="/mag/">
+            <svg class="ic" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M12 6c-3-2-6-2-10-1v14c4-1 7-1 10 1 3-2 6-2 10-1V5c-4-1-7-1-10 1Zm0 0v14"/>
+              <path class="book-lines" d="M5.5 9h3M5.5 12h2M15.5 9h3M15.5 12h2"/>
+            </svg>
+            بومگ
+          </a>
+          ${socialLinks()}
+        </div>
       </div>
       <nav class="ftr-col" aria-labelledby="fc1"><h3 id="fc1">نرم‌افزار</h3>
         <a href="${link('ai')}">نرم‌افزار املاک با هوش مصنوعی</a>
@@ -71,7 +80,8 @@ export function siteFooter({ link, trial, cfg, backToTop }: SiteProps) {
         <a href="${link('download-phone')}">نسخه PWA و اندروید</a>
         <a href="${app}" rel="noopener">نسخه وب</a>
       </nav>
-      <nav class="ftr-col" aria-labelledby="fc3"><h3 id="fc3">راهنما</h3>
+      <nav class="ftr-col" aria-labelledby="fc3">
+        <h3 id="fc3">راهنما</h3>
         <a href="${link('faq')}">پرسش‌های پرتکرار</a>
         <a href="${link('trial')}">${trial} روز استفاده رایگان</a>
         <a href="${link('security')}">امنیت اطلاعات دفتر</a>

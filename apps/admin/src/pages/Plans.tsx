@@ -2,20 +2,17 @@ import { useSearchParams } from 'react-router';
 import { Discounts } from './Discounts';
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { Icon, PlanArt, Switch, onDiscountEnd, useConfirm } from '@kelid/ui';
-import { MAX_VISIBLE_PLANS, PLAN_ICONS, activePlan, withGlobalDiscount, effectiveSaving, giftText, type PlanArtKind, type PlanIcon, bestTerm, formatGrouped, formatPlanText, perMonthOf, priceOf, toEnDigits, toFaDigits, withoutHehHamza, type Plan, type Term } from '@kelid/core';
-import type { AdminApi, AdminCatalog, CatalogKind, PlanInput, TermInput } from '../api';
+import { planCapacityError, isPlus, includedFeatures, ORG_MIN_SEATS, freeFeatures, PLAN_ICONS, activePlan, withGlobalDiscount, effectiveSaving, giftText, type PlanArtKind, type PlanIcon, formatGrouped, formatPlanText, priceOf, toEnDigits, toFaDigits, withoutHehHamza, type Plan, type Term } from '@kelid/core';
+import type { AdminApi, AdminCatalog, PlanInput, TermInput } from '../api';
 import { useAuth } from '../auth';
 import { LoadState } from '../Loading';
 import { Dialog, errorText, toman, useCatalog, useEnter, useToast } from '../ui';
 
 const iconOptions: PlanIcon[] = ['auto', ...(Object.keys(PLAN_ICONS) as PlanArtKind[])];
 
-type Editing = { kind: 'plan'; item: Plan | null } | { kind: 'term'; item: Term | null } | null;
+type Editing = { kind: 'plan'; item: Plan } | { kind: 'term'; item: Term | null } | null;
 
-/**
- * پلن‌ها و مدت‌های اشتراک در صفحه خرید برنامه.
- * حذف بعد از تأیید، برگشت‌پذیر است؛ دفترهایی که پلن حذف‌شده را دارند تا پایان اعتبار نگهش می‌دارند.
- */
+/** پلن‌ها ثابت‌اند و فقط مشخصاتشان ویرایش می‌شود. مدت‌های خرید جداگانه مدیریت می‌شوند. */
 export function Plans() {
   const { call } = useAuth();
   const [params, setParams] = useSearchParams();
@@ -47,7 +44,6 @@ export function Plans() {
   const [editing, setEditing] = useState<Editing>(null);
   const plans = cat.data?.plans.filter((p) => !p.deleted) ?? [];
   const pricedPlans = plans.filter((p) => !p.hidden).map((p) => withGlobalDiscount(p, data?.globalDiscount));
-  const visible = pricedPlans.length;
   const terms = cat.data?.terms.filter((t) => !t.deleted) ?? [];
 
   const run = async (fn: (a: AdminApi, t: string) => Promise<AdminCatalog>) => {
@@ -62,25 +58,22 @@ export function Plans() {
       setSaving(false);
     }
   };
-  const remove = async (kind: CatalogKind, id: string, rawName: string) => {
-    const name = formatPlanText(rawName);
+  const removeTerm = async (term: Term) => {
+    const name = formatPlanText(term.name);
     const ok = await confirm({
       title: `«${name}» حذف شود؟`,
-      text:
-        kind === 'plans'
-          ? 'این پلن از فهرست خرید حذف می‌شود. اشتراک دفترهای فعلی تا پایان اعتبار برقرار می‌ماند.'
-          : 'این مدت دیگر در فهرست خرید دفترها نمایش داده نمی‌شود.',
+      text: 'این مدت دیگر در فهرست خرید دفترها نمایش داده نمی‌شود.',
       yes: 'حذف شود',
       danger: true,
     });
     if (!ok) return;
-    if (await run((a, t) => a.setDeleted(t, kind, id, true)))
-      toast(`«${name}» حذف شد.`, { action: { label: 'برگرداندن', run: () => void run((a, t) => a.setDeleted(t, kind, id, false)) } });
+    if (await run((a, t) => a.setTermDeleted(t, term.id, true)))
+      toast(`«${name}» حذف شد.`, { action: { label: 'برگرداندن', run: () => void run((a, t) => a.setTermDeleted(t, term.id, false)) } });
   };
-  const move = (kind: CatalogKind, list: Array<{ id: string }>, i: number, d: number) => {
-    const ids = list.map((x) => x.id);
+  const moveTerm = (i: number, d: number) => {
+    const ids = terms.map((x) => x.id);
     [ids[i], ids[i + d]] = [ids[i + d]!, ids[i]!];
-    void run((a, t) => a.order(t, kind, ids));
+    void run((a, t) => a.orderTerms(t, ids));
   };
 
   return (
@@ -93,16 +86,6 @@ export function Plans() {
             دفترها تغییرات پلن‌ها را در صفحه خرید برنامه می‌بینند. پرداخت‌های در جریان با مبلغ قبلی تکمیل می‌شوند.
           </span>
         </div>
-        {!discounts && <div className="rw ad-acts">
-          <button type="button" className="btn btn-s" disabled={!cat.data || saving} onClick={() => setEditing({ kind: 'term', item: null })}>
-            <Icon name="cal" size="s" />
-            مدت تازه
-          </button>
-          <button type="button" className="btn btn-p" disabled={!cat.data || saving} onClick={() => setEditing({ kind: 'plan', item: null })}>
-            <Icon name="plus" size="s" />
-            پلن تازه
-          </button>
-        </div>}
       </header>
 
       <div className="bd" inert={saving} aria-busy={saving}>
@@ -123,11 +106,8 @@ export function Plans() {
           <>
             <section className="col" style={{ gap: 12 }} aria-labelledby="pl-h">
               <h2 id="pl-h" className="t2">
-                پلن‌ها <span className="tag">{toFaDigits(visible)} از {toFaDigits(MAX_VISIBLE_PLANS)} در فروش</span>
+                پلن‌ها <span className="tag">{toFaDigits(pricedPlans.length)} در فروش</span>
               </h2>
-              {visible >= MAX_VISIBLE_PLANS && (
-                <p className="sm mute">پلن تازه پنهان می‌ماند. برای فروش آن، ابتدا یکی از سه پلن فعلی را پنهان کنید.</p>
-              )}
               {(data?.globalDiscount || data?.globalCode) && (
                 <div className="rw ad-discount-tags">
                   <span className="sm sb">همه پلن‌ها</span>
@@ -136,7 +116,7 @@ export function Plans() {
                 </div>
               )}
               <div className={`ad-pcs ${enter}`}>
-                {plans.map((p, i) => (
+                {plans.map((p) => (
                   <article key={p.id} className={`card ad-pc${p.hidden ? ' ad-pc-off' : ''}`}>
                     <div className="rw" style={{ gap: 8, flexWrap: 'wrap' }}>
                       <span className="ad-plan-art"><PlanArt plan={p} /></span>
@@ -152,15 +132,15 @@ export function Plans() {
                     )}
                     {p.blurb && <p className="sm mute ad-pc-blurb">{formatPlanText(p.blurb)}</p>}
                     <p className="ad-pc-price">
-                      <b className="num">{formatGrouped(p.monthly)}</b> <span className="sm mute">تومان در ماه</span>
+                      {p.freeLimits ? <b>رایگان، بدون انقضا</b> : <><b className="num">{formatGrouped(p.monthly)}</b> <span className="sm mute">تومان در ماه</span></>}
                     </p>
                     <p className="sm ad-pc-seats">
                       {p.seats > 1 ? `تا ${toFaDigits(p.seats)} نفر` : 'یک نفر'}
                       {p.extra && `؛ هر نفر بیشتر ماهی ${formatGrouped(p.extra.monthly)}، تا ${toFaDigits(p.extra.max)} نفر`}
                     </p>
-                    {p.features.length > 0 && (
+                    {(p.features.length > 0 || p.freeLimits) && (
                       <ul className="ad-pc-feats sm">
-                        {p.features.map((f, k) => (
+                        {[...(p.freeLimits ? freeFeatures(p.freeLimits) : []), ...includedFeatures(p)].map((f, k) => (
                           <li key={k}>
                             <Icon name="check" size="s" />
                             {formatPlanText(f)}
@@ -170,10 +150,6 @@ export function Plans() {
                     )}
                     <p className="xs mute ad-pc-n">{cat.data!.offices[p.id] ? `${toFaDigits(cat.data!.offices[p.id]!)} دفتر روی این پلن` : 'هنوز دفتری روی این پلن نیست'}</p>
                     <div className="rw ad-pc-ft">
-                      <Order kind="plans" list={plans} i={i} move={move} name={formatPlanText(p.name)} />
-                      <button type="button" className="ib ghost" aria-label={`حذف پلن ${formatPlanText(p.name)}`} onClick={() => void remove('plans', p.id, p.name)}>
-                        <Icon name="trash" size="s" />
-                      </button>
                       <button type="button" className="btn btn-s ad-pc-edit" onClick={() => setEditing({ kind: 'plan', item: p })}>
                         <Icon name="edit" size="s" />
                         ویرایش
@@ -186,10 +162,14 @@ export function Plans() {
 
             <section className="col" style={{ gap: 12, marginTop: 28 }} aria-labelledby="tm-h">
               <div className="col" style={{ gap: 2 }}>
-                <h2 id="tm-h" className="t2">
-                  مدت‌های خرید
-                </h2>
-                <span className="sm mute">از تخفیف مدت، پلن و کد خصوصی فقط بیشترین درصد اعمال می‌شود. هدیه به زمان اشتراک اضافه می‌شود.</span>
+                <div className="rw">
+                  <h2 id="tm-h" className="t2 sp">مدت‌های خرید</h2>
+                  <button type="button" className="btn btn-s" onClick={() => setEditing({ kind: 'term', item: null })}>
+                    <Icon name="cal" size="s" />
+                    مدت تازه
+                  </button>
+                </div>
+                <span className="sm mute">بیشترین تخفیف روی مبلغ پایه اعمال می‌شود. مبلغ تخفیف‌خورده به هزار تومان پایین‌تر گرد می‌شود. هدیه به زمان اشتراک اضافه می‌شود.</span>
               </div>
               <div className="card ad-table">
                 {terms.map((t, i) => (
@@ -203,8 +183,13 @@ export function Plans() {
                     </span>
                     <span className="sm">{t.off ? `${toFaDigits(t.off)}٪ تخفیف` : 'بی تخفیف'}</span>
                     <span className="rw" style={{ gap: 4, justifyContent: 'flex-end' }}>
-                      <Order kind="terms" list={terms} i={i} move={move} name={formatPlanText(t.name)} />
-                      <button type="button" className="ib ghost" aria-label={`حذف مدت ${formatPlanText(t.name)}`} onClick={() => void remove('terms', t.id, t.name)}>
+                      <button type="button" className="ib ghost" aria-label={`${formatPlanText(t.name)} یکی جلوتر`} disabled={i === 0} onClick={() => moveTerm(i, -1)}>
+                        <Icon name="down" size="s" className="ad-flip" />
+                      </button>
+                      <button type="button" className="ib ghost" aria-label={`${formatPlanText(t.name)} یکی عقب‌تر`} disabled={i === terms.length - 1} onClick={() => moveTerm(i, 1)}>
+                        <Icon name="down" size="s" />
+                      </button>
+                      <button type="button" className="ib ghost" aria-label={`حذف مدت ${formatPlanText(t.name)}`} onClick={() => void removeTerm(t)}>
                         <Icon name="trash" size="s" />
                       </button>
                       <button type="button" className="btn btn-s" onClick={() => setEditing({ kind: 'term', item: t })}>
@@ -217,7 +202,7 @@ export function Plans() {
               </div>
             </section>
 
-            <PriceTable plans={pricedPlans} terms={terms.filter((t) => !t.hidden)} />
+            <PriceTable plans={pricedPlans.filter((p) => p.id !== 'free')} terms={terms.filter((t) => !t.hidden)} />
           </>
         )}
       </div>
@@ -225,12 +210,11 @@ export function Plans() {
       {confirmation}
       {editing?.kind === 'plan' && (
         <PlanDialog
-          full={visible >= MAX_VISIBLE_PLANS && (!editing.item || !!editing.item.hidden)}
           plan={editing.item}
-          discount={Math.max(editing.item?.discount ?? 0, data?.globalDiscount?.off ?? 0)}
+          discount={Math.max(editing.item.discount ?? 0, data?.globalDiscount?.off ?? 0)}
           terms={terms.filter((t) => !t.hidden)}
           onClose={() => setEditing(null)}
-          onSave={(b) => run((a, t) => a.savePlan(t, editing.item?.id ?? null, b))}
+          onSave={(b) => run((a, t) => a.savePlan(t, editing.item.id, b))}
         />
       )}
       {editing?.kind === 'term' && (
@@ -241,19 +225,6 @@ export function Plans() {
           onSave={(b) => run((a, t) => a.saveTerm(t, editing.item?.id ?? null, b))}
         />
       )}
-    </>
-  );
-}
-
-function Order({ kind, list, i, move, name }: { kind: CatalogKind; list: Array<{ id: string }>; i: number; move: (k: CatalogKind, l: Array<{ id: string }>, i: number, d: number) => void; name: string }) {
-  return (
-    <>
-      <button type="button" className="ib ghost" aria-label={`${name} یکی جلوتر`} disabled={i === 0} onClick={() => move(kind, list, i, -1)}>
-        <Icon name="down" size="s" className="ad-flip" />
-      </button>
-      <button type="button" className="ib ghost" aria-label={`${name} یکی عقب‌تر`} disabled={i === list.length - 1} onClick={() => move(kind, list, i, 1)}>
-        <Icon name="down" size="s" />
-      </button>
     </>
   );
 }
@@ -288,7 +259,6 @@ function PriceTable({ plans, terms }: { plans: Plan[]; terms: Term[] }) {
                 {terms.map((t) => (
                   <td key={t.id} data-term={formatPlanText(t.name)}>
                     <span className="num b">{formatGrouped(priceOf(p, t))}</span>
-                    <span className="xs mute">ماهی {formatGrouped(perMonthOf(p, t))}</span>
                     {effectiveSaving(p, t) > 0 && <span className="xs">{toFaDigits(effectiveSaving(p, t))}٪ با احتساب هدیه</span>}
                   </td>
                 ))}
@@ -338,33 +308,41 @@ function Foot({ error, busy, onClose, label }: { error: string; busy: boolean; o
   );
 }
 
-function PlanDialog({ full, plan, discount, terms, onClose, onSave }: { full: boolean; plan: Plan | null; discount: number; terms: Term[]; onClose: () => void; onSave: (b: PlanInput) => Promise<boolean> }) {
-  const [name, setName] = useState(plan?.name ?? '');
-  const [icon, setIcon] = useState<PlanIcon>(plan?.icon ?? 'auto');
-  const [blurb, setBlurb] = useState(plan?.blurb ?? '');
-  const [seats, setSeats] = useState(String(plan?.seats ?? 1));
-  const [monthly, setMonthly] = useState(plan ? String(plan.monthly) : '');
-  const [extra, setExtra] = useState(!!plan?.extra);
-  const [extraMonthly, setExtraMonthly] = useState(String(plan?.extra?.monthly ?? ''));
-  const [extraMax, setExtraMax] = useState(String(plan?.extra?.max ?? ''));
-  const [features, setFeatures] = useState(plan?.features.join('\n') ?? '');
-  const [badge, setBadge] = useState(plan?.badge ?? '');
-  const [shown, setShown] = useState(!full && !plan?.hidden);
+function PlanDialog({ plan, discount, terms, onClose, onSave }: { plan: Plan; discount: number; terms: Term[]; onClose: () => void; onSave: (b: PlanInput) => Promise<boolean> }) {
+  const [name, setName] = useState(plan.name);
+  const [icon, setIcon] = useState<PlanIcon>(plan.icon ?? 'auto');
+  const [blurb, setBlurb] = useState(plan.blurb);
+  const [limits, setLimits] = useState(plan.freeLimits);
+  const [seats, setSeats] = useState(String(plan.seats));
+  const [monthly, setMonthly] = useState(String(plan.monthly));
+  const plus = isPlus(plan.id);
+  const fixed = ['personalplus', 'personalpro', 'officeplus', 'office'].includes(plan.id);
+  const [annual, setAnnual] = useState(String(plan.annual ?? ''));
+  const [fileLimit, setFileLimit] = useState(String(plan.fileLimit ?? ''));
+  const [extra, setExtra] = useState(!!plan.extra);
+  const [extraMonthly, setExtraMonthly] = useState(String(plan.extra?.monthly ?? ''));
+  const [extraMax, setExtraMax] = useState(String(plan.extra?.max ?? ''));
+  const [features, setFeatures] = useState(plan.features.join('\n'));
+  const [badge, setBadge] = useState(plan.badge ?? '');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
   const n = Number(seats);
   const price = Number(monthly);
   const ex = extra ? { monthly: Number(extraMonthly || 0), max: Number(extraMax) } : null;
-  const draft: Plan | null = name.trim() && n >= 1 && price >= 1000 ? { id: 'x', name, blurb, seats: n, monthly: price, discount, features: [], ...(ex ? { extra: ex } : {}) } : null;
-  const best = bestTerm(terms);
+  const draft: Plan | null = name.trim() && n >= 1 && price >= 1000 ? { id: plan.id, name, blurb, annual: Number(annual) || undefined, seats: n, monthly: price, discount, features: [], ...(ex ? { extra: ex } : {}) } : null;
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     if (busy) return;
     if (!name.trim()) return setError('نام پلن را بنویسید.');
     if (!(n >= 1 && n <= 500)) return setError('تعداد نفرات باید بین ۱ و ۵۰۰ باشد.');
-    if (!(price >= 1000)) return setError('قیمت ماهانه را به تومان بنویسید (دست‌کم ۱٬۰۰۰).');
+    const capacityError = planCapacityError(plan.id, n, ex?.max);
+    if (capacityError) return setError(capacityError);
+    if (limits && (!Number.isInteger(limits.files) || limits.files < 1 || limits.files > 100000)) return setError('سقف فایل باید بین ۱ و ۱۰۰٬۰۰۰ باشد.');
+    if (plus && !(Number(fileLimit) >= 1 && Number(fileLimit) <= 100000)) return setError('سقف ثبت فایل را بین ۱ و ۱۰۰٬۰۰۰ وارد کنید.');
+    if (annual && !(Number(annual) >= 1000 && Number(annual) <= price * 12)) return setError('قیمت سالانه باید بین هزار تومان و مبلغ ۱۲ ماه باشد.');
+    if (!limits && !(price >= 1000)) return setError('قیمت ماهانه را به تومان بنویسید (دست‌کم ۱٬۰۰۰).');
     if (ex && !(ex.max > n && ex.max <= 500)) return setError('سقف نفرات باید بیشتر از نفرات پایه و حداکثر ۵۰۰ باشد.');
     const list = features
       .split('\n')
@@ -375,12 +353,12 @@ function PlanDialog({ full, plan, discount, terms, onClose, onSave }: { full: bo
     if (list.length > 10) return setError('حداکثر ۱۰ خط ویژگی.');
     setBusy(true);
     setError('');
-    if (await onSave({ icon, name: name.trim(), blurb: blurb.trim(), seats: n, monthly: price, extra: ex, features: list, badge: badge.trim() || null, hidden: full || !shown })) onClose();
+    if (await onSave({ icon, freeLimits: limits, annual: annual ? Number(annual) : null, fileLimit: plus ? Number(fileLimit) : undefined, name: name.trim(), blurb: blurb.trim(), seats: n, monthly: price, extra: ex, features: list, badge: badge.trim() || null })) onClose();
     else setBusy(false);
   };
 
   return (
-    <Dialog title={plan ? `ویرایش پلن «${formatPlanText(plan.name)}»` : 'پلن تازه'} onClose={onClose} wide>
+    <Dialog title={`ویرایش پلن «${formatPlanText(plan.name)}»`} onClose={onClose} wide>
       <form className="ad-dlg-bd" onSubmit={submit}>
         <div className="ad-grid2">
           <label className="lbl">
@@ -409,18 +387,34 @@ function PlanDialog({ full, plan, discount, terms, onClose, onSave }: { full: bo
           توضیح کوتاه
           <input className="fld" value={blurb} maxLength={120} onChange={(e) => setBlurb(e.target.value)} placeholder="مثلاً «برای بیشتر دفترهای املاک»" />
         </label>
+        {limits ? (
+          <>
+            <p className="sm mute">این پلن تک‌نفره و بدون پرداخت و تاریخ پایان است. تنظیمات زیر روی دسترسی کاربران رایگان اعمال می‌شوند.</p>
+            <Num label="سقف ثبت فایل" value={String(limits.files || '')} max={6}
+              onChange={(value) => setLimits({ ...limits, files: Number(value) })} hint="بایگانی کردن فایل، سهمیه را برنمی‌گرداند." />
+            <p className="xs mute">۴ پوشه شخصی، بدون ابزارهای پرو. فایل‌های ثبت‌شده در دوره‌های قبلی هم محاسبه می‌شوند.</p>
+          </>
+        ) : (
+          <>
         <div className="ad-grid2">
-          <Num label="قیمت ماهانه (تومان)" value={monthly} onChange={setMonthly} hint={price ? toman(price) : 'قیمت یک ماه، بی تخفیف'} />
-          <Num label="تعداد نفرات" value={seats} onChange={setSeats} max={3} hint="عضوها و دعوت‌های باز دفتر" />
+          <Num label="قیمت ماهانه (تومان)" value={monthly} onChange={v => {
+            const factor = plan.id === 'personalplus' ? 8 : 10;
+            if (annual && Number(annual) === price * factor) setAnnual(String(Number(v) * factor));
+            setMonthly(v);
+          }} hint={price ? toman(price) : 'قیمت یک ماه، بی تخفیف'} />
+          <Num label="قیمت یک‌ساله (تومان)" value={annual} onChange={setAnnual} max={12} hint="مبلغ پایه بدون هزینه نفر اضافه" />
+          {fixed ? <p className="sm mute">ظرفیت ثابت {toFaDigits(n)} نفر</p> :
+            <Num label="تعداد نفرات" value={seats} onChange={setSeats} max={3} hint={plan.id === 'orgplus' || plan.id === 'pro' ? `حداقل ${toFaDigits(ORG_MIN_SEATS)} نفر` : 'عضوها و دعوت‌های باز دفتر'} />}
+          {plus && <Num label="سقف ثبت فایل" value={fileLimit} onChange={setFileLimit} max={6} hint="برای کل حساب، شامل فایل‌های بایگانی‌شده" />}
         </div>
 
-        <div className="chk ad-chk">
+        {!fixed && <div className="chk ad-chk">
           <span className="col sp">
             <span className="sm sb">نفر اضافه هم می‌فروشد</span>
-            <span className="xs mute">دفتر می‌تواند بیشتر از نفرات پایه بخرد؛ هر نفر قیمت جدا دارد.</span>
+            <span className="xs mute">تخفیف مدت، پلن و کد روی هزینه نفرات اضافه اعمال نمی‌شود.</span>
           </span>
           <Switch checked={extra} onChange={setExtra} label="نفر اضافه هم می‌فروشد" />
-        </div>
+        </div>}
         {extra && (
           <div className="ad-grid2">
             <Num
@@ -433,22 +427,13 @@ function PlanDialog({ full, plan, discount, terms, onClose, onSave }: { full: bo
           </div>
         )}
 
+          </>
+        )}
+
         <label className="lbl">
           ویژگی‌های کارت پلن در برنامه
           <textarea className="fld" rows={4} value={withoutHehHamza(features)} onChange={(e) => setFeatures(e.target.value)} placeholder="هر خط یک ویژگی" />
         </label>
-
-        {full ? (
-          <p className="sm mute"><span className="tag">پنهان</span> هر سه جایگاه فروش پر است. برای فروش این پلن ابتدا یکی از پلن‌های فعلی را پنهان کنید.</p>
-        ) : (
-          <div className="chk ad-chk">
-            <span className="col sp">
-              <span className="sm sb">برای فروش نشان داده شود</span>
-              <span className="xs mute">با خاموش کردن این گزینه، پلن از صفحه خرید حذف می‌شود و اشتراک فعلی دفترها حفظ می‌شود.</span>
-            </span>
-            <Switch checked={shown} onChange={setShown} label="برای فروش نشان داده شود" />
-          </div>
-        )}
 
         {draft && terms.length > 0 && (
           <div className="ad-sum">
@@ -457,13 +442,12 @@ function PlanDialog({ full, plan, discount, terms, onClose, onSave }: { full: bo
               {terms.map((t) => (
                 <span key={t.id} className="sm">
                   {formatPlanText(t.name)}: <b className="num">{formatGrouped(priceOf(draft, t))}</b>
-                  {t === best && t.months > 1 && <span className="xs mute"> (ماهی {formatGrouped(perMonthOf(draft, t))})</span>}
                 </span>
               ))}
             </span>
           </div>
         )}
-        <Foot error={error} busy={busy} onClose={onClose} label={plan ? 'ذخیره' : 'ساختن پلن'} />
+        <Foot error={error} busy={busy} onClose={onClose} label="ذخیره" />
       </form>
     </Dialog>
   );
@@ -525,7 +509,7 @@ function TermDialog({ term, plan, onClose, onSave }: { term: Term | null; plan: 
             </span>
             {plan && (
               <span className="b">
-                {toman(priceOf(plan, draft))}، ماهی {formatGrouped(perMonthOf(plan, draft))} ({toFaDigits(effectiveSaving(plan, draft))}٪ تخفیف با احتساب هدیه)
+                {toman(priceOf(plan, draft))} ({toFaDigits(effectiveSaving(plan, draft))}٪ تخفیف با احتساب هدیه)
               </span>
             )}
           </div>

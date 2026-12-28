@@ -69,7 +69,8 @@
 
 /* ── گوشی: فهرست کشویی به شکل برگه‌ای از پایین ── */
 /* کشوی زیر فیلد روی گوشی با باز شدن صفحه‌کلید و اسکرول جابه‌جا می‌شد و لمس گزینه به جای دیگری می‌خورد */
-.kp-ov { position: fixed; inset: 0; z-index: 130; display: flex; align-items: flex-end; background: rgba(0, 0, 0, .38); animation: kl-fadein 180ms ease both; }
+/* برگه از روی نوار پایین رد می‌شود. خود نوار در تمام حرکت سر جایش می‌ماند. */
+.kp-ov { position: fixed; inset: 0; z-index: 130; display: flex; align-items: flex-end; overflow: clip; background: rgba(0, 0, 0, .38); animation: kl-scrim-in 180ms ease both; }
 .kp-sheet {
   display: flex; flex-direction: column; width: 100%; max-height: 78dvh; overflow: hidden;
   border-radius: 22px 22px 0 0; background: var(--paper); box-shadow: 0 -18px 40px -20px rgba(0, 0, 0, .5);

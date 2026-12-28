@@ -29,7 +29,7 @@ describe('web routes', () => {
     expect(host).toContain('location ~ "' + webPath.source.replaceAll('\\/', '/') + '"');
     expect(host).toContain('access_log off;');
     expect(host).toContain('try_files $uri =404;');
-    for (const path of ['/', '/plans', '/show', '/clients/new', '/files/abc-123/edit', '/support/ticket_1/']) expect(webPath.test(path)).toBe(true);
-    for (const path of ['/api', '/auth/login', '/billing/payments', '/assets/x.js', '/sw.js', '/files/a.json', '/.env']) expect(webPath.test(path)).toBe(false);
+    for (const path of ['/', '/plans', '/show', '/clients/new', '/files/abc-123/edit', '/folders', '/folders/abc-123', '/support/ticket_1/']) expect(webPath.test(path)).toBe(true);
+    for (const path of ['/api', '/auth/login', '/billing/payments', '/assets/x.js', '/sw.js', '/files/a.json', '/folders/file.js', '/folders/a/b', '/.env']) expect(webPath.test(path)).toBe(false);
   });
 });

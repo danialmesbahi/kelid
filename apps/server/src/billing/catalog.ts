@@ -18,12 +18,17 @@ interface PlanRow {
   blurb: string;
   seats: number;
   monthly: string;
+  annual: string | null;
+  file_limit: number | null;
   discount: number;
   discount_until: Date | null;
   global_off: number | null;
   global_until: Date | null;
   extra_monthly: string | null;
   extra_max: number | null;
+  free_limit: number | null;
+  free_voice: number;
+  free_links: number;
   features: string[];
   badge: string | null;
   hidden: boolean;
@@ -49,6 +54,9 @@ function planOut(r: PlanRow): Listed<Plan> {
     blurb: r.blurb,
     seats: r.seats,
     monthly: Number(r.monthly),
+    ...(r.annual ? { annual: Number(r.annual) } : {}),
+    ...(r.file_limit ? { fileLimit: r.file_limit } : {}),
+    ...(r.free_limit ? { freeLimits: { files: r.free_limit, voice: r.free_voice, links: r.free_links } } : {}),
     ...(r.discount && r.discount_until ? { discount: r.discount, discountUntil: r.discount_until.toISOString() } : {}),
     ...(r.extra_max !== null && r.extra_monthly !== null ? { extra: { monthly: Number(r.extra_monthly), max: r.extra_max } } : {}),
     features: r.features,
@@ -76,7 +84,7 @@ export async function readCatalog(db: Queryable, onlyForSale = false): Promise<F
   const filter = onlyForSale ? 'where deleted_at is null and not hidden' : '';
   const [p, t] = await Promise.all([
     db.query<PlanRow>(
-      `select id, icon, name, blurb, seats, monthly, case when discount_until > now() then discount else 0 end as discount, discount_until, extra_monthly, extra_max, features, badge, hidden, deleted_at is not null as deleted,
+      `select id, icon, name, blurb, seats, monthly, annual, file_limit, case when discount_until > now() then discount else 0 end as discount, discount_until, extra_monthly, extra_max, free_limit, free_voice, free_links, features, badge, hidden, deleted_at is not null as deleted,
               g.off as global_off, g.ends_at as global_until
          from plans left join catalog_discounts g on g.kind = 'public' and g.ends_at > now()
          ${filter} order by deleted_at is not null, sort, created_at, id`,

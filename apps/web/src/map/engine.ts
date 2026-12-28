@@ -25,14 +25,14 @@ export function openMap(container: HTMLElement, center: [lng: number, lat: numbe
     dragRotate: false,
     pitchWithRotate: false,
     touchPitch: false,
-    cooperativeGestures: inline,
-    locale: {
-      'CooperativeGesturesHandler.WindowsHelpText': 'برای زوم، Ctrl را نگه دارید و اسکرول کنید.',
-      'CooperativeGesturesHandler.MacHelpText': 'برای زوم، ⌘ را نگه دارید و اسکرول کنید.',
-      'CooperativeGesturesHandler.MobileHelpText': 'برای حرکت نقشه از دو انگشت استفاده کنید.',
-    },
     attributionControl: false,
   });
+  // Keep page scrolling with a mouse wheel without requiring a second finger for touch panning.
+  if (inline) {
+    map.on('wheel', (event) => {
+      if (!event.originalEvent.ctrlKey && !event.originalEvent.metaKey) event.preventDefault();
+    });
+  }
   // نشانه‌ها با رنگ پوستهٔ همان لحظه کشیده می‌شوند؛ بعد از عوض شدن پوسته (setStyle) دوباره خواسته می‌شوند
   map.setMissingStyleImageResolver((id) => {
     const img = drawIcon(id, readColors(container));

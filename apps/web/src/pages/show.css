@@ -111,6 +111,7 @@
 .sh-deal.sale { background: var(--sale); }
 .sh-deal.rent { background: var(--rent); }
 .sh-deal.full { background: var(--full); }
+.sh-info h1, .shm-sheet h1 { overflow-wrap: anywhere; }
 .sh-info h1 { margin: 0; font-size: 32px; line-height: 1.35; font-weight: 800; }
 .sh-price { display: flex; flex-direction: column; gap: 4px; padding-bottom: 22px; border-bottom: 1px solid var(--line); }
 .sh-price b { font-size: 36px; font-weight: 300; line-height: 1.3; color: var(--brass-text); }
@@ -123,7 +124,7 @@
 .sh-specs dd { margin: 2px 0 0; font-size: 20px; font-weight: 700; }
 
 .sh-feat { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
-.sh-feat li { display: flex; align-items: center; gap: 6px; height: 34px; padding: 0 12px; border-radius: 99px; border: 1px solid var(--line2); font-size: 14px; color: var(--ink2); }
+.sh-feat li { display: flex; align-items: center; gap: 6px; min-height: 34px; max-width: 100%; overflow-wrap: anywhere; padding: 0 12px; border-radius: 99px; border: 1px solid var(--line2); font-size: 14px; color: var(--ink2); }
 .sh-feat .ic { color: var(--pri-text); }
 .sh-desc { margin: 0; font-size: 15px; line-height: 2; color: var(--ink2); white-space: pre-wrap; }
 

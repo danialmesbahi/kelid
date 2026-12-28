@@ -1,3 +1,6 @@
+import { mountMagazine } from './mag';
+import { waitForMagazine } from './magLoading';
+import { updateMagazine, watchMagazine } from './magLive';
 import { sectionPath, siteBookmark, sitePath } from './siteRoutes';
 
 // Keep normal anchors for bookmarks, opening new tabs and browsers without JS.
@@ -20,14 +23,17 @@ function readPage(doc: Document, path: string) {
   if (!main || !canonical || new URL(canonical.href).pathname !== path || main.querySelector('script')) {
     throw new Error('Unexpected landing page');
   }
-  return { main, tags: Array.from(doc.head.querySelectorAll(pageTags)) };
+  return { path, main, tags: Array.from(doc.head.querySelectorAll(pageTags)) };
 }
 
-async function fetchPage(path: string, signal: AbortSignal) {
-  const response = await fetch(path, { signal, mode: 'same-origin', headers: { Accept: 'text/html' } });
+async function fetchPage(path: string, signal: AbortSignal, live = false): Promise<ReturnType<typeof readPage>> {
+  const response = await fetch(path, { signal, mode: 'same-origin', cache: live ? 'no-store' : 'default', headers: { Accept: 'text/html' } });
+  // When an open article is withdrawn, switch back to the public archive.
+  if (live && response.status === 404 && path !== '/mag/') return fetchPage('/mag/', signal, true);
   if (!response.ok || !response.headers.get('content-type')?.includes('text/html')) throw new Error('Page unavailable');
   const doc = new DOMParser().parseFromString(await response.text(), 'text/html');
-  return readPage(doc, path);
+  const finalPath = new URL(response.url).pathname;
+  return readPage(doc, live && isMag(finalPath) ? finalPath : path);
 }
 
 function showTarget(id: string, focus: boolean, smooth: boolean) {
@@ -40,8 +46,8 @@ function showTarget(id: string, focus: boolean, smooth: boolean) {
   target.scrollIntoView({ behavior: smooth ? 'auto' : 'instant' });
 }
 
-// The shared header, menu, footer and install popover stay mounted. Only the four
-// pre-rendered pages linked in the footer are eligible for in-document navigation.
+// Keep the shared header and footer mounted across sections, guides and articles.
+const isMag = (path: string) => /^\/mag\/(?:[^/]+\/)?$/.test(path);
 export function setupNavigation(initHome: () => void) {
   const guides = new Set(Array.from(document.querySelectorAll<HTMLAnchorElement>('.ftr a[href^="/guides/"]'), (a) => a.pathname));
   const pagePath = (url: URL) => sitePath.test(url.pathname) ? '/' : url.pathname;
@@ -50,6 +56,36 @@ export function setupNavigation(initHome: () => void) {
   const pages = new Map([[current, page]]);
   let pending: AbortController | undefined;
   let homeReady = false;
+  let unmountMagazine: (() => void) | undefined;
+
+  let stopWatching: (() => void) | undefined;
+
+  async function refreshMagazine(signal: AbortSignal) {
+    const next = await fetchPage(current, signal, true);
+    if (signal.aborted) return;
+    if (pending || !next.main.dataset.magVersion) throw new Error('Magazine navigation pending');
+    if (next.main.dataset.magVersion === page.main.dataset.magVersion) return;
+    const withdrawn = !!page.main.dataset.story && next.path === '/mag/';
+    if (next.path !== current) {
+      pages.delete(current);
+      current = next.path;
+      history.replaceState(withdrawn ? null : history.state, '', current);
+    }
+    page.tags.forEach((tag) => tag.remove());
+    document.head.append(...next.tags);
+    if (withdrawn) {
+      page.main.replaceWith(next.main);
+      page = next;
+      mount();
+      showTarget('top', false, false);
+    } else {
+      unmountMagazine?.();
+      updateMagazine(page.main, next.main);
+      page = { ...next, main: page.main };
+      unmountMagazine = mountMagazine(page.main, true);
+    }
+    pages.set(current, page);
+  }
 
   function mount() {
     const home = current === '/';
@@ -58,6 +94,10 @@ export function setupNavigation(initHome: () => void) {
     document.querySelector('.ftr-up')?.setAttribute('href', '#top');
     document.querySelector('.skip')?.setAttribute('href', '#main');
     // The same home DOM and its observers are reused when returning from a guide.
+    unmountMagazine?.();
+    unmountMagazine = mountMagazine(page.main);
+    stopWatching?.();
+    stopWatching = watchMagazine(page.main, refreshMagazine);
     if (home) linkSections(document);
     if (home && !homeReady) {
       initHome();
@@ -70,13 +110,15 @@ export function setupNavigation(initHome: () => void) {
     const controller = new AbortController();
     pending = controller;
     const path = pagePath(url);
-    const changed = path !== current;
+    // During popstate location.search already contains the destination topic.
+    const changed = path !== current || (path === '/mag/' && (!fromLink || url.search !== location.search));
     const target = skip ? 'main' : path === '/' ? siteBookmark(url) : url.hash.slice(1) || 'top';
     const old = page.main;
     try {
-      if (!pages.has(path)) {
+      if (!pages.has(path) || (isMag(path) && changed)) {
         old.setAttribute('aria-busy', 'true');
-        const next = await fetchPage(path, controller.signal);
+        const finish = isMag(path) ? waitForMagazine(old, path !== '/mag/', controller.signal) : undefined;
+        const next = await fetchPage(path, controller.signal).finally(finish);
         if (controller.signal.aborted) return;
         pages.set(path, next);
       }
@@ -86,6 +128,7 @@ export function setupNavigation(initHome: () => void) {
       }
       if (changed) {
         old.querySelector('video')?.pause();
+        if (isMag(current) && current !== path) pages.delete(current);
         page.tags.forEach((tag) => tag.remove());
         page = pages.get(path)!;
         document.head.append(...page.tags);
@@ -121,7 +164,7 @@ export function setupNavigation(initHome: () => void) {
     const link = event.target instanceof Element ? event.target.closest<HTMLAnchorElement>('a[href]') : null;
     if (!link || link.hasAttribute('download') || (link.target && link.target !== '_self')) return;
     const url = new URL(link.href);
-    if (url.origin !== location.origin || (!sitePath.test(url.pathname) && !guides.has(url.pathname))) return;
+    if (url.origin !== location.origin || (!sitePath.test(url.pathname) && !guides.has(url.pathname) && !isMag(url.pathname))) return;
     event.preventDefault();
     void navigate(url, true, link.classList.contains('skip'));
   });

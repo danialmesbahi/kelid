@@ -15,7 +15,7 @@ export async function demoCodeHash(plan: string, code: string) {
 function publish(catalog: DemoCatalog) {
   import.meta.hot?.send('boomelk:plans', { ...publicDemoCatalog(catalog), codes: catalog.codes });
 }
-const key = 'kelid.admin.demo.catalog.v1';
+const key = 'kelid.admin.demo.catalog.v2';
 
 // شناسه مدت در کلاس‌های CSS سایت هم به کار می‌رود و مثل سرور باید فقط حروف کوچک باشد.
 export function demoCatalogId() {

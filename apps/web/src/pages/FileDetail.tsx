@@ -1,9 +1,12 @@
+import { useFileOnly } from '../billing/LicenseUi';
 import { useWrite } from '../layout/useWrite';
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
-import { Icon, Plaque, Segmented } from '@kelid/ui';
+import { featureIcon, Icon, Plaque, Segmented } from '@kelid/ui';
 import { listingFacts, listingPlace, dealLabel, formatToman, fullDepositOf, headlinePrice, listingTitle, matchListing, secondaryPrice, toFaDigits, type Listing } from '@kelid/core';
 import { usePrefsContext } from '../App';
+import { ListingFolders } from '../layout/ListingFolders';
+import { useMyId } from '../layout/Visibility';
 import { useMember } from '../auth/AuthContext';
 import { useQuery, useStore } from '../data';
 import { PageSkeleton, SectionSkeleton } from '../layout/PageSkeleton';
@@ -28,6 +31,9 @@ export function FileDetailPage() {
   const { ownerPhones } = useMember();
   const [visitOpen, setVisitOpen] = useState(false);
   const [dealOpen, setDealOpen] = useState(false);
+  const [folderOpen, setFolderOpen] = useState(false);
+  const me = useMyId();
+  const folders = useQuery('folders', (s) => s.listFolders())?.filter((f) => f.createdBy === me);
   const [shareOpen, setShareOpen] = useState(false);
   const store = useStore();
   const toast = useToast();
@@ -36,6 +42,7 @@ export function FileDetailPage() {
   const goBack = useGoBack();
   const phone = usePhone();
   const { officeName, city: officeCity } = usePrefsContext();
+  const basic = useFileOnly();
   const data = useQuery(`file:${id}`, async (s) => ({ l: await s.getListing(id), clients: await s.listClients() }), () => cachedListing(id));
 
   if (!data) return <PageSkeleton kind="detail" />;
@@ -50,7 +57,7 @@ export function FileDetailPage() {
   }
 
   const facts = listingFacts(l, true);
-  const matches = data.clients
+  const matches = basic ? [] : data.clients
     .map((c) => ({ c, m: matchListing(l, c.need) }))
     .filter((x) => x.m.score >= 60)
     .sort((a, b) => b.m.score - a.m.score);
@@ -82,7 +89,7 @@ export function FileDetailPage() {
           <>
             {/* پنجرهٔ باریک (کمترین اندازهٔ برنامه): این دو فقط آیکون می‌شوند تا ردیف نشکند و «نمایش به مشتری» تنها به خط بعد نیفتد */}
             <button type="button" className="btn btn-s" aria-label="ارسال برای مشتری" title="ارسال برای مشتری" onClick={() => setShareOpen(true)}><Icon name="send" size="s" /><span className="fd-opt">ارسال برای مشتری</span></button>
-            <button type="button" className="btn btn-s" aria-label="ثبت بازدید" title="ثبت بازدید" onClick={() => setVisitOpen(true)}><Icon name="cal" size="s" /><span className="fd-opt">ثبت بازدید</span></button>
+            {!basic && <button type="button" className="btn btn-s" aria-label="ثبت بازدید" title="ثبت بازدید" onClick={() => setVisitOpen(true)}><Icon name="cal" size="s" /><span className="fd-opt">ثبت بازدید</span></button>}
             <Link viewTransition className="btn btn-p" to={`/show?f=${l.id}`}><Icon name="show" size="s" />نمایش به مشتری</Link>
           </>
         )}
@@ -91,7 +98,16 @@ export function FileDetailPage() {
       <div className="rw" style={{ flexWrap: 'wrap', gap: 18 }}>
         <span style={{ viewTransitionName: `plaque-${l.id}` }}><Plaque value={l.plaque} deal={l.deal} size="l" /></span>
         <div className="col fd-title" style={{ gap: 2 }}>
-          <h1 className="t1">{listingTitle(l)}</h1>
+          <div className="rw" style={{ gap: 8 }}>
+            <h1 className="t1">{listingTitle(l)}</h1>
+            <button className="ib ghost np" aria-label="پوشه‌های این فایل" title="پوشه‌های این فایل" aria-haspopup="dialog"
+              disabled={!folders} onClick={() => setFolderOpen(true)}>
+              <Icon name="folder" className={folders?.some((f) => f.listingIds.includes(l.id)) ? 'in-folder' : ''} />
+            </button>
+          </div>
+          {folderOpen && folders && (
+            <ListingFolders key={l.id} folders={folders} listings={[l]} file={l} onClose={() => setFolderOpen(false)} />
+          )}
           <span className="mute rw" style={{ flexWrap: 'wrap', gap: '6px 14px' }}>
             <span className="rw" style={{ gap: 6 }}><Icon name="pin" size="s" />{listingPlace(l)}{l.city && l.city !== officeCity ? `، ${l.city}` : ''}</span>
             <span>{dealLabel[l.deal]}</span>
@@ -111,7 +127,7 @@ export function FileDetailPage() {
           }}
         />
         </span>
-        {!phone && (
+        {!basic && !phone && (
           // پنجره روی همین فایل باز می‌شود؛ انصراف آدم را به صفحهٔ قراردادها پرت نمی‌کند (خواستهٔ مهدی: پنجره به جای رفتن به صفحه)
           <button type="button" className="btn btn-s" onClick={() => setDealOpen(true)}>
             <Icon name="deal" size="s" />
@@ -125,8 +141,8 @@ export function FileDetailPage() {
         <div className="fd-acts np">
           <Link viewTransition className="btn btn-p btn-lg fd-show" to={`/show?f=${l.id}`}><Icon name="show" size="s" />نمایش به مشتری</Link>
           <button type="button" className="fd-act" aria-label="ارسال برای مشتری" onClick={() => setShareOpen(true)}><Icon name="send" />ارسال فایل</button>
-          <button type="button" className="fd-act" onClick={() => setVisitOpen(true)}><Icon name="cal" />ثبت بازدید</button>
-          <Link viewTransition className="fd-act" to={`/deals?new=${l.id}`}><Icon name="deal" />شروع معامله</Link>
+          {!basic && <button type="button" className="fd-act" onClick={() => setVisitOpen(true)}><Icon name="cal" />ثبت بازدید</button>}
+          {!basic && <Link viewTransition className="fd-act" to={`/deals?new=${l.id}`}><Icon name="deal" />شروع معامله</Link>}
         </div>
       )}
 
@@ -148,7 +164,7 @@ export function FileDetailPage() {
               <h2 id="am" className="t2">امکانات</h2>
               <ul className="fd-am">
                 {l.features.map((f) => (
-                  <li key={f} className="rw" style={{ gap: 10 }}><Icon name="check" size="s" className="lnk" />{f}</li>
+                  <li key={f} className="rw" style={{ gap: 10 }}><Icon name={featureIcon(f) ?? 'check'} className="amenity-icon" />{f}</li>
                 ))}
               </ul>
             </section>
@@ -212,9 +228,9 @@ export function FileDetailPage() {
           )}
         </div>
       </div>
-      {visitOpen && <VisitDialog preset={{ listingId: l.id }} onClose={() => setVisitOpen(false)} />}
+      {!basic && visitOpen && <VisitDialog preset={{ listingId: l.id }} onClose={() => setVisitOpen(false)} />}
       {shareOpen && <ShareDialog listing={l} office={officeName} officeCity={officeCity} onClose={() => setShareOpen(false)} />}
-      {dealOpen && <StartDeal listingId={l.id} onClose={() => setDealOpen(false)} />}
+      {!basic && dealOpen && <StartDeal listingId={l.id} onClose={() => setDealOpen(false)} />}
     </div>
   );
 }

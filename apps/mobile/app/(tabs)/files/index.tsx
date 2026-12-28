@@ -1,20 +1,19 @@
 import { PageSkeleton } from '../../../src/Skeleton';
-import { useMemo, useState } from 'react';
-import { Image, View } from 'react-native';
+import { useMemo, useRef, useState } from 'react';
+import { Image, Pressable, View, type ScrollViewInstance } from 'react-native';
 import { router } from 'expo-router';
-import { dealLabel, toFaDigits, type DealType, type KelidStore, type Listing } from '@kelid/core';
+import { filesPerPage, dealLabel, toFaDigits, type DealType, type KelidStore, type Listing } from '@kelid/core';
 import { useQuery } from '../../../src/data';
 import { Screen } from '../../../src/Screen';
-import { FileCard, FileRow } from '../../../src/ListingCard';
-import { IconSwitch, PillSelect } from '../../../src/select';
+import { FileCards, FileRow, ListingViewSwitch } from '../../../src/ListingCard';
+import { FilePages } from '../../../src/FilePages';
+import { PillSelect } from '../../../src/select';
 import { Button, Icon, T } from '../../../src/ui';
-import { dealColor, useColors } from '../../../src/theme';
+import { dealColor, setPrefs, useColors, usePrefs } from '../../../src/theme';
 import emptyFiles from '../../../../../packages/ui/src/art/empty-files-640.webp';
 
 type DealFilter = 'all' | DealType;
 type Scope = 'public' | 'private';
-type ViewMode = 'list' | 'cards';
-const PAGE_SIZE = 20;
 const listAll = (s: KelidStore) => s.listListings();
 const inScope = (l: Listing, s: Scope) => (s === 'private') === !!l.private;
 
@@ -24,16 +23,21 @@ export default function Files() {
   const all = useQuery('files', listAll);
   const [deal, setDeal] = useState<DealFilter>('all');
   const [scope, setScope] = useState<Scope>('public');
-  const [view, setView] = useState<ViewMode>('list');
+  const { filesView: view = 'cards' } = usePrefs();
   const [page, setPage] = useState(1);
+  const scroll = useRef<ScrollViewInstance>(null);
   const scoped = useMemo(() => (all ?? []).filter((l) => inScope(l, scope)), [all, scope]);
   const list = useMemo(() => (deal === 'all' ? scoped : scoped.filter((l) => l.deal === deal)), [scoped, deal]);
-  const pages = Math.max(1, Math.ceil(list.length / PAGE_SIZE));
+  const pages = Math.max(1, Math.ceil(list.length / filesPerPage));
   // حذف یا همگام‌سازی ممکن است آخرین صفحه را خالی کند.
   if (page > pages && all) setPage(pages);
-  const start = (page - 1) * PAGE_SIZE;
-  const visible = list.slice(start, start + PAGE_SIZE);
-  const pageLabel = (n: number) => `صفحه ${toFaDigits(n)} از ${toFaDigits(pages)}`;
+  const start = (page - 1) * filesPerPage;
+  const visible = list.slice(start, start + filesPerPage);
+  const changePage = (n: number) => {
+    if (n === page) return;
+    setPage(n);
+    scroll.current?.scrollTo({ y: 0, animated: true });
+  };
   const changeDeal = (value: DealFilter) => {
     if (value !== deal) setPage(1);
     setDeal(value);
@@ -48,29 +52,17 @@ export default function Files() {
   if (!all) return <PageSkeleton kind="files" />;
   return (
     <Screen
-      key={page}
+      scrollRef={scroll}
       title="فایل‌ها"
       sub={`${toFaDigits(list.length)} فایل`}
       flush
       gap={0}
-      action={
-        pages > 1 && (
-          <PillSelect
-            label="انتخاب صفحه"
-            value={String(page)}
-            onChange={(value) => setPage(Number(value))}
-            options={Array.from({ length: pages }, (_, i) => ({
-              value: String(i + 1),
-              label: pageLabel(i + 1),
-              hint: `فایل‌های ${toFaDigits(i * PAGE_SIZE + 1)} تا ${toFaDigits(Math.min((i + 1) * PAGE_SIZE, list.length))}`,
-            }))}
-          />
-        )
-      }
+      action={<ListingViewSwitch value={view} onChange={(filesView) => setPrefs({ filesView })} />}
     >
       <View
         style={{
           flexDirection: 'row',
+          flexWrap: 'wrap',
           alignItems: 'center',
           gap: 8,
           paddingHorizontal: 16,
@@ -104,18 +96,13 @@ export default function Files() {
             lead: <Icon name={s === 'public' ? 'users' : 'lock'} size={16} color={c.mute} />,
           }))}
         />
-        <View style={{ flex: 1 }} />
-        <IconSwitch<ViewMode>
-          value={view}
-          onChange={setView}
-          options={[
-            { value: 'list', icon: 'list', label: 'فهرست' },
-            { value: 'cards', icon: 'grid', label: 'کارت' },
-          ]}
-        />
+        <Pressable accessibilityLabel="پوشه‌ها" accessibilityRole="link" onPress={() => router.push('/folders')}
+          style={{ marginStart: 'auto', padding: 8, minWidth: 40, alignItems: 'center' }}>
+          <Icon name="folder" color={c.priText} />
+        </Pressable>
       </View>
 
-      {all && all.length === 0 && (
+      {all.length === 0 && (
         <View style={{ paddingVertical: 64, paddingHorizontal: 16, alignItems: 'center', gap: 6 }}>
           <Image source={emptyFiles} style={{ width: 200, height: 200, borderRadius: 18, marginBottom: 12 }} />
           <T w="bold" size={17}>
@@ -129,7 +116,7 @@ export default function Files() {
           </View>
         </View>
       )}
-      {all && all.length > 0 && scoped.length === 0 && (
+      {all.length > 0 && scoped.length === 0 && (
         <View style={{ paddingVertical: 64, paddingHorizontal: 16, alignItems: 'center', gap: 6 }}>
           <T w="bold" size={17}>
             {scope === 'private' ? 'فایل خصوصی ندارید' : 'فایل عمومی ندارید'}
@@ -164,22 +151,8 @@ export default function Files() {
           ))}
         </View>
       )}
-      {view === 'cards' && list.length > 0 && (
-        <View style={{ padding: 24, paddingTop: 22, gap: 20 }}>
-          {visible.map((l) => (
-            <FileCard key={l.id} l={l} />
-          ))}
-        </View>
-      )}
-      {pages > 1 && (
-        <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, gap: 8 }}>
-          <Button kind="ghost" title="قبلی" disabled={page === 1} onPress={() => setPage(page - 1)} />
-          <T size={14} w="semibold" style={{ flex: 1, textAlign: 'center' }}>
-            {pageLabel(page)}
-          </T>
-          <Button kind="ghost" title="بعدی" disabled={page === pages} onPress={() => setPage(page + 1)} />
-        </View>
-      )}
+      {view !== 'list' && list.length > 0 && <FileCards listings={visible} compact={view === 'grid'} />}
+      <FilePages count={list.length} page={page} changePage={changePage} />
     </Screen>
   );
 }

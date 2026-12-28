@@ -9,6 +9,7 @@ for (const mode of ['manual', 'deadline'] as const) {
       localStorage.setItem('kelid.demo.accounts', JSON.stringify({ '09120000038': { name: 'سارا', office: 'دفتر نمونه', password: 'demo-login-38' } }));
     });
     await page.goto('http://localhost:5277/');
+    await page.getByRole('button', { name: 'ورود با رمز عبور', exact: true }).click();
     await page.locator('input[type=tel]').fill('09120000038');
     await page.locator('input[type=password]').fill('demo-login-38');
     await page.getByRole('button', { name: 'ورود', exact: true }).click();

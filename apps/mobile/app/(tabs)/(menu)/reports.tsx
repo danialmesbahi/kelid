@@ -1,3 +1,5 @@
+import { Redirect as ProRedirect } from 'expo-router';
+import { useFileOnly } from '../../../src/auth/AuthContext';
 import { PageSkeleton } from '../../../src/Skeleton';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Pressable, View } from 'react-native';
@@ -100,6 +102,10 @@ function useTeamNames(): Map<string, string> | undefined {
 
 /** کارنامهٔ دفتر روی گوشی (ReportsPage وب، چیدمان باریک). */
 export default function Reports() {
+  return useFileOnly() ? <ProRedirect href="/plans" /> : <ReportsContent />;
+}
+
+function ReportsContent() {
   const c = useColors();
   const data = useQuery('reports', load);
   const [period, setPeriodState] = useState<ReportPeriod>(savedPeriod);

@@ -12,6 +12,13 @@ describe('sheet import', () => {
     expect(guessColumns(SHEET_FIELDS.map((f) => f.label))).toEqual(SHEET_FIELDS.map((f) => f.field));
   });
 
+  it('recognizes an optional listing title and leaves blank titles automatic', () => {
+    const [a, b] = sheetRows([['عنوان ملک', 'محله', 'متراژ', 'قیمت'], [' واحد   جنوبی ', 'ونک', '۸۰', '۵ میلیارد'], ['', 'ونک', '۸۲', '۶ میلیارد']], ['title', 'neighborhood', 'area', 'total'], 1405);
+    expect(guessColumns(['عنوان ملک'])).toEqual(['title']);
+    expect(a?.listing?.title).toBe('واحد جنوبی');
+    expect(b?.listing?.title).toBeUndefined();
+  });
+
   it('reads CSV with quotes, BOM and Excel semicolons', () => {
     expect(parseCsv('\uFEFFمحله,توضیحات\r\nونک,"نورگیر، ""دنج""\nخط دوم"\r\n')).toEqual([['محله', 'توضیحات'], ['ونک', 'نورگیر، "دنج"\nخط دوم']]);
     expect(parseCsv('a;b;c\n1;2;3')).toEqual([['a', 'b', 'c'], ['1', '2', '3']]);

@@ -1,3 +1,5 @@
+import { Redirect as ProRedirect } from 'expo-router';
+import { useFileOnly } from '../../../src/auth/AuthContext';
 import { PageSkeleton } from '../../../src/Skeleton';
 import { memo, useCallback, useEffect, useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
@@ -78,6 +80,10 @@ const newVisit = (day: string) => router.push({ pathname: '/visit', params: { da
 
 /** تقویم (CalendarPage وب روی گوشی): ماه در یک کارت، برنامهٔ روز انتخاب‌شده زیرش با خط «اکنون». */
 export default function Calendar() {
+  return useFileOnly() ? <ProRedirect href="/plans" /> : <CalendarContent />;
+}
+
+function CalendarContent() {
   const c = useColors();
   const now = useNow();
   const today = tehranDayKey(new Date(now));

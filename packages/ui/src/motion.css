@@ -150,6 +150,8 @@ body:has([aria-modal="true"]) .toast.out { animation-name: kl-toast-out-top; }
 .overlay { animation: kl-fadein 180ms ease both; backdrop-filter: blur(2px); }
 /* برگهٔ پایین گوشی (مثل پنجرهٔ قرار) از لبهٔ پایین بالا می‌آید */
 @keyframes kl-sheet-up { from { transform: translateY(100%); } }
+/* تغییر opacity روی والد، خود برگه و گزینه‌هایش را هم شفاف می‌کند. */
+@keyframes kl-scrim-in { from { background-color: transparent; } }
 
 /* ── کاهش حرکت برای کسانی که در ویندوز خاموشش کرده‌اند ── */
 /* نقطهٔ همگام‌سازی فقط تا وقتی کار در جریان است می‌تپد؛ فقط opacity، روی GPU و بی‌هزینه. */

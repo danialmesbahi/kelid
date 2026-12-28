@@ -227,9 +227,9 @@ test('admin delays placeholders and restores the filtered list with its cached d
   await expect(page.locator('a.ad-orow')).toHaveCount(12);
 });
 
-test('admin confirms a plan deletion, cancels with Escape and offers undo', async ({ page }) => {
+test('admin confirms a term deletion, cancels with Escape and offers undo', async ({ page }) => {
   await login(page, 'plans');
-  const remove = page.getByRole('button', { name: 'حذف پلن تک‌نفره' });
+  const remove = page.getByRole('button', { name: 'حذف مدت یک‌ماهه' });
   await remove.click();
   const dialog = page.getByRole('alertdialog');
   await expect(dialog.getByRole('button', { name: 'انصراف' })).toBeFocused();
@@ -368,10 +368,34 @@ test('office search stays private when using a bookmark, going back and signing 
   expect(errors).toEqual([]);
 });
 
-test('admin can prepare a hidden fourth plan and override the suggested icon', async ({ page }) => {
-  await page.setViewportSize({ width: 375, height: 812 });
+test('fixed plan editor allows changing the free file limit while keeping pro tools disabled', async ({ page }) => {
   await login(page, 'plans');
-  await page.getByRole('button', { name: 'پلن تازه' }).click();
+  const free = page.locator('.ad-pc').filter({ hasText: 'بدون انقضا' });
+  await free.getByText('ویرایش').click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByLabel('قیمت ماهانه (تومان)')).toHaveCount(0);
+  await dialog.getByLabel('سقف ثبت فایل').fill('۱۸');
+  await expect(dialog.getByLabel('ثبت با صدا')).toHaveCount(0);
+  await expect(dialog.getByLabel('ثبت با لینک دیوار و شیپور')).toHaveCount(0);
+  await dialog.getByRole('button', { name: 'ذخیره', exact: true }).click();
+  await expect(free).toContainText('۱۸ ثبت فایل');
+  await expect(free).toContainText('۴ پوشه');
+});
+
+test('fixed plan cards only expose editing and keep order and visibility when saved', async ({ page }) => {
+  await login(page, 'plans');
+  const cards = page.locator('.ad-pcs .ad-pc');
+  const names = cards.locator('h3');
+  await expect(cards.getByRole('heading', { name: 'تک‌نفره', exact: true })).toBeVisible();
+  const before = await names.allTextContents();
+  for (const width of [1440, 375]) {
+    await page.setViewportSize({ width, height: 812 });
+    await expect(page.getByRole('button', { name: 'پلن تازه' })).toHaveCount(0);
+    await expect(cards.getByRole('button')).toHaveCount(before.length);
+    await expect(cards.getByRole('button', { name: 'ویرایش', exact: true })).toHaveCount(before.length);
+    await expect(page.getByRole('button', { name: 'مدت تازه' })).toBeVisible();
+  }
+  await cards.filter({ has: page.getByRole('heading', { name: 'تک‌نفره', exact: true }) }).getByText('ویرایش').click();
   await page.getByLabel('نام پلن').fill('دفتر الماس');
   const picker = page.getByRole('group', { name: 'آیکون پلن' });
   await expect(picker.getByRole('radio')).toHaveCount(16);
@@ -379,7 +403,8 @@ test('admin can prepare a hidden fourth plan and override the suggested icon', a
   await picker.getByRole('radio', { name: 'تاج' }).check();
   await page.getByLabel('قیمت ماهانه (تومان)').fill('۳۴۵۶۷۸۹');
   await expect(page.getByLabel('برای فروش نشان داده شود')).toHaveCount(0);
-  await page.getByRole('button', { name: 'ساختن پلن' }).click();
+  await page.getByRole('button', { name: 'ذخیره', exact: true }).click();
+  await expect(names).toHaveText(before.map(name => name === 'تک‌نفره' ? 'دفتر الماس' : name));
   const draft = page.locator('.ad-pc').filter({ hasText: 'دفتر الماس' });
   await expect(draft.getByText('پنهان')).toBeVisible();
   await expect(draft.locator('svg[data-plan-icon]')).toHaveAttribute('data-plan-icon', 'crown');
@@ -396,14 +421,206 @@ async function openTrialPlans(web: Page) {
     localStorage.setItem('kelid.demo.accounts', JSON.stringify({ '09120000003': { name: 'مشاور نمونه', office: 'دفتر نمونه', city: 'تهران', password: '12345678' } }));
   });
   await web.goto('http://localhost:5277/');
+  await web.getByRole('button', { name: 'ورود با رمز عبور', exact: true }).click();
   await web.locator('input[type=tel]').fill('09120000003');
   await web.locator('input[type=password]').fill('12345678');
   await web.locator('button[type=submit]').click();
   await expect(web.getByRole('region', { name: 'برنامه امروز' })).toBeVisible({ timeout: 10000 });
   await expect(web.locator('.wl.lg')).toHaveCount(0);
   await web.locator('a[href="/plans"]:visible').first().click();
-  await expect(web.locator('.pl-terms')).toBeVisible({ timeout: 10000 });
+  await expect(web.locator('.pl-audience')).toBeVisible({ timeout: 10000 });
 }
+
+async function chooseTier(web: Page, title: string, term = 'یک‌ماهه') {
+  const audience = title.split(' ').at(-1)!;
+  await web.locator('.pl-audience').getByRole('button').filter({ hasText: audience }).click();
+  await web.getByRole('button', { name: 'انتخاب ' + title, exact: true }).click();
+  await web.locator('.pl-term').filter({ hasText: term }).click();
+  await web.getByRole('button', { name: 'ادامه و بررسی سفارش' }).click();
+}
+
+test('subscription cards align at desktop size and stack without clipping on a phone', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.setViewportSize({ width: 1728, height: 960 });
+  await openTrialPlans(page);
+  await page.locator('.pl-audience').getByRole('button', { name: 'دفتری' }).click();
+  const plans = page.locator('.pl-grid');
+  const buttons = plans.getByRole('button');
+  await expect(buttons).toHaveCount(2);
+  await page.evaluate(() => document.fonts.ready);
+  const layout = () => plans.locator('article').evaluateAll(cards => cards.map(card => {
+    const { x, top, width, bottom } = card.getBoundingClientRect();
+    return { x, top, width, bottom, button: card.querySelector('button')!.getBoundingClientRect().top, fits: card.scrollWidth <= card.clientWidth };
+  }));
+  const [plus, pro] = await layout();
+  expect(plus!.x).toBeGreaterThan(pro!.x);
+  expect(plus!.button).toBeCloseTo(pro!.button, 0);
+  expect(plus!.width).toBeLessThan(450);
+  await page.setViewportSize({ width: 320, height: 720 });
+  await expect.poll(async () => {
+    const [first, second] = await layout();
+    return first!.fits && second!.fits && second!.top > first!.bottom;
+  }).toBe(true);
+  await buttons.last().click();
+  await expect(page.getByRole('heading', { name: 'مدت اشتراک' })).toBeVisible();
+});
+
+test('subscription cards fit in the initial desktop viewport and keep the same progress bar at checkout', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await openTrialPlans(page);
+  const progress = page.locator('.pl-page > .stp');
+  await expect(progress.getByRole('button', { name: 'برگشت', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'برگشت', exact: true })).toHaveCount(1);
+  await page.evaluate(() => document.fonts.ready);
+  const grid = page.locator('.pl-grid');
+  for (const name of ['شخصی', 'دفتری', 'سازمانی']) {
+    await page.locator('.pl-audience').getByRole('button', { name }).click();
+    await expect(grid).toBeInViewport({ ratio: 1 });
+  }
+  await expect(grid.locator('.pl-pro .pl-bill')).toContainText('یک‌ساله');
+  const first = await progress.boundingBox();
+  await grid.getByRole('button', { name: 'انتخاب پرو سازمانی' }).click();
+  await expect(page.locator('.pl-config')).toBeVisible();
+  await expect.poll(() => progress.boundingBox()).toEqual(first);
+  await page.getByRole('button', { name: 'ادامه و بررسی سفارش' }).click();
+  await expect(page.locator('.pl-review')).toBeVisible();
+  await expect.poll(() => progress.boundingBox()).toEqual(first);
+  await progress.getByRole('button', { name: /برگشت به مرحله ۱/ }).click();
+  await expect(grid).toBeInViewport({ ratio: 1 });
+  await expect.poll(() => progress.boundingBox()).toEqual(first);
+  for (const [width, height] of [[1280, 720], [1366, 768], [1728, 960]] as const) {
+    await page.setViewportSize({ width, height });
+    // Let the dynamic viewport units settle before measuring the resized layout.
+    await page.evaluate(() => new Promise<void>(done => requestAnimationFrame(() => requestAnimationFrame(() => done()))));
+    await expect(grid).toBeInViewport({ ratio: 1 });
+    expect(await page.evaluate(() => window.scrollY)).toBe(0);
+  }
+  await progress.getByRole('button', { name: 'برگشت', exact: true }).click();
+  await expect(page.getByRole('region', { name: 'برنامه امروز' })).toBeVisible();
+});
+
+test('subscription steps in the admin panel start a manual purchase today but preserve explicit trial extensions', async ({ page }) => {
+  await login(page, 'offices/o3');
+  await page.getByRole('button', { name: 'تمدید یا تغییر پلن' }).click();
+  const dialog = page.getByRole('dialog');
+  const preview = dialog.locator('.ad-sum');
+  await expect(preview).toContainText('بعد از پایان اعتبار فعلی');
+  await dialog.getByRole('switch', { name: 'هنوز دوره آزمایشی است' }).click();
+  await expect(preview).toContainText('دوره آزمایشی تمام می‌شود');
+  await expect(preview).toContainText('از امروز');
+  await dialog.getByLabel('دلیل', { exact: true }).fill('خرید آزمایشی برای بررسی تاریخ');
+  await dialog.getByRole('button', { name: 'تمدید', exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByText('۳۰ روز مانده', { exact: true })).toBeVisible();
+});
+
+test('subscription steps end the trial on payment and show only upgrades with no loss of features', async ({ page }) => {
+  await openTrialPlans(page);
+  await page.getByRole('button', { name: 'انتخاب پرو شخصی', exact: true }).click();
+  await expect(page.locator('.pl-config')).toContainText('دوره آزمایشی تمام می‌شود');
+  await page.getByRole('button', { name: 'ادامه و بررسی سفارش' }).click();
+  await expect(page.locator('.pl-review')).toContainText('دوره آزمایشی تمام می‌شود');
+  for (const tick of await page.locator('.pl-tick').all()) await tick.click();
+  await page.locator('.pl-paystep button').first().click();
+  await expect(page.locator('.pl-result')).toContainText('اشتراک فعال شد', { timeout: 10000 });
+  const subscription = await page.evaluate(() => JSON.parse(localStorage.getItem('kelid.demo.billing')!).o09120000003);
+  expect(subscription).toMatchObject({ plan: 'personalpro', trial: false });
+  expect(Date.parse(subscription.expiresAt) - Date.parse(subscription.payments[0].paidAt)).toBe(30 * 86_400_000);
+  await page.goto('http://localhost:5277/plans?change=1');
+  await expect(page.locator('.pl-audience button')).toHaveText(['دفتری', 'سازمانی']);
+  await expect(page.locator('.pl-card h2')).toHaveText(['پرو دفتری']);
+  await page.getByRole('button', { name: 'سازمانی', exact: true }).click();
+  await expect(page.locator('.pl-card h2')).toHaveText(['پرو سازمانی']);
+});
+
+test('subscription steps keep existing seats on upgrade and separate seat purchases from plan cards', async ({ page }) => {
+  await openTrialPlans(page);
+  await page.setViewportSize({ width: 375, height: 812 });
+  const change = async (plan: string, seats: number) => {
+    await page.evaluate(({ plan, seats }) => {
+      const expiresAt = new Date(Date.now() + 10 * 86_400_000).toISOString();
+      localStorage.setItem('kelid.demo.billing', JSON.stringify({ o09120000003: { plan, seats, expiresAt, trial: false, payments: [] } }));
+    }, { plan, seats });
+    await page.goto('http://localhost:5277/plans?change=1');
+    await expect(page.getByRole('heading', { name: 'ارتقای اشتراک' })).toBeVisible();
+  };
+  await change('orgplus', 12);
+  await expect(page.locator('.pl-min')).toContainText('قیمت برای ۱۲ نفر');
+  await expect(page.locator('.pl-card h2')).toHaveText(['پرو سازمانی']);
+  await expect(page.locator('.pl-audience')).toHaveCount(0);
+  await page.getByRole('button', { name: 'انتخاب پرو سازمانی' }).click();
+  await expect(page.locator('.pl-stepper .num')).toHaveText('۱۲');
+  await expect(page.getByRole('button', { name: 'یک نفر کمتر' })).toBeDisabled();
+  await change('pro', 12);
+  await expect(page.getByText('در حال حاضر پلن بالاتری برای ارتقا وجود ندارد.')).toBeVisible();
+  await expect(page.locator('.pl-card')).toHaveCount(0);
+  await page.getByRole('button', { name: 'افزایش نفرات', exact: true }).click();
+  await expect(page.locator('.pl-stepper .num')).toHaveText('۱۳');
+  await page.goto('http://localhost:5277/plans');
+  await expect(page.locator('.ms-acts').getByRole('link', { name: 'ارتقا' })).toHaveCount(0);
+  await page.locator('.ms-acts').getByRole('button', { name: 'افزایش نفرات' }).click();
+  await expect(page.locator('.pl-stepper .num')).toHaveText('۱۳');
+  await page.goBack();
+  await expect(page.locator('.ms-acts')).toBeVisible();
+  await change('pro', 50);
+  await expect(page.getByText('در حال حاضر پلن بالاتری برای ارتقا وجود ندارد.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'افزایش نفرات', exact: true })).toHaveCount(0);
+});
+
+test('subscription steps reflect the audience, real seat minimum, full extras and admin file limit', async ({ page, context }) => {
+  await login(page, 'plans');
+  await page.locator('.ad-pc').filter({ hasText: 'پلاس سازمانی' }).getByText('ویرایش').click();
+  await page.getByLabel('تعداد نفرات').fill('7');
+  await page.getByRole('button', { name: 'ذخیره', exact: true }).click();
+  await expect(page.getByRole('alert')).toContainText('حداقل خرید سازمانی ۸ نفر');
+  await page.getByLabel('تعداد نفرات').fill('8');
+  await page.getByLabel('سقف ثبت فایل').fill('201');
+  await page.getByRole('button', { name: 'ذخیره', exact: true }).click();
+  const web = await context.newPage();
+  await openTrialPlans(web);
+  await web.goto('http://localhost:5277/settings');
+  await web.getByRole('link', { name: 'ارتقای اشتراک', exact: true }).first().click();
+  await web.locator('.pl-audience button').first().click();
+  await expect(web.locator('.pl-card')).toHaveCount(2);
+  await expect(web.locator('.pl-free')).toHaveCount(0);
+  const plusCard = web.locator('.pl-card').filter({ hasText: 'پلاس شخصی' });
+  await expect(plusCard.locator('.pl-big')).toContainText('۲۵۰٬۰۰۰');
+  await expect(plusCard.locator('.pl-bill')).toContainText('۲٬۰۰۰٬۰۰۰');
+  await expect(web.locator('.pl-grid')).not.toContainText('۱۶۶٬۶۶۷');
+  await chooseTier(web, 'پلاس شخصی', 'یک‌ساله');
+  await expect(web.locator('dd.pl-lines-total')).toContainText('۲٬۰۰۰٬۰۰۰');
+  await web.goBack();
+  await web.goBack();
+  await web.setViewportSize({ width: 375, height: 812 });
+  await web.locator('.pl-audience button').last().click();
+  await expect(web.locator('.pl-card')).toHaveCount(2);
+  await expect(web.locator('.pl-grid')).toContainText('۲۰۱ ثبت فایل');
+  await web.getByRole('button', { name: 'انتخاب پلاس سازمانی' }).click();
+  await expect(web.locator('.pl-stepper .num')).toHaveText('۸');
+  await expect(web.getByRole('button', { name: 'یک نفر کمتر' })).toBeDisabled();
+  await web.getByRole('button', { name: 'یک نفر بیشتر' }).click();
+  for (const [term, total] of [['یک‌ماهه', '۱٬۵۷۵٬۰۰۰'], ['شش‌ماهه', '۸٬۶۱۰٬۰۰۰'], ['یک‌ساله', '۱۶٬۱۰۰٬۰۰۰']] as const) {
+    await web.locator('.pl-term').filter({ hasText: term }).click();
+    await expect(web.locator('.pl-total')).toContainText(total);
+  }
+  await web.getByRole('button', { name: 'ادامه و بررسی سفارش' }).click();
+  await expect(web.locator('.pl-lines')).toContainText('۱ نفر اضافه (بدون تخفیف)');
+  await expect(web.locator('.pl-lines')).toContainText('۲٬۱۰۰٬۰۰۰');
+  await expect(web.locator('dd.pl-lines-total')).toContainText('۱۶٬۱۰۰٬۰۰۰');
+  await web.locator('.pl-retry').click();
+  await expect(web.locator('.pl-stepper .num')).toHaveText('۹');
+
+  await web.getByRole('button', { name: 'ادامه و بررسی سفارش' }).click();
+  await expect(web.locator('dd.pl-lines-total')).toBeVisible();
+  await web.reload();
+  await web.locator('.pl-audience button').first().click();
+  await web.getByRole('button', { name: 'انتخاب پلاس شخصی' }).click();
+  await expect(web.locator('.pl-terms')).toBeVisible();
+  await web.goBack();
+  await expect(web.locator('.pl-audience')).toBeVisible();
+  await expect(web.locator('dd.pl-lines-total')).toHaveCount(0);
+});
 
 test('checkout follows admin changes to terms and private codes while the landing page stays price-free', async ({ page, context, request }) => {
   await login(page, 'plans');
@@ -415,7 +632,7 @@ test('checkout follows admin changes to terms and private codes while the landin
   await expect(landing.locator('#trial')).toContainText('۱۴ روز رایگان');
   await openTrialPlans(web);
   await page.bringToFront();
-  const office = page.locator('.ad-pc').nth(1);
+  const office = page.locator('.ad-pc').filter({ hasText: 'پلاس دفتری' });
   await office.getByText('ویرایش').click();
   await page.getByRole('radio', { name: 'تاج' }).check();
   await page.getByRole('button', { name: 'ذخیره', exact: true }).click();
@@ -426,8 +643,27 @@ test('checkout follows admin changes to terms and private codes while the landin
     if (off === '25') await page.getByLabel('کد تخفیف خصوصی').fill('PANEL25');
     await page.getByLabel('درصد تخفیف').fill(off);
     await page.getByLabel('مدت اعتبار (روز)').fill('7');
-    await page.getByRole('button', { name: 'ذخیره', exact: true }).click();
+    const uses = page.getByLabel('سقف خرید موفق هر حساب');
+    const save = page.getByRole('button', { name: 'ذخیره', exact: true });
+    if (off === '25') {
+      await expect(uses).toHaveValue('1');
+      await uses.fill('۰');
+      await save.click();
+      await expect(page.getByRole('alert')).toContainText('حداقل ۱');
+      await uses.fill('۲');
+    } else {
+      await expect(uses).toHaveCount(0);
+    }
+    await save.click();
     await expect(office.locator('time')).toBeVisible();
+    if (off === '25') {
+      await expect(office).toContainText('هر حساب ۲ بار');
+      await office.getByRole('button', { name: 'ویرایش' }).click();
+      await expect(uses).toHaveValue('2');
+      await uses.fill('۱');
+      await save.click();
+      await expect(office).toContainText('هر حساب ۱ بار');
+    }
   }
   await page.getByRole('tab', { name: 'پلن‌ها و مدت‌ها' }).click();
   await page.getByRole('button', { name: 'مدت تازه' }).click();
@@ -445,24 +681,24 @@ test('checkout follows admin changes to terms and private codes while the landin
   await expect(landing.locator('body')).not.toContainText(/تومان|سه‌ماهه|PANEL25/);
   await expect(landing.locator('[data-plan-icon]')).toHaveCount(0);
   await web.bringToFront();
-  await expect(web.locator('.pl-card').nth(1).locator('[data-plan-icon]')).toHaveAttribute('data-plan-icon', 'crown');
-  await web.locator('.pl-term').filter({ hasText: 'سه‌ماهه' }).click();
-  await web.locator('.pl-card').nth(1).click();
-  await expect(web.locator('dd.pl-lines-total')).toContainText('۱۳٬۲۰۰٬۰۰۰');
+  await web.locator('.pl-audience button').nth(1).click();
+  await expect(web.locator('.pl-card').first().locator('[data-plan-icon]')).toHaveAttribute('data-plan-icon', 'crown');
+  await chooseTier(web, 'پلاس دفتری', 'سه‌ماهه');
+  await expect(web.locator('dd.pl-lines-total')).toContainText('۲٬۶۴۰٬۰۰۰');
   await web.getByLabel('کد تخفیف').fill('wrong');
   await web.getByRole('button', { name: 'اعمال کد' }).click();
   await expect(web.getByText('کد تخفیف برای این پلن معتبر نیست.')).toBeVisible();
   await web.getByLabel('کد تخفیف').fill('panel۲۵');
   await web.getByRole('button', { name: 'اعمال کد' }).click();
-  await expect(web.locator('dd.pl-lines-total')).toContainText('۱۱٬۲۵۰٬۰۰۰');
+  await expect(web.locator('dd.pl-lines-total')).toContainText('۲٬۲۵۰٬۰۰۰');
   await web.getByRole('button', { name: 'برداشتن کد' }).click();
-  await expect(web.locator('dd.pl-lines-total')).toContainText('۱۳٬۲۰۰٬۰۰۰');
+  await expect(web.locator('dd.pl-lines-total')).toContainText('۲٬۶۴۰٬۰۰۰');
   await web.getByLabel('کد تخفیف').fill('PANEL25');
   await web.getByRole('button', { name: 'اعمال کد' }).click();
-  await expect(web.locator('dd.pl-lines-total')).toContainText('۱۱٬۲۵۰٬۰۰۰');
+  await expect(web.locator('dd.pl-lines-total')).toContainText('۲٬۲۵۰٬۰۰۰');
   for (const tick of await web.locator('.pl-tick').all()) await tick.click();
   await web.locator('.pl-paystep button').first().click();
-  await expect(web.locator('.pl-result')).toContainText('۱۱٬۲۵۰٬۰۰۰ تومان پرداخت شد', { timeout: 10000 });
+  await expect(web.locator('.pl-result')).toContainText('۲٬۲۵۰٬۰۰۰ تومان پرداخت شد', { timeout: 10000 });
   expect(errors).toEqual([]);
 });
 
@@ -472,13 +708,13 @@ test('a full discount code activates the subscription without a bank payment', a
   for (const p of [page, web]) p.on('pageerror', (e) => errors.push(e.message));
   await page.setViewportSize({ width: 375, height: 812 });
   await login(page, 'plans');
-  const office = page.locator('.ad-pc').nth(1);
+  const office = page.locator('.ad-pc').filter({ hasText: 'پلاس سازمانی' });
   await page.getByRole('tab', { name: 'کد تخفیف' }).click();
   await office.getByRole('button', { name: 'ساخت کد' }).click();
   await page.getByLabel('کد تخفیف خصوصی').fill('OFF100');
-  const uses = page.getByLabel('تعداد استفاده هر شماره');
+  const uses = page.getByLabel('سقف خرید موفق هر حساب');
   await expect(uses).toHaveValue('1');
-  await page.getByRole('switch', { name: 'استفاده نامحدود برای هر شماره' }).click();
+  await page.getByRole('switch', { name: 'استفاده نامحدود برای هر حساب' }).click();
   await expect(uses).toBeDisabled();
   await page.getByLabel('مدت اعتبار (روز)').fill('7');
   const percent = page.getByLabel('درصد تخفیف');
@@ -490,16 +726,26 @@ test('a full discount code activates the subscription without a bank payment', a
   }
   await percent.fill('۱۰۰');
   await expect(percent).toHaveValue('100');
+  await expect(page.getByRole('dialog')).toContainText('هزینه نفرات اضافه با نرخ کامل محاسبه می‌شود.');
   await save.click();
   await expect(office).toContainText('۱۰۰٪ تخفیف');
-  await expect(office).toContainText('هر شماره نامحدود');
+  await expect(office).toContainText('هر حساب نامحدود');
   await web.bringToFront();
   await openTrialPlans(web);
-  await web.locator('.pl-term').first().click();
-  await web.locator('.pl-card').nth(1).click();
+  await chooseTier(web, 'پلاس سازمانی');
   await web.getByLabel('کد تخفیف').fill('off۱۰۰');
   await web.getByRole('button', { name: 'اعمال کد' }).click();
   await expect(web.locator('dd.pl-lines-total')).toContainText('بدون پرداخت');
+  await web.locator('.pl-retry').click();
+  const plus = web.locator('.pl-config');
+  await plus.getByRole('button', { name: 'یک نفر بیشتر' }).click();
+  await plus.getByRole('button', { name: 'ادامه و بررسی سفارش' }).click();
+  await expect(web.locator('dd.pl-lines-total')).toContainText('۱۷۵٬۰۰۰');
+  await expect(web.locator('.pl-minus-line')).toContainText('۱٬۴۰۰٬۰۰۰');
+  await expect(web.locator('.pl-tick').first()).toContainText('۱۷۵٬۰۰۰ تومان');
+  await web.locator('.pl-retry').click();
+  await plus.getByRole('button', { name: 'یک نفر کمتر' }).click();
+  await plus.getByRole('button', { name: 'ادامه و بررسی سفارش' }).click();
   await expect(web.locator('.pl-tick').first()).toContainText('با کد تخفیف ۱۰۰٪');
   for (const tick of await web.locator('.pl-tick').all()) await tick.click();
   await web.locator('.pl-paystep button').first().click();
@@ -518,7 +764,7 @@ test('all-plan offers reach checkout while prices and the shared code stay off t
   await login(page, 'plans');
   const banner = page.locator('.ad-global-offer');
   const save = page.getByRole('button', { name: 'ذخیره', exact: true });
-  const office = page.locator('.ad-pc').nth(1);
+  const office = page.locator('.ad-pc').filter({ hasText: 'پلاس دفتری' });
   await page.getByRole('tab', { name: 'تخفیف عمومی' }).click();
   await office.getByRole('button', { name: 'تعریف تخفیف' }).click();
   await page.getByLabel('درصد تخفیف').fill('20');
@@ -528,8 +774,8 @@ test('all-plan offers reach checkout while prices and the shared code stay off t
   await banner.getByRole('button', { name: 'تعریف تخفیف سراسری' }).click();
   await page.getByLabel('درصد تخفیف').fill('۱۵');
   await page.getByLabel('مدت اعتبار (روز)').fill('۵');
-  await expect(page.getByRole('dialog')).toContainText('۱٬۷۰۰٬۰۰۰ تومان');
-  await expect(page.getByRole('dialog')).toContainText('۴٬۰۰۰٬۰۰۰ تومان');
+  await expect(page.getByRole('dialog')).toContainText('۴٬۲۵۰٬۰۰۰ تومان');
+  await expect(page.getByRole('dialog')).toContainText('۸۰۰٬۰۰۰ تومان');
   await save.click();
   await expect(banner).toContainText('۱۵٪ تخفیف');
   await page.getByRole('tab', { name: 'کد تخفیف' }).click();
@@ -540,7 +786,7 @@ test('all-plan offers reach checkout while prices and the shared code stay off t
   await page.getByLabel('درصد تخفیف').fill('30');
   await page.getByLabel('مدت اعتبار (روز)').fill('7');
   await page.getByText('پیش‌نمایش قیمت‌ها با احتساب هدیه').click();
-  await expect(page.getByRole('dialog')).toContainText('۳٬۵۰۰٬۰۰۰ تومان');
+  await expect(page.getByRole('dialog')).toContainText('۷۰۰٬۰۰۰ تومان');
   await save.click();
   await expect(banner).toContainText('۳۰٪ تخفیف');
   await page.reload();
@@ -555,19 +801,18 @@ test('all-plan offers reach checkout while prices and the shared code stay off t
   await expect(landing.locator('body')).not.toContainText(/تومان|TOGETHER30/);
   await web.bringToFront();
   await openTrialPlans(web);
-  await web.locator('.pl-term').first().click();
-  await web.locator('.pl-card').nth(1).click();
+  await chooseTier(web, 'پلاس دفتری');
   const total = web.locator('dd.pl-lines-total');
-  await expect(total).toContainText('۴٬۰۰۰٬۰۰۰');
+  await expect(total).toContainText('۸۰۰٬۰۰۰');
   await web.getByLabel('کد تخفیف').fill('together۳۰');
   await web.getByRole('button', { name: 'اعمال کد' }).click();
+  await expect(total).toContainText('۷۰۰٬۰۰۰');
+  await web.goBack();
+  await web.goBack();
+  await chooseTier(web, 'پرو دفتری');
   await expect(total).toContainText('۳٬۵۰۰٬۰۰۰');
-  await web.locator('.pl-card').first().click();
-  await expect(total).toContainText('۱٬۴۰۰٬۰۰۰');
-  await web.locator('.pl-card').last().click();
-  await expect(total).toContainText('۶٬۹۳۰٬۰۰۰');
   await web.getByRole('button', { name: 'برداشتن کد' }).click();
-  await expect(total).toContainText('۸٬۴۱۵٬۰۰۰');
+  await expect(total).toContainText('۴٬۲۵۰٬۰۰۰');
   await page.bringToFront();
   await banner.getByRole('button', { name: 'غیرفعال کردن' }).click();
   await page.getByRole('button', { name: 'غیرفعال شود', exact: true }).click();
@@ -597,8 +842,7 @@ test('a shared coupon defaults to one completed purchase per phone across plans'
   await expect(banner).toContainText('هر شماره ۱ بار');
   const web = await context.newPage();
   await openTrialPlans(web);
-  await web.locator('.pl-term').first().click();
-  await web.locator('.pl-card').nth(1).click();
+  await chooseTier(web, 'پلاس شخصی');
   const apply = async () => {
     await web.getByLabel('کد تخفیف').fill('first۱۰۰');
     await web.getByRole('button', { name: 'اعمال کد' }).click();
@@ -609,9 +853,9 @@ test('a shared coupon defaults to one completed purchase per phone across plans'
   await web.locator('.pl-paystep button').first().click();
   await expect(web.locator('.pl-result')).toContainText('اشتراک فعال شد');
   await web.goto('http://localhost:5277/plans?change=1');
-  await web.locator('.pl-card').last().click();
+  await chooseTier(web, 'پرو شخصی');
   await apply();
-  await expect(web.getByText('تعداد مجاز استفاده از این کد برای شماره شما تمام شده است.')).toBeVisible();
+  await expect(web.getByText('سقف خرید با این کد تخفیف تکمیل شده است.')).toBeVisible();
   await page.bringToFront();
   await banner.getByRole('button', { name: 'ویرایش' }).click();
   await uses.fill('۲');
@@ -640,4 +884,52 @@ test('admin two-factor field and validation remain visible with cosmetic filters
   await expect(otp).toBeFocused();
   await signIn(page);
   await expect(page.locator('a.ad-orow').first()).toBeVisible();
+});
+
+test('mobile admin only reserves bottom navigation for multiple accessible sections', async ({ page }) => {
+  await page.setViewportSize({ width: 365, height: 812 });
+  await login(page);
+  const tabs = page.locator('.ad-tabs');
+  await expect(tabs).toBeVisible();
+  const setRoles = async (roles: string[]) => {
+    await page.evaluate((roles) => {
+      const key = 'kelid.admin.session';
+      const session = JSON.parse(localStorage.getItem(key)!);
+      session.admin = { ...session.admin, canInvite: false, roles };
+      localStorage.setItem(key, JSON.stringify(session));
+    }, roles);
+    await page.reload();
+    await expect(page.locator('.ad-top .ad-me')).toBeVisible();
+  };
+  await setRoles(['offices']);
+  await expect(tabs).toHaveCount(0);
+  await expect(page.locator('.ad-shell > .main')).toHaveCSS('min-height', '812px');
+  await page.setViewportSize({ width: 1024, height: 812 });
+  await expect(page.locator('.ad-nav .nav')).toHaveCount(1);
+  await expect(page.locator('.ad-nav')).toBeVisible();
+  await page.setViewportSize({ width: 365, height: 812 });
+  await setRoles(['offices', 'payments']);
+  await expect(tabs).toBeVisible();
+  await expect(tabs.locator('.tab')).toHaveCount(2);
+});
+
+test('admin tabs stay flush with the bottom while scrolling and resizing the phone viewport', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 720 });
+  await login(page);
+  const tabs = page.locator('.ad-tabs');
+  await expect(tabs).toBeVisible();
+  await expect(page.locator('.ad-shell .ad-top')).toBeVisible();
+  await page.addStyleTag({ content: '.ad-sheet-ov, .ad-sheet { animation-delay: -45ms !important; animation-play-state: paused !important }' });
+  await page.getByRole('button', { name: 'وضعیت، همه' }).click();
+  await expect(page.locator('.ad-sheet-ov')).toHaveCSS('opacity', '1');
+  await expect(tabs).toHaveCSS('visibility', 'hidden');
+  await page.getByRole('option', { name: /فعال/ }).click();
+  await expect(tabs).toBeVisible();
+  for (const height of [720, 390, 720]) {
+    await page.setViewportSize({ width: 375, height });
+    for (const y of [200, 10000, 0]) {
+      await page.evaluate((n) => scrollTo({ top: n, behavior: 'instant' }), y);
+      await expect.poll(() => tabs.evaluate((el) => Math.abs(innerHeight - el.getBoundingClientRect().bottom))).toBeLessThan(2);
+    }
+  }
 });

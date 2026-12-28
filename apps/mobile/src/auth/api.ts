@@ -22,7 +22,7 @@ export interface Session {
   license?: string;
 }
 
-export type SavedSession = Pick<Session, 'refreshToken' | 'deviceId' | 'user' | 'office'>;
+export type SavedSession = Pick<Session, 'refreshToken' | 'deviceId' | 'user' | 'office' | 'license'>;
 
 // همان شکل‌های پاسخ سرور در وب (apps/web/src/auth/api.ts).
 export interface Device {
@@ -108,6 +108,7 @@ const call = <T>(method: 'GET' | 'POST' | 'DELETE', path: string, body?: object,
 
 /** پاسخ دستیار پر کردن فرم: متن خوانده‌شده و فیلدهایی که از آن فهمیده شد. */
 export interface FillResult<F extends VoiceForm> {
+  ticket?: string;
   transcript: string;
   fields: VoiceDraft<F>;
 }
@@ -115,7 +116,7 @@ export interface FillResult<F extends VoiceForm> {
 export const authApi = {
   voiceFill: async <F extends VoiceForm>(token: string, v: { form: F; audio: string; hints: string[] }): Promise<FillResult<F>> => {
     const r = await call<FillResult<F>>('POST', '/ai/voice', { ...v, mime: 'audio/wav', stt: 'avanegar' }, token, 90_000);
-    return { transcript: r.transcript, fields: cleanVoiceDraft(v.form, r.fields) };
+    return { ticket: r.ticket, transcript: r.transcript, fields: cleanVoiceDraft(v.form, r.fields) };
   },
   // متن یا لینک آگهی به فیلدهای فرم؛ پاسخ دوباره پاک‌سازی می‌شود تا فرم مقدار عجیب نگیرد (مثل وب).
   textFill: async <F extends VoiceForm>(token: string, v: { form: F; text: string; hints: string[] }): Promise<FillResult<F>> => {
@@ -125,7 +126,7 @@ export const authApi = {
   linkFill: async (token: string, v: { url: string; hints: string[] }): Promise<FillResult<'listing'> & { description: string }> => {
     const r = await call<FillResult<'listing'> & { description?: string }>('POST', '/ai/link', v, token, 60_000);
     return {
-      transcript: r.transcript,
+      ticket: r.ticket, transcript: r.transcript,
       fields: cleanVoiceDraft('listing', r.fields),
       description: typeof r.description === 'string' ? r.description.slice(0, 2000) : '',
     };

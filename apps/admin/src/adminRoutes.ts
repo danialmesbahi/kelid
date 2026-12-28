@@ -1,5 +1,5 @@
 // همین مسیرها در میزبان پنل مجازند. مسیر API جداست.
-export const adminPath = /^\/(?:(?:offices\/[\w-]+|payments|plans|tickets(?:\/[\w-]+\/[\w-]+)?|beta|managers)\/?)?$/;
+export const adminPath = /^\/(?:(?:offices\/[\w-]+|payments|plans|tickets(?:\/[\w-]+\/[\w-]+)?|beta|managers|mag(?:\/[\w-]+)?)\/?)?$/;
 
 const statuses: Record<string, readonly string[]> = {
   '/': ['active', 'trial', 'ending', 'expired', 'suspended', 'pilot'],

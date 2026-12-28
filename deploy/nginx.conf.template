@@ -24,6 +24,10 @@ server {
     proxy_read_timeout 1h;
     proxy_request_buffering off;
     location / { proxy_pass http://127.0.0.1:3000; }
+    location = /admin/mag {
+        client_max_body_size 48m;
+        proxy_pass http://127.0.0.1:3000;
+    }
     # ویدیو ۴۰ مگابایت به‌اضافهٔ بندانگشتی است.
     location ^~ /sync/videos/ {
         client_max_body_size 42m;
@@ -54,7 +58,7 @@ server {
     location /assets/ { expires 1y; }
     location ~ /\. { return 404; }
     # هماهنگ با webPath در apps/web/src/webRoutes.ts
-    location ~ "^/(?:(?:files(?:/[\w-]+(?:/edit)?)?|clients(?:/new|/[\w-]+/edit)?|support(?:/[\w-]+)?|add|import|calendar|deals|reports|menu|settings|plans|show)/?)?$" {
+    location ~ "^/(?:(?:files(?:/[\w-]+(?:/edit)?)?|folders(?:/[\w-]+)?|clients(?:/new|/[\w-]+/edit)?|support(?:/[\w-]+)?|add|import|calendar|deals|reports|menu|settings|plans|show)/?)?$" {
         try_files /index.html =404;
         expires -1;
     }
@@ -76,7 +80,7 @@ server {
     location = /index.html { expires -1; }
     location ~ /\. { return 404; }
     # هماهنگ با adminPath در apps/admin/src/adminRoutes.ts
-    location ~ "^/(?:(?:offices/[\w-]+|payments|plans|tickets(?:/[\w-]+/[\w-]+)?|beta|managers)/?)?$" {
+    location ~ "^/(?:(?:offices/[\w-]+|payments|plans|tickets(?:/[\w-]+/[\w-]+)?|beta|managers|mag(?:/[\w-]+)?)/?)?$" {
         try_files /index.html =404;
         expires -1;
     }
@@ -102,6 +106,13 @@ server {
         if (!-f $document_root/guides/$1/index.html) { return 404; }
         return 301 /guides/$1/$is_args$args;
     }
+    location = /mag { return 301 /mag/$is_args$args; }
+    location ^~ /mag/ {
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Forwarded-Proto https;
+        proxy_pass http://127.0.0.1:3000;
+    }
     location ~ "^/pricing/?$" { return 301 /trial$is_args$args; }
     # هماهنگ با sitePath در apps/site/src/siteRoutes.ts
     location ~ "^/(?:(?:ai|how|features|security|offline|download|download-phone|trial|faq)/?)?$" {
@@ -111,4 +122,5 @@ server {
     add_header X-Content-Type-Options nosniff always;
     add_header Referrer-Policy no-referrer always;
     add_header X-Frame-Options DENY always;
+    add_header Permissions-Policy "camera=(), microphone=(), geolocation=()" always;
 }

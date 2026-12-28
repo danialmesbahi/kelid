@@ -114,13 +114,14 @@ export function NewClientIcon({ size = 32 }: { size?: number }) {
   );
 }
 
-export type SectionName = 'calendar' | 'deals' | 'reports' | 'plan' | 'support';
+export type SectionName = 'folder' | 'calendar' | 'deals' | 'reports' | 'plan' | 'support';
 
 /** نگاره‌های رنگی کاشی‌های «بخش‌ها» (SectionArt وب). */
 export function SectionArt({ name, size = 52 }: { name: SectionName; size?: number }) {
   const c = useColors();
   const id = useSvgId();
   const enamel: Record<SectionName, [string, string]> = {
+    folder: [c.pri, c.full],
     calendar: [c.pri, c.full],
     deals: [c.brass, c.pri],
     reports: [c.priText, c.pri],
@@ -142,6 +143,16 @@ export function SectionArt({ name, size = 52 }: { name: SectionName; size?: numb
         </RadialGradient>
       </Defs>
       <Ellipse cx="32" cy="54" rx="25" ry="5" fill={`url(#${id}shadow)`} />
+
+      {name === 'folder' && (
+        <G transform="rotate(-7 32 32)">
+          <Path d="M9 45V17q0-5 5-5h10l6 6h18q5 0 5 5v22q0 5-5 5H14q-5 0-5-5Z" fill={c.brass} />
+          <Rect x="14" y="20" width="35" height="24" rx="3" fill={c.deepInk} />
+          <Path d="M11 24h42q4 0 3.5 4l-3 18q-.8 5-6 5H16q-5 0-6-5L7.5 28Q7 24 11 24Z" fill={face} />
+          <Path d="M12 31q-1-4 3-4h17" fill="none" stroke={c.paper} strokeWidth="2" opacity=".4" />
+          <Path d="m24 37 8-7 8 7m-14-1v8h4v-5h4v5h4v-8" fill="none" stroke={c.brass} strokeWidth="2.6" />
+        </G>
+      )}
 
       {name === 'calendar' && (
         <G transform="rotate(-7 32 32)">

@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { Link, useLocation } from 'react-router';
 import { Icon } from '@kelid/ui';
-import { TRIAL_DAYS, toFaDigits, type LicenseInfo } from '@kelid/core';
+import { folderLimitMessage, isFileOnly, TRIAL_DAYS, toFaDigits, type LicenseInfo } from '@kelid/core';
 import { useAuth, useMember } from '../auth/AuthContext';
 import { useToast } from '../layout/Toasts';
 import { useLicense } from './license';
@@ -15,6 +15,7 @@ import './billing.css';
 /** چرا ثبت بسته است، به زبان کاربر. */
 function blockedText(l: LicenseInfo, manager: boolean): string {
   if (l.phase === 'suspended') return 'حساب دفتر موقتاً بسته شده است. برای باز شدنش با پشتیبانی بوملک تماس بگیرید.';
+  if (l.freeLimits) return 'سهمیه‌های رایگان دفتر تمام شده‌اند. فایل‌ها و اطلاعات قبلی را می‌بینید. برای ثبت و ویرایش، اشتراک را ارتقا دهید.';
   if (l.trial) {
     return manager
       ? 'دوره رایگان تمام شد. اطلاعات دفتر همچنان قابل مشاهده است. برای ثبت و ویرایش، اشتراک را فعال کنید.'
@@ -67,10 +68,10 @@ export function LicenseBar() {
         <div className="lic-bar bad enter" role="status">
           <Icon name="lock" />
           <span>{blockedText(lic, manager)}</span>
-          {manager && lic.phase === 'expired' && (
+          {manager && (lic.phase === 'expired' || !!lic.freeLimits) && (
             <span className="lic-acts">
               <Link className="btn btn-p" to="/plans" viewTransition>
-                {lic.trial ? 'مشاهده پلن‌ها' : 'تمدید اشتراک'}
+                {lic.freeLimits ? 'ارتقای اشتراک' : lic.trial ? 'مشاهده پلن‌ها' : 'تمدید اشتراک'}
               </Link>
             </span>
           )}
@@ -92,7 +93,7 @@ export function LicenseBar() {
         {lic.trial
           ? lic.daysLeft === 1 ? 'آخرین روز دوره رایگان است.' : `${toFaDigits(lic.daysLeft)} روز از دوره رایگان مانده است.`
           : lic.daysLeft === 1 ? 'اشتراک دفتر امروز تمام می‌شود.' : `${toFaDigits(lic.daysLeft)} روز تا پایان اشتراک دفتر مانده است.`}
-        {!manager ? ' به مدیر دفتر یادآوری کنید.' : lic.trial ? ' برای ادامه ثبت و ویرایش، پلن‌های دفتر را ببینید.' : ' بعد از پایان، اشتراک را تمدید کنید.'}
+        {!manager ? ' به مدیر دفتر یادآوری کنید.' : lic.trial ? ' پس از آن، پلن رایگان تک‌نفره فعال می‌شود.' : ' بعد از پایان، اشتراک را تمدید کنید.'}
       </span>
       <span className="lic-acts">
         {manager && (
@@ -146,6 +147,7 @@ export function PlanLine() {
   const lic = useLicense();
   useCatalog();
   if (!lic) return null;
+  if (lic.freeLimits) return <span className="sm b">{planName(lic.plan)} · بدون انقضا</span>;
   if (lic.trial && !lic.readOnly) return <span className="sm b">اشتراک دفتر</span>;
   const tone = lic.readOnly ? 'bad' : lic.phase === 'ending' ? 'warn' : '';
   const fill = Math.max(lic.readOnly ? 100 : 4, Math.min(100, (lic.daysLeft / 30) * 100));
@@ -170,12 +172,24 @@ export function ReadOnlyToast({ go }: { go: (to: string) => void }) {
   const lic = useLicense();
   const { manager } = useMember();
   useEffect(() => {
-    onBlockedWrite(() => {
+    onBlockedWrite((fileLimit, folders) => {
+      if (folders) {
+        toast(folderLimitMessage(folders), manager ? { label: 'ارتقا', run: () => go('/plans?change=1') } : undefined);
+        return;
+      }
+      if (fileLimit) {
+        toast(`سقف این اشتراک ${toFaDigits(fileLimit)} فایل است. برای ثبت بیشتر ارتقا دهید.`, manager ? { label: 'ارتقا', run: () => go('/plans') } : undefined);
+        return;
+      }
       if (!lic) return;
-      const renew = manager && lic.phase === 'expired';
+      if (!lic.readOnly) {
+        toast('برای این قابلیت به اشتراک پرو نیاز دارید.', manager ? { label: 'ارتقا', run: () => go('/plans?change=1') } : undefined);
+        return;
+      }
+      const renew = manager && (lic.phase === 'expired' || !!lic.freeLimits);
       const text =
-        lic.phase === 'suspended' ? 'ذخیره نشد؛ حساب دفتر معلق است' : 'ذخیره نشد؛ اشتراک دفتر تمام شده است';
-      toast(text, renew ? { label: 'تمدید', run: () => go('/plans') } : undefined);
+        lic.freeLimits ? blockedText(lic, manager) : lic.phase === 'suspended' ? 'ذخیره نشد؛ حساب دفتر معلق است' : 'ذخیره نشد؛ اشتراک دفتر تمام شده است';
+      toast(text, renew ? { label: lic.freeLimits ? 'ارتقا' : 'تمدید', run: () => go('/plans') } : undefined);
     });
     return () => onBlockedWrite(null);
   }, [toast, lic, manager, go]);
@@ -197,20 +211,40 @@ export function WriteGate({ children }: { children: ReactNode }) {
           <Icon name="lock" size="l" />
         </span>
         <h1 className="t2">
-          {lic.phase === 'suspended' ? 'حساب دفتر معلق است' : 'اشتراک دفتر تمام شده است'}
+          {lic.freeLimits ? 'سهمیه رایگان تمام شده است' : lic.phase === 'suspended' ? 'حساب دفتر معلق است' : 'اشتراک دفتر تمام شده است'}
         </h1>
         <p className="mute">{blockedText(lic, manager)}</p>
         {lic.phase === 'expired' && <p className="xs mute">پایان اشتراک: {untilText(lic.expiresAt)}</p>}
         <div className="pl-acts">
-          {manager && lic.phase === 'expired' && (
+          {manager && (lic.phase === 'expired' || !!lic.freeLimits) && (
             <Link className="btn btn-p btn-lg" to="/plans" viewTransition>
-              تمدید اشتراک
+              {lic.freeLimits ? 'ارتقای اشتراک' : 'تمدید اشتراک'}
             </Link>
           )}
           <button type="button" className="btn btn-s btn-lg" onClick={() => goBack('/')}>
             {canBack ? 'برگشت' : 'رفتن به امروز'}
           </button>
         </div>
+      </section>
+    </div>
+  );
+}
+
+export function useFileOnly() {
+  return isFileOnly(useLicense());
+}
+
+export function ProGate({ children }: { children: ReactNode }) {
+  const basic = useFileOnly();
+  const { manager } = useMember();
+  if (!basic) return children;
+  return (
+    <div className="ro-page">
+      <section className="pl-result card enter">
+        <h1 className="t2">این بخش مخصوص اشتراک پرو است</h1>
+        <p className="mute">{manager ? 'با ارتقا به پرو، تقویم، قراردادها، گزارش‌ها و ابزارهای هوشمند فعال می‌شوند.' : 'برای فعال‌سازی این بخش با مدیر دفتر هماهنگ کنید.'}</p>
+        {manager && <Link className="btn btn-p" to="/plans?change=1" viewTransition>ارتقای اشتراک</Link>}
+        <Link className="btn btn-g" to="/" viewTransition>برگشت به امروز</Link>
       </section>
     </div>
   );

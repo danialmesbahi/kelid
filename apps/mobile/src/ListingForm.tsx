@@ -1,5 +1,6 @@
 import { useFieldFocus } from './useFieldFocus';
-import { useState } from 'react';
+import type { FillTickets } from '@kelid/core';
+import { useRef, useState } from 'react';
 import { Pressable, TextInput, View } from 'react-native';
 import { showMessage } from './messages';
 import { showFailure } from './actions';
@@ -8,6 +9,7 @@ import {
   PROPERTY_FIELDS,
   PROPERTY_GROUPS,
   areaLabel,
+  defaultListingTitle,
   detailInputs, fillDetailInputs,
   detailLabel,
   detailOptions,
@@ -22,6 +24,8 @@ import {
   hasSpec,
   KIND_FEATURES,
   listingPriceErrors,
+  maxListingTitle,
+  normalizeListingTitle,
   pricePerMeter,
   toEnDigits,
   type DealType,
@@ -33,7 +37,7 @@ import {
   type Price,
   type PropertyKind,
 } from '@kelid/core';
-import type { IconName } from '@kelid/ui/icons';
+import { featureIcon, type IconName } from '@kelid/ui/icons';
 import { phoneDigits } from './auth/api';
 import { canSeeOwnerPhone, useAuth } from './auth/AuthContext';
 import { FillAssistant } from './fill';
@@ -64,6 +68,7 @@ export function statusOptions(deal: DealType, current?: ListingStatus): Array<{ 
 }
 
 type State = {
+  title: string;
   city: string;
   deal: DealType;
   kind: PropertyKind;
@@ -92,6 +97,7 @@ type State = {
 
 function toState(l?: Listing, officeCity = ''): State {
   return {
+    title: l?.title ?? '',
     city: l?.city ?? officeCity,
     deal: l?.deal ?? 'sale',
     kind: l?.kind ?? 'apartment',
@@ -139,6 +145,7 @@ function toFields(f: State, l?: Listing): ListingFields {
   const only = (spec: Parameters<typeof hasSpec>[1], v: string) => (hasSpec(f.kind, spec) ? parseNum(v) : undefined);
   const price = priceOf(f);
   return {
+    title: normalizeListingTitle(f.title),
     deal: f.deal,
     kind: f.kind,
     status: f.status,
@@ -213,6 +220,7 @@ export function ListingForm({
   submitLabel: string;
   onSubmit: (fields: ListingFields, photos: NewPhoto[]) => Promise<void>;
 }) {
+  const tickets = useRef<FillTickets>({});
   const c = useColors();
   const { session } = useAuth();
   const prefs = usePrefs();
@@ -264,7 +272,7 @@ export function ListingForm({
     try {
       const fields = toFields(f, listing);
       if (phoneLocked && listing) fields.owner.phone = listing.owner.phone;
-      await onSubmit(fields, photos);
+      await onSubmit({ ...fields, fillTickets: tickets.current }, photos);
     } catch (error) {
       setSaving(false);
       showFailure(error, 'ذخیره نشد');
@@ -288,7 +296,7 @@ export function ListingForm({
 
   return (
     <FormPage scrollRef={scrollRef} title={title} onBack={leave} submitLabel={submitLabel} saving={saving} onSave={() => void save()}>
-      <FillAssistant
+      <FillAssistant tickets={tickets}
         form="listing"
         withLink={!listing}
         onDraft={(d) => {
@@ -297,7 +305,7 @@ export function ListingForm({
           setF((x) => withDraft(x, d));
         }}
         onUndo={() => {
-          if (beforeFill) setF(beforeFill);
+          if (beforeFill) setF(current => ({ ...beforeFill, title: current.title }));
           setBeforeFill(null);
         }}
       />
@@ -307,6 +315,8 @@ export function ListingForm({
       </Section>
 
       <Section legend={`${no(1)} این ملک برای چیست؟`}>
+        <Field label="عنوان فایل" tag="(اختیاری)" value={f.title} onChange={set('title')} maxLength={maxListingTitle}
+          hint={area ? defaultListingTitle({ kind: f.kind, area }) : 'مثلاً آپارتمان نورگیر ونک'} note="در نمایش و ارسال به مشتری هم دیده می‌شود." />
         <OptionCards<DealType> label="نوع معامله" value={f.deal} onChange={set('deal')} options={DEALS.map((d) => ({ ...d, color: dealColor(c, d.value) }))} />
         <View style={{ gap: 12 }}>
           <T size={14} w="semibold" color={c.ink2}>
@@ -389,8 +399,9 @@ export function ListingForm({
               <View key={x} style={{ width: stackFeatures ? '100%' : '50%', paddingHorizontal: 4 }}>
                 <CheckRow
                   label={x}
+                  icon={featureIcon(x)}
                   value={f.features.includes(x)}
-                  style={{ paddingHorizontal: 8, gap: 8 }}
+                  style={{ paddingHorizontal: 7, gap: 6 }}
                   onChange={(on) => set('features')(on ? [...f.features, x] : f.features.filter((y) => y !== x))}
                 />
               </View>

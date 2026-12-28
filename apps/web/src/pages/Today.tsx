@@ -1,12 +1,13 @@
+import { useFileOnly } from '../billing/LicenseUi';
 import { useWrite } from '../layout/useWrite';
-import { useRef, useState, type FormEvent } from 'react';
+import { useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useViewTransitionState } from 'react-router';
 import { CheckBox, Cover, Icon, Plaque } from '@kelid/ui';
-import { formatArea, headlinePrice, listingTitle, listingPlace, formatLongDate, formatTime, toFaDigits, type Client, type Listing, type Todo, type Visit } from '@kelid/core';
+import { dashboardFolders, formatArea, kindLabel, headlinePrice, listingTitle, listingPlace, formatLongDate, formatTime, toFaDigits, type Client, type Listing, type Todo, type Visit } from '@kelid/core';
 import { useQuery, useStore } from '../data';
 import { todayQuery } from '../queries';
 import { useFirstVisit } from '../layout/useFirstVisit';
-import { ListingCardContent } from '../layout/ListingCard';
+import { ListingCardContent, ListingViewSwitch, useListingView } from '../layout/ListingCard';
 import { PageSkeleton } from '../layout/PageSkeleton';
 import { useToast } from '../layout/Toasts';
 import { useConfirm } from '../layout/ConfirmDialog';
@@ -15,7 +16,10 @@ import { VisitDialog } from '../visits/VisitDialog';
 import { coverUrl, useCoverThumbs } from '../photos/photos';
 import { usePrefsContext } from '../App';
 import { callName } from '../prefs';
+import { FolderImage } from '../layout/ListingFolders';
+import { useMyId } from '../layout/Visibility';
 import { usePhone } from '../layout/usePhone';
+import { PhoneSheet } from '../layout/Select';
 
 
 function greeting(d: Date): string {
@@ -35,11 +39,30 @@ export function TodayPage() {
   const [newTodo, setNewTodo] = useState('');
   const now = new Date();
   const today = todayQuery();
+  const basic = useFileOnly();
   const data = useQuery(today.key, today.fn);
   const first = useFirstVisit('today');
   const thumbs = useCoverThumbs();
   const who = callName(usePrefsContext().userName);
   const phone = usePhone();
+  const me = useMyId();
+  const { view, changeView } = useListingView('kelid.today.recentView');
+
+  const agendaRef = useRef<HTMLElement>(null);
+  const tasksRef = useRef<HTMLElement>(null);
+  const desktopReady = !phone && !!data;
+  useLayoutEffect(() => {
+    const agenda = agendaRef.current;
+    const tasks = tasksRef.current;
+    if (!desktopReady || !agenda || !tasks) return;
+    // فقط سقف ارتفاع را از کارها بگیر تا برنامهٔ خلوت در قد طبیعی خودش بماند.
+    const observer = new ResizeObserver(([entry]) => {
+      const height = entry?.borderBoxSize?.[0]?.blockSize ?? tasks.offsetHeight;
+      agenda.style.maxHeight = `${height}px`;
+    });
+    observer.observe(tasks, { box: 'border-box' });
+    return () => observer.disconnect();
+  }, [desktopReady]);
 
   if (!data) return <PageSkeleton kind="today" />;
   const { visits, todos, listings, clients } = data;
@@ -47,8 +70,9 @@ export function TodayPage() {
   const nextVisit = visits.find((v) => !v.done && v.endsAt > now.toISOString());
   const left = todos.filter((t) => !t.done).length;
   const visitCount = visits.filter((v) => v.kind === 'visit').length;
-  // روی صفحهٔ پهن تا شش کارت در یک ردیف جا می‌شود (app.css کارت‌های اضافه را روی صفحهٔ کوچک‌تر پنهان می‌کند)
-  const recent = listings.slice(0, 6);
+  const folders = data.folders.filter(f => f.createdBy === me);
+  const shortcuts = dashboardFolders(listings, folders, phone ? 2 : 4);
+  const recent = listings.slice(0, phone ? 4 : 6);
 
   const addTodo = async (e: FormEvent) => {
     e.preventDefault();
@@ -67,9 +91,9 @@ export function TodayPage() {
         <div className="col" style={{ gap: 4 }}>
           <span className="eb">{formatLongDate(now)}</span>
           <h1 className="t1">{greeting(now)}{who ? `، ${who}` : ''}</h1>
-          <span className="mute">
+          {!basic && <span className="mute">
             امروز <b style={{ color: 'var(--ink)' }}>{toFaDigits(visitCount)} بازدید</b> و <b style={{ color: 'var(--ink)' }}>{toFaDigits(left)} کار مانده</b> دارید.
-          </span>
+          </span>}
         </div>
         <span className="sp" />
         <div className="rw td-stats" style={{ border: '1px solid var(--line)', borderRadius: 14 }}>
@@ -81,14 +105,40 @@ export function TodayPage() {
       </div>
 
       <div className={first ? 'bd enter' : 'bd'}>
-        {phone ? (
+        <section className="today-folders" aria-label="پوشه‌های من">
+          <h2 className="t2">
+            <Link to="/folders" viewTransition className="today-library">
+              {!folders.length && <FolderImage />}
+              پوشه‌های من
+              <span className="sp hr" />
+              <span className="rw sm lnk">
+                {folders.length ? `مشاهده همه (${toFaDigits(folders.length)})` : 'دسته‌بندی فایل‌ها'}
+                <Icon name="chl" size="s" />
+              </span>
+            </Link>
+          </h2>
+          {!!shortcuts.length && (
+            <div className="today-shortcuts">
+              {shortcuts.map(({ folder, count }) => (
+                <Link key={folder.id} viewTransition className="today-folder" to={'/folders/' + folder.id}>
+                  <FolderImage color={folder.color} />
+                  <span className="col sp">
+                    <b title={folder.name}>{folder.name}</b>
+                    <span className="xs mute">{toFaDigits(count)} فایل</span>
+                  </span>
+                </Link>
+              ))}
+            </div>
+          )}
+        </section>
+        {!basic && (phone ? (
           <div className="col" style={{ gap: 16 }}>
             <PhoneAgenda visits={visits} next={nextVisit} byId={byId} clients={clients} now={now} onNew={() => setDialog({})} onEdit={(v) => setDialog({ visit: v })} />
             <PhoneTodos todos={todos} />
           </div>
         ) : (
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 24, alignItems: 'stretch' }}>
-          <section aria-labelledby="ag" className="card" style={{ flex: '1 1 420px', minWidth: 0, padding: '20px 22px' }}>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 24, alignItems: 'flex-start' }}>
+          <section ref={agendaRef} aria-labelledby="ag" className="card col td-agenda" style={{ flex: '1 1 420px', minWidth: 0, padding: '20px 22px' }}>
             <div className="rw" style={{ gap: 10, marginBottom: 8 }}>
               <h2 id="ag" className="t2" style={{ whiteSpace: 'nowrap' }}>برنامه امروز</h2>
               <span className="sp" />
@@ -99,12 +149,16 @@ export function TodayPage() {
               <Link viewTransition className="lnk sm ag-cal" to="/calendar" style={{ minHeight: 44, display: 'flex', alignItems: 'center' }}>تقویم کامل</Link>
             </div>
             {visits.length === 0 && <p className="mute">برای امروز قراری ثبت نشده.</p>}
-            {visits.map((v) => (
-              <AgendaRow key={v.id} v={v} listing={v.listingId ? byId.get(v.listingId) : undefined} client={v.clientId ? clients.find((c) => c.id === v.clientId) : undefined} isNext={v.id === nextVisit?.id} showNow={v.id === nextVisit?.id} onEdit={() => setDialog({ visit: v })} />
-            ))}
+            {visits.length > 0 && (
+              <div className="td-agenda-list">
+                {visits.map((v) => (
+                  <AgendaRow key={v.id} v={v} listing={v.listingId ? byId.get(v.listingId) : undefined} client={v.clientId ? clients.find((c) => c.id === v.clientId) : undefined} isNext={v.id === nextVisit?.id} showNow={v.id === nextVisit?.id} onEdit={() => setDialog({ visit: v })} />
+                ))}
+              </div>
+            )}
           </section>
 
-          <section aria-labelledby="td" className="card col" style={{ flex: '1 1 340px', minWidth: 0, padding: '20px 22px', gap: 6 }}>
+          <section ref={tasksRef} aria-labelledby="td" className="card col" style={{ flex: '1 1 340px', minWidth: 0, padding: '20px 22px', gap: 6 }}>
             <div className="rw" style={{ gap: 10, marginBottom: 6 }}>
               <h2 id="td" className="t2">کارهای امروز</h2>
               <span className="sp" />
@@ -145,35 +199,35 @@ export function TodayPage() {
             </form>
           </section>
         </div>
-        )}
+        ))}
 
-        <section aria-labelledby="nf" className="col" style={{ gap: 12 }}>
-          <div className="rw" style={{ gap: 12 }}>
+        <section aria-labelledby="nf" className="col td-recent" style={{ gap: 12 }}>
+          <div className="rw td-recent-head">
             <h2 id="nf" className="t2">تازه‌ترین فایل‌ها</h2>
             <span className="sp" style={{ height: 1, background: 'var(--line)' }} />
             {recent.length > 0 && <Link viewTransition className="lnk sm" to="/files" style={{ minHeight: 44, display: 'flex', alignItems: 'center' }}>همه فایل‌ها</Link>}
           </div>
+          {recent.length > 0 && (
+            <ListingViewSwitch label="نمایش تازه‌ترین فایل‌ها" value={view} onChange={changeView} compact />
+          )}
           {/* دفتر تازه: به جای جای خالی، قدم بعدی را نشان بده. */}
           {recent.length === 0 ? (
             <div className="rw" style={{ gap: 12, flexWrap: 'wrap', padding: '18px 20px', border: '1px dashed var(--line2)', borderRadius: 16 }}>
               <span className="mute sp" style={{ minWidth: 200 }}>هنوز فایلی ثبت نکرده‌اید. اولین ملک را ثبت کنید تا اینجا دیده شود.</span>
               <Link viewTransition className="btn btn-p" to="/add"><Icon name="plus" size="s" thick />ثبت اولین فایل</Link>
             </div>
+          ) : view === 'list' ? (
+            <div className={first ? 'card td-files stagger' : 'card td-files'}>
+              {recent.map((l) => <RecentRow key={l.id} l={l} cover={coverUrl(thumbs, l.id)} />)}
+            </div>
           ) : (
-            phone ? (
-              // گوشی: فهرست جمع‌وجور زیر هم به جای کارت‌های بزرگ کشویی (خواستهٔ مهدی)
-              <div className={first ? 'card td-files stagger' : 'card td-files'}>
-                {recent.slice(0, 4).map((l) => <RecentRow key={l.id} l={l} cover={coverUrl(thumbs, l.id)} />)}
-              </div>
-            ) : (
-            <div className={first ? 'hgrid stagger' : 'hgrid'}>
+            <div className={`fgrid${view === 'grid' ? ' fgrid-small' : ''}${first ? ' stagger' : ''}`}>
               {recent.map((l) => <RecentCard key={l.id} l={l} cover={coverUrl(thumbs, l.id)} />)}
             </div>
-            )
           )}
         </section>
       </div>
-      {dialog && <VisitDialog visit={dialog.visit} onClose={() => setDialog(null)} />}
+      {!basic && dialog && <VisitDialog visit={dialog.visit} onClose={() => setDialog(null)} />}
       {/* بیرون از شاخهٔ گوشی/کامپیوتر تا با تغییر اندازهٔ پنجره پرسش نیمه‌کاره پنهان نماند */}
       {confirmDialog}
     </>
@@ -194,50 +248,52 @@ function PhoneAgenda({ visits, next, byId, clients, now, onNew, onEdit }: {
   const listingOf = (v: Visit) => (v.listingId ? byId.get(v.listingId) : undefined);
 
   return (
-    <section aria-labelledby="ag" className="card tp-card">
+    <section aria-labelledby="ag" className="card tp-card tp-agenda">
       <div className="tp-hd">
         <h2 id="ag" className="t2">برنامه امروز</h2>
         {visits.length > 0 && <span className="tp-count num">{toFaDigits(visits.length)} قرار</span>}
         <span className="sp" />
         <button type="button" className="btn btn-s tp-add" onClick={onNew}><Icon name="plus" size="s" />قرار تازه</button>
       </div>
-      {visits.length === 0 && <p className="mute tp-empty">برای امروز قراری ثبت نشده.</p>}
-      {next && (() => {
-        const l = listingOf(next);
-        const c = clientOf(next);
-        return (
-          <div className="tp-next">
-            <button type="button" className="tp-next-main" onClick={() => onEdit(next)} aria-label={`ویرایش قرار: ${next.title}`}>
-              <span className="tp-next-when num">قرار بعدی · ساعت {formatTime(next.startsAt)}</span>
-              <span className="tp-next-t">{next.title}</span>
-              {l && <span className="tp-place xs mute"><Plaque value={l.plaque} deal={l.deal} size="s" />{listingPlace(l)}</span>}
-            </button>
-            <div className="tp-next-act">
-              {/* دکمهٔ اصلی همان کار قرار است: با فایل، نمایش همان ملک؛ بی‌فایل (مثل تماس)، زنگ زدن؛ نه نمایش پنج فایل تصادفی */}
-              {l ? (
-                <>
-                  <Link viewTransition className="btn btn-p" to={`/show?f=${l.id}`}><Icon name="show" size="s" />آماده‌سازی نمایش</Link>
-                  {c?.phone && <CallLink className="ib" phone={c.phone} label={`تماس با ${c.name}`}><Icon name="phone" size="s" /></CallLink>}
-                </>
-              ) : c?.phone ? (
-                <CallLink className="btn btn-p" phone={c.phone} label={`تماس با ${c.name}`}><Icon name="phone" size="s" />تماس با {c.name}</CallLink>
-              ) : null}
+      <div className="tp-agenda-list">
+        {visits.length === 0 && <p className="mute tp-empty">برای امروز قراری ثبت نشده.</p>}
+        {next && (() => {
+          const l = listingOf(next);
+          const c = clientOf(next);
+          return (
+            <div className="tp-next">
+              <button type="button" className="tp-next-main" onClick={() => onEdit(next)} aria-label={`ویرایش قرار: ${next.title}`}>
+                <span className="tp-next-when num">قرار بعدی · ساعت {formatTime(next.startsAt)}</span>
+                <span className="tp-next-t">{next.title}</span>
+                {l && <span className="tp-place xs mute"><Plaque value={l.plaque} deal={l.deal} size="s" />{listingPlace(l)}</span>}
+              </button>
+              <div className="tp-next-act">
+                {/* دکمهٔ اصلی همان کار قرار است: با فایل، نمایش همان ملک؛ بی‌فایل (مثل تماس)، زنگ زدن؛ نه نمایش پنج فایل تصادفی */}
+                {l ? (
+                  <>
+                    <Link viewTransition className="btn btn-p" to={`/show?f=${l.id}`}><Icon name="show" size="s" />آماده‌سازی نمایش</Link>
+                    {c?.phone && <CallLink className="ib" phone={c.phone} label={`تماس با ${c.name}`}><Icon name="phone" size="s" /></CallLink>}
+                  </>
+                ) : c?.phone ? (
+                  <CallLink className="btn btn-p" phone={c.phone} label={`تماس با ${c.name}`}><Icon name="phone" size="s" />تماس با {c.name}</CallLink>
+                ) : null}
+              </div>
             </div>
-          </div>
-        );
-      })()}
-      {later.map((v) => <PhoneVisit key={v.id} v={v} listing={listingOf(v)} client={clientOf(v)} onEdit={() => onEdit(v)} />)}
-      {past.length > 0 && (
-        <>
-          <button type="button" className="tp-fold" aria-expanded={showPast} onClick={() => setShowPast((x) => !x)}>
-            <Icon name="check" size="s" />
-            {toFaDigits(past.length)} قرار گذشته
-            <span className="sp" />
-            <Icon name="down" size="s" className={showPast ? 'tp-up' : undefined} />
-          </button>
-          {showPast && past.map((v) => <PhoneVisit key={v.id} v={v} listing={listingOf(v)} client={clientOf(v)} onEdit={() => onEdit(v)} faded />)}
-        </>
-      )}
+          );
+        })()}
+        {later.map((v) => <PhoneVisit key={v.id} v={v} listing={listingOf(v)} client={clientOf(v)} onEdit={() => onEdit(v)} />)}
+        {past.length > 0 && (
+          <>
+            <button type="button" className="tp-fold" aria-expanded={showPast} onClick={() => setShowPast((x) => !x)}>
+              <Icon name="check" size="s" />
+              {toFaDigits(past.length)} قرار گذشته
+              <span className="sp" />
+              <Icon name="down" size="s" className={showPast ? 'tp-up' : undefined} />
+            </button>
+            {showPast && past.map((v) => <PhoneVisit key={v.id} v={v} listing={listingOf(v)} client={clientOf(v)} onEdit={() => onEdit(v)} faded />)}
+          </>
+        )}
+      </div>
       {/* تقویم روی گوشی در منوست؛ راه کوتاه به قرارهای فردا و روزهای بعد همین‌جاست */}
       <Link viewTransition className="tp-fold" to="/calendar">
         <Icon name="cal" size="s" />
@@ -262,18 +318,19 @@ function PhoneVisit({ v, listing, client, onEdit, faded }: { v: Visit; listing?:
   );
 }
 
-/** کارهای امروز روی گوشی: فقط کارهای مانده؛ انجام‌شده‌ها جمع می‌شوند و فیلد کار تازه با یک دکمه باز می‌شود. */
+const PHONE_TODO_PREVIEW = 3;
 function PhoneTodos({ todos }: { todos: Todo[] }) {
   const store = useStore();
   const toast = useToast();
   const write = useWrite();
   const saving = useRef(false);
   const [confirm, confirmDialog] = useConfirm();
-  const [showDone, setShowDone] = useState(false);
+  const [showAll, setShowAll] = useState(false);
   const [adding, setAdding] = useState(false);
   const [text, setText] = useState('');
   const open = todos.filter((t) => !t.done);
   const done = todos.filter((t) => t.done);
+  const preview = open.slice(0, PHONE_TODO_PREVIEW);
 
   const add = async (e: FormEvent) => {
     e.preventDefault();
@@ -283,7 +340,10 @@ function PhoneTodos({ todos }: { todos: Todo[] }) {
     saving.current = true;
     const saved = await write(() => store.addTodo({ title }));
     saving.current = false;
-    if (saved) setText((current) => current === text ? '' : current);
+    if (saved) {
+      setText((current) => current === text ? '' : current);
+      if (open.length >= PHONE_TODO_PREVIEW) toast('کار به فهرست اضافه شد');
+    }
   };
   const row = (t: Todo) => (
     <div key={t.id} className={`tp-todo${t.done ? ' done' : ''}`}>
@@ -318,7 +378,13 @@ function PhoneTodos({ todos }: { todos: Todo[] }) {
       </div>
       {todos.length > 0 && <span className="bar tp-bar" aria-hidden="true"><span style={{ width: `${(done.length / todos.length) * 100}%` }} /></span>}
       {open.length === 0 && todos.length > 0 && <p className="mute tp-empty">همه کارهای امروز انجام شد.</p>}
-      {open.map(row)}
+      {preview.map(row)}
+      {todos.length > preview.length && (
+        <button type="button" className="tp-fold tp-all" aria-haspopup="dialog" onClick={() => setShowAll(true)}>
+          مشاهده همه کارها
+          <Icon name="chl" size="s" />
+        </button>
+      )}
       {adding ? (
         <form onSubmit={add} className="tp-new">
           {/* کاربر خودش «کار تازه» را زد؛ صفحه‌کلید همین‌جا باز شود */}
@@ -328,16 +394,18 @@ function PhoneTodos({ todos }: { todos: Todo[] }) {
       ) : (
         <button type="button" className="tp-addrow" onClick={() => setAdding(true)}><Icon name="plus" size="s" />کار تازه</button>
       )}
-      {done.length > 0 && (
-        <>
-          <button type="button" className="tp-fold" aria-expanded={showDone} onClick={() => setShowDone((x) => !x)}>
-            <Icon name="check" size="s" />
-            {toFaDigits(done.length)} کار انجام شد
-            <span className="sp" />
-            <Icon name="down" size="s" className={showDone ? 'tp-up' : undefined} />
-          </button>
-          {showDone && done.map(row)}
-        </>
+      {showAll && (
+        <PhoneSheet label="همه کارهای امروز" onClose={() => setShowAll(false)} onKeyDown={(e) => {
+          if (e.key === 'Escape') setShowAll(false);
+        }}>
+          <div className="kp-list tp-all-todos">
+            {open.length > 0 && <h3 className="xs mute">{toFaDigits(open.length)} کار مانده</h3>}
+            {open.map(row)}
+            {done.length > 0 && <h3 className="xs mute">{toFaDigits(done.length)} کار انجام‌شده</h3>}
+            {done.map(row)}
+            {todos.length === 0 && <p className="mute tp-empty">کاری برای امروز ثبت نشده.</p>}
+          </div>
+        </PhoneSheet>
       )}
     </section>
   );
@@ -396,17 +464,13 @@ function RecentRow({ l, cover }: { l: Listing; cover: string | undefined }) {
       <span className="col" style={{ minWidth: 0, flex: 1, gap: 2 }}>
         <b className="td-ft">{listingTitle(l)}</b>
         <span className="xs mute td-ft">{listingPlace(l)}</span>
-        <span className="rw xs mute" style={{ gap: 6 }}><Plaque value={l.plaque} deal={l.deal} size="s" /><span className="num">{formatArea(l.area)} متر</span></span>
+        <span className="rw xs mute" style={{ gap: 6 }}><Plaque value={l.plaque} deal={l.deal} size="s" /><span className="num">{l.title && kindLabel[l.kind] + ' '}{formatArea(l.area)} متر</span></span>
       </span>
       <b className="num td-fp">{headlinePrice(l)}</b>
     </Link>
   );
 }
 
-/**
- * کارت فایل در «تازه‌ترین فایل‌ها». فقط کارتی که باز یا بسته می‌شود نام انتقال می‌گیرد و کل کارت
- * (با گوشه‌های گرد و متنش) به عکس پرونده تبدیل می‌شود؛ بقیهٔ کارت‌ها همراه صفحه می‌مانند و از هم نمی‌پاشند.
- */
 function RecentCard({ l, cover }: { l: Listing; cover: string | undefined }) {
   const to = `/files/${l.id}`;
   // فقط عکسِ کارتی که باز می‌شود نام انتقال می‌گیرد؛ بقیهٔ کارت‌ها جزو صفحه می‌مانند و نمی‌پرند.

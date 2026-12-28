@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
-import { hasRole, type VendorAccess, type VendorSection } from '@kelid/core/vendorAccess';
+import { magRoutes } from './mag';
+import { magAccess, hasRole, type VendorAccess, type VendorSection } from '@kelid/core/vendorAccess';
 import { CATALOG_ID, type PlanId } from '@kelid/core/plans';
 import { toEnDigits, toFaDigits } from '@kelid/core/persian';
 import { withVendor, type Db, type Pool } from '../db';
@@ -61,6 +62,7 @@ const STATUSES: OfficeStatus[] = ['trial', 'active', 'ending', 'expired', 'suspe
 
 // وضعیت دفتر به همان ترتیبی که برنامهٔ دفتر نشان می‌دهد: معلق، تمام‌شده، رو به پایان، آزمایشی، فعال.
 const STATUS_SQL = `case when o.suspended_at is not null then 'suspended'
+  when kelid_free(o) then 'active'
   when o.expires_at <= now() then 'expired'
   when o.expires_at <= now() + interval '${ENDING_DAYS} days' then 'ending'
   when o.trial then 'trial' else 'active' end`;
@@ -139,6 +141,7 @@ function allowed(admin: VendorAdmin, route: string) {
   if (['/admin/me','/admin/logout','/admin/stats','/admin/events','/admin/password','/admin/factor/setup','/admin/factor/confirm'].includes(route)) return true;
   if (route === '/admin/plan-names') return hasRole(admin, 'offices') || hasRole(admin, 'payments');
   const group = route.split('/')[2] ?? '';
+  if (group === 'mag') return !!magAccess(admin);
   if (group === 'managers') return hasRole(admin, 'all');
   const section = sectionByRoute.get(group);
   return !!section && hasRole(admin, section);
@@ -209,6 +212,7 @@ export async function adminRoutes(app: FastifyInstance, { pool, jwtSecret, hub, 
     req.vendorVersion = version;
   };
 
+  void app.register(async (mag) => magRoutes(mag, pool, requireVendor));
   adminCatalogRoutes(app, pool, requireVendor);
   securityRoutes(app, pool, jwtSecret, requireVendor, authenticate);
   managerRoutes(app, pool, requireVendor, confirmManager, deriveKey(jwtSecret, 'vendor-temporary'));
@@ -299,7 +303,7 @@ export async function adminRoutes(app: FastifyInstance, { pool, jwtSecret, hub, 
     withVendor(pool, async (db) => {
       const { plans, terms } = await readCatalog(db);
       return {
-        plans: plans.map(({ id, name, seats, deleted, hidden, icon }) => ({ id, name, seats, deleted, hidden, icon })),
+        plans: plans.map(({ id, name, seats, deleted, hidden, icon, extra }) => ({ id, name, seats, deleted, hidden, icon, maxSeats: extra?.max })),
         terms: terms.map(({ id, name }) => ({ id, name })),
       };
     }),
@@ -393,17 +397,19 @@ export async function adminRoutes(app: FastifyInstance, { pool, jwtSecret, hub, 
       if (!note) return reply.status(400).send({ error: 'bad_note' });
       const r = await withVendor(pool, async (db) => {
         // پلن پنهان هم دستی داده می‌شود (مثلاً پلن ویژهٔ یک دفتر)؛ حذف‌شده نه.
-        const plan = (await readCatalog(db)).plans.find((p) => p.id === b.plan && !p.deleted);
+        const plan = (await readCatalog(db)).plans.find((p) => p.id === b.plan && p.id !== 'free' && !p.deleted);
         if (!plan) return 'no_plan' as const;
         const found = await db.query('select 1 from offices where id = $1 for update', [id]);
         if (!found.rowCount) return 'not_found' as const;
-        if (plan.seats < (await seatsUsed(db, id))) return 'too_small' as const;
+        const used = await seatsUsed(db, id);
+        if ((plan.extra?.max ?? plan.seats) < used) return 'too_small' as const;
         await db.query(
           // نفرات اضافهٔ خریده‌شدهٔ «دفتر بزرگ» با تمدید دستی از دست نمی‌رود.
           `update offices set plan = $2, seats = least($6, greatest($3, seats)), trial = $4,
-                  expires_at = greatest(expires_at, now()) + make_interval(days => $5)
+                  expires_at = (case when trial and not $4 then now() else greatest(expires_at, now()) end)
+                               + make_interval(days => $5)
             where id = $1`,
-          [id, plan.id, plan.seats, b.trial, b.days, plan.extra?.max ?? plan.seats],
+          [id, plan.id, Math.max(used, plan.seats), b.trial, b.days, plan.extra?.max ?? plan.seats],
         );
         const text = `تمدید ${toFaDigits(b.days)} روزه، پلن ${plan.name}${b.trial ? ' (آزمایشی)' : ''}: ${note}`;
         await addNote(db, id, req.vendor!.id, 'extend', text);
@@ -748,7 +754,8 @@ async function addNote(db: Db, officeId: string, adminId: string, kind: 'note' |
   await db.query('insert into vendor_notes (office_id, id, admin_id, kind, body) values ($1, $2, $3, $4, $5)', [officeId, randomUUID(), adminId, kind, text]);
 }
 
-const OFFICE_COLS = `o.id, o.name, o.pilot, o.plan, o.trial, o.expires_at, o.seats, o.created_at, o.suspended_at, o.suspend_reason, ${STATUS_SQL} as status,
+const OFFICE_COLS = `o.id, o.name, o.pilot, case when kelid_free(o) then 'free' else o.plan end as plan,
+  o.trial and not kelid_free(o) as trial, o.expires_at, case when kelid_free(o) then 1 else o.seats end as seats, o.created_at, o.suspended_at, o.suspend_reason, ${STATUS_SQL} as status,
   (select count(*) from users u where u.office_id = o.id and u.removed_at is null)::int as members,
   (select max(d.last_seen_at) from devices d join users u on u.id = d.user_id where u.office_id = o.id and d.revoked_at is null) as last_seen_at,
   (select coalesce(sum(p.amount), 0) from payments p where p.office_id = o.id and p.status = 'paid') as paid_total,

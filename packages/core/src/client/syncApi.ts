@@ -81,6 +81,7 @@ async function uploadVideo(url: string, token: string, p: PhotoBlob): Promise<vo
   if (res.ok) return;
   if (res.status === 401) throw new ApiError('unauthorized');
   const { error } = (await res.json().catch(() => ({}))) as { error?: string };
+  if (error === 'file_limit' || error === 'upgrade_required') throw new ApiError('subscription');
   throw new ApiError(error === 'bad_photo' || error === 'subscription' ? error : 'server');
 }
 
@@ -90,7 +91,7 @@ export function httpSyncApi(base: string, fetchStream: typeof fetch = fetch): Sy
   return {
     // دسته‌های بزرگ روی اینترنت کند فرصت بیشتری می‌گیرند.
     push: (token, changes) => request(root, 'POST', '/sync/push', { changes }, token, 45_000),
-    pull: (token, cursor, limit) => request(root, 'GET', `/sync/pull?cursor=${encodeURIComponent(cursor)}&limit=${limit}`, undefined, token, 45_000),
+    pull: (token, cursor, limit) => request(root, 'GET', `/sync/pull?cursor=${encodeURIComponent(cursor)}&limit=${limit}&folders=1`, undefined, token, 45_000),
     uploadPhoto: (token, p) =>
       p.mime.startsWith('video/') ? uploadVideo(`${root}/sync/videos/${encodeURIComponent(p.id)}`, token, p) : request(root, 'POST', `/sync/photos/${encodeURIComponent(p.id)}`, { mime: p.mime, bytes: toB64(p.bytes), thumb: toB64(p.thumb) }, token, 60_000),
     downloadPhoto: (token, id, part) => download(`${root}/sync/photos/${encodeURIComponent(id)}/${part}`, token),

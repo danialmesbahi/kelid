@@ -9,12 +9,15 @@ import { androidPreview, apkAvailable } from './build/android';
 import { guidePath, guides } from './build/guides';
 import { renderPage, type SitePage } from './build/layout';
 import { robots, siteOrigin, sitemap } from './build/seo';
+import { protectStaticPage } from './build/policy';
+import { platformScript } from './build/home';
+import { navigationScript } from './build/navigation';
 import { missingPage } from './build/notFound';
 import type { SiteConfig } from './build/render';
 
 const root = fileURLToPath(new URL('.', import.meta.url));
 const template = normalizePath(resolve(root, 'index.html'));
-const pages = new Map<string, SitePage>([['/index.html', 'home'], ['/404.html', '404']]);
+const pages = new Map<string, SitePage>([['/index.html', 'home'], ['/404.html', '404'], ['/mag/index.html', 'mag']]);
 for (const guide of guides) pages.set(guidePath(guide) + 'index.html', guide);
 const entries = [...pages.keys()].map((path) => normalizePath(resolve(root, path.slice(1))));
 
@@ -32,24 +35,31 @@ export default defineConfig(({ mode, command }) => {
     windows: desktop ? windows : '',
     mac: desktop ? mac : '',
   };
+  const proxy = env.VITE_SITE_MAG_SERVER ? { '^/mag(?:/|$)': env.VITE_SITE_MAG_SERVER } : undefined;
   const indexable = command === 'build' && mode !== 'preview-launch';
   const gaId = indexable && mode === 'web-launch' ? env.VITE_SITE_GA_ID?.trim() ?? '' : '';
   if (gaId && !/^G-[A-Z0-9]{10}$/.test(gaId)) throw new Error('Invalid public GA4 measurement ID');
   return {
     appType: 'mpa' as const,
     define: { __SITE_GA_ID__: JSON.stringify(gaId) },
-    plugins: [pageRoutes(sitePath), androidPreview(command === 'build' || webOnly), site(cfg, indexable, command === 'build' || webOnly)],
-    server: { port: 5175, strictPort: true },
-    preview: { port: 4175, strictPort: true },
+    plugins: [pageRoutes(sitePath), androidPreview(command === 'build' || webOnly), site(cfg, indexable, command === 'build' || webOnly, !!proxy, !!gaId)],
+    server: { proxy, port: 5175, strictPort: true },
+    preview: { proxy, port: 4175, strictPort: true },
     build: { outDir: 'dist', emptyOutDir: true, assetsInlineLimit: 0, rolldownOptions: { input: entries } },
   };
 });
 
 // Serve directory URLs from the same entry in dev and preview. Redirect only external aliases.
-const siteRedirects: Connect.NextHandleFunction = (req, res, next) => {
+const siteRedirects = (dynamic: boolean): Connect.NextHandleFunction => (req, res, next) => {
   const url = req.url ?? '';
   const path = url.split('?', 1)[0]!;
   if (req.method !== 'GET' && req.method !== 'HEAD') return next();
+  if (dynamic && (path === '/mag' || path.startsWith('/mag/'))) return next();
+  if (path === '/mag' || path === '/mag/index.html') {
+    res.writeHead(301, { Location: '/mag/' + url.slice(path.length) });
+    return res.end();
+  }
+  if (path === '/mag/') req.url = '/mag/index.html' + url.slice(path.length);
   if (path === '/pricing' || path === '/pricing/') {
     res.writeHead(301, { Location: '/trial' + url.slice(path.length) });
     return res.end();
@@ -69,7 +79,7 @@ const siteRedirects: Connect.NextHandleFunction = (req, res, next) => {
   next();
 };
 
-function site(cfg: SiteConfig, indexable: boolean, webOnly: boolean): Plugin {
+function site(cfg: SiteConfig, indexable: boolean, webOnly: boolean, dynamic: boolean, analytics: boolean): Plugin {
   return {
     name: 'kelid-site',
     enforce: 'pre',
@@ -89,10 +99,10 @@ function site(cfg: SiteConfig, indexable: boolean, webOnly: boolean): Plugin {
     },
     configureServer(server) {
       const render = (path: string) => server.transformIndexHtml(path, readFileSync(template, 'utf8'));
-      server.middlewares.use(siteRedirects);
+      server.middlewares.use(siteRedirects(dynamic));
       server.middlewares.use(async (req, res, next) => {
         const path = req.url?.split('?', 1)[0];
-        if (!path || typeof pages.get(path) !== 'object' || (req.method !== 'GET' && req.method !== 'HEAD')) return next();
+        if (!path || (pages.get(path) !== 'mag' && typeof pages.get(path) !== 'object') || (req.method !== 'GET' && req.method !== 'HEAD')) return next();
         try {
           const html = await render(path);
           res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
@@ -104,7 +114,7 @@ function site(cfg: SiteConfig, indexable: boolean, webOnly: boolean): Plugin {
       return () => { server.middlewares.use(missingPage(() => render('/404.html'))); };
     },
     configurePreviewServer(server) {
-      server.middlewares.use(siteRedirects);
+      server.middlewares.use(siteRedirects(dynamic));
       const path = resolve(server.config.root, server.config.build.outDir, '404.html');
       const handleMissing = missingPage(() => readFileSync(path, 'utf8'));
       server.middlewares.use((req, res, next) => req.url?.split('?')[0] === '/404.html' ? handleMissing(req, res, next) : next());
@@ -132,7 +142,15 @@ function site(cfg: SiteConfig, indexable: boolean, webOnly: boolean): Plugin {
           if (!css) throw new Error('Missing stylesheet ' + name);
           return `<style>${css}</style>`;
         });
-        if (font) html = html.replace('</title>', `</title>\n<link rel="preload" href="/assets/${font}" as="font" type="font/woff2" crossorigin>`);
+        if (font) {
+          const after = pages.get(entry) === 'mag' ? '<!--/mag-head-->' : '</title>';
+          html = html.replace(after, after + `\n<link rel="preload" href="/assets/${font}" as="font" type="font/woff2" crossorigin>`);
+        }
+        const page = pages.get(entry);
+        // Dynamic magazine responses get their own CSP header from the server.
+        if (page !== 'mag') {
+          html = protectStaticPage(html, page === '404' ? [] : [platformScript, navigationScript], analytics && page !== '404');
+        }
         writeFileSync(path, html);
       }
       for (const name of styles.keys()) rmSync(resolve(out, 'assets', name));

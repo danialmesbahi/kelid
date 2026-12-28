@@ -64,6 +64,9 @@ export function SettingsPage() {
       {tab === 'me' && (
         <div className="set-panel" role="tabpanel" id="set-me" aria-labelledby="set-tab-me">
           <div className="set-col">
+            {manager && status === 'signedIn' && (
+              <Link to="/plans?change=1" viewTransition className="btn btn-p">ارتقای اشتراک</Link>
+            )}
             <section aria-labelledby="me" className="card col" style={{ padding: 24, gap: 14 }}>
               <h2 id="me" className="t2">نام شما</h2>
               <div style={{ maxWidth: 360 }}>

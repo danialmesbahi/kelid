@@ -17,15 +17,25 @@ export interface Price {
   monthlyRent?: number;
 }
 
-/** یک «فایل» ملک. */
+export const maxListingTitle = 80;
+
+/** عنوان دستی یک خط است. خالی گذاشتن آن عنوان خودکار ملک را برمی‌گرداند. */
+export function normalizeListingTitle(value?: string): string | undefined {
+  // عنوان طولانی ممکن است درست وسط یک ایموجی بریده شود. نیمهٔ ناقص و نویسهٔ صفر در JSONB ذخیره نمی‌شوند.
+  const title = value?.replaceAll('\0', '').replace(/\s+/g, ' ').trim().slice(0, maxListingTitle).replace(/[\ud800-\udfff]/gu, '').trimEnd();
+  return title && /[^\s\u200b-\u200f\ufeff]/.test(title) ? title : undefined;
+}
+
 /** نقطه‌ای روی نقشه (درجه، WGS84). */
 export interface GeoPoint {
   lat: number;
   lng: number;
 }
 
+/** یک «فایل» ملک. */
 export interface Listing {
   id: string;
+  title?: string;
   /** شمارهٔ پلاک که سرور می‌دهد؛ تا اولین همگام‌سازی خالی است. */
   plaque: number | null;
   deal: DealType;
@@ -63,6 +73,15 @@ export interface Listing {
   createdBy?: string;
   createdAt: string;
   updatedAt: string;
+}
+
+/** فقط ارجاع به فایل‌ها؛ حذف پوشه، دسترسی و محتوای هیچ ملکی را تغییر نمی‌دهد. */
+export interface ListingFolder {
+  id: string;
+  color?: string;
+  name: string;
+  listingIds: string[];
+  createdBy?: string;
 }
 
 /** عکس یک فایل؛ عکس اول (کمترین ord) کاور فایل است. خود بایت‌ها جدا خوانده می‌شوند. */

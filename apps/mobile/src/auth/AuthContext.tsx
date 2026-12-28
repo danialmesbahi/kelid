@@ -1,11 +1,19 @@
+import { isFileOnly } from '@kelid/core';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { deleteItemAsync, getItemAsync, setItemAsync } from 'expo-secure-store';
+import { decodeLicense, licenseInfo } from '@kelid/core';
 import { ApiError } from '@kelid/core/client';
 import { API_URL, authApi, type ProfilePatch, type SavedSession, type Session } from './api';
 
 export type AuthStatus = 'off' | 'loading' | 'signedOut' | 'signedIn';
 
+export function mobileLicense(session: SavedSession | null) {
+  const p = session?.license && decodeLicense(session.license)?.payload;
+  return p && p.off === session?.office.id ? licenseInfo(p, Date.now()) : null;
+}
+
 interface AuthValue {
+  updateLicense(token: string): void;
   status: AuthStatus;
   session: SavedSession | null;
   signIn(s: Session): Promise<void>;
@@ -52,7 +60,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const inflight = useRef<Promise<string> | null>(null);
 
   const adopt = useCallback(async (s: Session) => {
-    const keep: SavedSession = { refreshToken: s.refreshToken, deviceId: s.deviceId, user: s.user, office: s.office };
+    const keep: SavedSession = { refreshToken: s.refreshToken, deviceId: s.deviceId, user: s.user, office: s.office, license: s.license };
     await setItemAsync(KEY, JSON.stringify(keep));
     saved.current = keep;
     access.current = { token: s.accessToken, exp: Date.now() + s.accessExpiresIn * 1000 };
@@ -98,10 +106,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
   }, [refresh]);
 
+  const updateLicense = useCallback((token: string) => {
+    const cur = saved.current;
+    const p = decodeLicense(token)?.payload;
+    if (!cur || !p || p.off !== cur.office.id || token === cur.license) return;
+    const old = cur.license && decodeLicense(cur.license)?.payload;
+    if (old && old.iat > p.iat) return;
+    const keep = { ...cur, license: token };
+    saved.current = keep;
+    setSession(keep);
+    void setItemAsync(KEY, JSON.stringify(keep)).catch(() => {});
+  }, []);
+
   const value = useMemo<AuthValue>(
     () => ({
       status,
       session,
+      updateLicense,
       signIn: async (s) => {
         await adopt(s);
         setStatus('signedIn');
@@ -136,7 +157,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         }
       },
     }),
-    [status, session, adopt, drop, refresh],
+    [status, session, adopt, drop, refresh, updateLicense],
   );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+}
+
+export function useFileOnly() {
+  return isFileOnly(mobileLicense(useAuth().session));
 }

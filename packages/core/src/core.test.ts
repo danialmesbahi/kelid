@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { bedroomsLabel, buildingAge, buildingAgeLabel, persianYear, pricePerMeter, featuresFor, floorLabel, formatArea, hasSpec, listingFacts, listingPlace, formatPlaque, formatToman, matchListing, fullDepositOf, rateFromOffer, rentForDeposit, normalizeForSearch, filterListings, newId } from './index';
+import { listingTitle, MemoryStore, compactListingFacts, bedroomsLabel, buildingAge, buildingAgeLabel, persianYear, pricePerMeter, featuresFor, floorLabel, formatArea, hasSpec, listingFacts, listingPlace, formatPlaque, formatToman, matchListing, fullDepositOf, rateFromOffer, rentForDeposit, normalizeForSearch, filterListings, newId } from './index';
 import { seedListings, seedClients } from './seed';
 
 describe('persian', () => {
@@ -16,6 +16,18 @@ describe('persian', () => {
 });
 
 describe('format', () => {
+  it('searches by either the custom title or property facts and returns to automatic titles when cleared', async () => {
+    const store = new MemoryStore({ listings: [], clients: [], visits: [], todos: [] });
+    const file = await store.addListing({ ...seedListings[0]!, title: '  واحد   نورگیر ۱۲ ' });
+    expect(listingTitle(file)).toBe('واحد نورگیر ۱۲');
+    for (const query of ['نورگير 12', 'آپارتمان ۱۲۰ متری', 'سعادت آباد']) {
+      expect(await store.listListings({ query })).toEqual([file]);
+    }
+    const edit = await store.updateListing(file.id, { area: 91 });
+    expect(listingTitle(edit)).toBe('واحد نورگیر ۱۲');
+    expect(listingTitle(await store.updateListing(file.id, { title: undefined }))).toBe('آپارتمان ۹۱ متری');
+    expect(await store.listListings({ query: 'نورگیر' })).toHaveLength(0);
+  });
   it('shows decimal areas with the Persian decimal mark', () => {
     expect(formatArea(120)).toBe('۱۲۰');
     expect(formatArea(85.5)).toBe('۸۵٫۵');
@@ -25,6 +37,13 @@ describe('format', () => {
     expect(formatToman(28_000_000_000)).toBe('۲۸ میلیارد');
     expect(formatToman(2_200_000_000)).toBe('۲٫۲ میلیارد');
     expect(formatToman(800_000_000)).toBe('۸۰۰ میلیون');
+  });
+  it('keeps only relevant room and floor details under a compact listing title', () => {
+    const listing = { ...seedListings[0]!, bedrooms: 2, floor: 3, floorsTotal: 8 };
+    expect(compactListingFacts({ ...listing, kind: 'apartment' })).toBe('۲ خواب · طبقه ۳');
+    expect(compactListingFacts({ ...listing, kind: 'office', floor: 0 })).toBe('همکف');
+    expect(compactListingFacts({ ...listing, kind: 'villa' })).toBe('۲ خواب');
+    expect(compactListingFacts({ ...listing, kind: 'land' })).toBe('');
   });
   it('calls floor zero همکف', () => {
     const l = seedListings[0]!;

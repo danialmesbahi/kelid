@@ -1,4 +1,6 @@
+import { maxListingTitle, normalizeListingTitle } from '../model';
 import { isPropertyDetails } from '../propertyDetails';
+import { isFolderColor, maxFolderName, maxFolderSize } from '../listingBrowser';
 import { completeMobile } from '../persian';
 import type { SyncKind } from './types';
 
@@ -31,6 +33,7 @@ const clientLocation = obj({
 
 const SPECS: Record<SyncKind, Record<string, Check>> = {
   listing: {
+    title: (v) => v === null || (typeof v === 'string' && v.length <= maxListingTitle),
     deal,
     status: oneOf('active', 'reserved', 'negotiating', 'closed', 'archived'),
     kind: propertyKind,
@@ -94,6 +97,13 @@ const SPECS: Record<SyncKind, Record<string, Check>> = {
     done: bool,
     deleted: bool,
   },
+  folder: {
+    color: isFolderColor,
+    name: (v) => typeof v === 'string' && !!v.trim() && v.length <= maxFolderName,
+    listingIds: (v) => Array.isArray(v) && v.length <= maxFolderSize && v.every((id) => typeof id === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(id)),
+    createdBy: str,
+    deleted: bool,
+  },
   todo: {
     title: str,
     detail: str,
@@ -133,6 +143,7 @@ export const REQUIRED: Record<SyncKind, readonly string[]> = {
   listing: ['deal', 'status', 'kind', 'neighborhood', 'area', 'createdAt'],
   client: ['name', 'need', 'createdAt'],
   visit: ['kind', 'title', 'startsAt', 'endsAt'],
+  folder: ['name', 'listingIds'],
   todo: ['title'],
   deal: ['listingId', 'stage', 'createdAt'],
   photo: ['listingId', 'mime', 'width', 'height', 'createdAt'],
@@ -141,8 +152,9 @@ export const REQUIRED: Record<SyncKind, readonly string[]> = {
 export function sanitizeFields(kind: SyncKind, fields: Record<string, unknown>): Record<string, unknown> {
   const spec = SPECS[kind];
   const out: Record<string, unknown> = {};
-  for (const [k, v] of Object.entries(fields)) if (spec[k]?.(v)) out[k] = v;
+  for (const [k, v] of Object.entries(fields)) if (Object.hasOwn(spec, k) && spec[k]?.(v)) out[k] = v;
   if (kind === 'client' && typeof out.phone === 'string') out.phone = completeMobile(out.phone);
+  if (kind === 'listing' && typeof out.title === 'string') out.title = normalizeListingTitle(out.title) ?? null;
   if (kind === 'listing' && out.owner) {
     const owner = out.owner as Record<string, unknown>;
     if (typeof owner.phone === 'string') out.owner = { ...owner, phone: completeMobile(owner.phone) };

@@ -96,6 +96,54 @@ describe('SqlStore on encrypted SQLite', () => {
     db.close();
   });
 
+  it('persists assisted-save tickets only in the outbox and counts archived non-sample listings', async () => {
+    const db = openEncrypted(Database as never, tempFile(), 'k');
+    const store = await SqlStore.open(nodeSqliteDriver(db), seed);
+    expect(await store.registeredFiles()).toBe(0);
+    const fillTickets = { voice: 'voice-ticket', links: 'link-ticket' };
+    const file = await store.addListing({ ...sample, fillTickets });
+    expect(file).not.toHaveProperty('fillTickets');
+    await store.updateListing(file.id, { street: 'ولیعصر' });
+    await store.archiveListing(file.id);
+    const reopened = await SqlStore.open(nodeSqliteDriver(db));
+    expect(await reopened.registeredFiles()).toBe(1);
+    const { changes } = await reopened.pendingChanges(10);
+    expect(changes[0]?.fields.fillTickets).toEqual(fillTickets);
+    expect(changes[1]?.fields).not.toHaveProperty('fillTickets');
+    await reopened.restoreListing(file.id);
+    expect(await reopened.registeredFiles()).toBe(1);
+    expect(await reopened.getListing(file.id)).not.toHaveProperty('fillTickets');
+    db.close();
+  });
+
+  it('syncs folder membership and names independently without changing the listing itself', async () => {
+    const db = openEncrypted(Database as never, tempFile(), 'k');
+    const store = await SqlStore.open(nodeSqliteDriver(db));
+    const listing = await store.addListing(sample);
+    const original = await store.listListings();
+    const folder = { id: 'f1', name: 'بازدید', listingIds: [listing.id], createdBy: 'me' };
+    await store.saveFolder(folder);
+    const { changes, lastSeq } = await store.pendingChanges(10);
+    expect(changes[1]).toMatchObject({ kind: 'folder', id: 'f1', fields: { listingIds: [listing.id], name: 'بازدید' } });
+    await store.ackChanges(lastSeq);
+    const reopened = await SqlStore.open(nodeSqliteDriver(db));
+    expect(await reopened.listFolders()).toEqual([folder]);
+    await reopened.saveFolder({ ...folder, name: 'ویژه' });
+    expect((await reopened.pendingChanges(10)).changes[0]!.fields).toEqual({ name: 'ویژه' });
+    await reopened.applyRemote([{ kind: 'folder', id: 'f1', fields: { name: 'قدیمی', listingIds: [] } }], '5', null);
+    expect(await reopened.listFolders()).toEqual([{ ...folder, name: 'ویژه', listingIds: [] }]);
+    await reopened.saveFolder({ ...folder, name: 'ویژه', listingIds: [], color: '#6354d2' });
+    expect((await reopened.pendingChanges(10)).changes.at(-1)?.fields).toEqual({ color: '#6354d2' });
+    await expect(reopened.saveFolder({ ...folder, color: 'red' })).rejects.toThrow('رنگ پوشه');
+    await reopened.deleteFolder('f1');
+    expect(await reopened.listFolders()).toEqual([]);
+    expect(await reopened.listListings()).toEqual(original);
+    await reopened.applyRemote([{ kind: 'folder', id: 'f2', fields: { ...folder } }], '6', null);
+    expect(await reopened.listFolders()).toEqual([{ ...folder, id: 'f2' }]);
+    await reopened.resetLocalData();
+    expect(await reopened.listFolders()).toEqual([]);
+    db.close();
+  });
   it('clears sample data on request', async () => {
     const db = openEncrypted(Database as never, tempFile(), 'k');
     const store = await SqlStore.open(nodeSqliteDriver(db), seed);
@@ -106,18 +154,48 @@ describe('SqlStore on encrypted SQLite', () => {
     expect((await store.listListings()).length).toBe(1);
     db.close();
   });
+  it('upgrades pre-title databases and persists optional titles without disturbing the old records', async () => {
+    const file = tempFile();
+    let db = openEncrypted(Database as never, file, 'k1');
+    const old = await SqlStore.open(nodeSqliteDriver(db), seed);
+    await old.applyRemote([], '17', null);
+    db.exec('ALTER TABLE listings DROP COLUMN title; PRAGMA user_version = 11;');
+    db.close();
+
+    db = openEncrypted(Database as never, file, 'k1');
+    const store = await SqlStore.open(nodeSqliteDriver(db));
+    expect((await store.syncInfo()).cursor).toBe('0');
+    expect((await store.getListing(seed.listings[0]!.id))?.plaque).toBe(27);
+    expect((await store.listListings()).every(l => l.title === undefined)).toBe(true);
+    const created = await store.addListings([{ ...sample, title: '  برج   نیلوفر  ' }, { ...sample, title: '  ‌ ' }]);
+    expect(created.map(l => l.title)).toEqual(['برج نیلوفر', undefined]);
+    await store.applyRemote([], '18', null);
+    db.close();
+
+    db = openEncrypted(Database as never, file, 'k1');
+    const reopened = await SqlStore.open(nodeSqliteDriver(db));
+    expect((await reopened.syncInfo()).cursor).toBe('18');
+    const id = created[0]!.id;
+    expect((await reopened.getListing(id))?.title).toBe('برج نیلوفر');
+    expect((await reopened.updateListing(id, { area: 100 })).title).toBe('برج نیلوفر');
+    expect((await reopened.updateListing(id, { title: '   ' })).title).toBeUndefined();
+    expect((await reopened.pendingChanges(10)).changes.at(-1)?.fields).toEqual({ title: null });
+    db.close();
+  });
+
   it('re-adds map columns when another build used up their migration number', async () => {
     const file = tempFile();
     let db = openEncrypted(Database as never, file, 'k1');
     await SqlStore.open(nodeSqliteDriver(db), seed);
     // شبیه نسخهٔ آزمایشی: شمارهٔ ۱۰ مصرف شده ولی ستون‌های نقشه ساخته نشده‌اند
-    db.exec('ALTER TABLE listings DROP COLUMN lat; ALTER TABLE listings DROP COLUMN lng; PRAGMA user_version = 11;');
+    db.exec('DROP TABLE listing_folders; ALTER TABLE listings DROP COLUMN lat; ALTER TABLE listings DROP COLUMN lng; PRAGMA user_version = 11;');
     db.close();
 
     db = openEncrypted(Database as never, file, 'k1');
     const store = await SqlStore.open(nodeSqliteDriver(db), seed);
     const added = await store.addListing({ ...sample, location: { lat: 35.75, lng: 51.4 } });
     expect((await store.getListing(added.id))?.location).toEqual({ lat: 35.75, lng: 51.4 });
+    expect(await store.listFolders()).toEqual([]);
     db.close();
   });
   it('keeps the convert-rate column whether or not a test build already added it', async () => {

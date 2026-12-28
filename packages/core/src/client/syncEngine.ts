@@ -20,6 +20,10 @@ export interface SyncEnv {
   active(): boolean;
 }
 
+function blockedByPlan(error: unknown) {
+  return error instanceof ApiError && ['subscription', 'folder_limit', 'file_limit', 'upgrade_required'].includes(error.code);
+}
+
 const offlineNow = () => typeof navigator !== 'undefined' && navigator.onLine === false;
 
 export const browserSyncEnv: SyncEnv = {
@@ -287,7 +291,7 @@ export class SyncEngine {
         try {
           await this.withToken((t) => this.api.push(t, changes));
         } catch (e) {
-          if (!(e instanceof ApiError && e.code === 'subscription')) throw e;
+          if (!blockedByPlan(e)) throw e;
           this.held = true;
           return;
         }
@@ -351,7 +355,7 @@ export class SyncEngine {
         try {
           await this.withToken((t) => this.api.uploadPhoto(t, p));
         } catch (e) {
-          if (e instanceof ApiError && e.code === 'subscription') {
+          if (blockedByPlan(e)) {
             this.held = true;
             break;
           }

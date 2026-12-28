@@ -1,10 +1,12 @@
+import { useFileOnly } from '../../src/auth/AuthContext';
 import { PageSkeleton } from '../../src/Skeleton';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Image, Pressable, TextInput, View } from 'react-native';
+import { Image, Pressable, TextInput, useWindowDimensions, View } from 'react-native';
 import { showMessage } from '../../src/messages';
 import { callPhone, runAction } from '../../src/actions';
 import { router } from 'expo-router';
 import {
+  dashboardFolders,
   formatArea,
   formatLongDate,
   formatTime,
@@ -23,10 +25,12 @@ import { ProgressFill, Reveal, Tap, Turn, useReducedMotion } from '../../src/mot
 import { useAuth } from '../../src/auth/AuthContext';
 import { useCoverUri } from '../../src/covers';
 import { useQuery, useStore } from '../../src/data';
+import { FolderImage, useMyFolders } from '../../src/ListingFolders';
 import { Screen } from '../../src/Screen';
 import { useToast } from '../../src/Toast';
 import { CheckBox, Cover, Icon, Plaque, T } from '../../src/ui';
-import { font, useColors, usePrefs } from '../../src/theme';
+import { FileCards, ListingViewSwitch } from '../../src/ListingCard';
+import { font, setPrefs, useColors, usePrefs } from '../../src/theme';
 
 function greeting(d: Date): string {
   const h = Number(new Intl.DateTimeFormat('en-US', { hour: 'numeric', hour12: false, timeZone: 'Asia/Tehran' }).format(d));
@@ -46,10 +50,13 @@ const editVisit = (v?: Visit) => router.push(v ? { pathname: '/visit', params: {
 
 /** امروز (TodayPage وب روی گوشی): سلام، دو آمار، برنامهٔ امروز، کارهای امروز و تازه‌ترین فایل‌ها. */
 export default function Today() {
+  const basic = useFileOnly();
   const c = useColors();
+  const { width } = useWindowDimensions();
+  const compact = width <= 332;
   const now = new Date();
   const day = tehranToday();
-  const prefName = usePrefs().userName;
+  const { userName: prefName, recentView = 'cards' } = usePrefs();
   const who = callName(useAuth().session?.user.name ?? prefName);
   const q = useMemo(() => {
     const start = new Date(`${day}T00:00:00+03:30`).toISOString();
@@ -60,8 +67,10 @@ export default function Today() {
     };
   }, [day]);
   const data = useQuery(`today:${day}`, q);
-  if (!data) return <PageSkeleton kind="today" />;
+  const folders = useMyFolders();
+  if (!data || !folders) return <PageSkeleton kind="today" />;
   const { visits, todos, listings, clients } = data;
+  const shortcuts = dashboardFolders(listings, folders, 2);
   const byId = new Map(listings.map((l) => [l.id, l] as const));
   const next = visits.find((v) => !v.done && v.endsAt > now.toISOString());
   const left = todos.filter((t) => !t.done).length;
@@ -71,7 +80,7 @@ export default function Today() {
     <Screen
       eyebrow={formatLongDate(now)}
       title={`${greeting(now)}${who ? `، ${who}` : ''}`}
-      sub={
+      sub={!basic &&
         <T size={15} color={c.mute}>
           امروز{' '}
           <T size={15} w="bold">
@@ -91,12 +100,40 @@ export default function Today() {
         <Stat label="فایل فعال" value={toFaDigits(listings.length)} border />
         <Stat label="مشتری در جستجو" value={toFaDigits(clients.length)} />
       </View>
-      <View style={{ gap: 16 }}>
+      <View style={{ gap: 2 }}>
+        <Pressable onPress={() => router.push('/folders')} accessibilityRole="link"
+          style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', minHeight: 44, gap: 8 }}>
+          {!compact && !shortcuts.length && <FolderImage width={42} />}
+          <T w="bold" size={17}>پوشه‌های من</T>
+          <View style={{ flex: 1, height: 1, backgroundColor: c.line }} />
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+            <T w="semibold" size={13} color={c.priText}>{shortcuts.length ? `مشاهده همه (${toFaDigits(folders.length)})` : 'دسته‌بندی فایل‌ها'}</T>
+            <Icon name="chl" size={16} color={c.priText} />
+          </View>
+        </Pressable>
+        {!!shortcuts.length && (
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            {shortcuts.map(({ folder, count }, i) => (
+              <Tap key={folder.id} accessibilityRole="link" onPress={() => router.push('/folders/' + folder.id)}
+                style={{ flex: 1, maxWidth: 296, paddingVertical: 6, paddingStart: i ? 10 : 0,
+                  flexDirection: compact ? 'column' : 'row', gap: compact ? 4 : 8, alignItems: 'center' }}>
+                {i > 0 && <View style={{ position: 'absolute', start: 0, width: 1, height: 42, backgroundColor: c.line }} />}
+                <FolderImage width={compact ? 60 : Math.min(68, Math.round((width - 32) * .16))} color={folder.color} />
+                <View style={{ flexShrink: 1, gap: 3, alignItems: compact ? 'center' : 'flex-start' }}>
+                  <T size={14} w="bold" numberOfLines={2} style={{ textAlign: compact ? 'center' : 'auto' }}>{folder.name}</T>
+                  <T size={13} color={c.mute}>{toFaDigits(count)} فایل</T>
+                </View>
+              </Tap>
+            ))}
+          </View>
+        )}
+      </View>
+      {!basic && <View style={{ gap: 16 }}>
         <Agenda visits={visits} next={next} byId={byId} clients={clients} now={now} />
         <Todos todos={todos} />
-      </View>
+      </View>}
       <View style={{ gap: 12 }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
           <T w="bold" size={17}>
             تازه‌ترین فایل‌ها
           </T>
@@ -109,6 +146,11 @@ export default function Today() {
             </Pressable>
           )}
         </View>
+        {listings.length > 0 && (
+          <View style={{ alignSelf: 'flex-start' }}>
+            <ListingViewSwitch value={recentView} onChange={(value) => setPrefs({ recentView: value })} />
+          </View>
+        )}
         {listings.length === 0 ? (
           <View style={{ gap: 12, padding: 18, paddingHorizontal: 20, borderWidth: 1, borderStyle: 'dashed', borderColor: c.line2, borderRadius: 16 }}>
             <T color={c.mute}>هنوز فایلی ثبت نکرده‌اید. اولین ملک را ثبت کنید تا اینجا دیده شود.</T>
@@ -132,6 +174,8 @@ export default function Today() {
               </T>
             </Pressable>
           </View>
+        ) : recentView !== 'list' ? (
+          <FileCards listings={listings.slice(0, 4)} inset compact={recentView === 'grid'} />
         ) : (
           <Recent listings={listings.slice(0, 4)} />
         )}

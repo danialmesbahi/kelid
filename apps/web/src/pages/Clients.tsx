@@ -1,3 +1,4 @@
+import { useFileOnly } from '../billing/LicenseUi';
 import { useWrite } from '../layout/useWrite';
 import { memo, useCallback, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
@@ -66,6 +67,7 @@ export function ClientsPage() {
   const phone = usePhone();
   // آیپد عمودی هم مثل گوشی: یا فهرست یا پروفایل، چون کنار هم جا نمی‌شوند
   const narrow = useNarrow();
+  const basic = useFileOnly();
   const data = useQuery(clientsQuery.key, clientsQuery.fn);
   const thumbs = useCoverThumbs();
   const setParamsRef = useRef(setParams);
@@ -86,7 +88,7 @@ export function ClientsPage() {
   // مشتری خواسته‌شده از همهٔ مشتری‌ها پیدا می‌شود، نه از فهرستِ فیلترشده؛ وگرنه دکمهٔ تماس مال کس دیگری می‌شد.
   // روی گوشی بدون انتخاب، پروفایلی نیست؛ اولین ردیف فقط برای نمای کنار هم است.
   const cur = asked ?? (narrow ? undefined : list[0]);
-  const matches = cur ? bestMatches(data.listings, cur.need).slice(0, 5) : [];
+  const matches = !basic && cur ? bestMatches(data.listings, cur.need).slice(0, 5) : [];
   const archiveCur = async () => {
     if (!cur) return;
     const c = cur;
@@ -171,7 +173,7 @@ export function ClientsPage() {
         <div className="col" style={{ padding: '64px 16px', textAlign: 'center', gap: 6, alignItems: 'center' }}>
           <Art eager name="empty-clients" sizes="200px" className="empty-art" />
           <span className="t2">هنوز مشتری‌ای ثبت نشده</span>
-          <span className="mute sm">نیاز هر خریدار یا مستأجر را ثبت کنید تا فایل‌های مناسب خودشان پیدا شوند.</span>
+          <span className="mute sm">نیاز و اطلاعات تماس هر خریدار یا مستأجر را ثبت کنید.</span>
           <Link viewTransition className="btn btn-p" to="/clients/new" style={{ marginTop: 10 }}>ثبت اولین مشتری</Link>
         </div>
       )}
@@ -221,7 +223,7 @@ export function ClientsPage() {
               <CallLink className="ib" phone={cur.phone} label={`تماس با ${cur.name}`}><Icon name="phone" /></CallLink>
               <a className="ib" href={`sms:${cur.phone}`} aria-label={`پیامک به ${cur.name}`}><Icon name="msg" /></a>
               {/* بازدید کار خود مشتری است، کنار تماس و پیامک؛ نه سرِ فهرست فایل‌ها */}
-              <button type="button" className="btn btn-s" onClick={() => setVisitFor(cur.id)} style={{ height: 44, padding: '0 14px' }}><Icon name="cal" size="s" />ثبت بازدید</button>
+              {!basic && <button type="button" className="btn btn-s" onClick={() => setVisitFor(cur.id)} style={{ height: 44, padding: '0 14px' }}><Icon name="cal" size="s" />ثبت بازدید</button>}
               {!narrow && (
                 <>
                   <Link viewTransition className="ib" to={`/clients/${cur.id}/edit`} aria-label={`ویرایش ${cur.name}`}><Icon name="edit" /></Link>
@@ -257,7 +259,7 @@ export function ClientsPage() {
               </section>
             )}
 
-            <section aria-labelledby="mf" className="col" style={{ gap: 10 }}>
+            {!basic && <section aria-labelledby="mf" className="col" style={{ gap: 10 }}>
               <h3 id="mf" className="t3">فایل‌های مناسب</h3>
               {matches.length === 0 && <p className="mute">فعلاً فایلی با این نیاز جور نیست. با ثبت فایل تازه خبرتان می‌کنیم.</p>}
               {matches.map((m) => {
@@ -281,11 +283,11 @@ export function ClientsPage() {
                   <Link viewTransition className="btn" to={`/show?f=${(pickedIds.length ? pickedIds : matches.map((m) => m.listing.id)).join(',')}`} style={{ background: 'var(--deep-ink)', color: 'var(--deep)', height: 42 }}>{pickedIds.length ? `نمایش ${toFaDigits(pickedIds.length)} فایل` : 'نمایش همه'}</Link>
                 </div>
               )}
-            </section>
+            </section>}
           </section>
         )}
       </div>
-      {visitFor && <VisitDialog preset={{ clientId: visitFor, listingId: pickedIds[0] }} onClose={() => setVisitFor(null)} />}
+      {!basic && visitFor && <VisitDialog preset={{ clientId: visitFor, listingId: pickedIds[0] }} onClose={() => setVisitFor(null)} />}
     </>
   );
 }

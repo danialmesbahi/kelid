@@ -8,7 +8,9 @@
   "exports": {
     ".": "./src/index.ts",
     "./clientForm": "./src/clientForm.ts",
+    "./folderArt": "./src/folderArt.ts",
     "./planArt": "./src/planArt.ts",
+    "./planCard": "./src/planCard.ts",
     "./icons": "./src/icons.ts",
     "./kelid.css": "./src/kelid.css",
     "./motion.css": "./src/motion.css"

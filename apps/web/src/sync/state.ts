@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react';
-import type { SyncTarget } from '../data';
+import { getSyncTarget, type SyncTarget } from '../data';
 import { syncApiFromEnv } from './api';
 import { SyncEngine, type SyncStatus } from './engine';
 
@@ -49,6 +49,30 @@ export function onLiveBilling(fn: () => void): () => void {
 /** null یعنی همگام‌سازی روشن نیست (بدون سرور، بدون ورود، یا حافظهٔ موقت). */
 export function useSyncStatus(): SyncStatus | null {
   return useSyncExternalStore(subscribe, read, read);
+}
+
+// A memory-only tab has no durable outbox. Wait for acknowledgement before
+// reporting success, but leave the engine running if the connection is slow.
+export async function flushTemporaryWrites(): Promise<boolean> {
+  const active = engine;
+  const target = getSyncTarget();
+  if (!active || !target) return false;
+  const flush = async () => {
+    await active.run();
+    // A cycle already in progress can have passed the upload step.
+    if (active === engine && active.getStatus().phase === 'idle' && (await target.store.syncInfo()).pending) {
+      await active.run();
+    }
+  };
+  let timeout: ReturnType<typeof setTimeout> | undefined;
+  try {
+    await Promise.race([flush(), new Promise<void>(resolve => { timeout = setTimeout(resolve, 5000); })]);
+    return active === engine && (await target.store.syncInfo()).pending === 0;
+  } catch {
+    return false;
+  } finally {
+    clearTimeout(timeout);
+  }
 }
 
 export function syncNow() {

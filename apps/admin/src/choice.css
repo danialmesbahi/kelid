@@ -1,0 +1,61 @@
+.ad-choice {
+  min-width: 0;
+}
+.ad-choice > .fld {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  color: var(--ink);
+  text-align: start;
+}
+.ad-choice > .fld span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.ad-choice > .fld .ic {
+  color: var(--pri-text);
+}
+.ad-choice > .fld[aria-expanded='true'] {
+  border-color: var(--pri-text);
+  box-shadow: 0 0 0 3px var(--pri-tint);
+}
+.ad-choice > .fld[aria-expanded='true'] .ic {
+  transform: rotate(180deg);
+}
+.ad-dropdown {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  padding: 5px;
+  border-radius: 16px;
+  border: 1px solid var(--line2);
+  background: var(--paper);
+  box-shadow: 0 12px 38px #091c1826;
+  overscroll-behavior: contain;
+  max-width: calc(100vw - 24px);
+  overflow: auto;
+}
+.ad-dropdown .ad-opts {
+  margin: 0;
+  background: transparent;
+  gap: 2px;
+  border-radius: 10px;
+}
+.ad-dropdown .ad-opts button {
+  border: 0;
+  min-height: 44px;
+  font-size: 15px;
+  border-radius: 10px;
+  padding-inline: 12px;
+}
+.ad-dropdown .ad-opts button:is(:hover, :focus-visible) {
+  background: var(--sunk);
+  outline-offset: -2px;
+}
+.ad-dropdown .ad-opts button[aria-selected='true'] {
+  background: var(--pri-tint);
+  color: var(--pri-text);
+}

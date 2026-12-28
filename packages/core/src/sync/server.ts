@@ -1,4 +1,5 @@
 import { mergeChange, type EntityState } from './merge';
+import { sanitizeFields } from './sanitize';
 import type { SyncKind } from './types';
 
 /**
@@ -12,6 +13,11 @@ export function applyServerChange(
   assignPlaque: (proposed: number | null) => number,
 ): { state: EntityState; changed: boolean } {
   const fields = { ...change.fields };
+  if (change.kind === 'listing' && 'title' in fields) {
+    const { title } = sanitizeFields('listing', { title: fields.title });
+    if (title === undefined) delete fields.title;
+    else fields.title = title;
+  }
   const proposed = fields.plaque;
   delete fields.plaque;
   if (change.kind === 'listing' && typeof cur?.fields.plaque !== 'number') {

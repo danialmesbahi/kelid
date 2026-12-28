@@ -21,7 +21,7 @@ import './login.css';
 
 /** existing: ورود به حساب موجود از ثبت‌نام یا تعیین اولین رمز، با خوش‌آمد ساده. */
 export type AuthMode = 'login' | 'signup' | 'join' | 'existing';
-/** password: شماره و رمز (راه اصلی). code: ورود با کد پیامکی یا فراموشی رمز. signup: دفتر تازه. */
+/** code: ورود پیش‌فرض با پیامک یا فراموشی رمز. password: ورود اختیاری با رمز. signup: دفتر تازه. */
 type Flow = 'password' | 'code' | 'signup';
 /** join: شماره‌ای که دفتری دعوتش کرده، بعد از کد درست. devices: دستگاه‌های دفتر به سقف نفرات اشتراک رسیده. */
 type Step = 'phone' | 'otp' | 'code' | 'details' | 'trial' | 'nouser' | 'newpass' | 'join' | 'devices';
@@ -43,6 +43,7 @@ function errorText(e: unknown, step: Step): string {
   switch (e.code) {
     case 'bad_phone':
       return `این شماره موبایل درست نیست؛ مثل ${formatPhone('09123456789')} بنویسید.`;
+    case 'upgrade_required': return 'اشتراک این دفتر تک‌نفره است. برای ورود همکاران، مدیر دفتر باید اشتراک را ارتقا دهد.';
     case 'wrong':
       if (step === 'phone') return 'شماره یا رمز عبور درست نیست.';
       if (step === 'newpass') return 'مهلت گذاشتن رمز تمام شد؛ از تنظیمات ‹حساب› رمز تازه بگذارید.';
@@ -81,7 +82,7 @@ function clock(sec: number): string {
 
 /**
  * ورود و ثبت‌نام.
- * ورود: شماره و رمز عبور، در یک صفحه. کد پیامکی راه دوم است (رمز یادش نیست یا نمی‌خواهد رمز بزند)؛ بعد از «فراموشی رمز» همان‌جا رمز تازه می‌گذارد.
+ * ورود با کد پیامکی شروع می‌شود. تعیین رمز تازه فقط در مسیر فراموشی رمز است.
  * ثبت‌نام: شماره و رمز، کد پیامکی، مشخصات دفتر، شروع رایگان. رمز فقط موقع ساخت حساب فرستاده می‌شود.
  */
 export function Login({ onDone }: { onDone: (mode: AuthMode) => void }) {
@@ -90,8 +91,8 @@ export function Login({ onDone }: { onDone: (mode: AuthMode) => void }) {
   const store = useStore();
   const toast = useToast();
   const isPhone = usePhone();
-  const [flow, setFlow] = useState<Flow>('password');
-  const [step, setStep] = useState<Step>('phone');
+  const [flow, setFlow] = useState<Flow>('code');
+  const [step, setStep] = useState<Step>('otp');
   // از «فراموشی رمز عبور» آمده: بعد از کد، رمز تازه.
   const [forgot, setForgot] = useState(false);
   const [password, setPassword] = useState('');
@@ -165,9 +166,9 @@ export function Login({ onDone }: { onDone: (mode: AuthMode) => void }) {
     bodyRef.current?.closest('form')?.scrollTo(0, 0);
     bodyRef.current?.scrollTo(0, 0);
     if (isPhone || step === 'code') return;
-    if (step === 'phone' && existing) passRef.current?.focus();
+    if (step === 'phone' && phoneRef.current?.value) passRef.current?.focus();
     else bodyRef.current?.querySelector<HTMLInputElement>('input:not([readonly])')?.focus();
-  }, [step, flow, isPhone, existing]);
+  }, [step, flow, isPhone]);
 
   useEffect(() => {
     if (step === 'devices' && error) {
@@ -244,7 +245,7 @@ export function Login({ onDone }: { onDone: (mode: AuthMode) => void }) {
     return false;
   };
 
-  /** راه اصلی: شماره و رمز. */
+  /** ورود با رمز در صورت انتخاب کاربر. */
   const logIn = async () => {
     if (!api || busy || !validPhone()) return;
     if (!password) return passwordMissing(false), passRef.current?.focus();
@@ -327,7 +328,7 @@ export function Login({ onDone }: { onDone: (mode: AuthMode) => void }) {
   };
 
   const showLogin = () => {
-    switchTo('password');
+    switchTo('code');
     setExisting(true);
   };
 
@@ -345,9 +346,9 @@ export function Login({ onDone }: { onDone: (mode: AuthMode) => void }) {
     fail(e);
   };
 
-  /** ورود با کد انجام شد؛ اگر رمز را فراموش کرده یا هنوز رمزی ندارد، همین‌جا رمز تازه، بدون رمز قبلی. */
+  /** ورود عادی با پیامک مستقیم به دفتر می‌رود. */
   const signedIn = async (s: Session) => {
-    if (flow === 'code' && (forgot || s.user.hasPassword === false)) {
+    if (flow === 'code' && forgot) {
       setPending(s);
       clearPasswords();
       go('newpass');
@@ -522,12 +523,13 @@ export function Login({ onDone }: { onDone: (mode: AuthMode) => void }) {
   const idx = step === 'nouser' ? 1 : steps.indexOf(step);
   const back: Step | null =
     step === 'devices' ? (flow === 'password' ? 'phone' : 'otp') :
-    step === 'otp' ? 'phone' : step === 'details' && invite ? 'join' :
+    step === 'otp' ? (forgot ? 'phone' : flow === 'signup' ? 'otp' : null) : step === 'details' && invite ? 'join' :
     step === 'details' || step === 'code' || step === 'nouser' || step === 'join' ? 'otp' :
     step === 'trial' ? 'details' : null;
   const goBack = () => {
     if (busy || !back) return;
     if (showPrices) return setShowPrices(false);
+    if (step === 'otp' && flow === 'signup') return switchTo('code');
     if (back === 'phone') return switchTo('password');
     if (back === 'otp' && flow !== 'signup') return switchTo(flow, forgot);
     go(back);
@@ -624,8 +626,8 @@ export function Login({ onDone }: { onDone: (mode: AuthMode) => void }) {
             <>
               <span className="eb">ورود</span>
               {/* «خوش برگشتید» فقط برای کسی که قبلاً روی این دستگاه وارد شده؛ کاربر تازه هنوز برنگشته. */}
-              <h1 id="lg-title" className="wl-h">{!existing && prefs.welcomed ? 'به دفترتان خوش برگشتید' : 'ورود به دفترتان'}</h1>
-              <p className="wl-lead">{existing ? 'برای ورود، رمز قبلی حسابتان را بنویسید.' : 'با شماره موبایل و رمز عبورتان وارد شوید.'}</p>
+              <h1 id="lg-title" className="wl-h">{prefs.welcomed ? 'به دفترتان خوش برگشتید' : 'ورود به دفترتان'}</h1>
+              <p className="wl-lead">با شماره موبایل و رمز عبورتان وارد شوید.</p>
               {phoneField}
               <PasswordField
                 inputRef={passRef}
@@ -647,7 +649,7 @@ export function Login({ onDone }: { onDone: (mode: AuthMode) => void }) {
           {step === 'otp' && (
             <>
               {flow !== 'signup' && <span className="eb">{forgot ? 'فراموشی رمز' : 'ورود با کد پیامکی'}</span>}
-              {heading(flow === 'signup' ? 'ثبت‌نام دفتر تازه' : forgot ? 'با یک کد پیامکی وارد شوید' : 'ورود بدون رمز')}
+              {heading(flow === 'signup' ? 'ثبت‌نام دفتر تازه' : forgot ? 'با یک کد پیامکی وارد شوید' : prefs.welcomed ? 'به دفترتان خوش برگشتید' : 'ورود به دفترتان')}
               {flow !== 'signup' && (
                 <p className="wl-lead wl-keep">{forgot ? 'شماره را تأیید کنید و رمز تازه بگذارید.' : 'کد ورود را به شماره موبایلتان می‌فرستیم.'}</p>
               )}
@@ -683,12 +685,12 @@ export function Login({ onDone }: { onDone: (mode: AuthMode) => void }) {
                   </>
                 ) : (
                   <>
-                    <p className="wl-lead">بدون پرداخت هزینه، امکانات بوملک را در دفترتان امتحان کنید.</p>
+                    <p className="wl-lead">در دوره آزمایشی، ثبت فایل، استفاده از صدا و خواندن لینک آگهی نامحدود است.</p>
                     <div className="lg-free-period">
                       <span className="lg-free-mark"><Icon name="cal" size="l" /></span>
                       <span className="col">
                         <b>رایگان تا {formatDate(new Date(Date.now() + trialDays * 86_400_000))}</b>
-                        <span className="sm mute">بعد از این تاریخ هم اطلاعات دفترتان قابل مشاهده است.</span>
+                        <span className="sm mute">بعد از این تاریخ، پلن رایگان تک‌نفره فعال می‌شود و فایل‌های قبلی می‌مانند.</span>
                       </span>
                     </div>
                     <p className="lg-msg"><Icon name="shield" size="s" />بدون نیاز به کارت بانکی و بدون تمدید خودکار</p>
@@ -888,12 +890,24 @@ export function Login({ onDone }: { onDone: (mode: AuthMode) => void }) {
           </div>
         ) : step === 'otp' ? (
           <div key="after-otp" className="wl-after">
-            <p className="lg-switch">
-              {flow === 'signup' ? 'قبلاً ثبت‌نام کرده‌اید؟' : 'رمزتان را می‌دانید؟'}
-              <button type="button" className="lnk lg-link" onClick={() => switchTo('password')} disabled={busy}>
-                {flow === 'signup' ? 'ورود به حساب' : 'ورود با رمز عبور'}
-              </button>
-            </p>
+            {flow === 'signup' ? (
+              <p className="lg-switch">
+                قبلاً ثبت‌نام کرده‌اید؟
+                <button type="button" className="lnk lg-link" onClick={() => switchTo('code')} disabled={busy}>ورود به حساب</button>
+              </p>
+            ) : (
+              <>
+                <div className="lg-options">
+                  <button type="button" className="lnk lg-link" onClick={() => switchTo('password')} disabled={busy}>ورود با رمز عبور</button>
+                </div>
+                {!forgot && (
+                  <p className="lg-switch">
+                    دفترتان هنوز در بوملک حساب ندارد؟
+                    <button type="button" className="lnk lg-link" disabled={busy} onClick={() => switchTo('signup')}>ثبت‌نام دفتر تازه</button>
+                  </p>
+                )}
+              </>
+            )}
           </div>
         ) : null}
     </div>

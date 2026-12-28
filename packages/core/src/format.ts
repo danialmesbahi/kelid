@@ -1,4 +1,4 @@
-import type { DealType, Listing, PropertyKind } from './model';
+import { normalizeListingTitle, type DealType, type Listing, type PropertyKind } from './model';
 import { areaLabel, propertyFacts } from './propertyDetails';
 import { toFaDigits } from './persian';
 
@@ -44,9 +44,20 @@ export function formatArea(n: number): string {
   return toFaDigits(String(Math.round(n * 100) / 100)).replace('.', '٫');
 }
 
+export const kindLabel: Record<PropertyKind, string> = {
+  apartment: 'آپارتمان',
+  villa: 'خانه ویلایی',
+  shop: 'مغازه',
+  office: 'دفتر کار',
+  land: 'زمین',
+};
+
+export function defaultListingTitle(l: Pick<Listing, 'kind' | 'area'>): string {
+  return `${kindLabel[l.kind]} ${formatArea(l.area)} متری`;
+}
+
 export function listingTitle(l: Listing): string {
-  const kind = l.kind === 'villa' ? 'خانه ویلایی' : l.kind === 'shop' ? 'مغازه' : l.kind === 'office' ? 'دفتر کار' : l.kind === 'land' ? 'زمین' : 'آپارتمان';
-  return `${kind} ${formatArea(l.area)} متری`;
+  return normalizeListingTitle(l.title) ?? defaultListingTitle(l);
 }
 
 /** «محله، خیابان»؛ خیابان اختیاری است و بدون آن ویرگول آویزان نمی‌ماند. */
@@ -60,6 +71,14 @@ export function floorLabel(l: Listing): string {
   const floor = l.floor === 0 ? 'همکف' : toFaDigits(l.floor);
   if (l.floorsTotal) return `${floor} از ${toFaDigits(l.floorsTotal)}`;
   return floor;
+}
+
+/** وقتی عنوان دلخواه است، مشخصات خود ملک هم روی کارت بماند. */
+export function compactListingFacts(l: Listing): string {
+  const parts: string[] = l.title ? [defaultListingTitle(l)] : [];
+  if (hasBedrooms(l) && l.bedrooms > 0) parts.push(`${toFaDigits(l.bedrooms)} خواب`);
+  if (hasSpec(l.kind, 'floor') && l.floor !== undefined) parts.push(l.floor === 0 ? 'همکف' : `طبقه ${toFaDigits(l.floor)}`);
+  return parts.join(' · ');
 }
 
 /** مشخصاتی که فقط بعضی نوع‌های ملک دارند. */
@@ -170,6 +189,7 @@ export function pricePerMeter(total: number, area: number): number | undefined {
  */
 export function listingFacts(l: Listing, unit = false): Array<[string, string]> {
   const out: Array<[string, string]> = [[areaLabel(l.kind), `${formatArea(l.area)} متر`]];
+  if (l.title) out.unshift(['نوع ملک', kindLabel[l.kind]]);
   if (hasBedrooms(l)) out.push(['اتاق خواب', bedroomsLabel(l)]);
   const withUnit = unit && hasSpec(l.kind, 'unit') && l.unit !== undefined;
   if (withUnit) out.push(['طبقه و واحد', `${l.floor !== undefined ? `${floorLabel(l)} · ` : ''}واحد ${toFaDigits(l.unit!)}`]);

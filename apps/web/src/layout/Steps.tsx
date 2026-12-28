@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import { toFaDigits } from '@kelid/core';
 import { Icon } from '@kelid/ui';
@@ -20,26 +20,28 @@ export type Steps = {
 
 /**
  * مرحله‌ها در تاریخچهٔ همان صفحه می‌مانند (state، نه نشانی): دکمهٔ برگشت گوشی یک مرحله عقب می‌رود،
- * تازه کردن صفحه همان مرحله را نگه می‌دارد، و مرحله‌ها همیشه یکی‌یکی جلو می‌روند تا برگشت‌ها جور دربیایند.
+ * در خرید، انتخاب پلن در حافظه است. پس از رفرش فقط مرحله‌هایی معتبرند که از شروع جدید ساخته شده باشند.
  */
-export function useSteps(count: number): Steps {
+export function useSteps(count: number, { allScreens = false, restartOnMount = false } = {}): Steps {
   const phone = usePhone();
   const loc = useLocation();
   const navigate = useNavigate();
-  const state = (loc.state ?? null) as { step?: unknown } | null;
-  const raw = typeof state?.step === 'number' ? state.step : 0;
-  const on = phone && count > 1;
+  const [startKey] = useState(loc.key);
+  const state = (loc.state ?? null) as { step?: unknown; stepFrom?: string } | null;
+  const valid = !restartOnMount || state?.stepFrom === startKey;
+  const raw = valid && typeof state?.step === 'number' ? state.step : 0;
+  const on = (phone || allScreens) && count > 1;
   const at = on ? Math.min(Math.max(raw, 0), count - 1) : 0;
   const go = (to: number) => {
     if (!on || to === at || to < 0 || to >= count) return;
     if (to < at) navigate(to - raw);
-    else navigate({ pathname: loc.pathname, search: loc.search, hash: loc.hash }, { state: { ...state, step: raw + 1 } });
+    else navigate({ pathname: loc.pathname, search: loc.search, hash: loc.hash }, { state: { ...state, step: raw + 1, stepFrom: startKey } });
   };
   return { on, at, count, first: at === 0, last: at === count - 1, go, next: () => go(at + 1), back: () => go(at - 1) };
 }
 
 /** بالای هر مرحله: کجای کار هستیم و چند مرحله مانده. مرحله‌های گذشته با زدن باز می‌شوند. */
-export function StepBar({ steps, titles }: { steps: Steps; titles: readonly string[] }) {
+export function StepBar({ steps, titles, firstBack }: { steps: Steps; titles: readonly string[]; firstBack?: ReactNode }) {
   if (!steps.on) return null;
   return (
     <nav className="stp" aria-label="مرحله‌ها">
@@ -59,7 +61,7 @@ export function StepBar({ steps, titles }: { steps: Steps; titles: readonly stri
           مرحله {toFaDigits(steps.at + 1)} از {toFaDigits(steps.count)}
         </span>
         {/* راه برگشت همیشه دیده می‌شود؛ کاربر پشیمان نباید دنبال دکمهٔ برگشت گوشی بگردد */}
-        {!steps.first && (
+        {steps.first ? firstBack : (
           <button type="button" className="btn btn-g stp-back" onClick={steps.back}>
             <Icon name="back" size="s" />
             {titles[steps.at - 1] ?? 'قبلی'}

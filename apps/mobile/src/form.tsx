@@ -61,6 +61,7 @@ export function Field({
   onChange,
   keyboard = 'default',
   multiline = false,
+  maxLength,
   hint,
   req,
   error,
@@ -79,6 +80,7 @@ export function Field({
   onChange: (v: string) => void;
   keyboard?: KeyboardTypeOptions;
   multiline?: boolean;
+  maxLength?: number;
   hint?: string;
   req?: boolean;
   error?: string;
@@ -97,6 +99,7 @@ export function Field({
         onChangeText={onChange}
         keyboardType={keyboard}
         multiline={multiline}
+        maxLength={maxLength}
         secureTextEntry={secure}
         placeholder={hint}
         placeholderTextColor={c.faint}
@@ -176,7 +179,7 @@ export function Section({ legend, children, boxed }: { legend: string; children:
 }
 
 /** چک‌باکس با نوشته در یک قاب (chk وب). */
-export function CheckRow({ label, value, onChange, style }: { label: string; value: boolean; onChange: (v: boolean) => void; style?: object }) {
+export function CheckRow({ label, icon, value, onChange, style }: { label: string; icon?: IconName; value: boolean; onChange: (v: boolean) => void; style?: object }) {
   const c = useColors();
   return (
     <Tap
@@ -186,11 +189,13 @@ export function CheckRow({ label, value, onChange, style }: { label: string; val
       accessibilityLabel={label}
       style={[
         { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 48, paddingHorizontal: 14, borderWidth: 1, borderColor: c.line, borderRadius: 12 },
+        icon && value && { backgroundColor: c.priTint, borderColor: c.priText },
         style,
       ]}
     >
-      <CheckIndicator checked={value} size={22} />
-      <T style={{ flexShrink: 1 }}>{label}</T>
+      {icon ? <Icon name={icon} size={22} color={c.priText} /> : <CheckIndicator checked={value} size={22} />}
+      <T style={{ flexShrink: 1, flexGrow: icon ? 1 : 0 }}>{label}</T>
+      {icon && <CheckIndicator checked={value} size={19} />}
     </Tap>
   );
 }

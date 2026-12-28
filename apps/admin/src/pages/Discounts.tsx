@@ -7,7 +7,6 @@ import {
   formatTime,
   maxDiscount,
   normalizeDiscountCode,
-  perMonthOf,
   priceOf,
   toEnDigits,
   toFaDigits,
@@ -19,6 +18,7 @@ import {
 } from '@kelid/core';
 import { Icon, PlanArt, Switch, useConfirm } from '@kelid/ui';
 import type { AdminCatalog, DiscountInput } from '../api';
+import { Choice } from '../Choice';
 import { Dialog, useToast } from '../ui';
 
 type Target = Plan | 'all';
@@ -32,7 +32,8 @@ const DAY = 86_400_000;
 const deadline = (until: string) => formatDate(new Date(until)) + '، ساعت ' + formatTime(until);
 const digits = (s: string) => toEnDigits(s).replace(/\D/g, '');
 
-const usage = (offer: CodeDiscount) => (offer.perPhone == null ? 'هر شماره نامحدود' : 'هر شماره ' + toFaDigits(offer.perPhone) + ' بار');
+const usage = (offer: CodeDiscount, scope: 'هر حساب' | 'هر شماره') =>
+  scope + (offer.perPhone == null ? ' نامحدود' : ' ' + toFaDigits(offer.perPhone) + ' بار');
 
 export function Discounts({ kind, catalog, onSave }: Props) {
   const [editing, setEditing] = useState<Target | null>(null);
@@ -91,7 +92,7 @@ export function Discounts({ kind, catalog, onSave }: Props) {
               ? 'این کد روی همه پلن‌ها کار می‌کند. آن را مستقیم به مشتری بدهید.'
               : 'روی همه پلن‌های فعلی و آینده اعمال می‌شود. مشتری قیمت نهایی را در صفحه خرید برنامه می‌بیند.'}
           </span>
-          {isCode && catalog.globalCode && <span className="sm sb">{usage(catalog.globalCode)} در مجموع همه پلن‌ها</span>}
+          {isCode && catalog.globalCode && <span className="sm sb">{usage(catalog.globalCode, 'هر شماره')} در مجموع همه پلن‌ها</span>}
           {shared && (
             <time className="sm sb" dateTime={shared.until}>
               تا {deadline(shared.until)}
@@ -106,7 +107,7 @@ export function Discounts({ kind, catalog, onSave }: Props) {
       </span>
       <div className="ad-pcs">
         {catalog.plans
-          .filter((p) => !p.deleted)
+          .filter((p) => !p.deleted && !p.freeLimits)
           .map((p) => {
             const offer = active(p);
             return (
@@ -121,7 +122,7 @@ export function Discounts({ kind, catalog, onSave }: Props) {
                 <span className={offer ? 't2' : 'sm mute'}>
                   {offer ? toFaDigits(offer.off) + '٪ تخفیف' : isCode ? 'کد اختصاصی ندارد' : 'تخفیف جداگانه ندارد'}
                 </span>
-                {isCode && catalog.codeDiscounts?.[p.id] && <span className="sm sb">{usage(catalog.codeDiscounts[p.id]!)}</span>}
+                {isCode && catalog.codeDiscounts?.[p.id] && <span className="sm sb">{usage(catalog.codeDiscounts[p.id]!, 'هر حساب')}</span>}
                 {offer && (
                   <time className="sm mute" dateTime={offer.until}>
                     تا {deadline(offer.until)}
@@ -178,10 +179,11 @@ function OfferDialog({
   const terms = catalog.terms.filter((t) => !t.hidden && !t.deleted);
   const [period, setPeriod] = useState('');
   const selected = terms.find((t) => t.id === period) ?? terms[0];
-  const plans = catalog.plans.filter((p) => !p.hidden && !p.deleted);
+  const plans = catalog.plans.filter((p) => !p.hidden && !p.deleted && !p.freeLimits);
   const [percent, setPercent] = useState(offer ? String(offer.off) : '');
   const [duration, setDuration] = useState(offer ? String(Math.ceil((Date.parse(offer.until) - Date.now()) / DAY)) : '');
   const [code, setCode] = useState('');
+  const limitLabel = plan ? 'سقف خرید موفق هر حساب' : 'تعداد استفاده هر شماره';
   const priorLimit = offer && 'perPhone' in offer ? offer.perPhone : 1;
   const [unlimited, setUnlimited] = useState(priorLimit === null);
   const [uses, setUses] = useState(String(priorLimit ?? 1));
@@ -208,7 +210,7 @@ function OfferDialog({
     if (!validDays) return setError('مدت اعتبار را بین ۱ و ۳۶۵ روز وارد کنید.');
     const perPhone = unlimited ? null : Number(uses);
     if (kind === 'code' && perPhone !== null && (!/^\d+$/.test(uses) || perPhone < 1 || perPhone > 2_147_483_647))
-      return setError('تعداد استفاده هر شماره باید یک عدد صحیح و حداقل ۱ باشد.');
+      return setError(limitLabel + ' باید یک عدد صحیح و حداقل ۱ باشد.');
     const normalized = normalizeDiscountCode(code);
     if (kind === 'code' && (normalized || !offer) && (normalized.length < 4 || normalized.length > 64))
       return setError('کد تخفیف باید بین ۴ و ۶۴ کاراکتر باشد.');
@@ -264,12 +266,12 @@ function OfferDialog({
         {kind === 'code' && (
           <div className="col ad-discounts">
             <div className="rw ad-discount-tags">
-              <label className="lbl sp" htmlFor="uses-per-phone">
-                تعداد استفاده هر شماره
+              <label className="lbl sp" htmlFor="code-usage-limit">
+                {limitLabel}
               </label>
               <span className="sm mute">نامحدود</span>
               <Switch
-                label="استفاده نامحدود برای هر شماره"
+                label={plan ? 'استفاده نامحدود برای هر حساب' : 'استفاده نامحدود برای هر شماره'}
                 checked={unlimited}
                 onChange={(v) => {
                   setUnlimited(v);
@@ -278,7 +280,8 @@ function OfferDialog({
               />
             </div>
             <input
-              id="uses-per-phone"
+              id="code-usage-limit"
+              aria-describedby="code-usage-hint"
               className="fld num"
               inputMode="numeric"
               value={unlimited ? '' : uses}
@@ -289,7 +292,11 @@ function OfferDialog({
                 setError('');
               }}
             />
-            <span className="xs mute">{plan ? 'فقط خرید موفق با این کد حساب می‌شود.' : 'خریدهای موفق هر شماره روی همه پلن‌ها با هم حساب می‌شوند.'}</span>
+            <span id="code-usage-hint" className="xs mute">
+              {plan
+                ? 'این سقف بین مدیران یک حساب مشترک است. فقط خرید موفق با این کد حساب می‌شود. پرداخت ناموفق یا لغوشده سهمیه کم نمی‌کند.'
+                : 'خریدهای موفق هر شماره روی همه پلن‌ها با هم حساب می‌شوند.'}
+            </span>
           </div>
         )}
         <span className="sm mute">
@@ -297,28 +304,18 @@ function OfferDialog({
         </span>
         <p className="xs mute">
           {kind === 'code' && off === 100
-            ? 'با این کد، خرید ' +
-              (plan ? 'این پلن' : 'همه پلن‌ها') +
-              ' برای همه مدت‌ها' +
-              (!plan || plan.extra ? ' و نفرات اضافه' : '') +
-              ' رایگان است. روزها و ماه‌های هدیه هم اضافه می‌شوند.'
-            : 'از تخفیف مدت، پلن و کد فقط بیشترین درصد اعمال می‌شود. روزها و ماه‌های هدیه هم به اعتبار اشتراک اضافه می‌شوند.'}
+            ? 'این کد مبلغ پایه را برای همه مدت‌ها صفر می‌کند.'
+            : 'از تخفیف مدت، پلن و کد فقط بیشترین درصد روی مبلغ پایه اعمال می‌شود.'}
+          {(!plan || plan.extra) && ' هزینه نفرات اضافه با نرخ کامل محاسبه می‌شود.'}
+          {' '}زمان هدیه به اعتبار اشتراک اضافه می‌شود.
         </p>
         {validOff && (
           <details className="ad-prices" open={kind === 'public'}>
             <summary className="sm sb">پیش‌نمایش قیمت‌ها با احتساب هدیه</summary>
             <div className="col ad-discounts">
               {!plan && (
-                <label className="lbl">
-                  مدت برای پیش‌نمایش
-                  <select className="fld" value={selected?.id ?? ''} onChange={(e) => setPeriod(e.target.value)}>
-                    {terms.map((t) => (
-                      <option key={t.id} value={t.id}>
-                        {formatPlanText(t.name)}
-                      </option>
-                    ))}
-                  </select>
-                </label>
+                <Choice label="مدت برای پیش‌نمایش" value={selected?.id ?? ''} onChange={setPeriod}
+                  options={terms.map((t) => ({ value: t.id, label: formatPlanText(t.name) }))} />
               )}
               {prices.map(({ id, label, item, term }) => (
                 <div key={id} className="col">
@@ -327,7 +324,7 @@ function OfferDialog({
                     <b className="sm num">{formatGrouped(priceOf(item, term))} تومان</b>
                   </div>
                   <span className="xs mute">
-                    ماهی {formatGrouped(perMonthOf(item, term))} تومان، معادل {toFaDigits(effectiveSaving(item, term))}٪ تخفیف
+                    معادل {toFaDigits(effectiveSaving(item, term))}٪ تخفیف
                   </span>
                 </div>
               ))}

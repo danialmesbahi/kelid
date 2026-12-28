@@ -1,6 +1,89 @@
 // آیکون‌های خطی بوملک؛ همان مجموعهٔ سیستم طراحی.
 // آیکون‌های تازه روی شبکهٔ ۲۰ کشیده شده‌اند؛ scale(1.2) آن‌ها را در viewBox ۲۴ می‌نشاند و در اندازهٔ ۲۰ پیکسلی هر واحد دقیقاً یک پیکسل است تا خط‌ها تیز بمانند.
+// A tinted silhouette and one foreground mark stay legible at 20–22 px.
+// Both layers inherit the theme color in the browser and in SvgXml.
+function amenity(shape: string, detail?: string) {
+  const base = `<path d="${shape}" fill="currentColor" fill-opacity=".16"/>`;
+  return detail ? base + `<path d="${detail}"/>` : base;
+}
+
+const roundedSquare = 'M8 3h8q5 0 5 5v8q0 5-5 5H8q-5 0-5-5V8q0-5 5-5Z';
+const amenityPaths = {
+  amenityParking: amenity(roundedSquare, 'M9.3 16.8V7.2h3.5a3 3 0 1 1 0 6H9.3'),
+  amenityElevator: amenity(roundedSquare, 'M9 15.5v-8L6.5 10M9 7.5l2.5 2.5M15 8.5v8l-2.5-2.5M15 16.5l2.5-2.5'),
+  amenityStorage: amenity('M3 9h18v8a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3Z', 'M3 9a1 1 0 0 1-1-1V6a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v2a1 1 0 0 1-1 1M10 13h4'),
+  amenityBalcony: amenity('M5 12V6q0-3 3-3h8q3 0 3 3v6Z', 'M12 3v9M2 12h20M4 12v8h16v-8M9.3 12v8m5.4-8v8M2 20h20'),
+  amenityConcierge: amenity('M12 2q4 2.7 8.5 3v5.5q0 7.3-8.5 11.5-8.5-4.2-8.5-11.5V5Q8 4.7 12 2Z', 'm8.5 11.7 2.4 2.4 4.8-5'),
+  amenityPool: amenity('M2 15q2.5-2 5 0t5 0 5 0 5 0v5q-2.5-2-5 0t-5 0-5 0-5 0Z', 'M6 14V5.5a2.5 2.5 0 0 1 5 0M15 14V5.5a2.5 2.5 0 0 1 5 0M6 8h9M6 11.5h9'),
+  amenityRoofGarden: amenity('M12 11C12 5 15 3 21 3c0 6-3 8-9 8Zm0 2C6 13 3 10 3 5c5 0 9 2 9 8Z', 'M12 11v4M2 20l8.5-4.5a3.2 3.2 0 0 1 3 0L22 20'),
+  amenitySuite: amenity('M2 16v-2.5Q2 11 4.5 11h15q2.5 0 2.5 2.5V16q0 1-1 1H3q-1 0-1-1Z', 'M4 11V7q0-3 3-3h10q3 0 3 3v4M4 17v3m16-3v3M7.5 8.5H10m4 0h2.5'),
+  amenityRenovated: amenity('M5 3h9q2 0 2 2v3q0 2-2 2H5q-2 0-2-2V5q0-2 2-2Zm4 13h4v3.5a2 2 0 0 1-4 0Z', 'M16 6.5h2.5q2.5 0 2.5 2.5v1.5q0 2.5-2.5 2.5H13q-2 0-2 2v1'),
+  amenityIntercom: amenity('M7 3h10q3 0 3 3v12q0 3-3 3H7q-3 0-3-3V6q0-3 3-3Z', 'M15 10a3 3 0 1 1-6 0 3 3 0 0 1 6 0ZM10 17h4'),
+  amenityYard: amenity('M8 17a5.5 5.5 0 0 1-1.4-10.8A5.6 5.6 0 0 1 17.4 6.2 5.5 5.5 0 0 1 16 17Z', 'M12 21V9m0 5-3-3m3 2 3-3M5 21h14'),
+  amenityBasement: amenity('M3 10h18v8q0 3-3 3H6q-3 0-3-3Z', 'M8 10v3.5h4V17h4v4M12 2v5m-2.5-2.5L12 7l2.5-2.5'),
+  amenityCompletion: amenity('M8 3h8q4 0 4 4v10q0 4-4 4H8q-4 0-4-4V7q0-4 4-4Z', 'M9 8h6M8.5 14l2.5 2.5 4.5-5'),
+  amenityWater: amenity('M12 2c-2 3-7.5 8-7.5 12A7.5 7.5 0 0 0 19.5 14C19.5 10 14 5 12 2Z', 'M8.5 14q.3 2.8 3 3.5'),
+  amenityPower: amenity('M14 2 4.5 13q-1 1.5 1 1.5h5L10 22l9.5-11q1-1.5-1-1.5h-5Z'),
+  amenityGas: amenity('M11 2q6 3 6 10 2-1 2-4c5 8-1 14-7 14a8 8 0 0 1-8-8c0-5 7-7 7-12Z', 'M12 12c-4 4-4 7 0 9.8 4-2.8 4-5.8 0-9.8Z'),
+  amenityCorner: amenity('M10 21v-7q0-4 4-4h7v8q0 3-3 3Z', 'M3 21v-9q0-9 9-9h9M14.5 15.5l1.5 1.5 2.5-3'),
+  amenityShutter: amenity('M4 15V6a3 3 0 0 1 3-3h10a3 3 0 0 1 3 3v9Z', 'M4 20v-5m16 0v5M4 7h16M4 11h16M12 22v-4m-2.5 2.5L12 18l2.5 2.5'),
+  amenityBathroom: amenity('M3 11h18v2q0 6-6 6H9q-6 0-6-6Z', 'M2 11h20M5 11V5.5a2.5 2.5 0 0 1 5 0V6m-2 1 3-2M7 19l-1 2m11-2 1 2'),
+  amenityShowcase: amenity('M3 16V7q0-3 3-3h12q3 0 3 3v9Z', 'M3 16v2q0 2 2 2h14q2 0 2-2v-2M11 8l-3 3m8-2-3 3'),
+  amenityThreePhase: amenity('M4 8h16v3q0 7-8 7t-8-7Z', 'M6 8V3m6 5V3m6 5V3m-6 15v4m-2-10h4'),
+  amenityHoist: amenity('M3 13h18v2q0 1-1 1H4q-1 0-1-1Z', 'M12 10V2M8 6l4-4 4 4M3 21h18M7 21l10-5m0 5L7 16'),
+  amenityKitchen: amenity('M4 10h16v3q0 7-7 7h-2q-7 0-7-7Z', 'M2 10h20M5 7q7-6 14 0M12 4V2M9 14h6'),
+  amenityPantry: amenity('M3 8h14v4.5Q17 18 11.5 18h-3Q3 18 3 12.5Z', 'M17 9h2a3 3 0 0 1 0 6h-2M3 21h16M7 3v2m5-2v2'),
+  amenityMeeting: amenity('M8 8h8a4 4 0 1 1 0 8H8a4 4 0 1 1 0-8Z', 'M6 4h4m4 0h4M6 20h4m4 0h4M1.5 11v2m21-2v2'),
+  amenityLounge: amenity('M5 10V8q0-4 4-4h6q4 0 4 4v2l-1 4H6Z', 'M6 14v-2a2 2 0 0 0-4 0v3q0 3 3 3h14q3 0 3-3v-3a2 2 0 0 0-4 0v2M5 18v2m14-2v2'),
+  amenityFiber: amenity('M3 17h7v4H3Z', 'M4 17v-4q0-8 8-8h3M7 17q0-6 7-6h2M10 17h6M19 5h1m0 6h1m-1 6h1'),
+  amenityDeed: amenity('M8 2.5h6l5.5 5.5v10q0 3.5-3.5 3.5H8q-3.5 0-3.5-3.5V6q0-3.5 3.5-3.5Z', 'M13.5 3v3.5q0 2 2 2H19M8 12h7m-7 4h4'),
+  amenityWall: amenity('M5 4h14q3 0 3 3v10q0 3-3 3H5q-3 0-3-3V7q0-3 3-3Z', 'M2 9.3h20M2 14.7h20M8 4v5m8-5v5m-4 .5v5m-4 .5v5m8-5v5'),
+  amenityPermit: amenity('M3 15a9 9 0 0 1 6-8.5V5q0-1 1-1h4q1 0 1 1v1.5A9 9 0 0 1 21 15Z', 'M9 6.5l1 4m5-4-1 4M2 15v2q0 2 2 2h16q2 0 2-2v-2Z'),
+  amenityTwoFronts: amenity('M7 7h10q3 0 3 3v4q0 3-3 3H7q-3 0-3-3v-4q0-3 3-3Z', 'M3 3h18M3 21h18M12 7v10'),
+  amenityDrain: amenity('M4 4h6v5q0 5 5 5h5v6h-5Q4 20 4 9Z', 'M2 4h10M20 12v10M4 8h6m6 6v6'),
+} as const;
+
+const amenities = new Map<string, keyof typeof amenityPaths>([
+  ['پارکینگ', 'amenityParking'],
+  ['آسانسور', 'amenityElevator'],
+  ['انباری', 'amenityStorage'],
+  ['بالکن', 'amenityBalcony'],
+  ['لابی و نگهبان', 'amenityConcierge'],
+  ['استخر و سونا', 'amenityPool'],
+  ['روف گاردن', 'amenityRoofGarden'],
+  ['مستر', 'amenitySuite'],
+  ['بازسازی‌شده', 'amenityRenovated'],
+  ['آیفون تصویری', 'amenityIntercom'],
+  ['حیاط', 'amenityYard'],
+  ['زیرزمین', 'amenityBasement'],
+  ['پایان کار', 'amenityCompletion'],
+  ['آب', 'amenityWater'],
+  ['برق', 'amenityPower'],
+  ['گاز', 'amenityGas'],
+  ['نبش', 'amenityCorner'],
+  ['کرکره برقی', 'amenityShutter'],
+  ['سرویس بهداشتی', 'amenityBathroom'],
+  ['ویترین', 'amenityShowcase'],
+  ['برق سه‌فاز', 'amenityThreePhase'],
+  ['بالابر', 'amenityHoist'],
+  ['آشپزخانه', 'amenityKitchen'],
+  ['آبدارخانه', 'amenityPantry'],
+  ['اتاق جلسه', 'amenityMeeting'],
+  ['سالن انتظار', 'amenityLounge'],
+  ['فیبر نوری', 'amenityFiber'],
+  ['سند تک‌برگ', 'amenityDeed'],
+  ['دیوارکشی', 'amenityWall'],
+  ['جواز ساخت', 'amenityPermit'],
+  ['دوبر', 'amenityTwoFronts'],
+  ['فاضلاب', 'amenityDrain'],
+]);
+
+export function featureIcon(name: string) {
+  return amenities.get(name);
+}
+
 export const iconPaths = {
+  ...amenityPaths,
   "today": "<g transform=\"scale(1.2)\" stroke-width=\"1.5\"><path d=\"M4 12.25h12M5.75 12.25a4.25 4.25 0 0 1 8.5 0M10.25 2v2M4.5 5l1.5 1.5M15.5 5 14 6.5\"/></g>",
   "files": "<g transform=\"scale(1.2)\" stroke-width=\"1.5\"><path d=\"M4.25 17V4.75a1.5 1.5 0 0 1 1.5-1.5h8.5a1.5 1.5 0 0 1 1.5 1.5V17M3.25 17h13.5M8.25 17v-3.75h3.5V17\"/><path d=\"M7.25 6.75h1M11.75 6.75h1M7.25 10h1M11.75 10h1\"/></g>",
   "users": "<g transform=\"scale(1.2)\" stroke-width=\"1.5\"><circle cx=\"8\" cy=\"6\" r=\"2.75\"/><path d=\"M2.75 17a5.25 5.25 0 0 1 10.5 0M13 4a2 2 0 0 1 0 4M15 12.25a4 4 0 0 1 2.25 3.6\"/></g>",
@@ -39,6 +122,8 @@ export const iconPaths = {
   "shield": "<g transform=\"scale(1.2)\" stroke-width=\"1.5\"><path d=\"M10 2.25 16.75 5v5c0 3.75-2.8 6.75-6.75 7.75C6.05 16.75 3.25 13.75 3.25 10V5ZM7.25 9.75l2 2 3.5-3.5\"/></g>",
   "type": "<g transform=\"scale(1.2)\" stroke-width=\"1.5\"><path d=\"M4.5 16.5 10 3.5l5.5 13M6.75 11.25h6.5\"/></g>",
   "moon": "<g transform=\"scale(1.2)\" stroke-width=\"1.5\"><path d=\"M16.5 12.5A6.5 6.5 0 0 1 7.5 3a6.75 6.75 0 1 0 9 9.5Z\"/></g>",
+  "folder": '<path d="M3 8V6a2 2 0 0 1 2-2h4l3 3h7a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8Zm0 2h18"/>',
+  "largeCard": '<rect x="3" y="3" width="18" height="18" rx="3"/><path d="M3 14h18M7 17.5h5"/>',
   "grid": "<g transform=\"scale(1.2)\" stroke-width=\"1.5\"><rect x=\"3.25\" y=\"3.25\" width=\"5.5\" height=\"5.5\" rx=\"1\"/><rect x=\"11.25\" y=\"3.25\" width=\"5.5\" height=\"5.5\" rx=\"1\"/><rect x=\"3.25\" y=\"11.25\" width=\"5.5\" height=\"5.5\" rx=\"1\"/><rect x=\"11.25\" y=\"11.25\" width=\"5.5\" height=\"5.5\" rx=\"1\"/></g>",
   "list": "<g transform=\"scale(1.2)\" stroke-width=\"1.5\"><path d=\"M3 4.25h14M3 10.25h14M3 16.25h14\"/></g>",
   "heart": "<g transform=\"scale(1.2)\" stroke-width=\"1.5\"><path d=\"M10 17s-6.25-3.75-7.5-7.75C1.65 6.5 3.3 4.25 6 4.25c1.7 0 3 1 4 2.5 1-1.5 2.3-2.5 4-2.5 2.7 0 4.35 2.25 3.5 5C16.25 13.25 10 17 10 17Z\"/></g>",

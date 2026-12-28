@@ -9,8 +9,8 @@ type Q<T> = { key: string; fn: (s: KelidStore) => Promise<T> };
 const q = <T,>(key: string, fn: (s: KelidStore) => Promise<T>): Q<T> => ({ key, fn });
 
 export const filesQuery = q('files', async (s) => {
-  const [all, clients] = await Promise.all([s.listListings(), s.listClients()]);
-  return { all, clients };
+  const [all, clients, folders] = await Promise.all([s.listListings(), s.listClients(), s.listFolders()]);
+  return { all, clients, folders };
 });
 
 export const clientsQuery = q('clients', async (s) => {
@@ -35,8 +35,8 @@ export function todayQuery() {
   const dayStart = new Date(`${tehranToday()}T00:00:00+03:30`).toISOString();
   const dayEnd = new Date(new Date(dayStart).getTime() + 86_400_000).toISOString();
   return q(`today:${dayStart}`, async (s) => {
-    const [visits, todos, listings, clients] = await Promise.all([s.listVisits(dayStart, dayEnd), s.listTodos(), s.listListings(), s.listClients()]);
-    return { visits, todos, listings, clients };
+    const [visits, todos, listings, clients, folders] = await Promise.all([s.listVisits(dayStart, dayEnd), s.listTodos(), s.listListings(), s.listClients(), s.listFolders()]);
+    return { visits, todos, listings, clients, folders };
   });
 }
 

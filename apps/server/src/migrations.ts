@@ -647,6 +647,201 @@ export const migrations: readonly string[] = [
   alter table vendor_devices force row level security;
   create policy vendor_only on vendor_devices using (kelid_vendor()) with check (kelid_vendor());
   `,
+  `
+  create table mag_posts (
+    id uuid primary key,
+    author_id uuid not null references vendor_admins(id),
+    slug text unique not null,
+    title text not null,
+    summary text not null,
+    category text not null,
+    cover text not null,
+    cover_alt text not null,
+    content jsonb not null,
+    seo_title text not null,
+    seo_description text not null,
+    minutes integer not null,
+    revision uuid not null default gen_random_uuid(),
+    created_at timestamptz not null default now(),
+    updated_at timestamptz not null default now(),
+    publish_at timestamptz,
+    views integer not null default 0
+  );
+  create index mag_public on mag_posts(publish_at desc) where publish_at is not null;
+  create table mag_images (
+    post_id uuid not null references mag_posts(id) on delete cascade,
+    name text not null,
+    data bytea not null,
+    primary key(post_id, name)
+  );
+  alter table mag_posts enable row level security;
+  alter table mag_posts force row level security;
+  create policy vendor_only on mag_posts using (kelid_vendor()) with check (kelid_vendor());
+  alter table mag_images enable row level security;
+  alter table mag_images force row level security;
+  create policy vendor_only on mag_images using (kelid_vendor()) with check (kelid_vendor());
+  `,
+  `
+  create table mag_slug_history (
+    slug text primary key,
+    post_id uuid not null references mag_posts(id) on delete cascade
+  );
+  alter table mag_slug_history enable row level security;
+  alter table mag_slug_history force row level security;
+  create policy vendor_only on mag_slug_history using (kelid_vendor()) with check (kelid_vendor());
+  `,
+  `
+  create table mag_videos (
+    post_id uuid not null references mag_posts(id) on delete cascade,
+    name uuid not null,
+    mime text not null check(mime in ('video/mp4','video/webm')),
+    data bytea not null,
+    primary key(post_id,name)
+  );
+  alter table mag_videos alter column data set storage external;
+  alter table mag_videos enable row level security;
+  alter table mag_videos force row level security;
+  create policy vendor_only on mag_videos using (kelid_vendor()) with check (kelid_vendor());
+  `,
+  // Preserve unrelated permissions without granting publishing rights to former editors.
+  `
+  select set_config('kelid.vendor', 'on', true);
+  update vendor_admins set roles=array_replace(roles,'magEditor','magWriter'), revision=gen_random_uuid()
+    where 'magEditor'=any(roles);
+  -- The invitation revision is part of the temporary password. Keep it and its original expiry.
+  update vendor_enrollments set roles=array_replace(roles,'magEditor','magWriter')
+    where 'magEditor'=any(roles);
+  select set_config('kelid.vendor', '', true);
+  `,
+  `
+  alter table entities drop constraint entities_kind_check;
+  alter table entities add constraint entities_kind_check check (kind in ('listing', 'client', 'visit', 'todo', 'deal', 'photo', 'folder'));
+  `,
+  `
+  select set_config('kelid.vendor', 'on', true);
+  create function kelid_free(o offices) returns boolean language sql stable as $$
+    select o.plan = 'free' or o.expires_at <= now()
+  $$;
+  create function kelid_free_manager(office uuid) returns uuid language sql stable as $$
+    select id from users where office_id = office and role = 'manager' and removed_at is null order by created_at, id limit 1
+  $$;
+  alter table plans add column free_limit int check (free_limit between 1 and 100000);
+  alter table plans add column free_voice int not null default 5 check (free_voice between 0 and 100000);
+  alter table plans add column free_links int not null default 10 check (free_links between 0 and 100000);
+  alter table office_feature_usage add column saved_voice int not null default 0;
+  alter table office_feature_usage add column saved_links int not null default 0;
+  create table fill_tickets (
+    office_id uuid not null default kelid_office() references offices(id) on delete cascade,
+    id uuid not null default gen_random_uuid(),
+    user_id uuid not null,
+    form text not null check (form in ('listing','client')),
+    feature text not null check (feature in ('voice','links')),
+    created_at timestamptz not null default now(),
+    primary key(office_id, id)
+  );
+  alter table fill_tickets enable row level security;
+  alter table fill_tickets force row level security;
+  create policy office_only on fill_tickets using (office_id = kelid_office()) with check (office_id = kelid_office());
+  create index fill_ticket_age on fill_tickets(office_id, created_at);
+  update terms set gift = 0 where (id = 'half' and gift = 1) or (id = 'year' and gift = 2);
+  alter table plans add constraint free_plan_shape check (
+    (id = 'free' and free_limit is not null and monthly = 0 and seats = 1 and extra_max is null and not hidden and deleted_at is null)
+    or (id <> 'free' and free_limit is null)
+  );
+  -- Keep all paid IDs and historical receipts. Only the default paid offers change.
+  update plans set hidden = true where id = 'solo';
+  update plans set name = 'پلاس', monthly = 2000000, seats = 5, extra_monthly = 200000, extra_max = greatest(extra_max, 50),
+    features = array['هر همکار روی دستگاه خودش، همه هماهنگ', 'نقش مدیر و مشاور برای همکاران', 'شماره مالک فقط برای کسی که مدیر بخواهد', 'فایل نامحدود، ثبت با صدا و خواندن لینک دیوار و شیپور']
+    where id = 'office';
+  update plans set name = 'پرو', monthly = 4000000, seats = 10, extra_monthly = 200000, extra_max = greatest(extra_max, 50),
+    features = array['دعوت همکار فقط با شماره موبایل', 'نقش‌ها و دسترسی‌های جدا', 'فایل نامحدود، ثبت با صدا و خواندن لینک دیوار و شیپور']
+    where id = 'pro';
+  insert into plans (id, icon, name, blurb, seats, monthly, features, free_limit, sort)
+    values ('free', 'solo', 'رایگان', 'برای استفاده شخصی، بدون محدودیت زمانی', 1, 0,
+      array['مدیریت مشتری‌ها و بازدیدها', 'دسترسی آفلاین به فایل‌های ذخیره‌شده'], 15, 0);
+  select set_config('kelid.vendor', '', true);
+  `,
+  `
+  -- Only change offers. Existing offices and their purchased seats keep their terms.
+  select set_config('kelid.vendor', 'on', true);
+  update plans set seats = least(seats, 9),
+    extra_max = case when seats < 9 then 9 end,
+    extra_monthly = case when seats < 9 then extra_monthly end
+    where id = 'office' and coalesce(extra_max, seats) > 9;
+  update plans set seats = 10,
+    extra_max = case when extra_max > 10 then extra_max end,
+    extra_monthly = case when extra_max > 10 then extra_monthly end
+    where id = 'pro' and seats < 10;
+  alter table plans add constraint paid_plan_capacity check (
+    (id <> 'office' or coalesce(extra_max, seats) <= 9) and (id <> 'pro' or seats >= 10)
+  );
+  select set_config('kelid.vendor', '', true);
+  `,
+  `
+  select set_config('kelid.vendor', 'on', true);
+  alter table plans add column annual bigint check (annual between 1000 and 120000000000);
+  alter table plans add column file_limit int check (file_limit between 1 and 100000);
+  alter table plans drop constraint paid_plan_capacity;
+  update plans set free_voice = 0, free_links = 0,
+    features = array['مدیریت مشتری‌ها و پوشه‌بندی فایل‌ها', 'دسترسی آفلاین به فایل‌های ذخیره‌شده'] where id = 'free';
+  -- Capacity changes apply only to new purchases. Existing seats, payments and renewals are retained.
+  update plans set name = 'پرو دفتری', icon = 'briefcase', seats = 5, monthly = 5000000, annual = 50000000,
+    extra_monthly = null, extra_max = null, sort = 5, badge = null, blurb = 'همه امکانات برای تیم دو تا پنج نفره',
+    features = array['اشتراک فایل و تعیین دسترسی همکاران', 'مدیریت فایل نامحدود و مشتری‌ها', 'ثبت با هوش مصنوعی و خواندن لینک آگهی', 'تطبیق مشتری و ملک', 'تقویم، بازدید، قرارداد و گزارش‌ها', 'دسترسی آفلاین به فایل‌های ذخیره‌شده']
+    where id = 'office';
+  update plans set name = 'پرو سازمانی', icon = 'towers', seats = 8, monthly = 6000000, annual = 60000000,
+    extra_monthly = 750000, extra_max = greatest(50, extra_max), sort = 7, blurb = 'همه امکانات برای دفترهای بزرگ',
+    features = array['اشتراک فایل و تعیین دسترسی همکاران', 'مدیریت فایل نامحدود و مشتری‌ها', 'ثبت با هوش مصنوعی و خواندن لینک آگهی', 'تطبیق مشتری و ملک', 'تقویم، بازدید، قرارداد و گزارش‌ها', 'دسترسی آفلاین به فایل‌های ذخیره‌شده']
+    where id = 'pro';
+  insert into plans (id, icon, name, seats, monthly, annual, file_limit, extra_monthly, extra_max, sort, blurb, features) values
+    ('personalplus','gem','پلاس شخصی',1,250000,2000000,200,null,null,2,'برای مدیریت فایل‌های یک مشاور',
+      array['مدیریت مشتری‌ها و پوشه‌بندی فایل‌ها','دسترسی آفلاین به فایل‌های ذخیره‌شده']),
+    ('personalpro','crown','پرو شخصی',1,1250000,12500000,null,null,null,3,'همه ابزارهای یک مشاور مستقل',
+      array['مدیریت فایل نامحدود و مشتری‌ها','ثبت با هوش مصنوعی و خواندن لینک آگهی','تطبیق مشتری و ملک','تقویم، بازدید، قرارداد و گزارش‌ها','دسترسی آفلاین به فایل‌های ذخیره‌شده']),
+    ('officeplus','office','پلاس دفتری',5,1000000,10000000,200,null,null,4,'یک مبلغ ثابت برای کل دفتر',
+      array['اشتراک فایل بین همکاران','مدیریت مشتری‌ها و پوشه‌بندی فایل‌ها','دسترسی آفلاین به فایل‌های ذخیره‌شده']),
+    ('orgplus','large','پلاس سازمانی',8,1400000,14000000,200,175000,50,6,'مدیریت فایل برای دفترهای بزرگ',
+      array['اشتراک فایل بین همکاران','مدیریت مشتری‌ها و پوشه‌بندی فایل‌ها','دسترسی آفلاین به فایل‌های ذخیره‌شده']);
+  alter table plans add constraint paid_plan_capacity check (
+    (id not in ('personalplus','personalpro') or (seats = 1 and extra_max is null)) and
+    (id not in ('officeplus','office') or (seats = 5 and extra_max is null)) and
+    (id not in ('orgplus','pro') or seats >= 8) and
+    ((id in ('personalplus','officeplus','orgplus')) = (file_limit is not null))
+  );
+  select set_config('kelid.vendor', '', true);
+  `,
+  // انتقال مصرف و رزرو کدهای خصوصی فعال به حساب دفتر با نگه داشتن مهلت رزرو.
+  `
+  do $private_code_accounts$
+  declare
+    p record;
+    held_until timestamptz;
+  begin
+    perform set_config('kelid.vendor', 'on', true);
+    for p in
+      select pay.office_id, pay.id, pay.code_key, pay.status, pay.created_at,
+             encode(sha256(convert_to('office:' || pay.office_id::text || ':' || plan.code_hash, 'UTF8')), 'hex') as account_key
+        from payments pay join plans plan on plan.id = pay.plan
+       where pay.code_key is not null and pay.status in ('pending', 'paid') and plan.code_until > now()
+         and pay.code_key = encode(sha256(convert_to(pay.created_by::text || ':' || plan.code_hash, 'UTF8')), 'hex')
+    loop
+      perform set_config('kelid.office_id', p.office_id::text, true);
+      update payments set code_key = p.account_key
+       where office_id = p.office_id and id = p.id and code_key = p.code_key and status = p.status;
+      if not found then raise exception 'payment changed during private code migration'; end if;
+
+      perform set_config('kelid.discount_key', p.code_key, true);
+      delete from discount_claims where usage_key = p.code_key and payment_id = p.id
+        returning reserved_until into held_until;
+      perform set_config('kelid.discount_key', p.account_key, true);
+      insert into discount_claims (usage_key, payment_id, status, reserved_until)
+        values (p.account_key, p.id, p.status, coalesce(held_until, p.created_at + interval '30 minutes'));
+    end loop;
+    perform set_config('kelid.discount_key', '', true);
+    perform set_config('kelid.office_id', '', true);
+    perform set_config('kelid.vendor', '', true);
+  end $private_code_accounts$;
+  `,
 ];
 
 /** migrationهای اجرانشده را در یک تراکنش اجرا می‌کند؛ قفل advisory دو نمونهٔ هم‌زمان سرور را پشت هم می‌گذارد. */

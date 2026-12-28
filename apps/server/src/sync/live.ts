@@ -29,6 +29,11 @@ export async function announce(db: Queryable, office: string, device: string): P
   await db.query('select pg_notify($1, $2)', [LIVE_CHANNEL, JSON.stringify({ o: office, d: device } satisfies Message)]);
 }
 
+/** PostgreSQL delivers this only on commit. No titles or unpublished IDs leave the transaction. */
+export async function announceMagazine(db: Queryable) {
+  await db.query('select pg_notify($1, $2)', [VENDOR_CHANNEL, 'mag']);
+}
+
 /** مدیر پنلی که غیرفعال شد، اتصال زنده‌اش همان لحظه بسته می‌شود. */
 export async function kickVendor(db: Queryable, admin: string): Promise<void> {
   await db.query('select pg_notify($1, $2)', [VENDOR_CHANNEL, `kick:${admin}`]);
@@ -65,6 +70,7 @@ export class LiveHub {
   private devices = new Map<string, Set<LiveListener>>();
   private count = 0;
   private vendors = new Set<VendorListener>();
+  private magazine?: () => void;
   private vendorQueue = new Set<string>();
   private vendorTimer: ReturnType<typeof setTimeout> | undefined;
   private client: PoolClient | null = null;
@@ -89,6 +95,11 @@ export class LiveHub {
     // پنجرهٔ ششم همان مدیر جای قدیمی‌ترین را می‌گیرد، نه این‌که رد شود.
     if (mine.length >= LIVE_MAX.admin) mine[0]!.close();
     return true;
+  }
+
+  watchMagazine(refresh: () => void) {
+    this.magazine = refresh;
+    return () => { this.magazine = undefined; };
   }
 
   addVendor(l: VendorListener): () => void {
@@ -173,7 +184,7 @@ export class LiveHub {
   }
 
   private later() {
-    if (this.closed || (!this.count && !this.vendors.size)) return;
+    if (this.closed || (!this.count && !this.vendors.size && !this.magazine)) return;
     clearTimeout(this.retry);
     this.retry = setTimeout(() => void this.ready(), 2_000);
   }
@@ -203,6 +214,7 @@ export class LiveHub {
   }
 
   private vendor(payload: string | undefined) {
+    if (payload === 'mag') return this.magazine?.();
     if (!payload || !this.vendors.size) return;
     if (payload.startsWith('kick:')) {
       const admin = payload.slice(5);
@@ -219,6 +231,7 @@ export class LiveHub {
   }
 
   private pingAll() {
+    this.magazine?.();
     for (const set of this.offices.values()) for (const l of set) l.ping();
     // پنل هم بعد از قطع و وصل یک بار همه‌چیز را تازه می‌کند (فهرست خالی = همه).
     for (const v of this.vendors) v.changed([]);

@@ -3,7 +3,7 @@ import { AppState } from 'react-native';
 import { runAction } from './actions';
 import { fetch as expoFetch } from 'expo/fetch';
 import { SyncEngine, httpSyncApi, type SyncEnv, type SyncStatus } from '@kelid/core/client';
-import { API_URL } from './auth/api';
+import { API_URL, authApi } from './auth/api';
 import { useAuth } from './auth/AuthContext';
 import { getSyncTarget, useStore } from './data';
 
@@ -61,7 +61,7 @@ export function syncNow() {
 
 /** وقتی وارد حساب شده‌اید همگام‌سازی پشت صحنه کار می‌کند. چیزی نمایش نمی‌دهد. */
 export function SyncRunner() {
-  const { session, withToken } = useAuth();
+  const { session, withToken, updateLicense } = useAuth();
   const store = useStore();
   const token = useRef(withToken);
   useEffect(() => {
@@ -74,11 +74,20 @@ export function SyncRunner() {
     if (!office || !target || !api) return;
     const e = new SyncEngine(target, api, (fn) => token.current(fn), office, appEnv);
     setEngine(e);
+    const refresh = () => {
+      void token.current(authApi.billing).then(b => {
+        if (engine === e) updateLicense(b.license);
+      }).catch(() => {});
+    };
+    const off = onLiveBilling(refresh);
+    const wake = appEnv.onWake(refresh);
     e.start();
     return () => {
+      off();
+      wake();
       if (engine === e) setEngine(null);
     };
-  }, [office]);
+  }, [office, updateLicense]);
 
   // دادهٔ نمونه مال حالت بی‌حساب است و هرگز فرستاده نمی‌شود.
   useEffect(() => {

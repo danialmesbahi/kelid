@@ -26,6 +26,9 @@ test('each property type has its own fields on a narrow phone', async ({ page })
     ['زمین', 'وضعیت بنا', 'کلنگی'],
   ] as const) {
     await kind(page, name);
+    const options = page.locator('.listing-features label.chk');
+    expect(await options.count()).toBeGreaterThan(0);
+    await expect(options.locator('svg.amenity-icon')).toHaveCount(await options.count());
     await choose(page, control, option);
     await expect(page.getByRole('button', { name: control + ': ' + option })).toBeVisible();
     await expect(page.getByLabel('مساحت زمین (مترمربع)')).toHaveCount(name === 'ویلایی' ? 1 : 0);
@@ -67,6 +70,7 @@ test('amenities stack on narrow phones and return to two columns when room allow
     await other.fill(custom);
     await other.press('Enter');
     await expect(features.getByRole('checkbox', { name: custom })).toBeChecked();
+    await expect(features.locator('label').filter({hasText: custom}).locator('.amenity-icon')).toHaveCount(0);
     expect(await features.evaluate((el) => [el, ...el.querySelectorAll('label')].every((item) => item.scrollWidth <= item.clientWidth + 1))).toBe(true);
   }
 });
