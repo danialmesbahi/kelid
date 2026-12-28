@@ -48,8 +48,10 @@ async function checkLandingPreview(outDir: string, paths: string[]) {
       const socials = footer.match(/<nav class="ftr-socials"[^>]*>[\s\S]*?<\/nav>/)?.[0] ?? '';
       const instagram = socials.match(/<a href="https:\/\/www\.instagram\.com\/boomelk\.ir\/"[^>]*>[\s\S]*?<\/a>/)?.[0] ?? '';
       expect(instagram).toContain('aria-label="بوملک در اینستاگرام @boomelk.ir');
+      expect(socials).not.toContain('href="/mag/"');
+      expect(footer.match(/href="\/mag\/"/g)).toHaveLength(1);
       expect(instagram).toContain('<svg');
-      expect(instagram.replace(/<[^>]+>/g, '').trim()).toBe('');
+      expect(socials.replace(/<[^>]+>/g, '').trim()).toBe('');
       expect(html.match(/<h1\b/g), path).toHaveLength(1);
       expect(html).not.toContain('noindex');
       for (const [, href] of html.matchAll(/<a\b[^>]*\shref="([^"]+)"/g)) {
@@ -100,8 +102,8 @@ it('identifies Boomelk without publishing temporary domain verification tags or 
     const pages = readdirSync(dir, { recursive: true, encoding: 'utf8' }).filter((name) => name.endsWith('.html'));
     const paths = guides.map(guidePath);
     expect(new Set(paths).size).toBe(3);
-    await checkLandingPreview(dir, paths);
-    expect(pages.map((p) => p.replaceAll('\\', '/')).sort()).toEqual(['404.html', 'index.html', ...paths.map((p) => p.slice(1) + 'index.html')].sort());
+    await checkLandingPreview(dir, [...paths, '/mag/']);
+    expect(pages.map((p) => p.replaceAll('\\', '/')).sort()).toEqual(['404.html', 'index.html', 'mag/index.html', ...paths.map((p) => p.slice(1) + 'index.html')].sort());
     const sealQuery = 'id=9337962&amp;Code=i7JVsFDlWRrWfBlLYnizR1T6THrceqIp';
     for (const page of pages) {
       const source = read(page);
@@ -118,7 +120,8 @@ it('identifies Boomelk without publishing temporary domain verification tags or 
     expect(robots).toContain('User-agent: OAI-SearchBot');
     expect(robots).toContain('User-agent: *\nAllow: /');
     expect(robots).toContain('Sitemap: ' + site + '/sitemap.xml');
-    expect(Array.from(read('sitemap.xml').matchAll(/<loc>([^<]+)<\/loc>/g), (m) => m[1])).toEqual([site + '/', ...paths.map((path) => site + path)]);
+    expect(robots).toContain('Sitemap: ' + site + '/mag/sitemap.xml');
+    expect(Array.from(read('sitemap.xml').matchAll(/<loc>([^<]+)<\/loc>/g), (m) => m[1])).toEqual([site + '/', ...paths.map((path) => site + path), site + '/mag/']);
 
     const html = read('index.html');
     expect(html.match(/<h1\b/g)).toHaveLength(1);

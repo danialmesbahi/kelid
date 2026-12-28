@@ -30,6 +30,12 @@
   grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
   align-items: start;
 }
+.fgrid.sk-file-grid {
+  padding-inline: 0;
+}
+.sk-file-grid .skel:first-child {
+  aspect-ratio: 5 / 4;
+}
 .sk-month {
   grid-template-columns: repeat(7, minmax(0, 1fr));
   gap: 6px;

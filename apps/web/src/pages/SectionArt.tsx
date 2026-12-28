@@ -1,9 +1,10 @@
 import { useId } from 'react';
 
-export type SectionName = 'calendar' | 'deals' | 'reports' | 'plan' | 'support';
+export type SectionName = 'folder' | 'calendar' | 'deals' | 'reports' | 'plan' | 'support';
 
 // رنگ رویهٔ هر نگاره؛ همه از توکن‌ها تا حالت تیره هم درست باشد
 const enamel = {
+  folder: ['var(--pri)', 'var(--full)'],
   calendar: ['var(--pri)', 'var(--full)'],
   deals: ['var(--brass)', 'var(--pri)'],
   reports: ['var(--pri-text)', 'var(--pri)'],
@@ -32,6 +33,16 @@ export function SectionArt({ name }: { name: SectionName }) {
       </defs>
 
       <ellipse cx="32" cy="54" rx="25" ry="5" fill={`url(#${prefix}-shadow)`} />
+
+      {name === 'folder' && (
+        <g transform="rotate(-7 32 32)">
+          <path d="M9 45V17q0-5 5-5h10l6 6h18q5 0 5 5v22q0 5-5 5H14q-5 0-5-5Z" fill="var(--brass)" />
+          <rect x="14" y="20" width="35" height="24" rx="3" fill="var(--deep-ink)" />
+          <path d="M11 24h42q4 0 3.5 4l-3 18q-.8 5-6 5H16q-5 0-6-5L7.5 28Q7 24 11 24Z" fill={face} />
+          <path d="M12 31q-1-4 3-4h17" fill="none" stroke="var(--paper)" strokeWidth="2" opacity=".4" />
+          <path d="m24 37 8-7 8 7m-14-1v8h4v-5h4v5h4v-8" fill="none" stroke="var(--brass)" strokeWidth="2.6" />
+        </g>
+      )}
 
       {name === 'calendar' && (
         <g transform="rotate(-7 32 32)">

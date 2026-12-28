@@ -1,4 +1,5 @@
-import { withOffice, type Pool } from '../db';
+import type { FreeLimits } from '@kelid/core/plans';
+import { withOffice, type Db, type Pool } from '../db';
 
 type Feature = 'voice' | 'divar' | 'sheypoor';
 type Usage = Record<Feature | 'listings' | 'clients', number>;
@@ -33,4 +34,43 @@ export function officeUsage(pool: Pool, officeId: string) {
     );
     return rows[0]!;
   });
+}
+
+// Only a successful save consumes a ticket. No audio, ad text or URL is stored.
+// The sync transaction deletes the ticket, so a retry cannot charge it twice.
+export function fillTicket(pool: Pool, office: string, user: string, form: 'listing' | 'client', feature: 'voice' | 'links') {
+  return withOffice(pool, office, async (db) => {
+    await db.query("delete from fill_tickets where created_at < now() - interval '90 days'");
+    const { rows } = await db.query<{ id: string }>(
+      'insert into fill_tickets(user_id, form, feature) values ($1, $2, $3) returning id', [user, form, feature],
+    );
+    return rows[0]!.id;
+  });
+}
+
+export type FillSave = { id: string; form: 'listing' | 'client'; feature: 'voice' | 'links' };
+
+export async function chargeFills(db: Db, user: string, saves: FillSave[], left: FreeLimits | null) {
+  if (!saves.length) return true;
+  // A user may have several drafts open while only one credit remains.
+  const { rows } = await db.query<{ id: string; feature: FillSave['feature'] }>(
+    `select t.id, t.feature from fill_tickets t where t.user_id = $2 and exists (
+       select 1 from jsonb_to_recordset($1::jsonb) as a(id uuid, form text, feature text)
+        where t.id = a.id and t.form = a.form and t.feature = a.feature
+     ) for update`,
+    [JSON.stringify(saves), user],
+  );
+  if (!rows.length) return true;
+  const voice = rows.filter(r => r.feature === 'voice').length;
+  const links = rows.length - voice;
+  if (left && (voice > left.voice || links > left.links)) return false;
+  await db.query('delete from fill_tickets where id = any($1::uuid[])', [rows.map(r => r.id)]);
+  await db.query(
+    `insert into office_feature_usage (saved_voice, saved_links) values ($1, $2)
+     on conflict (office_id) do update set
+       saved_voice = office_feature_usage.saved_voice + excluded.saved_voice,
+       saved_links = office_feature_usage.saved_links + excluded.saved_links`,
+    [voice, links],
+  );
+  return true;
 }

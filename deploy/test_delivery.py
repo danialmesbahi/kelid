@@ -57,6 +57,18 @@ class DeliveryTest(unittest.TestCase):
         self.assertIn('location / { return 308 https://$host$request_uri; }', http)
         self.assertNotIn('@older_assets', http)
 
+    def test_magazine_routes_follow_the_selected_server(self):
+        template = (Path(__file__).parent / 'nginx.conf.template').read_text()
+        for port in (3000, 3001):
+            conf = d.render(template, 'boomelk.ir', self.old, self.new, port).decode()
+            for route in ('location = /admin/mag {', 'location ^~ /mag/ {'):
+                block = conf.split(route, 1)[1].split('}', 1)[0]
+                self.assertIn(f'proxy_pass http://127.0.0.1:{port};', block)
+            site = conf.split('server_name boomelk.ir;', 1)[1]
+            self.assertIn('Permissions-Policy "camera=(), microphone=(), geolocation=()" always', site)
+        with self.assertRaisesRegex(d.Rejected, 'incomplete nginx template'):
+            d.render(template.replace('proxy_pass http://127.0.0.1:3000;', '', 1), 'boomelk.ir', self.old, self.new, 3000)
+
     def test_artifact_origin(self):
         row = dict(head_sha=SHA, head_branch='main', event='push', head_repository=dict(full_name=d.REPO),
                    status='completed', conclusion='success', created_at='2025-01-01T00:00:00Z', id=RUN[0], run_attempt=RUN[1])

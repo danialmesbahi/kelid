@@ -26,6 +26,42 @@ test('listing map starts inline, preserves the typed address and removes a confi
   await expect(address).toHaveValue('کوچه نمونه');
 });
 
+for (const client of [false, true]) {
+  test(`one finger pans the ${client ? 'client' : 'listing'} map without scrolling or saving the form`, async ({ page, context }) => {
+    await page.goto(client ? '/clients/new' : '/add');
+    if (client) await page.getByRole('button', { name: 'افزودن موقعیت جدید' }).click();
+    const map = page.locator('.lp');
+    await expect(map.getByRole('button', { name: 'بزرگ‌نمایی', exact: true })).toBeEnabled({ timeout: 15000 });
+    const canvas = map.locator('canvas').first();
+    await canvas.evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
+    const box = (await canvas.boundingBox())!;
+    const y = box.y + box.height / 2;
+    const x = box.x + box.width / 2;
+    const top = await page.evaluate(() => scrollY);
+    const touch = await context.newCDPSession(page);
+    try {
+      await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
+      for (let i = 1; i <= 6; i++) {
+        await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y: y - i * 10 }] });
+      }
+      await expect(map.locator('.lp-pin.lift')).toBeVisible();
+      await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    } finally {
+      await touch.detach();
+    }
+    await expect(map.locator('.lp-pin.on:not(.lift)')).toBeVisible();
+    expect(await page.evaluate(() => scrollY)).toBeCloseTo(top, 0);
+    if (client) {
+      await expect(map.getByLabel('نام محله روی نقشه')).toBeVisible();
+      await map.getByRole('button', { name: 'انصراف' }).click();
+      await expect(page.locator('.client-hood')).toHaveCount(0);
+    } else {
+      await expect(map.getByRole('button', { name: 'تأیید موقعیت' })).toBeEnabled();
+      await expect(map.getByRole('button', { name: 'حذف موقعیت' })).toHaveCount(0);
+    }
+  });
+}
+
 // Two named features at the center of z14/10531/6449. No live map request.
 function addressTile() {
   const tile = new PbfWriter();

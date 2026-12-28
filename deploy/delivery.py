@@ -199,7 +199,9 @@ def render(template, domain, old, new, port):
         config = config.replace(root, f'root {new}/{app};\n'
                                 '    location /assets/ { try_files $uri @older_assets; expires 1y; }\n'
                                 f'    location @older_assets {{ root {old}/{app}; try_files $uri =404; expires 1y; }}')
-    require(config.count(f'proxy_pass http://127.0.0.1:{port};') == 2 and not re.search('@[A-Z_]+@', config), 'incomplete nginx template')
+    # API, editor uploads, sync videos and the public magazine must switch together.
+    proxy = f'proxy_pass http://127.0.0.1:{port};'
+    require(config.count(proxy) == 4 and not re.search('@[A-Z_]+@', config), 'incomplete nginx template')
     return config.encode()
 
 

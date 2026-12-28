@@ -1,4 +1,4 @@
-export const SYNC_KINDS = ['listing', 'client', 'visit', 'todo', 'deal', 'photo'] as const;
+export const SYNC_KINDS = ['listing', 'client', 'visit', 'todo', 'deal', 'photo', 'folder'] as const;
 export type SyncKind = (typeof SYNC_KINDS)[number];
 
 /** یک تغییر محلی برای فرستادن؛ fields فقط فیلدهای عوض‌شده‌اند (حذف = { deleted: true }). */

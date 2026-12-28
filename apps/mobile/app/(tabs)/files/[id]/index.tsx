@@ -1,3 +1,5 @@
+import { useFileOnly } from '../../../../src/auth/AuthContext';
+import { featureIcon } from '@kelid/ui/icons';
 import { PageSkeleton } from '../../../../src/Skeleton';
 import { useCallback, useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
@@ -6,6 +8,7 @@ import { callPhone, runAction } from '../../../../src/actions';
 import { router, useLocalSearchParams } from 'expo-router';
 import {
   dealLabel,
+  defaultListingTitle,
   headlinePrice,
   listingFacts,
   listingPlace,
@@ -25,6 +28,7 @@ import { initial } from '../../../../src/people';
 import { ListingPhotos } from '../../../../src/photos';
 import { useToast } from '../../../../src/Toast';
 import { Empty, Icon, Plaque, Segmented, T } from '../../../../src/ui';
+import { ListingFolders, useMyFolders } from '../../../../src/ListingFolders';
 import { useColors } from '../../../../src/theme';
 
 /** پروندهٔ فایل (FileDetailPage وب روی گوشی): برگشت/حذف/ویرایش، پلاک و عنوان، وضعیت، دکمه‌ها، عکس‌ها، مشخصات، قیمت، مالک و مشتری‌های مناسب. */
@@ -32,12 +36,15 @@ export default function FileDetail() {
   const c = useColors();
   const { id } = useLocalSearchParams<{ id: string }>();
   const load = useCallback(async (s: KelidStore) => ({ l: (await s.getListing(id)) ?? null, clients: await s.listClients() }), [id]);
+  const basic = useFileOnly();
   const data = useQuery(`file:${id}`, load);
   const store = useStore();
   const toast = useToast();
   const { session } = useAuth();
   // بدون حساب (فقط همین گوشی) یا مدیر/کسی که اجازه دارد، شمارهٔ مالک را می‌بیند
   const ownerPhones = canSeeOwnerPhone(session);
+  const [showFolders, setShowFolders] = useState(false);
+  const folders = useMyFolders();
   const [showPhone, setShowPhone] = useState(false);
 
   if (!data) return <PageSkeleton kind="detail" />;
@@ -49,7 +56,7 @@ export default function FileDetail() {
       </View>
     );
   const facts = listingFacts(l, true);
-  const matches = data.clients
+  const matches = basic ? [] : data.clients
     .map((cl) => ({ cl, m: matchListing(l, cl.need) }))
     .filter((x) => x.m.score >= 60)
     .sort((a, b) => b.m.score - a.m.score);
@@ -83,6 +90,11 @@ export default function FileDetail() {
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
         <BackButton to="/files" />
         <View style={{ flex: 1 }} />
+        {showFolders && folders && <ListingFolders file={l} folders={folders} listings={[l]} onClose={() => setShowFolders(false)} />}
+        <Pressable accessibilityRole="button" accessibilityLabel="پوشه‌های این فایل" disabled={!folders}
+          onPress={() => setShowFolders(true)} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>
+          <Icon name="folder" color={folders?.some((f) => f.listingIds.includes(l.id)) ? c.priText : c.ink} />
+        </Pressable>
         <Pressable
           onPress={remove}
           accessibilityRole="button"
@@ -119,6 +131,7 @@ export default function FileDetail() {
           <T w="bold" size={24} style={{ lineHeight: 34 }}>
             {listingTitle(l)}
           </T>
+          {!!l.title && <T w="medium" color={c.ink2}>{defaultListingTitle(l)}</T>}
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 14, rowGap: 6 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
               <Icon name="pin" size={16} color={c.mute} />
@@ -200,9 +213,9 @@ export default function FileDetail() {
           </T>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', rowGap: 10 }}>
             {l.features.map((f) => (
-              <View key={f} style={{ width: '33.33%', flexDirection: 'row', alignItems: 'center', gap: 10, paddingLeft: 14 }}>
-                <Icon name="check" size={16} color={c.priText} />
-                <T>{f}</T>
+              <View key={f} style={{ width: '50%', flexDirection: 'row', alignItems: 'center', gap: 7, paddingLeft: 8 }}>
+                <Icon name={featureIcon(f) ?? 'check'} size={22} color={c.priText} />
+                <T style={{ flexShrink: 1 }}>{f}</T>
               </View>
             ))}
           </View>

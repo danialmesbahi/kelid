@@ -1,12 +1,14 @@
 import cluster from 'node:cluster';
+import { folderLimit, freeExhausted, isFileOnly, remainingFree } from '@kelid/core/plans';
 import type { FastifyInstance } from 'fastify';
-import { applyServerChange, decodeHlc, Hlc, SYNC_KINDS, type EntityState, type SyncKind } from '@kelid/core/sync';
+import { applyServerChange, decodeHlc, Hlc, sanitizeFields, SYNC_KINDS, type EntityState, type SyncKind } from '@kelid/core/sync';
 import { authGuard, type AuthOptions } from '../auth/routes';
 import { accessExpiry } from '../auth/tokens';
 import { withOffice } from '../db';
 import { securityHeaders } from '../headers';
 import { announce, type LiveHub } from './live';
-import { requireActive } from '../billing/subscription';
+import { chargeFills, type FillSave } from './usage';
+import { readSubscription, requireActive } from '../billing/subscription';
 import { PhotoBlobs, sniffImage, sniffVideo, type ImageMime, type PhotoPart } from '../storage/photos';
 
 export const PUSH_MAX = 500;
@@ -67,6 +69,14 @@ const OWNED = new Set<SyncKind>(['listing', 'client']);
  * خصوصی/عمومی کردن هم فقط کار ثبت‌کننده است؛ رکوردهای قدیمی که ثبت‌کننده ندارند عمومی می‌مانند.
  */
 export function ownedChange(kind: SyncKind, incoming: Record<string, unknown>, current: Record<string, unknown> | undefined, me: string): Record<string, unknown> | null {
+  // پوشه شخصی است، حتی مدیر دفتر به پوشهٔ عضو دیگر دسترسی ندارد.
+  if (kind === 'folder') {
+    if (current && current.createdBy !== me) return null;
+    const fields = sanitizeFields('folder', incoming);
+    if (!current && (!fields.name || !fields.listingIds)) return null;
+    fields.createdBy = me;
+    return fields;
+  }
   if (!OWNED.has(kind)) return incoming;
   const owner = current?.createdBy;
   if (current && current.private === true && owner !== me) return null;
@@ -120,7 +130,7 @@ const pullSchema = {
   querystring: {
     type: 'object',
     additionalProperties: false,
-    properties: { cursor: { type: 'string', pattern: '^[0-9]{1,19}$' }, limit: { type: 'integer', minimum: 1, maximum: PULL_MAX } },
+    properties: { folders: { type: 'string', enum: ['1'] }, cursor: { type: 'string', pattern: '^[0-9]{1,19}$' }, limit: { type: 'integer', minimum: 1, maximum: PULL_MAX } },
   },
 } as const;
 
@@ -135,13 +145,13 @@ export async function syncRoutes(app: FastifyInstance, { pool, jwtSecret, hub, p
   // هر پروسهٔ cluster گره جدای خودش را دارد تا دو زمان سرور هیچ‌وقت یکی نشوند.
   const serverClock = new Hlc(cluster.worker ? `srv${cluster.worker.id.toString(36)}` : 'srv');
 
-  app.post('/sync/push', { preHandler: writable, bodyLimit: 8 * 1024 * 1024, schema: pushSchema }, async (req) => {
+  app.post('/sync/push', { preHandler: requireAuth, bodyLimit: 8 * 1024 * 1024, schema: pushSchema }, async (req, reply) => {
     const changes = (req.body as { changes: Change[] }).changes;
     const office = req.auth!.off;
     const phones = req.member!.ownerPhones;
     const me = req.auth!.sub;
     let maxHlc: string | null = null;
-    await withOffice(pool, office, async (db) => {
+    const blocked = await withOffice(pool, office, async (db) => {
       // ارسال‌های هم‌زمان یک دفتر پشت هم؛ هم ترتیب نسخه‌ها درست می‌ماند هم پلاک تکراری داده نمی‌شود.
       await db.query('select pg_advisory_xact_lock(hashtext($1))', [`kelid:sync:${office}`]);
       const kinds = changes.map((c) => c.kind);
@@ -152,6 +162,8 @@ export async function syncRoutes(app: FastifyInstance, { pool, jwtSecret, hub, p
       );
       const states = new Map<string, EntityState>(rows.map((r) => [`${r.kind}:${r.id}`, { fields: r.fields, clocks: r.clocks }]));
       const dirty = new Set<string>();
+      let added = 0;
+      const fills: FillSave[] = [];
       // فایل‌هایی که خصوصی یا عمومی شدند؛ عکس‌هایشان هم باید دوباره به دستگاه‌ها برسد (یا از آن‌ها پاک شود).
       const flipped = new Set<string>();
       let taken: Set<number> | null = null;
@@ -168,7 +180,8 @@ export async function syncRoutes(app: FastifyInstance, { pool, jwtSecret, hub, p
         const cur = states.get(key);
         // پلاک‌های گرفته‌شده فقط وقتی خوانده می‌شوند که فایل تازه‌ای آمده باشد.
         const plaques = c.kind === 'listing' && typeof cur?.fields.plaque !== 'number' ? await assignPlaque() : null;
-        const owned = ownedChange(c.kind, c.fields, cur?.fields, me);
+        const { fillTickets, ...incoming } = c.fields;
+        const owned = ownedChange(c.kind, incoming, cur?.fields, me);
         if (!owned) continue;
         const fields = !phones && c.kind === 'listing' ? keepOwnerPhone(owned, cur?.fields) : owned;
         const { state, changed } = applyServerChange(cur, { kind: c.kind, fields, hlc }, (proposed) => {
@@ -177,13 +190,52 @@ export async function syncRoutes(app: FastifyInstance, { pool, jwtSecret, hub, p
           return p;
         });
         if (!changed) continue;
+        if (c.kind === 'listing' && !cur) added++;
+        if ((c.kind === 'listing' || c.kind === 'client') && state.fields.deleted !== true && fillTickets && typeof fillTickets === 'object') {
+          for (const feature of ['voice', 'links'] as const) {
+            const id = (fillTickets as Record<string, unknown>)[feature];
+            if (typeof id === 'string' && /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(id)) {
+              fills.push({ id, form: c.kind, feature });
+            }
+          }
+        }
         if (c.kind === 'listing' && cur && (cur.fields.private === true) !== (state.fields.private === true)) flipped.add(c.id);
         states.set(key, state);
         dirty.add(key);
         if (!maxHlc || hlc > maxHlc) maxHlc = hlc;
       }
 
+      // Check the current allowance under the office lock. A retry of the last
+      // accepted batch must still be acknowledged after it exhausted the quota.
+      const sub = await readSubscription(db, office);
+      if (!sub?.active) return { error: 'subscription' };
       if (!dirty.size) return;
+      if (isFileOnly(sub) && (fills.length || [...dirty].some(key => /^(visit|deal|todo):/.test(key)))) {
+        return { error: 'upgrade_required' };
+      }
+      if (added && sub.fileLimit && sub.used.files + added > sub.fileLimit) return { error: 'file_limit', limit: sub.fileLimit };
+      const folderMax = folderLimit(sub);
+      if (folderMax && kinds.includes('folder')) {
+        // Compare original rows with the final batch, including retries and deletes.
+        const before = new Map(rows.filter(r => r.kind === 'folder').map(r => [r.id, r.fields]));
+        let addedFolders = 0;
+        for (const key of dirty) {
+          if (!key.startsWith('folder:')) continue;
+          const old = before.get(key.slice('folder:'.length));
+          const next = states.get(key)!.fields;
+          addedFolders += Number(next.deleted !== true) - Number(!!old && old.deleted !== true);
+        }
+        if (addedFolders > 0) {
+          const count = await db.query<{ n: number }>(
+            `select count(*)::int as n from entities where office_id = $1 and kind = 'folder'
+             and fields ->> 'createdBy' = $2 and (fields ->> 'deleted') is distinct from 'true'`, [office, me]);
+          if (count.rows[0]!.n + addedFolders > folderMax) return { error: 'folder_limit', limit: folderMax };
+        }
+      }
+      const left = sub.plan === 'free' ? remainingFree(sub.fallback, sub.used) : null;
+      if (left && freeExhausted(sub.fallback, sub.used)) return { error: 'upgrade_required' };
+      if (left && added > left.files) return { error: 'file_limit', limit: sub.fallback.files };
+      if (!await chargeFills(db, me, fills, left)) return { error: 'upgrade_required' };
       const records = [...dirty].map((key) => {
         const i = key.indexOf(':');
         const s = states.get(key)!;
@@ -198,8 +250,12 @@ export async function syncRoutes(app: FastifyInstance, { pool, jwtSecret, hub, p
       if (flipped.size) {
         await db.query("update entities set version = nextval('entity_version') where kind = 'photo' and fields ->> 'listingId' = any($1::text[])", [[...flipped]]);
       }
+      if (fills.length || added) {
+        await db.query("select pg_notify('kelid_live', json_build_object('o', $1::text, 'k', 'billing')::text)", [office]);
+      }
       await announce(db, office, req.auth!.dev);
     });
+    if (blocked) return reply.status(402).send(blocked);
     return { ok: true, hlc: maxHlc };
   });
 
@@ -309,7 +365,7 @@ export async function syncRoutes(app: FastifyInstance, { pool, jwtSecret, hub, p
   });
 
   app.get('/sync/pull', { preHandler: requireAuth, schema: pullSchema }, async (req, reply) => {
-    const q = req.query as { cursor?: string; limit?: number };
+    const q = req.query as { cursor?: string; limit?: number; folders?: string };
     const limit = q.limit ?? PULL_MAX;
     // fields همان متن JSON دیتابیس است و دست‌نخورده در پاسخ می‌نشیند؛ parse و دوباره stringify کردن هزاران فایل
     // پرهزینه‌ترین کار سرور زیر بار بود. بزرگ‌ترین زمان هر ردیف هم در خود دیتابیس حساب می‌شود.
@@ -323,8 +379,11 @@ export async function syncRoutes(app: FastifyInstance, { pool, jwtSecret, hub, p
                     select 1 from entities l where l.kind = 'listing' and l.id = e.fields ->> 'listingId'
                       and l.fields ->> 'private' = 'true' and l.fields ->> 'createdBy' is distinct from $3)
                   else false end as hidden
-           from entities e where e.version > $1 order by e.version limit $2) x order by version`,
-        [q.cursor ?? '0', limit, req.auth!.sub],
+           from entities e where e.version > $1
+             and (e.kind <> 'folder' or ($4::boolean and e.fields ->> 'createdBy' = $3))
+           order by e.version limit $2) x order by version`,
+        // نسخه‌های قدیمی جدول پوشه ندارند و نوع ناشناخته دریافت نمی‌کنند.
+        [q.cursor ?? '0', limit, req.auth!.sub, q.folders === '1'],
       );
       return r.rows;
     });

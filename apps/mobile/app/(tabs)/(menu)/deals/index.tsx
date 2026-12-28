@@ -1,3 +1,5 @@
+import { Redirect as ProRedirect } from 'expo-router';
+import { useFileOnly } from '../../../../src/auth/AuthContext';
 import { PageSkeleton } from '../../../../src/Skeleton';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
@@ -30,6 +32,10 @@ const openAll = (stage: DealStage | '') => router.push({ pathname: '/all-deals',
 
 /** خط معامله‌ها روی گوشی (DealsPage وب): زبانه‌های مرحله و کارت‌های همان مرحله. */
 export default function Deals() {
+  return useFileOnly() ? <ProRedirect href="/plans" /> : <DealsContent />;
+}
+
+function DealsContent() {
   const c = useColors();
   const data = useQuery('deals', load);
   const [tab, setTab] = useState<Live>('talking');

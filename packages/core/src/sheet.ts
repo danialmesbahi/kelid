@@ -1,13 +1,13 @@
 // ورود فایل‌ها از جدول (اکسل یا CSV): ستون‌ها از روی سرتیترشان شناخته می‌شوند و هر ردیف یک فایل می‌شود.
 // همه‌چیز قاعده‌ای است و بی اینترنت کار می‌کند؛ ردیفی که محله، متراژ یا مبلغ لازم را ندارد کنار می‌رود و دلیلش گفته می‌شود.
 import { listingPriceErrors } from './listingPrice';
-import type { DealType, PropertyKind } from './model';
+import { normalizeListingTitle, type DealType, type PropertyKind } from './model';
 import { normalizeForSearch, toEnDigits } from './persian';
 import type { NewListing } from './store';
 
 export type SheetField =
   | 'deal' | 'kind' | 'neighborhood' | 'street' | 'address' | 'area' | 'bedrooms' | 'floor' | 'floorsTotal' | 'yearBuilt'
-  | 'total' | 'deposit' | 'monthlyRent' | 'ownerName' | 'ownerPhone' | 'description' | 'features';
+  | 'total' | 'deposit' | 'monthlyRent' | 'ownerName' | 'ownerPhone' | 'description' | 'features' | 'title';
 
 /** نام فارسی هر ستون، به همان ترتیبی که در فهرست انتخاب و نمونهٔ دانلودی می‌آید. */
 export const SHEET_FIELDS: ReadonlyArray<{ field: SheetField; label: string }> = [
@@ -28,6 +28,7 @@ export const SHEET_FIELDS: ReadonlyArray<{ field: SheetField; label: string }> =
   { field: 'ownerPhone', label: 'تلفن مالک' },
   { field: 'description', label: 'توضیحات' },
   { field: 'features', label: 'امکانات' },
+  { field: 'title', label: 'عنوان فایل' },
 ];
 
 // نام‌هایی که دفترها برای ستون‌ها می‌گذارند؛ اول جور شدن کامل، بعد «شامل بودن» (بلندترها اول).
@@ -49,6 +50,7 @@ const SYNONYMS: ReadonlyArray<[SheetField | null, string[]]> = [
   ['area', ['متراژ', 'مساحت', 'زیربنا', 'متر']],
   ['bedrooms', ['تعداد خواب', 'خواب', 'اتاق']],
   ['floor', ['طبقه']],
+  ['title', ['عنوان فایل', 'عنوان ملک', 'عنوان آگهی', 'عنوان']],
   ['description', ['توضیحات', 'توضیح', 'یادداشت']],
   ['features', ['امکانات', 'ویژگی ها', 'ویژگیها', 'ویژگی']],
 ];
@@ -229,6 +231,7 @@ export function sheetRows(table: readonly (readonly string[])[], columns: readon
       notes,
       listing: {
         deal,
+        title: normalizeListingTitle(v.title),
         status: 'active',
         kind: (v.kind ? kindOf(v.kind) : undefined) ?? 'apartment',
         neighborhood: neighborhood.slice(0, 100),
@@ -253,7 +256,7 @@ export function sheetRows(table: readonly (readonly string[])[], columns: readon
 /** نمونهٔ جدول برای دانلود: سرتیترها و یک ردیف مثال؛ با BOM تا اکسل فارسی را درست باز کند. */
 export function sheetTemplate(): string {
   const head = SHEET_FIELDS.map((f) => f.label);
-  const sample = ['فروش', 'آپارتمان', 'سعادت‌آباد', 'سرو', '', '120', '2', '3', '5', '1398', '8.5 میلیارد', '', '', 'آقای رضایی', '09121234567', 'نورگیر، بازسازی شده', 'پارکینگ، انباری، آسانسور'];
+  const sample = ['فروش', 'آپارتمان', 'سعادت‌آباد', 'سرو', '', '120', '2', '3', '5', '1398', '8.5 میلیارد', '', '', 'آقای رضایی', '09121234567', 'نورگیر، بازسازی شده', 'پارکینگ، انباری، آسانسور', 'آپارتمان دوخوابه نزدیک پارک'];
   const q = (s: string) => (/[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s);
   return `\uFEFF${[head, sample].map((r) => r.map(q).join(',')).join('\r\n')}\r\n`;
 }

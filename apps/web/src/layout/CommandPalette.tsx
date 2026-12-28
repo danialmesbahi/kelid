@@ -14,6 +14,7 @@ type Item = { key: string; group: string; to: string; render: () => ReactNode };
 const ACTIONS: Array<{ label: string; to: string; icon: IconName; kbd: string }> = [
   { label: 'ثبت فایل جدید', to: '/add', icon: 'plus', kbd: 'Ctrl N' },
   { label: 'ثبت مشتری جدید', to: '/clients/new', icon: 'user', kbd: '' },
+  { label: 'پوشه‌ها', to: '/folders', icon: 'folder', kbd: '' },
   { label: 'شروع نمایش به مشتری', to: '/show', icon: 'show', kbd: '' },
   { label: 'تنظیمات', to: '/settings', icon: 'set', kbd: '' },
   { label: 'اشتراک و پرداخت', to: '/plans', icon: 'gem', kbd: '' },
@@ -48,7 +49,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
     return [
       ...files.map((l) => ({
         key: l.id, group: 'فایل‌ها', to: `/files/${l.id}`,
-        render: () => (<><Plaque value={l.plaque} deal={l.deal} /><span className="col sp" style={{ lineHeight: 1.45, minWidth: 0 }}><span className="sb">{listingTitle(l)}</span><span className="xs mute">{listingPlace(l)}</span></span><span className="num sb sm" style={{ whiteSpace: 'nowrap' }}>{headlinePrice(l)}</span></>),
+        render: () => (<><Plaque value={l.plaque} deal={l.deal} /><span className="col sp" style={{ lineHeight: 1.45, minWidth: 0 }}><span className="sb fl-t">{listingTitle(l)}</span><span className="xs mute">{listingPlace(l)}</span></span><span className="num sb sm" style={{ whiteSpace: 'nowrap' }}>{headlinePrice(l)}</span></>),
       })),
       ...clients.map((c) => ({
         key: c.id, group: 'مشتری‌ها', to: `/clients?c=${c.id}`,

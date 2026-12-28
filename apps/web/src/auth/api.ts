@@ -124,7 +124,7 @@ export interface Device {
 export type ApiErrorCode =
   | 'account_exists' | 'bad_phone' | 'bad_code' | 'bad_name' | 'bad_password' | 'wrong' | 'expired' | 'too_many' | 'sms_failed' | 'unauthorized' | 'not_found' | 'bad_photo'
   | 'forbidden' | 'no_seat' | 'member' | 'last_manager' | 'self' | 'not_alone'
-  | 'subscription' | 'too_small' | 'no_gateway' | 'gateway'
+  | 'upgrade_required' | 'subscription' | 'too_small' | 'no_gateway' | 'gateway'
   // پلن ارزان‌تر وسط دوره؛ مبلغ از وقتی کاربر دید عوض شده (برنامه دوباره می‌خواند).
   | 'code_limit' | 'code_pending' | 'not_for_sale' | 'downgrade' | 'price_changed' | 'renew_early' | 'term_locked'
   // پر کردن فرم با صدا: سرور سرویس هوش مصنوعی ندارد، سرویس جواب نداد، یا صدا خراب بود.
@@ -279,6 +279,7 @@ export interface AuthApi {
 }
 
 export interface VoiceFill<F extends VoiceForm = VoiceForm> {
+  ticket?: string;
   transcript: string;
   fields: VoiceDraft<F>;
 }
@@ -286,7 +287,7 @@ export interface VoiceFill<F extends VoiceForm = VoiceForm> {
 const CODES: readonly string[] = [
   'account_exists', 'bad_phone', 'bad_code', 'bad_name', 'bad_password', 'wrong', 'expired', 'too_many', 'sms_failed', 'unauthorized', 'not_found', 'bad_photo',
   'forbidden', 'no_seat', 'member', 'last_manager', 'self', 'not_alone',
-  'subscription', 'too_small', 'no_gateway', 'gateway', 'code_limit', 'code_pending', 'not_for_sale', 'downgrade', 'price_changed', 'renew_early', 'term_locked', 'device_limit', 'no_ai', 'ai_failed', 'bad_audio', 'bad_text', 'bad_link', 'link_failed', 'not_property', 'closed', 'bad_file', 'too_big', 'quota',
+  'upgrade_required', 'subscription', 'too_small', 'no_gateway', 'gateway', 'code_limit', 'code_pending', 'not_for_sale', 'downgrade', 'price_changed', 'renew_early', 'term_locked', 'device_limit', 'no_ai', 'ai_failed', 'bad_audio', 'bad_text', 'bad_link', 'link_failed', 'not_property', 'closed', 'bad_file', 'too_big', 'quota',
 ];
 
 /** یک درخواست به سرور بوملک؛ قطع اینترنت ApiError('offline') و 401 ApiError('unauthorized') می‌شود. */
@@ -378,7 +379,7 @@ export function httpApi(base: string): AuthApi {
     voiceFill: async (token, v) => {
       const r = await request<VoiceFill>(root, 'POST', '/ai/voice', v, token, 90_000);
       // پاسخ سرور هم دوباره پاک‌سازی می‌شود تا فرم هیچ‌وقت مقدار عجیب نگیرد.
-      return { transcript: r.transcript, fields: cleanVoiceDraft(v.form, r.fields) };
+      return { ticket: r.ticket, transcript: r.transcript, fields: cleanVoiceDraft(v.form, r.fields) };
     },
     textFill: async (token, v) => {
       const r = await request<VoiceFill>(root, 'POST', '/ai/text', v, token, 60_000);
@@ -386,7 +387,7 @@ export function httpApi(base: string): AuthApi {
     },
     linkFill: async (token, v) => {
       const r = await request<VoiceFill & { description?: string }>(root, 'POST', '/ai/link', v, token, 60_000);
-      return { transcript: r.transcript, fields: cleanVoiceDraft('listing', r.fields), description: typeof r.description === 'string' ? r.description.slice(0, 2000) : '' };
+      return { ticket: r.ticket, transcript: r.transcript, fields: cleanVoiceDraft('listing', r.fields), description: typeof r.description === 'string' ? r.description.slice(0, 2000) : '' };
     },
   };
 }
@@ -402,7 +403,7 @@ function demoApi(): AuthApi {
     if (DEMO_CATALOG_URL) {
       const c = await request<Catalog>(DEMO_CATALOG_URL, 'GET', '/plans');
       if (!c.plans?.length || !c.terms?.length) throw new ApiError('offline');
-      catalog = c;
+      catalog = { ...c, plans: c.plans };
     }
     return structuredClone(catalog);
   };
@@ -411,7 +412,8 @@ function demoApi(): AuthApi {
     const rule = await request<{ discount: number; until: string; shared?: boolean; campaign?: string; perPhone?: number | null }>(
       DEMO_CATALOG_URL, 'POST', '/billing/discount', { plan, code },
     );
-    const key = rule.campaign ? 'kelid.demo.code.' + phone + '.' + rule.campaign : undefined;
+    const scope = rule.shared ? phone : 'office.' + officeOf(phone);
+    const key = rule.campaign ? 'kelid.demo.code.' + scope + '.' + rule.campaign : undefined;
     if (key && rule.perPhone != null) {
       const used = Number(localStorage.getItem(key) ?? 0);
       if (used >= rule.perPhone) throw new ApiError('code_limit');
@@ -476,7 +478,9 @@ function demoApi(): AuthApi {
     const office = officeOf(phone);
     const a = accounts()[phone];
     teams[office] ??= { seats: 5, members: [{ id: `u${phone}`, name: a?.name ?? '', phone, role: 'manager', seeOwnerPhones: true, lastSeenAt: ago(0) }], invites: [] };
-    return teams[office]!;
+    const team = teams[office]!;
+    team.seats = subOf(office).seats;
+    return team;
   };
   const managerTeam = (token: string): Team => {
     const phone = phoneOf(token);
@@ -519,7 +523,7 @@ function demoApi(): AuthApi {
   };
 
   // اشتراک پیش‌نمایش: دفتر نمونه پنج روز آزمایشی مانده دارد تا یادآوری دیده شود. در همین مرورگر می‌ماند.
-  type DemoSub = { plan: PlanId; trial: boolean; expiresAt: string; seats: number; payments: Receipt[] };
+  type DemoSub = { usage?: import('@kelid/core').FreeLimits; plan: PlanId; trial: boolean; expiresAt: string; seats: number; payments: Receipt[] };
   const BILL = 'kelid.demo.billing';
   const DAY = 864e5;
   const subs = (): Record<string, DemoSub> => {
@@ -531,11 +535,12 @@ function demoApi(): AuthApi {
   };
   const subOf = (office: string): DemoSub => {
     const known = subs()[office];
+    if (known && Date.parse(known.expiresAt) <= Date.now()) return { ...known, plan: 'free', trial: false, seats: 1 };
     if (known) return known;
     const days = office === 'o1' ? 5 : office === 'o09120000001' ? -3 : catalog.trialDays ?? TRIAL_DAYS;
     const sub: DemoSub = { plan: 'office', trial: office !== 'o09120000001', expiresAt: new Date(Date.now() + days * DAY).toISOString(), seats: 5, payments: [] };
     saveSub(office, sub);
-    return sub;
+    return days > 0 ? sub : { ...sub, plan: 'free', trial: false, seats: 1 };
   };
   const saveSub = (office: string, sub: DemoSub) => {
     try {
@@ -548,13 +553,13 @@ function demoApi(): AuthApi {
   const demoLicense = (office: string) => {
     const s = subOf(office);
     const iat = Math.floor(Date.now() / 1000);
-    return `${encodeLicense({ v: 1, off: office, plan: s.plan, seats: s.seats, trial: s.trial, exp: Math.floor(Date.parse(s.expiresAt) / 1000), iat, chk: iat + 14 * 86_400 })}.demo`;
+    return `${encodeLicense({ v: 1, off: office, plan: s.plan, seats: s.seats, trial: s.trial, exp: Math.floor(Date.parse(s.expiresAt) / 1000), iat, chk: iat + 14 * 86_400, used: s.usage, fileLimit: catalog.plans.find(p => p.id === s.plan)?.fileLimit, fallback: catalog.plans.find((p) => p.id === 'free')?.freeLimits })}.demo`;
   };
   const demoPlan = (id: string) => catalog.plans.find((x) => x.id === id) ?? catalog.plans[0]!;
   const pending = new Map<string, { office: string; plan: Plan; period: Term; seats: number; amount: number; credit: number; days: number; at: number; key?: string; receipt?: Receipt }>();
   // نرخ روزانهٔ اشتراک پیش‌نمایش: آخرین خرید همان پلن، وگرنه ارزان‌ترین مدت فهرست.
   const demoDayValue = (s: DemoSub) => {
-    if (s.trial) return 0;
+    if (s.trial || s.plan === 'free') return 0;
     const last = s.payments.find((x) => x.plan === s.plan && x.status === 'paid');
     const t = catalog.terms.find((x) => x.id === last?.period) ?? bestTerm(catalog.terms)!;
     return last ? (last.amount + (last.credit ?? 0)) / termDays(t) : priceOf(demoPlan(s.plan), t, s.seats) / termDays(t);
@@ -612,7 +617,7 @@ function demoApi(): AuthApi {
       if (accounts()[verified]) throw new ApiError('account_exists');
       if (password.length < 8) throw new ApiError('bad_password');
       const { plans } = forSale(catalog);
-      const p = plans.find((item) => item.id === TRIAL_PLAN) ?? plans[0];
+      const p = plans.find((item) => item.id === TRIAL_PLAN) ?? plans.find((item) => item.id !== 'free');
       if (!p) throw new ApiError('server');
       remember(verified, { name, office: officeName, city, password });
       saveSub(officeOf(verified), { plan: p.id, trial: true, expiresAt: new Date(Date.now() + (catalog.trialDays ?? TRIAL_DAYS) * DAY).toISOString(), seats: p.seats, payments: [] });
@@ -740,7 +745,8 @@ function demoApi(): AuthApi {
       const available = await loadPlans();
       const p = available.plans.find((item) => item.id === plan);
       const term = available.terms.find((item) => item.id === period);
-      if (!p || !term) throw new ApiError('not_for_sale');
+      if (!p || p.id === 'free' || !term) throw new ApiError('not_for_sale');
+      if (seats !== undefined && seats > (p.extra?.max ?? p.seats)) throw new ApiError('too_small');
       const discount = code ? await verifyCode(phone, plan, code) : null;
       const n = seatsFor(p, seats);
       if (n < t.members.length + t.invites.length) throw new ApiError('too_small');
@@ -768,9 +774,10 @@ function demoApi(): AuthApi {
       if (!p.receipt && (!p.amount || Date.now() - p.at > 2500)) {
         if (p.key) localStorage.setItem(p.key, String(Number(localStorage.getItem(p.key) ?? 0) + 1));
         const s = subOf(office);
-        const until = new Date(expiryAfter(s.expiresAt, p.credit, p.days, Date.now())).toISOString();
-        p.receipt = { id, plan: plan.id, period: term.id, ...names, seats: p.seats, amount: p.amount, credit: p.credit, status: 'paid', refId: p.amount ? String(Math.floor(1e8 + Math.random() * 9e8)) : null, card: p.amount ? '6037-99**-****-1234' : null, createdAt: new Date(p.at).toISOString(), paidAt: new Date().toISOString(), expiresAt: until };
-        saveSub(office, { plan: plan.id, trial: false, expiresAt: until, seats: p.seats, payments: [p.receipt, ...s.payments] });
+        const paidAt = new Date();
+        const until = new Date(expiryAfter(s, p.credit, p.days, paidAt.getTime())).toISOString();
+        p.receipt = { id, plan: plan.id, period: term.id, ...names, seats: p.seats, amount: p.amount, credit: p.credit, status: 'paid', refId: p.amount ? String(Math.floor(1e8 + Math.random() * 9e8)) : null, card: p.amount ? '6037-99**-****-1234' : null, createdAt: new Date(p.at).toISOString(), paidAt: paidAt.toISOString(), expiresAt: until };
+        saveSub(office, { plan: plan.id, usage: s.usage, trial: false, expiresAt: until, seats: p.seats, payments: [p.receipt, ...s.payments] });
       }
       if (p.receipt) return { ...p.receipt, license: demoLicense(office) };
       return { id, plan: plan.id, period: term.id, ...names, seats: p.seats, amount: p.amount, credit: p.credit, status: 'pending', refId: null, card: null, createdAt: new Date(p.at).toISOString(), paidAt: null, expiresAt: null, license: null };

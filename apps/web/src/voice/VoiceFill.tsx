@@ -1,9 +1,13 @@
+import { isFileOnly } from '@kelid/core';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Icon, Skeleton } from '@kelid/ui';
-import { propertyDraftChips, dealLabel, formatArea, formatToman, normalizeForSearch, toFaDigits, type ClientDraft, type ListingDraft, type VoiceDraft, type VoiceForm } from '@kelid/core';
+import { remainingFree, type FillTickets, propertyDraftChips, dealLabel, formatArea, formatToman, normalizeForSearch, toFaDigits, type ClientDraft, type ListingDraft, type VoiceDraft, type VoiceForm } from '@kelid/core';
 import { mergeDrafts, ruleDraft } from '@kelid/core/voiceRules';
 import { VOICE_MAX_SECONDS } from '@kelid/core/voice';
 import { jalaliOf, tehranDayKey } from '@kelid/core/jalali';
+import { useNavigate } from 'react-router';
+import { useToast } from '../layout/Toasts';
+import { useLicense, currentFreeLimits } from '../billing/license';
 import { useAuth } from '../auth/AuthContext';
 import { ApiError, type VoiceFill as Filled } from '../auth/api';
 import type { DraftHandle } from './revert';
@@ -87,6 +91,7 @@ function errorText(e: unknown): string {
   if (e instanceof ApiError) {
     // خطای شبکه با اینترنت وصل یعنی سرور بوملک در دسترس نبود یا جواب دیر آمد.
     if (e.code === 'offline') return navigator.onLine ? 'به سرور بوملک وصل نشد؛ چند لحظه دیگر دوباره امتحان کنید.' : 'اینترنت وصل نیست؛ برای پر کردن با صدا اینترنت لازم است.';
+    if (e.code === 'upgrade_required') return 'برای استفاده از این قابلیت اشتراک را ارتقا دهید.';
     if (e.code === 'no_ai') return 'پر کردن با صدا هنوز روی سرور بوملک روشن نشده است.';
     if (e.code === 'too_many') return 'کمی صبر کنید و دوباره امتحان کنید.';
     if (e.code === 'bad_audio') return 'صدا درست ضبط نشد؛ دوباره بگویید.';
@@ -154,7 +159,15 @@ const supported = () => typeof MediaRecorder !== 'undefined' && !!navigator.medi
  * صدا فقط با سرور بوملک هست؛ متن همیشه.
  * withLink: خانهٔ «لینک آگهی دیوار یا شیپور»؛ فقط در ثبت فایل تازه. در ویرایش، فایل از قبل پر است و فقط متن و صدا لازم است (خواستهٔ مدیر).
  */
-export function VoiceFill<F extends VoiceForm>({ form, onDraft, withLink = true }: { form: F; onDraft: (d: VoiceDraft<F>, prev?: DraftHandle<VoiceDraft<F>>) => DraftHandle<VoiceDraft<F>>; withLink?: boolean }) {
+export function VoiceFill<F extends VoiceForm>({ form, onDraft, tickets, withLink = true }: { form: F; tickets: { current: FillTickets }; onDraft: (d: VoiceDraft<F>, prev?: DraftHandle<VoiceDraft<F>>) => DraftHandle<VoiceDraft<F>>; withLink?: boolean }) {
+  const navigate = useNavigate();
+  const toast = useToast();
+  const lic = useLicense();
+  const limits = lic?.freeLimits && remainingFree(lic.freeLimits, lic.used);
+  const voiceLocked = !!limits && !limits.voice;
+  const linksLocked = !!limits && !limits.links;
+  const pending = useRef<FillTickets>({});
+  const upgrade = (feature: string) => toast(`برای ${feature} اشتراک را ارتقا دهید.`, { label: 'ارتقا', run: () => navigate('/plans') });
   const linkOn = form === 'listing' && withLink;
   const { status, api, withToken } = useAuth();
   const hoods = useQuery('voice-hoods', async (s) => [...new Set((await s.listListings()).map((l) => l.neighborhood).filter(Boolean))].slice(0, 40));
@@ -207,6 +220,8 @@ export function VoiceFill<F extends VoiceForm>({ form, onDraft, withLink = true 
     // توضیحات فایل = متن توضیحات آگهی دیوار، تا وقتی آن متن هنوز در جعبه هست (با اصلاح بقیهٔ متن هم می‌ماند).
     if (form === 'listing' && linkDesc.current && source.includes(linkDesc.current)) fields = { ...fields, description: linkDesc.current };
     const chips = draftChips(form, fields);
+    if (chips.length) tickets.current = { ...tickets.current, ...pending.current };
+    pending.current = {};
     // اصلاح متن جای پیش‌نویس قبلی را می‌گیرد، تا «پارکینگ ندارد» تیک قبلی را بردارد و محلهٔ اصلاح‌شده
     // کنار محلهٔ اشتباه نماند؛ چیزی که کاربر دستی در فرم نوشته و متن درباره‌اش عوض نشده، می‌ماند.
     if (undo.current) undo.current = onDraft(fields, undo.current);
@@ -236,6 +251,7 @@ export function VoiceFill<F extends VoiceForm>({ form, onDraft, withLink = true 
       const said = r.transcript.trim();
       const before = text.trim();
       if (!said) return setPhase({ s: 'error', text: 'چیزی شنیده نشد؛ دوباره بگویید.' });
+      if (r.ticket) pending.current.voice = r.ticket;
       if (!before) {
         setText(said);
         return apply(r, said);
@@ -275,6 +291,9 @@ export function VoiceFill<F extends VoiceForm>({ form, onDraft, withLink = true 
 
   // لینک دیوار یا شیپور: سرور آگهی را می‌خواند و متنش جای لینک در جعبه می‌نشیند تا کاربر ببیند و اگر لازم شد درستش کند.
   const fillFromLink = async (url: string, rest: string) => {
+    const access = currentFreeLimits();
+    const provider = /sheypoor\.com/i.test(url) ? 'sheypoor' : 'divar';
+    if (access && !access.links) return upgrade('خواندن لینک ' + (provider === 'divar' ? 'دیوار' : 'شیپور'));
     if (status !== 'signedIn' || !api) {
       setPhase({ s: 'error', text: 'خواندن لینک آگهی به اینترنت و حساب بوملک نیاز دارد؛ فعلاً متن آگهی را کپی کنید و اینجا بچسبانید.' });
       return;
@@ -283,6 +302,7 @@ export function VoiceFill<F extends VoiceForm>({ form, onDraft, withLink = true 
     try {
       const r = await withToken((tok) => api.linkFill(tok, { url, hints: hoods ?? [], places }));
       if (!mounted.current) return;
+      if (r.ticket) pending.current.links = r.ticket;
       linkDesc.current = r.description;
       setReadUrl(url);
       // چیزی که کاربر کنار لینک نوشته (مثلاً اسم مالک) هم با متن آگهی خوانده می‌شود.
@@ -299,6 +319,7 @@ export function VoiceFill<F extends VoiceForm>({ form, onDraft, withLink = true 
   };
 
   const readLink = () => {
+    if (linksLocked) return upgrade('خواندن لینک آگهی');
     const url = link.trim();
     if (!url || url === readUrl || busy || rec) return;
     if (!AD_LINK.test(url)) return setPhase({ s: 'error', text: errorText(new ApiError('bad_link')) });
@@ -317,6 +338,8 @@ export function VoiceFill<F extends VoiceForm>({ form, onDraft, withLink = true 
   }, []);
 
   const start = async () => {
+    const access = currentFreeLimits();
+    if (access && !access.voice) return upgrade('ثبت با صدا');
     if (live.current || requesting.current) return;
     requesting.current = true;
     let stream: MediaStream | undefined;
@@ -408,13 +431,21 @@ export function VoiceFill<F extends VoiceForm>({ form, onDraft, withLink = true 
   const slow = useSlow(busy);
   const canFill = !!text.trim() && !busy && !rec;
   // دکمهٔ صدا همیشه دیده می‌شود؛ اگر کار نمی‌کند، زیرش می‌گوییم چرا.
-  const micNote = canTalk ? null : !supported() ? 'این مرورگر ضبط صدا را پشتیبانی نمی‌کند؛ متن را بنویسید یا بچسبانید.' : 'گفتن با صدا به اینترنت و ورود به حساب بوملک نیاز دارد؛ فعلاً متن را بنویسید یا بچسبانید.';
+  const micNote = voiceLocked || canTalk ? null : !supported() ? 'این مرورگر ضبط صدا را پشتیبانی نمی‌کند؛ متن را بنویسید یا بچسبانید.' : 'گفتن با صدا به اینترنت و ورود به حساب بوملک نیاز دارد؛ فعلاً متن را بنویسید یا بچسبانید.';
 
   const restore = () => {
+    tickets.current = {};
+    pending.current = {};
     undo.current?.undo();
     undo.current = null;
     setPhase({ s: 'idle' });
   };
+
+  if (isFileOnly(lic)) return (
+    <button type="button" className="btn btn-s" onClick={() => navigate('/plans?change=1')}>
+      <Icon name="lock" size="s" />{withLink ? 'ثبت با صدا و لینک' : 'دستیار هوشمند'} با اشتراک پرو
+    </button>
+  );
 
   const empty = phase.s === 'done' && !phase.chips.length;
 
@@ -452,8 +483,8 @@ export function VoiceFill<F extends VoiceForm>({ form, onDraft, withLink = true 
                   }
                 }}
               />
-              <button type="button" className="btn btn-p vf-linkgo" disabled={!link.trim() || link.trim() === readUrl || busy || rec} onClick={readLink}>
-                <Icon name="download" size="s" />
+              <button type="button" className="btn btn-p vf-linkgo" disabled={(!linksLocked && (!link.trim() || link.trim() === readUrl)) || busy || rec} onClick={readLink}>
+                <Icon name={linksLocked ? "lock" : "download"} size="s" />
                 {busy && phase.via === 'link' ? 'در حال خواندن…' : 'خواندن آگهی'}
               </button>
             </div>
@@ -527,8 +558,8 @@ export function VoiceFill<F extends VoiceForm>({ form, onDraft, withLink = true 
             </span>
           ) : (
             <>
-              <button type="button" className="btn btn-s vf-mic" disabled={!canTalk || busy} onClick={() => void start()}>
-                <Icon name="mic" size="s" />
+              <button type="button" className="btn btn-s vf-mic" disabled={(!voiceLocked && !canTalk) || busy} onClick={() => void start()}>
+                <Icon name={voiceLocked ? "lock" : "mic"} size="s" />
                 با صدا بگویید
               </button>
               <button type="button" className="btn btn-p vf-send" disabled={!canFill} onClick={sendText}>

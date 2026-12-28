@@ -13,6 +13,7 @@ export function MenuPage() {
   const signedIn = useAuth().status === 'signedIn';
   const unread = useSupportUnread();
   const items: Item[] = [
+    { to: '/folders', art: 'folder', label: 'پوشه‌ها' },
     { to: '/calendar', art: 'calendar', label: 'تقویم' },
     { to: '/deals', art: 'deals', label: 'قراردادها' },
     { to: '/reports', art: 'reports', label: 'گزارش‌ها' },
@@ -29,10 +30,17 @@ export function MenuPage() {
       <div className="bd">
         <nav className="mn-grid" aria-label="بخش‌ها">
           {items.map((n) => (
-            <Link key={n.to} to={n.to} viewTransition className="mn-tile">
-              <span className="mn-ic"><SectionArt name={n.art} /></span>
+            <Link key={n.to} to={n.to} viewTransition className="mn-tile"
+              aria-label={n.badge ? `${n.label}، ${toFaDigits(n.badge)} پاسخ تازه` : undefined}>
+              <span className="mn-ic">
+                <SectionArt name={n.art} />
+                {!!n.badge && (
+                  <span className="mn-unread num" dir="ltr" aria-hidden="true">
+                    {n.badge > 99 ? '۹۹+' : toFaDigits(n.badge)}
+                  </span>
+                )}
+              </span>
               <b>{n.label}</b>
-              {!!n.badge && <span className="badge num" aria-label={`${toFaDigits(n.badge)} پاسخ تازه`}>{toFaDigits(n.badge)}</span>}
             </Link>
           ))}
         </nav>

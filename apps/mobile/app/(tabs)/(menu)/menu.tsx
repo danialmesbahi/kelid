@@ -6,6 +6,7 @@ import { T } from '../../../src/ui';
 import { useColors } from '../../../src/theme';
 
 const ITEMS: Array<{ to: Href; art: SectionName; label: string }> = [
+  { to: '/folders', art: 'folder', label: 'پوشه‌ها' },
   { to: '/calendar', art: 'calendar', label: 'تقویم' },
   { to: '/deals', art: 'deals', label: 'قراردادها' },
   { to: '/reports', art: 'reports', label: 'گزارش‌ها' },

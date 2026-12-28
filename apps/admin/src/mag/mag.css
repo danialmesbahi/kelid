@@ -1,0 +1,405 @@
+@import '../../../../packages/ui/src/mag.css';
+
+.mag-hd {
+  align-items: center;
+}
+.mag-hd a,
+.mag-panel a {
+  color: inherit;
+  text-decoration: none;
+}
+.mag-hd a.btn-p {
+  color: var(--pri-ink);
+}
+.mg-toolbar,
+.mg-toolbar button,
+.mg-upload span {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.mg-upload {
+  color: var(--pri-text);
+}
+.mg-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 310px;
+  align-items: start;
+  gap: 24px;
+}
+.mg-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  min-width: 0;
+}
+.mg-fields .fld {
+  min-width: 0;
+}
+.mg-fields textarea.fld {
+  height: auto;
+  line-height: 1.95;
+  padding-block: 10px;
+  resize: vertical;
+}
+.mg-title {
+  font-size: 19px;
+  font-weight: 700;
+  height: 56px;
+}
+.mg-article > .rw {
+  margin-bottom: 8px;
+}
+.mg-options {
+  padding: 18px;
+  font-size: 14px;
+}
+.mg-options summary {
+  font-weight: 700;
+  cursor: pointer;
+}
+.mg-options summary + .mg-fields {
+  margin-top: 16px;
+}
+.mg-upload {
+  display: grid;
+  place-items: center;
+  position: relative;
+  isolation: isolate;
+  border-radius: 12px;
+  overflow: hidden;
+  border: 1px dashed var(--line2);
+  background: var(--sunk);
+  width: 100%;
+  aspect-ratio: 1.9;
+  cursor: pointer;
+  margin-top: 8px;
+}
+.mg-upload img {
+  position: absolute;
+  inset: 0;
+  object-fit: cover;
+  width: 100%;
+  height: 100%;
+  z-index: -1;
+}
+.mg-upload span {
+  padding: 8px 14px;
+  border-radius: 24px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.mg-upload img + span {
+  background: var(--paper);
+}
+.mg-thumb {
+  max-height: 34vh;
+  object-fit: contain;
+}
+.mg-url {
+  min-width: 0;
+  display: grid;
+  gap: 7px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.mg-url small {
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+.mg-suggest {
+  border: 0;
+  background: transparent;
+  padding: 0;
+  color: var(--pri-text);
+  font-size: 13px;
+  font-weight: 650;
+  min-height: 36px;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.mg-snippet {
+  padding: 14px;
+  background: var(--sunk);
+  overflow-wrap: anywhere;
+  border-radius: 12px;
+  display: grid;
+  gap: 4px;
+}
+.mg-snippet b {
+  color: var(--pri-text);
+}
+.mg-snippet p {
+  margin: 0;
+  color: var(--ink2);
+  line-height: 1.9;
+}
+.mg-toolbar {
+  flex-wrap: wrap;
+  gap: 3px;
+  padding: 8px;
+  border-block-end: 1px solid var(--line);
+  background: var(--sunk);
+  border-radius: 18px 18px 0 0;
+}
+.mg-toolbar button {
+  padding: 6px 9px;
+  min-width: 35px;
+  justify-content: center;
+  min-height: 36px;
+  border: 0;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  background: none;
+  color: var(--ink);
+  cursor: pointer;
+}
+.mg-toolbar button[aria-pressed='true'],
+.mg-toolbar button:hover {
+  background: var(--pri-tint);
+  color: var(--pri-text);
+}
+.mg-toolbar button[aria-label='مورب'] {
+  font-style: italic;
+}
+.mg-toolbar button[aria-label='زیرخط'] {
+  text-decoration: underline;
+}
+.mg-toolbar .mg-ink-trigger {
+  gap: 5px;
+}
+.mg-ink-trigger span {
+  line-height: 1.2;
+  font-weight: 800;
+  padding-inline: 3px;
+  border-bottom: 3px solid var(--bm-ink, currentColor);
+}
+.mg-toolbar .mg-ink-trigger[aria-expanded='true'] {
+  background: var(--paper);
+}
+.mg-swatches {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+}
+.mg-toolbar .mg-swatches button {
+  flex-direction: column;
+  min-width: 0;
+  gap: 4px;
+  padding: 7px 0;
+  font-size: 12px;
+}
+.mg-swatches span {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--bm-ink);
+  color: var(--paper);
+}
+.mg-ink button:focus-visible {
+  outline: 2px solid var(--pri-text);
+  outline-offset: -2px;
+}
+.mg-toolbar .mg-ink-reset {
+  width: 100%;
+  margin-top: 5px;
+  min-height: 44px;
+  border-top: 1px solid var(--line);
+}
+.mg-composer:focus-within {
+  border-color: var(--pri-text);
+}
+.mg-composer .ProseMirror {
+  outline: none;
+  padding: 18px;
+  min-height: 360px;
+  caret-color: var(--pri-text);
+}
+.mg-composer .ProseMirror-selectednode {
+  outline: 2px solid var(--pri-text);
+}
+.mg-composer .ProseMirror > p:only-child:has(> .ProseMirror-trailingBreak:only-child)::before {
+  content: 'متن مقاله را اینجا بنویسید…';
+  float: right;
+  height: 0;
+  color: var(--mute);
+  pointer-events: none;
+}
+.mg-save {
+  position: sticky;
+  bottom: 0;
+  z-index: 4;
+  padding: 12px 0;
+  background: var(--paper);
+  border-block-start: 1px solid var(--line);
+  margin-block-start: auto;
+}
+.mg-save .rw {
+  justify-content: flex-end;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.mg-save [role='alert'] {
+  display: block;
+  color: var(--bad);
+  margin-bottom: 10px;
+}
+.mg-preview {
+  width: min(100%, 820px);
+  margin-inline: auto;
+  padding: clamp(16px, 3vw, 40px);
+  overflow-wrap: anywhere;
+}
+.mg-preview h1 {
+  font-size: clamp(24px, 3vw, 38px);
+  line-height: 1.65;
+  margin: 16px 0;
+}
+.mg-preview > p {
+  color: var(--ink2);
+  line-height: 2;
+  margin: 16px 0 24px;
+}
+.mg-preview > img {
+  width: 100%;
+  border-radius: 16px;
+  margin-bottom: 24px;
+}
+@media (max-width: 1020px) {
+  .mg-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .mg-upload {
+    max-width: 420px;
+  }
+}
+@media (max-width: 767px) {
+  .mg-save {
+    bottom: var(--tab-height, env(safe-area-inset-bottom));
+  }
+  .mag-hd .btn,
+  .mg-save .btn {
+    font-size: 14px;
+    padding-inline: 12px;
+  }
+  .mg-save .btn {
+    flex: 1;
+    height: auto;
+    min-height: 46px;
+    white-space: normal;
+    line-height: 1.5;
+  }
+  .mg-toolbar button {
+    min-height: 40px;
+    min-width: 40px;
+  }
+}
+@media (max-width: 485px) {
+  .mag-hd .sp {
+    flex: 1 0 100%;
+  }
+  .mag-hd h1.sp {
+    flex: 1 1 auto;
+    font-size: 18px;
+  }
+  .mag-hd {
+    gap: 8px;
+  }
+  .mag-hd .btn {
+    padding-inline: 9px;
+  }
+}
+
+.mg-type,
+.mg-insert,
+.mg-table-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+  width: 100%;
+  min-width: 0;
+}
+.mg-insert,
+.mg-table-actions {
+  border-top: 1px solid var(--line2);
+  padding-top: 8px;
+  margin-top: 5px;
+}
+.mg-insert button {
+  flex: 1 1 76px;
+  min-height: 42px;
+  color: var(--pri-text);
+  background: var(--paper);
+  gap: 6px;
+  border: 1px solid var(--line);
+}
+.mg-table-actions button {
+  font-size: 13px;
+}
+.mg-toolbar .mg-remove {
+  color: var(--bad);
+}
+.mg-table-dims {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 144px), 1fr));
+  gap: 12px;
+}
+.mg-dim {
+  display: grid;
+  gap: 8px;
+}
+.mg-dim > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 3px;
+  border-radius: 12px;
+  background: var(--sunk);
+}
+.mg-dim button {
+  display: grid;
+  place-items: center;
+  min-height: 42px;
+  width: 42px;
+  border: 0;
+  border-radius: 9px;
+  background: var(--paper);
+  color: var(--pri-text);
+  cursor: pointer;
+}
+.mg-dim output {
+  font-weight: 700;
+}
+.mg-thumb {
+  max-width: 100%;
+  border-radius: 14px;
+}
+video.mg-thumb {
+  width: 100%;
+  background: var(--deep);
+}
+.mg-article,
+.mg-composer,
+.mg-composer > div,
+.mg-preview {
+  min-width: 0;
+}
+.mg-composer .ProseMirror img {
+  margin-block: 1em;
+}
+.mg-composer .ProseMirror figure {
+  cursor: pointer;
+}
+@media (max-width: 460px) {
+  .mg-composer .ProseMirror {
+    padding: 12px;
+  }
+  .mg-insert button {
+    flex-basis: 62px;
+    gap: 4px;
+    padding-inline: 4px;
+  }
+}

@@ -2,7 +2,7 @@ import { Skeleton } from '@kelid/ui';
 import { useSlow } from '../data';
 import './skeleton.css';
 
-type Page = 'today' | 'files' | 'clients' | 'profile' | 'detail' | 'form' | 'calendar' | 'reports' | 'deals' | 'plans';
+type Page = 'today' | 'folderContents' | 'folders' | 'files' | 'fileGrid' | 'fileCards' | 'clients' | 'profile' | 'detail' | 'form' | 'calendar' | 'reports' | 'deals' | 'plans';
 
 function Rows({ count, kind }: { count: number; kind?: 'clients' | 'files' }) {
   return (
@@ -41,6 +41,27 @@ function Detail({ profile }: { profile?: boolean }) {
 
 function Content({ kind }: { kind: Page }) {
   switch (kind) {
+    case 'folderContents':
+      return (
+        <div className="sk-stack">
+          <Skeleton h={46} r={14} />
+          <div className="folder-items">
+            {[0, 1, 2, 3, 4, 5].map(i => <Skeleton key={i} h={144} r={18} />)}
+          </div>
+        </div>
+      );
+    case 'folders':
+      return (
+        <div className="sk-stack">
+          <Skeleton w="min(300px, 100%)" h={42} />
+          <Skeleton w="min(235px, 80%)" h={16} />
+          <div className="folder-grid">
+            {[0, 1, 2, 3].map(i => <Skeleton key={i} h={232} r={20} />)}
+          </div>
+        </div>
+      );
+    case 'fileGrid':
+    case 'fileCards':
     case 'files':
     case 'clients':
       return (
@@ -51,7 +72,18 @@ function Content({ kind }: { kind: Page }) {
             <Skeleton w="18%" h={38} />
           </div>
           <div className="sk-split sk-list">
-            <Rows count={7} kind={kind} />
+            {kind === 'fileCards' || kind === 'fileGrid' ? (
+              <div className={`fgrid sk-file-grid${kind === 'fileGrid' ? ' fgrid-small' : ''}`}>
+                {[0, 1, 2, 3, 4, 5].map((key) => (
+                  <div className="card sk-card sk-text" key={key}>
+                    <Skeleton h="auto" r={16} />
+                    <Skeleton w="72%" h={18} />
+                    <Skeleton w="52%" h={13} />
+                    <Skeleton w="82%" h={20} />
+                  </div>
+                ))}
+              </div>
+            ) : <Rows count={7} kind={kind} />}
             <Detail profile={kind === 'clients'} />
           </div>
         </>
@@ -66,13 +98,27 @@ function Content({ kind }: { kind: Page }) {
       );
     case 'today':
       return (
-        <div className="sk-split">
-          {[4, 3].map((n) => (
-            <div key={n} className="card sk-stack sk-card">
-              <Skeleton w="32%" h={20} />
-              <Rows count={n} />
-            </div>
-          ))}
+        <div className="sk-stack">
+          <Skeleton w="32%" h={20} />
+          <div className="sk-grid">
+            {[0, 1].map(i => (
+              <div key={i} className="rw sk-row">
+                <Skeleton w="32%" h={48} r={12} />
+                <div className="sp sk-text">
+                  <Skeleton w="80%" h={15} />
+                  <Skeleton w="45%" h={11} />
+                </div>
+              </div>
+            ))}
+          </div>
+          <div className="sk-split">
+            {[4, 3].map((n) => (
+              <div key={n} className="card sk-stack sk-card">
+                <Skeleton w="32%" h={20} />
+                <Rows count={n} />
+              </div>
+            ))}
+          </div>
         </div>
       );
     case 'form':

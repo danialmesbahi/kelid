@@ -1,3 +1,4 @@
+import type { FillTickets } from '@kelid/core';
 import { writeError } from '../layout/useWrite';
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { useBlocker } from 'react-router';
@@ -9,8 +10,8 @@ import { useMember } from '../auth/AuthContext';
 import { usePrefsContext } from '../App';
 import { useCanSetPrivate, VisibilityPick } from '../layout/Visibility';
 import { PlaceFields } from '../places/PlaceFields';
-import { CheckBox, Icon, Segmented, type IconName } from '@kelid/ui';
-import { areaLabel, detailInputs, fillDetailInputs, parsePropertyInputs, type PropertyInputs, type PropertyKey, DEFAULT_RENT_RATE, fullDepositOf, MAX_RENT_RATE, rateFromOffer, rentForDeposit, buildingAge, buildingAgeLabel, dealLabel, featuresFor, hasBedrooms, hasSpec, formatToman, listingPriceErrors, pricePerMeter, toEnDigits, toFaDigits, KIND_FEATURES, type DealType, type GeoPoint, type Listing, type ListingDraft, type ListingStatus, type NewListing, type Price, type PropertyKind } from '@kelid/core';
+import { CheckBox, featureIcon, Icon, Segmented, type IconName } from '@kelid/ui';
+import { areaLabel, defaultListingTitle, maxListingTitle, normalizeListingTitle, detailInputs, fillDetailInputs, parsePropertyInputs, type PropertyInputs, type PropertyKey, DEFAULT_RENT_RATE, fullDepositOf, MAX_RENT_RATE, rateFromOffer, rentForDeposit, buildingAge, buildingAgeLabel, dealLabel, featuresFor, hasBedrooms, hasSpec, formatToman, listingPriceErrors, pricePerMeter, toEnDigits, toFaDigits, KIND_FEATURES, type DealType, type GeoPoint, type Listing, type ListingDraft, type ListingStatus, type NewListing, type Price, type PropertyKind } from '@kelid/core';
 import { VoiceFill } from '../voice/VoiceFill';
 import { applyDraft } from '../voice/revert';
 import { PhotoPick } from '../photos/PhotoPick';
@@ -68,6 +69,7 @@ function parseDecimal(s: string): number | undefined {
 const numText = (n?: number) => (n === undefined ? '' : String(n));
 
 type FormState = {
+  title: string;
   deal: DealType; kind: PropertyKind; status: ListingStatus;
   city: string; neighborhood: string; street: string; address: string; location?: GeoPoint;
   area: string; bedrooms: string; floor: string; floorsTotal: string; unit: string; yearBuilt: string;
@@ -81,6 +83,7 @@ type FormState = {
 /** officeCity: شهر پیش‌فرض فایل تازه و فایل‌های قدیمی که شهر ندارند. */
 function toState(l: Listing | undefined, officeCity: string): FormState {
   return {
+    title: l?.title ?? '',
     deal: l?.deal ?? 'sale', kind: l?.kind ?? 'apartment', status: l?.status ?? 'active',
     city: l?.city ?? officeCity, neighborhood: l?.neighborhood ?? '', street: l?.street ?? '', address: l?.address ?? '', location: l?.location,
     // خواب ۰ یعنی «ننوشته»؛ مثل فرم تازه خالی می‌ماند
@@ -156,6 +159,7 @@ function toFields(f: FormState, keep: readonly string[] = []): ListingFields | s
   const convertRate = f.deal === 'full' && f.convert ? offerRate(f) : undefined;
   if (f.deal === 'full' && f.convert && (!convertRate || convertRate > MAX_RENT_RATE)) return 'برای تبدیل، نرخ یا حالت دیگر رهن و اجاره را درست بنویسید.';
   return {
+    title: normalizeListingTitle(f.title),
     deal: f.deal, kind: f.kind, status: f.status,
     city: f.city.trim() || undefined, neighborhood: f.neighborhood.trim(), street: f.street.trim(), address: f.address.trim() || undefined, location: f.location,
     // مشخصاتی که این نوع ملک ندارد (مثلاً طبقهٔ زمین) با عوض شدن نوع پاک می‌شوند.
@@ -313,6 +317,7 @@ export function ListingForm({ listing, title, submitLabel, cancelTo, showStatus,
     : 'مقادیر مشخص‌شده را بررسی کنید.';
   const [custom, setCustom] = useState('');
   const [photos, setPhotos] = useState<File[]>([]);
+  const tickets = useRef<FillTickets>({});
   const saving = useRef(false);
   const formRef = useRef<HTMLFormElement>(null);
   const set = <K extends keyof FormState>(k: K) => (v: FormState[K]) => {
@@ -358,7 +363,8 @@ export function ListingForm({ listing, title, submitLabel, cancelTo, showStatus,
     }
     saving.current = true;
     try {
-      await onSubmit(fields, editedFields(start, fields), photos);
+      const meta = Object.keys(tickets.current).length ? { fillTickets: tickets.current } : {};
+      await onSubmit({ ...fields, ...meta }, { ...editedFields(start, fields), ...meta }, photos);
     } catch (err) {
       saving.current = false;
       setSaveError(writeError(err));
@@ -369,6 +375,8 @@ export function ListingForm({ listing, title, submitLabel, cancelTo, showStatus,
   const no = (i: number) => toFaDigits(i + 1);
   const yb = parseNum(f.yearBuilt);
   const age = yb ? buildingAge(yb) : undefined;
+  const area = parseDecimal(f.area);
+  const autoTitle = area ? defaultListingTitle({ kind: f.kind, area }) : undefined;
   const kindFeatures = KIND_FEATURES[f.kind];
   const allFeatures = [...kindFeatures, ...featuresFor(f.kind, f.features, keep).filter((x) => !kindFeatures.includes(x))];
   const addCustom = () => {
@@ -388,7 +396,7 @@ export function ListingForm({ listing, title, submitLabel, cancelTo, showStatus,
 
         <div className="col enter lf-body">
           {/* ثبت و ویرایش یک فرم‌اند: دستیار پر کردن در ویرایش هم فقط آنچه گفته شده را عوض می‌کند. */}
-          <VoiceFill
+          <VoiceFill tickets={tickets}
             form="listing"
             withLink={!listing}
             onDraft={(said, prev) => {
@@ -403,6 +411,13 @@ export function ListingForm({ listing, title, submitLabel, cancelTo, showStatus,
             {listing ? <PhotoGallery listing={listing} bare /> : <PhotoPick files={photos} onChange={setPhotos} />}
           </Section>
           <Section legend={`${no(1)}. این ملک برای چیست؟`}>
+            <label className="lbl">
+              <span>عنوان فایل <span className="hint">(اختیاری)</span></span>
+              <input className="fld" aria-label="عنوان فایل" aria-describedby="file-title-hint" maxLength={maxListingTitle}
+                value={f.title} onChange={e => set('title')(e.target.value)}
+                placeholder={autoTitle ?? 'مثلاً آپارتمان نورگیر ونک'} />
+              <span className="hint" id="file-title-hint">در نمایش و ارسال به مشتری هم دیده می‌شود.</span>
+            </label>
             <div className="dealpick">
               {DEALS.map((d) => (
                 <button key={d.value} type="button" aria-pressed={f.deal === d.value} onClick={() => set('deal')(d.value)} className={`dealopt ${d.cls}`}>
@@ -458,12 +473,14 @@ export function ListingForm({ listing, title, submitLabel, cancelTo, showStatus,
             </div>
             <PropertyFields kind={f.kind} values={f.details} errors={errs} onChange={set('details')} />
             <div className="listing-features" role="group" aria-label="امکانات ملک">
-              {allFeatures.map((x) => (
-                <label key={x} className="chk">
-                  <CheckBox size={22} label={x} checked={f.features.includes(x)} onChange={(on) => set('features')(on ? [...f.features, x] : f.features.filter((y) => y !== x))} />
-                  {x}
-                </label>
-              ))}
+              {allFeatures.map((x) => {
+                const icon = featureIcon(x);
+                return <label key={x} className="chk">
+                  {icon && <Icon name={icon} className="amenity-icon" />}
+                  <span>{x}</span>
+                  <CheckBox size={19} label={x} checked={f.features.includes(x)} onChange={(on) => set('features')(on ? [...f.features, x] : f.features.filter((y) => y !== x))} />
+                </label>;
+              })}
               <div className="listing-feature-add">
                 <input className="fld" value={custom} onChange={(e) => setCustom(e.target.value)} placeholder="امکان دیگر، مثلاً شومینه" aria-label="افزودن امکان دیگر"
                   onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addCustom(); } }} />

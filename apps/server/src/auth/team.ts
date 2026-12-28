@@ -98,7 +98,7 @@ export async function lockTeam(db: Db, officeId: string): Promise<void> {
 export async function seatsLeft(db: Db, officeId: string, exceptPhone: string | null): Promise<number> {
   await db.query("select set_config('kelid.office_id', $1, true)", [officeId]);
   const { rows } = await db.query<{ left: number }>(
-    `select (select seats from offices where id = $1)
+    `select (select case when kelid_free(o) then 1 else o.seats end from offices o where id = $1)
           - (select count(*) from users where office_id = $1 and removed_at is null)
           - (select count(*) from invites where office_id = $1 and ($2::text is null or phone <> $2)) as left`,
     [officeId, exceptPhone],
@@ -132,7 +132,7 @@ export function teamRoutes(app: FastifyInstance, pool: Pool, requireAuth: preHan
         [off],
       );
       await db.query("select set_config('kelid.office_id', $1, true)", [off]);
-      const o = await db.query<{ seats: number }>('select seats from offices where id = $1', [off]);
+      const o = await db.query<{ seats: number }>('select case when kelid_free(o) then 1 else o.seats end as seats from offices o where id = $1', [off]);
       return {
         seats: o.rows[0]?.seats ?? 0,
         members: m.rows.map((r) => ({

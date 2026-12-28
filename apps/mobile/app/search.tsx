@@ -112,7 +112,7 @@ export default function Search() {
           onChangeText={setQ}
           autoFocus
           returnKeyType="search"
-          placeholder="کد فایل، محله، نام مشتری یا یک کار"
+          placeholder="عنوان یا کد فایل، محله یا مشتری"
           placeholderTextColor={c.faint}
           accessibilityLabel="جستجو"
           style={{ flex: 1, height: '100%', fontFamily: font.regular, fontSize: 16, color: c.ink, textAlign: 'right' }}

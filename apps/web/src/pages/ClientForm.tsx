@@ -1,3 +1,5 @@
+import { useFileOnly } from '../billing/LicenseUi';
+import type { FillTickets } from '@kelid/core';
 import { writeError } from '../layout/useWrite';
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useBlocker, useNavigate, useParams } from 'react-router';
@@ -125,6 +127,7 @@ function ClientForm({ client, onSaved }: { client?: Client; onSaved: (c: Client,
   const store = useStore();
   const me = useMyId();
   const canSetPrivate = useCanSetPrivate()(client);
+  const basic = useFileOnly();
   const data = useQuery('client-form', async (s) => ({ clients: await s.listClients(), listings: await s.listListings() }));
   const { f, setF, submission, dirty } = useClientForm(client, toState);
   const [hood, setHood] = useState('');
@@ -135,6 +138,7 @@ function ClientForm({ client, onSaved }: { client?: Client; onSaved: (c: Client,
   const [error, setError] = useState('');
   const [nameErr, setNameErr] = useState(false);
   const [phoneErr, setPhoneErr] = useState(false);
+  const tickets = useRef<FillTickets>({});
   const saving = useRef(false);
   const formRef = useRef<HTMLFormElement>(null);
   const set = <K extends keyof FormState>(k: K) => (v: FormState[K]) => setF((x) => ({ ...x, [k]: v }));
@@ -187,8 +191,9 @@ function ClientForm({ client, onSaved }: { client?: Client; onSaved: (c: Client,
     setError('');
     saving.current = true;
     try {
-      const saved = client ? await store.updateClient(client.id, edited) : await store.addClient({ ...input, createdBy: me });
-      onSaved(saved, bestMatches(data?.listings ?? [], saved.need).length);
+      const meta = Object.keys(tickets.current).length ? { fillTickets: tickets.current } : {};
+      const saved = client ? await store.updateClient(client.id, { ...edited, ...meta }) : await store.addClient({ ...input, createdBy: me, ...meta });
+      onSaved(saved, basic ? 0 : bestMatches(data?.listings ?? [], saved.need).length);
     } catch (err) {
       saving.current = false;
       setError(writeError(err));
@@ -208,7 +213,7 @@ function ClientForm({ client, onSaved }: { client?: Client; onSaved: (c: Client,
 
         <div className="col enter" style={{ width: '100%', maxWidth: 760, margin: '0 auto', padding: '28px 20px 40px', gap: 36, flex: 1 }}>
           {!client && (
-            <VoiceFill
+            <VoiceFill tickets={tickets}
               form="client"
               onDraft={(d, prev) => {
                 if (d.name && nameErr) {

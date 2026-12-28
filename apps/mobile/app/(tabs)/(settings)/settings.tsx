@@ -269,6 +269,7 @@ function MeTab() {
             </T>
           </View>
         </View>
+        {session.user.role !== 'agent' && link('ارتقای اشتراک', 'مقایسه پلاس و پرو', 'card', '/plans')}
         {link('رمز عبور', session.user.hasPassword ? 'عوض کردن رمز ورود' : 'گذاشتن رمز برای ورود بی‌پیامک', 'lock', '/account/password')}
         {st && (
           <View

@@ -1,3 +1,5 @@
+import { Redirect as ProRedirect } from 'expo-router';
+import { useFileOnly } from '../src/auth/AuthContext';
 import { SectionSkeleton } from '../src/Skeleton';
 import { useRef, useState } from 'react';
 import { Pressable, ScrollView, TextInput, View, useWindowDimensions } from 'react-native';
@@ -34,6 +36,10 @@ const load = async (s: KelidStore) => {
  * مبلغ از قیمت فایل و کمیسیون از پیشنهاد پر می‌شود و بعداً در پروندهٔ معامله عوض می‌شود.
  */
 export default function NewDealScreen() {
+  return useFileOnly() ? <ProRedirect href="/plans" /> : <NewDealScreenContent />;
+}
+
+function NewDealScreenContent() {
   const c = useColors();
   const store = useStore();
   const toast = useToast();
@@ -123,7 +129,7 @@ export default function NewDealScreen() {
               <TextInput
                 value={q}
                 onChangeText={setQ}
-                placeholder="پلاک، محله یا خیابان"
+                placeholder="عنوان، پلاک، محله یا خیابان"
                 placeholderTextColor={c.faint}
                 accessibilityLabel="کدام فایل؟"
                 style={{

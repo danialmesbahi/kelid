@@ -1,3 +1,5 @@
+import { Redirect as ProRedirect } from 'expo-router';
+import { useFileOnly } from '../src/auth/AuthContext';
 import { SectionSkeleton } from '../src/Skeleton';
 import { useState } from 'react';
 import { Pressable, TextInput, View } from 'react-native';
@@ -33,6 +35,10 @@ const KINDS: DealType[] = ['sale', 'rent', 'full'];
 
 /** همهٔ معامله‌ها در یک فهرست، با جستجو و فیلتر مرحله و نوع (AllDeals وب). */
 export default function AllDealsScreen() {
+  return useFileOnly() ? <ProRedirect href="/plans" /> : <AllDealsScreenContent />;
+}
+
+function AllDealsScreenContent() {
   const c = useColors();
   const params = useLocalSearchParams<{ stage?: string }>();
   const data = useQuery('deals', load);

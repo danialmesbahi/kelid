@@ -1,7 +1,7 @@
 import { PageSkeleton, SectionSkeleton } from '../layout/PageSkeleton';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
-import { Cover, Icon, Logo } from '@kelid/ui';
+import { Cover, featureIcon, Icon, Logo } from '@kelid/ui';
 import { dealLabel, headlinePrice, listingFacts, listingTitle, secondaryPrice, toFaDigits, type Listing, type PhotoThumb } from '@kelid/core';
 import { useQuery, useStore } from '../data';
 import { coverUrl, photoUrl, prefetchFullPhoto, useCoverThumbs, useFullPhotoUrl } from '../photos/photos';
@@ -310,7 +310,7 @@ function InfoBody({ p }: { p: Listing }) {
       </dl>
       {p.features.length > 0 && (
         <ul className="sh-feat" aria-label="امکانات">
-          {p.features.map((f) => <li key={f}><Icon name="check" size="s" />{f}</li>)}
+          {p.features.map((f) => <li key={f}><Icon name={featureIcon(f) ?? 'check'} />{f}</li>)}
         </ul>
       )}
       {p.description?.trim() && <p className="sh-desc">{p.description}</p>}

@@ -1,16 +1,19 @@
 import { propertyFacts } from './propertyDetails';
 import { newId } from './id';
-import type { Client, Deal, DealType, Listing, Todo, Visit, Photo } from './model';
+import type { Client, Deal, DealType, Listing, ListingFolder, Todo, Visit, Photo } from './model';
 import { completeMobile, normalizeForSearch, toEnDigits } from './persian';
-import { listingTitle } from './format';
+import { normalizeListingTitle } from './model';
+import { defaultListingTitle } from './format';
 
 export interface ListingFilter {
   deal?: DealType;
   query?: string;
 }
 
-export type NewListing = Omit<Listing, 'id' | 'plaque' | 'createdAt' | 'updatedAt'>;
-export type NewClient = Omit<Client, 'id' | 'createdAt' | 'lastContactAt'>;
+export type FillTickets = { voice?: string; links?: string };
+type AssistedSave = { fillTickets?: FillTickets };
+export type NewListing = Omit<Listing, 'id' | 'plaque' | 'createdAt' | 'updatedAt'> & AssistedSave;
+export type NewClient = Omit<Client, 'id' | 'createdAt' | 'lastContactAt'> & AssistedSave;
 export type NewVisit = Omit<Visit, 'id'>;
 export type NewTodo = Pick<Todo, 'title'> & Partial<Pick<Todo, 'detail' | 'action'>>;
 export type NewDeal = Omit<Deal, 'id' | 'createdAt' | 'updatedAt' | 'closedAt'>;
@@ -35,6 +38,7 @@ export type CoverThumbs = Record<string, { photoId: string; mime: string; thumb:
  * همین رابط را پیاده می‌کنند، پس صفحه‌ها به نوع دیتابیس وابسته نیستند.
  */
 export interface KelidStore {
+  registeredFiles(): Promise<number>;
   listListings(filter?: ListingFilter): Promise<Listing[]>;
   getListing(id: string): Promise<Listing | undefined>;
   addListing(input: NewListing): Promise<Listing>;
@@ -44,6 +48,9 @@ export interface KelidStore {
   /** حذف نرم؛ با restoreListing برمی‌گردد. */
   archiveListing(id: string): Promise<void>;
   restoreListing(id: string): Promise<void>;
+  listFolders(): Promise<ListingFolder[]>;
+  saveFolder(folder: ListingFolder): Promise<void>;
+  deleteFolder(id: string): Promise<void>;
   listClients(): Promise<Client[]>;
   getClient(id: string): Promise<Client | undefined>;
   addClient(input: NewClient): Promise<Client>;
@@ -96,9 +103,13 @@ export interface KelidStore {
   subscribe(listener: () => void): () => void;
 }
 
+function searchableListingName(l: Listing) {
+  return `${l.title ?? ''} ${defaultListingTitle(l)} ${l.neighborhood} ${l.street}`;
+}
+
 export function searchText(l: Listing): string {
   const plaque = l.plaque === null ? '' : String(l.plaque).padStart(3, '0');
-  return normalizeForSearch(`${plaque} ${listingTitle(l)} ${l.neighborhood} ${l.street} ${propertyFacts(l).flat().join(' ')}`);
+  return normalizeForSearch(`${plaque} ${searchableListingName(l)} ${propertyFacts(l).flat().join(' ')}`);
 }
 
 /** شماره تلفن برای مقایسه: ارقام لاتین، بدون فاصله و خط، و ۹۸+ به جای ۰. */
@@ -141,7 +152,8 @@ export function changedFields(cur: Listing, next: Listing): Partial<NewListing> 
 export function applyListingPatch(cur: Listing, patch: Partial<NewListing>): Listing {
   const owner = { ...cur.owner, ...patch.owner };
   if (patch.owner?.phone !== undefined) owner.phone = completeMobile(patch.owner.phone);
-  return { ...cur, ...patch, price: { ...cur.price, ...patch.price }, owner, id: cur.id, plaque: cur.plaque, createdBy: cur.createdBy, createdAt: cur.createdAt };
+  const title = 'title' in patch ? normalizeListingTitle(patch.title) : cur.title;
+  return { ...cur, ...patch, title, price: { ...cur.price, ...patch.price }, owner, id: cur.id, plaque: cur.plaque, createdBy: cur.createdBy, createdAt: cur.createdAt };
 }
 
 /**
@@ -167,13 +179,14 @@ export function filterListings(all: Listing[], filter: ListingFilter = {}): List
   if (!q) return found;
   // «ونک» اول خود ونک را بیاورد، بعد پونک را که فقط وسطش «ونک» دارد.
   // متن جستجو بی‌فاصله است؛ آغاز کلمه را از کلمه‌های خود فایل می‌فهمیم.
-  const wordStart = (l: Listing) => (`${listingTitle(l)} ${l.neighborhood} ${l.street}`.split(/[\s،,]+/).some((w) => normalizeForSearch(w).startsWith(q)) ? 0 : 1);
+  const wordStart = (l: Listing) => (searchableListingName(l).split(/[\s،,]+/).some((w) => normalizeForSearch(w).startsWith(q)) ? 0 : 1);
   return found.map((l) => ({ l, r: wordStart(l) })).sort((a, b) => a.r - b.r).map((x) => x.l);
 }
 
 /** نسخهٔ در حافظه؛ برای تست‌ها و وقتی مرورگر حافظهٔ ماندگار ندارد. */
 export class MemoryStore implements KelidStore {
   private listings: Array<Listing & { deleted?: boolean; sample?: boolean }>;
+  private folders = new Map<string, ListingFolder>();
   private clients: Array<Client & { deleted?: boolean }>;
   private visits: Visit[];
   private todos: Array<Todo & { deleted?: boolean }>;
@@ -197,6 +210,10 @@ export class MemoryStore implements KelidStore {
     return this.listings.filter((l) => !l.deleted);
   }
 
+  async registeredFiles() {
+    return this.listings.filter((l) => !l.sample).length;
+  }
+
   async listListings(filter?: ListingFilter) {
     return filterListings(this.live(), filter).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   }
@@ -208,7 +225,7 @@ export class MemoryStore implements KelidStore {
   async addListing(input: NewListing) {
     const now = new Date().toISOString();
     const next = Math.max(0, ...this.listings.map((l) => l.plaque ?? 0)) + 1;
-    const listing: Listing = { ...input, owner: { ...input.owner, phone: completeMobile(input.owner.phone) }, id: newId(), plaque: next, createdAt: now, updatedAt: now };
+    const listing: Listing = { ...input, title: normalizeListingTitle(input.title), owner: { ...input.owner, phone: completeMobile(input.owner.phone) }, id: newId(), plaque: next, createdAt: now, updatedAt: now };
     this.listings.push(listing);
     this.emit();
     return listing;
@@ -217,7 +234,7 @@ export class MemoryStore implements KelidStore {
   async addListings(inputs: NewListing[]) {
     const now = new Date().toISOString();
     let next = Math.max(0, ...this.listings.map((l) => l.plaque ?? 0));
-    const made = inputs.map((input): Listing => ({ ...input, owner: { ...input.owner, phone: completeMobile(input.owner.phone) }, id: newId(), plaque: ++next, createdAt: now, updatedAt: now }));
+    const made = inputs.map((input): Listing => ({ ...input, title: normalizeListingTitle(input.title), owner: { ...input.owner, phone: completeMobile(input.owner.phone) }, id: newId(), plaque: ++next, createdAt: now, updatedAt: now }));
     this.listings.push(...made);
     if (made.length) this.emit();
     return made;
@@ -305,6 +322,20 @@ export class MemoryStore implements KelidStore {
     this.visits[i] = next;
     this.emit();
     return next;
+  }
+
+  async listFolders() {
+    return [...this.folders.values()];
+  }
+
+  async saveFolder(folder: ListingFolder) {
+    this.folders.set(folder.id, folder);
+    this.emit();
+  }
+
+  async deleteFolder(id: string) {
+    this.folders.delete(id);
+    this.emit();
   }
 
   async listTodos() {

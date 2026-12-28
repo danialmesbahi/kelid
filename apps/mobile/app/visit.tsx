@@ -1,3 +1,5 @@
+import { Redirect as ProRedirect } from 'expo-router';
+import { useFileOnly } from '../src/auth/AuthContext';
 import { SectionSkeleton } from '../src/Skeleton';
 import { useFieldFocus } from '../src/useFieldFocus';
 import { useCallback, useRef, useState } from 'react';
@@ -5,6 +7,7 @@ import { Pressable, TextInput, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import {
   addDays,
+  defaultListingTitle,
   formatJalaliDay,
   formatPlaque,
   listingTitle,
@@ -56,6 +59,10 @@ type Params = { id?: string; day?: string; time?: string; listingId?: string; cl
 
 /** قرار تازه یا ویرایش قرار: برگه‌ای از پایین روی صفحهٔ قبلی (VisitDialog وب روی گوشی). */
 export default function VisitScreen() {
+  return useFileOnly() ? <ProRedirect href="/plans" /> : <VisitScreenContent />;
+}
+
+function VisitScreenContent() {
   const p = useLocalSearchParams<Params>();
   const load = useCallback(
     async (s: KelidStore) => {
@@ -244,7 +251,7 @@ function VisitForm({
           ...data.listings.map((l) => ({
             value: l.id,
             label: listingTitle(l),
-            hint: `${formatPlaque(l.plaque)} · ${l.neighborhood}`,
+            hint: [formatPlaque(l.plaque), l.title && defaultListingTitle(l), l.neighborhood].filter(Boolean).join(' · '),
             lead: <Plaque value={l.plaque} deal={l.deal} small />,
           })),
         ]}

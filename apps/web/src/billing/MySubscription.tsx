@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { Icon, PlanArt } from '@kelid/ui';
-import { formatDate, formatGrouped, formatPlanText, planFeatures, toFaDigits, type LicenseInfo, type Plan, type Term } from '@kelid/core';
+import { formatDate, formatGrouped, formatPlanText, includedFeatures, toFaDigits, type LicenseInfo, type Plan, type Term } from '@kelid/core';
 import type { Billing } from '../auth/api';
 import { getCatalog } from './catalog';
 import { ReceiptsDialog } from './Receipts';
@@ -14,6 +14,8 @@ const RING = 2 * Math.PI * 52;
 
 interface Props {
   codeField: ReactNode;
+  hasUpgrades: boolean;
+  onAddSeats?: () => void;
   /** پلن و نفرات فعلی دفتر. */
   mine: Plan;
   mineSeats: number;
@@ -33,7 +35,7 @@ interface Props {
  * و راه ارتقا به فهرست پلن‌ها که ارزش روزهای مانده را از مبلغ کم می‌کند. پشتیبانی لازم نیست.
  */
 export function MySubscription(p: Props) {
-  const features = planFeatures(p.mine);
+  const features = includedFeatures(p.mine);
   const [receipts, setReceipts] = useState(false);
   const now = Date.now();
   const end = Date.parse(p.expiresAt);
@@ -58,7 +60,7 @@ export function MySubscription(p: Props) {
   return (
     <div className={p.first ? 'bd enter pl-page' : 'bd pl-page'} style={{ paddingTop: 26 }}>
       <header className="col pl-head">
-        <h1 className="t1">اشتراک دفتر شما</h1>
+        <h1 className="t1">اشتراک شما</h1>
       </header>
 
       <section className={`card ms-hero${tone ? ` ${tone}` : ''}`} aria-label="وضعیت اشتراک">
@@ -168,11 +170,13 @@ export function MySubscription(p: Props) {
         </span>
         <div className="col" style={{ gap: 4, minWidth: 0 }}>
           <h2 id="ms-help" className="sm sb">
-            {phase === 'expired' ? 'اشتراک تمام شده؛ تمدید کنید' : 'ارتقا یا تمدید'}
+            {phase === 'expired' ? 'اشتراک تمام شده؛ تمدید کنید' : p.hasUpgrades ? 'ارتقا یا تمدید' : p.onAddSeats ? 'ظرفیت و تمدید اشتراک' : 'تمدید اشتراک'}
           </h2>
           <p className="xs mute" style={{ margin: 0 }}>
             {!p.manager
               ? 'تمدید و ارتقای پلن را مدیر دفتر انجام می‌دهد.'
+              : !p.hasUpgrades && p.renew?.early
+                ? `تمدید این پلن پس از پایان اشتراک در ${formatDate(new Date(end))} امکان‌پذیر است.`
               : p.renew?.early
                 ? `برای ارتقا، ارزش روزهای مانده از مبلغ پلن تازه کم می‌شود. تمدید همین پلن بعد از پایان اشتراک (${formatDate(new Date(end))}) از همین‌جا باز می‌شود.`
                 : p.renew
@@ -189,10 +193,18 @@ export function MySubscription(p: Props) {
                 {p.renew.busy ? 'در حال تمدید…' : `تمدید ${formatPlanText(p.renew.term.name)}`}
               </button>
             )}
-            <Link className={p.renew && !p.renew.early ? 'btn btn-g' : soon ? 'btn btn-p' : 'btn btn-s'} to="/plans?change=1" viewTransition>
-              <Icon name="up" size="s" />
-              ارتقا
-            </Link>
+            {p.onAddSeats && (
+              <button type="button" className="btn btn-s" onClick={p.onAddSeats}>
+                <Icon name="plus" size="s" />
+                افزایش نفرات
+              </button>
+            )}
+            {p.hasUpgrades && (
+              <Link className={p.renew && !p.renew.early ? 'btn btn-g' : soon ? 'btn btn-p' : 'btn btn-s'} to="/plans?change=1" viewTransition>
+                <Icon name="up" size="s" />
+                ارتقا
+              </Link>
+            )}
           </span>
         )}
       </section>

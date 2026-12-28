@@ -1,11 +1,11 @@
 import { useSyncExternalStore } from 'react';
-import { decodeLicense, fromB64url, licenseInfo, type LicenseInfo, type LicensePayload } from '@kelid/core';
+import { remainingFree, decodeLicense, fromB64url, licenseInfo, type LicenseInfo, type LicensePayload } from '@kelid/core';
 import { API_URL } from '../auth/api';
 
 /**
  * مجوز اشتراک روی همین دستگاه: سرور آن را با Ed25519 امضا می‌کند و برنامه با کلید عمومی می‌سنجد، پس بدون اینترنت هم
- * معلوم است اشتراک تا کی اعتبار دارد. هر سر زدن به سرور مجوز تازه می‌آورد؛ دستگاهی که بیش از مهلت سر نزند فقط‌خواندنی می‌شود.
- * این فقط رابط را راهنمایی می‌کند؛ مرز واقعی سرور است که بعد از پایان اشتراک تغییری نمی‌پذیرد.
+ * معلوم است اشتراک تا کی اعتبار دارد. مجوز تازه، محدودیت‌های دوره رایگان بعد از آزمایش را هم دارد.
+ * این فقط رابط را راهنمایی می‌کند؛ مرز واقعی سرور است که دسترسی و سقف فایل‌ها را جداگانه می‌سنجد.
  */
 
 // کلید عمومی توسعه؛ جفت خصوصی‌اش DEV_LICENSE_SEED سرور است و در production پذیرفته نمی‌شود.
@@ -49,7 +49,10 @@ function publish() {
     next.trial === snapshot.trial &&
     next.plan === snapshot.plan &&
     next.expiresAt === snapshot.expiresAt &&
-    next.seats === snapshot.seats;
+    next.seats === snapshot.seats &&
+    JSON.stringify(next.used) === JSON.stringify(snapshot.used) &&
+    next.fileLimit === snapshot.fileLimit &&
+    JSON.stringify(next.freeLimits) === JSON.stringify(snapshot.freeLimits);
   if (same || (!next && !snapshot)) return;
   snapshot = next;
   listeners.forEach((l) => l());
@@ -148,6 +151,15 @@ export function useLicense(): LicenseInfo | null {
 }
 
 /** ثبت و ویرایش بسته است؟ لایهٔ داده (data.tsx) پیش از هر نوشتن می‌پرسد. */
+export function currentLicense() {
+  return payload ? licenseInfo(payload, now()) : null;
+}
+
+export function currentFreeLimits() {
+  const lic = currentLicense();
+  return lic?.freeLimits && remainingFree(lic.freeLimits, lic.used);
+}
+
 export function isReadOnly(): boolean {
   if (!payload) return false;
   return licenseInfo(payload, now()).readOnly;

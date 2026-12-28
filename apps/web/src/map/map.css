@@ -3,7 +3,6 @@
   grid-template-columns: minmax(0, 1fr); grid-template-rows: auto clamp(248px, 38dvh, 380px) auto;
   box-shadow: none; border-radius: 16px; border: 1px solid var(--line); overscroll-behavior: auto;
 }
-.lp-inline .lp-box { touch-action: pan-y pinch-zoom; }
 .lp-inline .lp-head, .lp-inline .lp-foot { padding: 12px; grid-template-columns: minmax(0, 1fr); }
 .lp-inline .lp-down { overflow: auto; padding: 10px; }
 .lp-inline .lp-attr { bottom: 2px; }
@@ -27,9 +26,9 @@
 .lp-head > div { display: grid; min-width: 0; }
 .lp-head span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .lp-head .btn { flex: none; min-height: 44px; }
-.lp-box { position: relative; overflow: hidden; isolation: isolate; background: var(--map-land); touch-action: none; }
+.lp-box { position: relative; overflow: hidden; isolation: isolate; background: var(--map-land); }
 /* سبک خود کتابخانه (بعداً بار می‌شود) position را relative می‌کند؛ با این انتخاب‌گر قوی‌تر جای نقشه می‌ماند */
-.lp .lp-map { position: absolute; inset: 0; }
+.lp .lp-map { position: absolute; inset: 0; touch-action: none; }
 .lp-map:focus-visible { outline: 2px solid var(--pri-text); outline-offset: -2px; border-radius: inherit; }
 .lp-skel { position: absolute; inset: 0; border-radius: 0; z-index: 1; }
 

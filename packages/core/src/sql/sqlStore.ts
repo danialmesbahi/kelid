@@ -1,5 +1,6 @@
 import { newId } from '../id';
-import type { Client, Deal, Listing, Photo, Todo, Visit } from '../model';
+import { isFolderColor } from '../listingBrowser';
+import { normalizeListingTitle, type Client, type Deal, type Listing, type ListingFolder, type Photo, type Todo, type Visit } from '../model';
 import { completeMobile, normalizeForSearch } from '../persian';
 import type { CoverThumbs, DealPatch, KelidStore, ListingFilter, NewClient, NewDeal, NewListing, NewPhoto, NewTodo, NewVisit, PhotoThumb, SampleData } from '../store';
 import { applyDealPatch, applyListingPatch, changedClientFields, changedFields, clientSearchText, searchText } from '../store';
@@ -22,6 +23,7 @@ const nowIso = () => new Date().toISOString();
 function rowToListing(r: Row): Listing {
   return {
     id: s(r.id),
+    title: opt(r.title),
     plaque: r.plaque === null || r.plaque === undefined ? null : Number(r.plaque),
     deal: s(r.deal) as Listing['deal'],
     status: s(r.status) as Listing['status'],
@@ -61,12 +63,12 @@ function listingValues(l: Listing): SqlValue[] {
     l.description ?? null, l.owner.name, l.owner.phone, l.owner.bestTime ?? null, l.cover, l.photoCount,
     searchText(l), l.private ? 1 : 0, l.createdBy ?? null, l.createdAt, l.updatedAt, l.unit ?? null,
     l.location?.lat ?? null, l.location?.lng ?? null, l.convertRate ?? null, l.city || null,
-    l.propertyDetails ? JSON.stringify(l.propertyDetails) : null,
+    l.propertyDetails ? JSON.stringify(l.propertyDetails) : null, l.title ?? null,
   ];
 }
 
 const LISTING_COLS =
-  'id, plaque, deal, status, kind, neighborhood, street, address, area, bedrooms, floor, floors_total, year_built, features, price_total, price_deposit, price_rent, negotiable, description, owner_name, owner_phone, owner_best_time, cover, photo_count, search, private, created_by, created_at, updated_at, unit, lat, lng, convert_rate, city, property_details';
+  'id, plaque, deal, status, kind, neighborhood, street, address, area, bedrooms, floor, floors_total, year_built, features, price_total, price_deposit, price_rent, negotiable, description, owner_name, owner_phone, owner_best_time, cover, photo_count, search, private, created_by, created_at, updated_at, unit, lat, lng, convert_rate, city, property_details, title';
 const LISTING_PH = LISTING_COLS.split(',').map(() => '?').join(', ');
 // ویرایش به شمار عکس‌ها دست نمی‌زند؛ آن را فقط کارهای عکس عوض می‌کنند و ممکن است هم‌زمان اجرا شوند.
 const LISTING_KEEP = new Set(['id', 'plaque', 'photo_count', 'created_by', 'created_at']);
@@ -165,7 +167,7 @@ function outboxRow(entity: string, id: string, op: 'upsert' | 'delete', payload:
   return { sql: 'INSERT INTO outbox (entity, entity_id, op, payload, created_at, hlc) VALUES (?, ?, ?, ?, ?, ?)', params: [entity, id, op, json, nowIso(), hlc] };
 }
 
-const TABLE: Record<Exclude<SyncKind, 'photo'>, string> = { listing: 'listings', client: 'clients', visit: 'visits', todo: 'todos', deal: 'deals' };
+const TABLE: Record<Exclude<SyncKind, 'photo'>, string> = { folder: 'listing_folders', listing: 'listings', client: 'clients', visit: 'visits', todo: 'todos', deal: 'deals' };
 const SYNC_CHUNK = 400; // سقف پارامترهای یک دستور SQLite
 
 /** لایهٔ داده روی SQLite؛ همان رابط KelidStore، پس صفحه‌ها فرقی نمی‌بینند. */
@@ -245,6 +247,11 @@ export class SqlStore implements KelidStore, Syncable {
     await this.db.transaction(st);
   }
 
+  async registeredFiles() {
+    const [result] = await this.db.all<{ n: number }>('SELECT COUNT(*) AS n FROM listings WHERE sample = 0');
+    return result?.n ?? 0;
+  }
+
   async listListings(filter: ListingFilter = {}) {
     const where = ['deleted = 0'];
     const params: SqlValue[] = [];
@@ -265,13 +272,13 @@ export class SqlStore implements KelidStore, Syncable {
     return r ? rowToListing(r) : undefined;
   }
 
-  addListing = this.serialize(async (input: NewListing) => {
+  addListing = this.serialize(async ({ fillTickets, ...input }: NewListing) => {
     const now = nowIso();
     const [m] = await this.db.all<{ p: number | null }>('SELECT MAX(plaque) AS p FROM listings');
-    const listing: Listing = { ...input, owner: { ...input.owner, phone: completeMobile(input.owner.phone) }, id: newId(), plaque: (m?.p ?? 0) + 1, createdAt: now, updatedAt: now };
+    const listing: Listing = { ...input, title: normalizeListingTitle(input.title), owner: { ...input.owner, phone: completeMobile(input.owner.phone) }, id: newId(), plaque: (m?.p ?? 0) + 1, createdAt: now, updatedAt: now };
     await this.db.transaction([
       { sql: `INSERT INTO listings (${LISTING_COLS}) VALUES (${LISTING_PH})`, params: listingValues(listing) },
-      this.outbox('listing', listing.id, 'upsert', listing),
+      this.outbox('listing', listing.id, 'upsert', { ...listing, ...(fillTickets && { fillTickets }) }),
     ]);
     this.emit();
     return listing;
@@ -282,14 +289,14 @@ export class SqlStore implements KelidStore, Syncable {
     const now = nowIso();
     const [m] = await this.db.all<{ p: number | null }>('SELECT MAX(plaque) AS p FROM listings');
     let next = m?.p ?? 0;
-    const made = inputs.map((input): Listing => ({ ...input, owner: { ...input.owner, phone: completeMobile(input.owner.phone) }, id: newId(), plaque: ++next, createdAt: now, updatedAt: now }));
+    const made = inputs.map((input): Listing => ({ ...input, title: normalizeListingTitle(input.title), owner: { ...input.owner, phone: completeMobile(input.owner.phone) }, id: newId(), plaque: ++next, createdAt: now, updatedAt: now }));
     // همه با هم یا هیچ‌کدام؛ هر فایل ردیف outbox خودش را دارد تا جدا همگام شود.
     await this.db.transaction(made.flatMap((l) => [{ sql: `INSERT INTO listings (${LISTING_COLS}) VALUES (${LISTING_PH})`, params: listingValues(l) }, this.outbox('listing', l.id, 'upsert', l)]));
     this.emit();
     return made;
   });
 
-  updateListing = this.serialize(async (id: string, patch: Partial<NewListing>) => {
+  updateListing = this.serialize(async (id: string, { fillTickets, ...patch }: Partial<NewListing>) => {
     const cur = await this.getListing(id);
     if (!cur) throw new Error('فایل پیدا نشد');
     const merged = applyListingPatch(cur, patch);
@@ -298,7 +305,7 @@ export class SqlStore implements KelidStore, Syncable {
     const next: Listing = { ...merged, updatedAt: nowIso() };
     await this.db.transaction([
       { sql: `UPDATE listings SET ${LISTING_SET} WHERE id = ?`, params: [...listingUpdateValues(next), id] },
-      this.outbox('listing', id, 'upsert', changed),
+      this.outbox('listing', id, 'upsert', { ...changed, ...(fillTickets && { fillTickets }) }),
     ]);
     this.emit();
     return next;
@@ -330,7 +337,7 @@ export class SqlStore implements KelidStore, Syncable {
     return r ? rowToClient(r) : undefined;
   }
 
-  addClient = this.serialize(async (input: NewClient) => {
+  addClient = this.serialize(async ({ fillTickets, ...input }: NewClient) => {
     const now = nowIso();
     const c: Client = { ...input, phone: completeMobile(input.phone), id: newId(), lastContactAt: now, createdAt: now };
     await this.db.transaction([
@@ -338,13 +345,13 @@ export class SqlStore implements KelidStore, Syncable {
         sql: 'INSERT INTO clients (id, name, phone, need, temperature, waiting, last_contact_at, notes, search, private, created_by, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
         params: [c.id, c.name, c.phone, JSON.stringify(c.need), c.temperature, c.waitingForNews ? 1 : 0, now, c.notes ?? null, clientSearchText(c), c.private ? 1 : 0, c.createdBy ?? null, now, now],
       },
-      this.outbox('client', c.id, 'upsert', c),
+      this.outbox('client', c.id, 'upsert', { ...c, ...(fillTickets && { fillTickets }) }),
     ]);
     this.emit();
     return c;
   });
 
-  updateClient = this.serialize(async (id: string, patch: Partial<NewClient>) => {
+  updateClient = this.serialize(async (id: string, { fillTickets, ...patch }: Partial<NewClient>) => {
     const cur = await this.getClient(id);
     if (!cur) throw new Error('مشتری پیدا نشد');
     const next: Client = { ...cur, ...patch, phone: patch.phone === undefined ? cur.phone : completeMobile(patch.phone), id: cur.id, createdBy: cur.createdBy, createdAt: cur.createdAt };
@@ -355,7 +362,7 @@ export class SqlStore implements KelidStore, Syncable {
         sql: 'UPDATE clients SET name = ?, phone = ?, need = ?, temperature = ?, waiting = ?, notes = ?, search = ?, private = ?, updated_at = ? WHERE id = ?',
         params: [next.name, next.phone, JSON.stringify(next.need), next.temperature, next.waitingForNews ? 1 : 0, next.notes ?? null, clientSearchText(next), next.private ? 1 : 0, nowIso(), id],
       },
-      this.outbox('client', id, 'upsert', changed),
+      this.outbox('client', id, 'upsert', { ...changed, ...(fillTickets && { fillTickets }) }),
     ]);
     this.emit();
     return next;
@@ -409,6 +416,41 @@ export class SqlStore implements KelidStore, Syncable {
     ]);
     this.emit();
     return next;
+  });
+
+  async listFolders(): Promise<ListingFolder[]> {
+    const rows = await this.db.all<Row>('SELECT * FROM listing_folders WHERE deleted = 0 ORDER BY name');
+    return rows.map((r) => ({ id: s(r.id), name: s(r.name), color: opt(r.color), listingIds: JSON.parse(s(r.listing_ids)) as string[], createdBy: opt(r.created_by) }));
+  }
+
+  saveFolder = this.serialize(async ({ id, name, color, listingIds, createdBy }: ListingFolder) => {
+    if (color !== undefined && !isFolderColor(color)) throw new Error('رنگ پوشه معتبر نیست');
+    const [old] = await this.db.all<Row>('SELECT * FROM listing_folders WHERE id = ?', [id]);
+    if (old && b(old.deleted)) throw new Error('پوشه حذف شده است');
+    const ids = JSON.stringify(listingIds);
+    const fields: Record<string, unknown> = {};
+    if (!old || old.name !== name) fields.name = name;
+    if (color && old?.color !== color) fields.color = color;
+    if (!old || old.listing_ids !== ids) fields.listingIds = listingIds;
+    if (!Object.keys(fields).length) return;
+    if (!old && createdBy) fields.createdBy = createdBy;
+    await this.db.transaction([
+      {
+        sql: `INSERT INTO listing_folders (id, name, listing_ids, created_by, color) VALUES (?, ?, ?, ?, ?)
+              ON CONFLICT(id) DO UPDATE SET name = excluded.name, listing_ids = excluded.listing_ids, color = excluded.color`,
+        params: [id, name, ids, createdBy ?? null, color ?? old?.color ?? null],
+      },
+      this.outbox('folder', id, 'upsert', fields),
+    ]);
+    this.emit();
+  });
+
+  deleteFolder = this.serialize(async (id: string) => {
+    await this.db.transaction([
+      { sql: 'UPDATE listing_folders SET deleted = 1 WHERE id = ?', params: [id] },
+      this.outbox('folder', id, 'delete', {}),
+    ]);
+    this.emit();
   });
 
   async listTodos() {
@@ -625,6 +667,10 @@ export class SqlStore implements KelidStore, Syncable {
 
   async pendingChanges(limit: number) {
     const rows = await this.db.all<Row>('SELECT seq, entity, entity_id, op, payload, hlc, created_at FROM outbox ORDER BY seq LIMIT ?', [limit]);
+    // A bulk folder edit can include thousands of IDs. Leave room under the 8 MiB push limit.
+    let chars = 0;
+    const overflow = rows.findIndex((r) => (chars += s(r.payload).length) > 2_000_000);
+    if (overflow > 0) rows.length = overflow;
     const last = rows.at(-1);
     if (!last) return { changes: [], lastSeq: 0 };
     // فقط رکوردی فرستاده می‌شود که هنوز هست و نمونه نیست. نمونه‌ها مال آشنایی همین دستگاه‌اند؛ و چون پاک کردن نمونه‌ها
@@ -813,7 +859,7 @@ export class SqlStore implements KelidStore, Syncable {
       }
     }
     await this.db.transaction([
-      ...['photos', 'listings', 'clients', 'visits', 'todos', 'deals', 'outbox'].map((t) => ({ sql: `DELETE FROM ${t}` })),
+      ...['photos', 'listings', 'clients', 'visits', 'todos', 'deals', 'listing_folders', 'outbox'].map((t) => ({ sql: `DELETE FROM ${t}` })),
       // شناسهٔ دستگاه و ساعت منطقی می‌مانند؛ فقط پیوند با دفتر قبلی و نشانگر دریافت.
       { sql: "DELETE FROM meta WHERE key IN ('sync_office', 'sync_cursor', 'owner_phones')" },
     ]);
@@ -854,6 +900,7 @@ export class SqlStore implements KelidStore, Syncable {
           id,
           // پلاک را سرور می‌دهد؛ پلاک موقت محلی تا آن موقع می‌ماند.
           plaque: typeof plaque === 'number' ? plaque : (cur?.plaque ?? null),
+          title: v('title', cur?.title),
           deal: v('deal', cur?.deal as Listing['deal']),
           status: v('status', cur?.status as Listing['status']),
           kind: v('kind', cur?.kind as Listing['kind']),
@@ -940,6 +987,11 @@ export class SqlStore implements KelidStore, Syncable {
           },
         ];
       }
+      case 'folder':
+        return [{
+          sql: 'INSERT OR REPLACE INTO listing_folders (id, name, listing_ids, created_by, color, deleted) VALUES (?, ?, ?, ?, ?, ?)',
+          params: [id, v('name', s(row?.name)), 'listingIds' in f ? JSON.stringify(f.listingIds) : s(row?.listing_ids), v('createdBy', opt(row?.created_by) ?? null), v('color', opt(row?.color) ?? null), deleted],
+        }];
       case 'todo': {
         const title = v('title', row ? s(row.title) : '');
         const detail = v('detail', row ? s(row.detail) : '') ?? '';

@@ -52,6 +52,10 @@
 - Accounts hold only real data: with `VITE_KELID_API_URL` set the DB is opened without the sample seed and any old sample rows are cleared on sign-in. Name and office name go to the server (`POST /auth/profile`, queued in `auth/profile.ts` while offline) and come back to other devices on the next token refresh; theme and text size stay per device. New offices choose theme and text size on a single personalized welcome. Both controls preview and persist device preferences immediately. Today opens only on confirmation. Both settings remain available under Settings → برنامه.
 - Tests: `config.test.ts`, `app.test.ts`, `auth/auth.test.ts` run everywhere; `db.test.ts` needs `KELID_TEST_*` URLs (CI job `server` on Linux with a Postgres service).
 
+## Loading states
+
+Every new data-backed view or section needs a responsive skeleton matching the finished layout. Use the shared `Skeleton` component in React and `.skel` on the public site. After a 120 ms delay, show it only for missing content, including slow images. Keep usable content during background refreshes, preserve input focus and respect reduced motion. Cover slow, cached, empty and failed requests in tests. Render public content in the initial HTML when available.
+
 ## Module map
 
 | Area | Files | Notes |

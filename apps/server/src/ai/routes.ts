@@ -3,7 +3,7 @@ import type { Pool } from '../db';
 import { authGuard } from '../auth/routes';
 import { RateLimiter } from '../auth/rateLimit';
 import { requireActive } from '../billing/subscription';
-import { countUsage } from '../sync/usage';
+import { countUsage, fillTicket } from '../sync/usage';
 import { TEXT_MAX, VOICE_MIMES, type VoiceAi, type VoiceResult } from './voice';
 import { DivarError, divarToken, fetchDivar } from './divar';
 import { fetchSheypoor, sheypoorId } from './sheypoor';
@@ -60,11 +60,12 @@ const linkSchema = {
 
 /** پر کردن فرم با صدا یا متن. صدا و متن هیچ‌جا ذخیره یا لاگ نمی‌شوند. */
 export async function aiRoutes(app: FastifyInstance, { pool, jwtSecret, voice, divarApiKey, fetchImpl = fetch }: { pool: Pool; jwtSecret: string; voice: VoiceAi | null; divarApiKey?: string; fetchImpl?: typeof fetch }) {
-  const writable = [authGuard(pool, jwtSecret), requireActive(pool)];
+  const auth = authGuard(pool, jwtSecret);
+  const writable = [auth, requireActive(pool, 'text')];
   // هر صحبت هزینه دارد؛ ۶۰ بار در ساعت برای یک مشاور پرکار هم کافی است.
   const byUser = new RateLimiter(60, 60 * 60_000);
 
-  app.post('/ai/voice', { preHandler: writable, bodyLimit: 6 * 1024 * 1024, schema: voiceSchema }, async (req, reply) => {
+  app.post('/ai/voice', { preHandler: [auth, requireActive(pool, 'voice')], bodyLimit: 6 * 1024 * 1024, schema: voiceSchema }, async (req, reply) => {
     const b = req.body as { form: 'listing' | 'client'; audio: string; mime: string; hints?: string[]; places?: string[]; stt?: 'avanegar' };
     const selected = b.stt === 'avanegar' ? voice?.avanegar : voice;
     if (!selected) return reply.status(503).send({ error: 'no_ai' });
@@ -77,7 +78,7 @@ export async function aiRoutes(app: FastifyInstance, { pool, jwtSecret, voice, d
     try {
       const result = await selected.fill(b.form, bytes, b.mime, hints, places);
       await countUsage(pool, req.auth!.off, 'voice').catch(() => req.log.warn('voice usage unavailable'));
-      return result;
+      return { ...result, ticket: await fillTicket(pool, req.auth!.off, req.auth!.sub, b.form, 'voice') };
     } catch (e) {
       req.log.error({ err: e }, 'voice fill failed');
       return reply.status(502).send({ error: 'ai_failed' });
@@ -102,7 +103,7 @@ export async function aiRoutes(app: FastifyInstance, { pool, jwtSecret, voice, d
   });
 
   // لینک آگهی دیوار یا شیپور → متن مشخصات از دادهٔ خود سایت → همان پر کردن متن. بی هوش مصنوعی هم با قاعده‌ها کار می‌کند.
-  app.post('/ai/link', { preHandler: writable, schema: linkSchema }, async (req, reply) => {
+  app.post('/ai/link', { preHandler: [auth, requireActive(pool, 'links')], schema: linkSchema }, async (req, reply) => {
     const wait = byUser.take(req.auth!.sub);
     if (wait) return reply.status(429).header('retry-after', String(wait)).send({ error: 'too_many', retryAfter: wait });
     const b = req.body as { url: string; hints?: string[]; places?: string[] };
@@ -131,6 +132,6 @@ export async function aiRoutes(app: FastifyInstance, { pool, jwtSecret, voice, d
     await countUsage(pool, req.auth!.off, token ? 'divar' : 'sheypoor').catch(() => req.log.warn('link usage unavailable'));
     const fields = cleanVoiceDraft('listing', r.fields);
     if (ad.description) fields.description = ad.description;
-    return { transcript: r.transcript, fields, description: ad.description };
+    return { transcript: r.transcript, fields, description: ad.description, ticket: await fillTicket(pool, req.auth!.off, req.auth!.sub, 'listing', 'links') };
   });
 }

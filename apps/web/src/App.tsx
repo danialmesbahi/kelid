@@ -11,6 +11,7 @@ import { useDesktopHistoryKeys } from './layout/useGoBack';
 import { useModalScrollLock } from './layout/useModalScrollLock';
 import { RouteError } from './layout/RouteError';
 import { TodayPage } from './pages/Today';
+import { FoldersPage } from './pages/Folders';
 import { FilesPage } from './pages/Files';
 import { FileDetailPage } from './pages/FileDetail';
 import { ClientsPage } from './pages/Clients';
@@ -37,7 +38,7 @@ import { Greeting } from './auth/Greeting';
 import { Login } from './auth/Login';
 import { OfficeSwitch } from './auth/OfficeSwitch';
 import { PlansPage } from './billing/PlansPage';
-import { ReadOnlyToast, WriteGate } from './billing/LicenseUi';
+import { ProGate, ReadOnlyToast, WriteGate } from './billing/LicenseUi';
 
 type Prefs = ReturnType<typeof usePrefs>;
 const PrefsContext = createContext<Prefs | null>(null);
@@ -66,11 +67,13 @@ const router = createRouter([
             children: [
               { index: true, element: <TodayPage /> },
               { path: 'files', element: <FilesPage /> },
+              { path: 'folders', element: <FoldersPage /> },
+              { path: 'folders/:id', element: <FoldersPage /> },
               { path: 'files/:id', element: <FileDetailPage /> },
               { path: 'clients', element: <ClientsPage /> },
-              { path: 'calendar', element: <CalendarPage /> },
-              { path: 'deals', element: <DealsPage /> },
-              { path: 'reports', element: <ReportsPage /> },
+              { path: 'calendar', element: <ProGate><CalendarPage /></ProGate> },
+              { path: 'deals', element: <ProGate><DealsPage /></ProGate> },
+              { path: 'reports', element: <ProGate><ReportsPage /></ProGate> },
               { path: 'menu', element: <MenuPage /> },
               { path: 'settings', element: <SettingsPage /> },
               { path: 'plans', element: <PlansPage /> },

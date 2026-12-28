@@ -48,6 +48,8 @@ function errorText(e: unknown, step: Step): string {
       return 'کد شش رقم است.';
     case 'unauthorized':
       return step === 'newpass' ? 'مهلت گذاشتن رمز تمام شد؛ از تنظیمات ‹حساب› رمز تازه بگذارید.' : 'نشست ورود تمام شد؛ دوباره وارد شوید.';
+    case 'upgrade_required':
+      return 'این دفتر تک‌نفره است. برای ورود همکاران، مدیر دفتر باید اشتراک را ارتقا دهد.';
     case 'expired':
       return step === 'devices' ? 'مهلت انتخاب دستگاه تمام شد؛ دوباره وارد شوید.' : 'این کد دیگر معتبر نیست؛ یک کد تازه بگیرید.';
     case 'too_many':
@@ -312,15 +314,16 @@ function Link({ text, onPress, disabled }: { text: string; onPress: () => void; 
 }
 
 /**
- * ورود: شماره و رمز عبور در یک صفحه؛ کد پیامکی راه دوم است و بعد از «فراموشی رمز» همان‌جا رمز تازه گذاشته می‌شود.
+ * ورود با کد پیامکی شروع می‌شود و کاربر می‌تواند ورود با رمز را انتخاب کند.
  * اگر دستگاه‌های دفتر پر باشد، یکی انتخاب می‌شود تا خارج شود. ثبت‌نام دفتر تازه فعلاً از وب و ویندوز است.
  */
 export function Login() {
   const c = useColors();
   const insets = useSafeAreaInsets();
   const { signIn } = useAuth();
-  const [step, setStep] = useState<Step>('phone');
+  const [step, setStep] = useState<Step>('otp');
   const [dir, setDir] = useState<1 | -1>(1);
+  const [deviceBack, setDeviceBack] = useState<'phone' | 'otp'>('otp');
   const [forgot, setForgot] = useState(false);
   const [phone, setPhone] = useState('');
   const [password, setPassword] = useState('');
@@ -371,6 +374,7 @@ export function Login() {
   const askDevice = (e: unknown) => {
     if (!(e instanceof ApiError) || e.code !== 'device_limit' || !e.limit) return false;
     const l = e.limit as DeviceLimit;
+    if (step !== 'devices') setDeviceBack(step === 'phone' ? 'phone' : 'otp');
     setLimit(l);
     setPick(l.devices.find((d) => !d.locked && !d.mine)?.id ?? l.devices.find((d) => !d.locked)?.id ?? '');
     go('devices');
@@ -415,7 +419,7 @@ export function Login() {
         reject('nouser', 'این شماره هنوز در بوملک حساب ندارد. دفترتان را از نسخه وب یا ویندوز بسازید، بعد این‌جا وارد شوید.');
         return;
       }
-      if (forgot || r.user.hasPassword === false) {
+      if (forgot) {
         setPending(r);
         setPassword('');
         go('newpass');
@@ -466,7 +470,7 @@ export function Login() {
   };
 
   const steps: Step[] = step === 'devices' || step === 'phone' ? [] : forgot || step === 'newpass' ? ['otp', 'code', 'newpass'] : ['otp', 'code'];
-  const back: Step | null = step === 'devices' ? 'phone' : step === 'code' ? 'otp' : step === 'otp' ? 'phone' : null;
+  const back: Step | null = step === 'devices' ? deviceBack : step === 'code' ? 'otp' : step === 'otp' && forgot ? 'phone' : null;
   const phoneBad = !!error && errCode === 'bad_phone';
   const passBad = !!error && (errCode === 'wrong' || errCode === 'bad_password');
   const primary = busy
@@ -555,27 +559,13 @@ export function Login() {
                   </T>
                   <Icon name="chl" size={16} color={c.mute} />
                 </Pressable>
-                <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 8, marginTop: 10 }}>
-                  <T size={14.5} color={c.mute}>
-                    دفترتان هنوز در بوملک حساب ندارد؟
-                  </T>
-                  <Link
-                    text="ثبت‌نام دفتر تازه"
-                    onPress={() =>
-                      showMessage(
-                        'ثبت‌نام دفتر تازه',
-                        'ساختن دفتر تازه فعلاً از نسخه وب یا ویندوز بوملک است. بعد از ثبت‌نام، با همان شماره و رمز این‌جا وارد شوید.',
-                      )
-                    }
-                  />
-                </View>
               </>
             )}
 
             {step === 'otp' && (
               <>
                 <T w="bold" size={25} style={{ lineHeight: 36 }} accessibilityRole="header">
-                  {forgot ? 'با یک کد پیامکی وارد شوید' : 'ورود بدون رمز'}
+                  {forgot ? 'با یک کد پیامکی وارد شوید' : 'ورود با کد پیامکی'}
                 </T>
                 <T size={15.5} color={c.ink2} style={{ lineHeight: 29, marginBottom: 4 }}>
                   {forgot
@@ -593,6 +583,23 @@ export function Login() {
                   <Link text="ورود با رمز عبور" onPress={() => switchTo('password')} />
                 </View>
               </>
+            )}
+
+            {(step === 'phone' || (step === 'otp' && !forgot)) && (
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 8, marginTop: 10 }}>
+                <T size={14.5} color={c.mute}>
+                  دفترتان هنوز در بوملک حساب ندارد؟
+                </T>
+                <Link
+                  text="ثبت‌نام دفتر تازه"
+                  onPress={() =>
+                    showMessage(
+                      'ثبت‌نام دفتر تازه',
+                      'ساختن دفتر تازه فعلاً از نسخه وب یا ویندوز بوملک است. بعد از ثبت‌نام، با همان شماره این‌جا وارد شوید.',
+                    )
+                  }
+                />
+              </View>
             )}
 
             {step === 'code' && (

@@ -4,7 +4,7 @@ import { activePlan, DEFAULT_CATALOG, type Catalog } from '@kelid/core';
 
 // پلن‌ها و مدت‌های خرید از سرور (پنل بوملک عوضشان می‌کند). روی دستگاه می‌ماند تا بی‌اینترنت هم نام پلن درست دیده شود؛
 // پیش از اولین بار، فهرست پیش‌فرض.
-const KEY = 'kelid.catalog';
+const KEY = 'kelid.catalog.v2';
 const subs = new Set<() => void>();
 let current: Catalog = read() ?? DEFAULT_CATALOG;
 let cancelExpiry: (() => void) | undefined;

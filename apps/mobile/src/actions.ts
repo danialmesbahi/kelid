@@ -1,8 +1,14 @@
 import { Linking, Platform, Share } from 'react-native';
 import { showMessage } from './messages';
-import { normalizePhone, toEnDigits, toFaDigits } from '@kelid/core';
+import { folderLimitMessage, ReadOnlyError, normalizePhone, toEnDigits, toFaDigits } from '@kelid/core';
 
 export function showFailure(error: unknown, title: string, detail = 'دوباره امتحان کنید.') {
+  if (error instanceof ReadOnlyError) {
+    notice('ثبت انجام نشد', error.folders ? folderLimitMessage(error.folders) : error.proOnly ? 'برای این قابلیت به اشتراک پرو نیاز دارید.' : error.fileLimit
+      ? 'سقف ' + toFaDigits(error.fileLimit) + ' فایل تکمیل شده است. برای ثبت بیشتر اشتراک را ارتقا دهید.'
+      : 'ثبت و ویرایش در دسترس نیست. وضعیت اشتراک دفتر را بررسی کنید.');
+    return;
+  }
   // متن خطای بومی ممکن است شماره یا اطلاعات فایل را داشته باشد.
   if (typeof __DEV__ !== 'undefined' && __DEV__) console.info(title, error instanceof Error ? error.name : '');
   notice(title, detail);

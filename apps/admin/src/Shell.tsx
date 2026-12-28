@@ -1,5 +1,5 @@
 import { createPortal } from 'react-dom';
-import { hasRole, type VendorRole } from '@kelid/core/vendorAccess';
+import { hasRole, magAccess, type VendorRole } from '@kelid/core/vendorAccess';
 import { useRef, useState } from 'react';
 import { Link, Navigate, Outlet, ScrollRestoration, useLocation } from 'react-router';
 import { DefaultAvatar, Icon, Logo, type IconName } from '@kelid/ui';
@@ -70,9 +70,11 @@ export function Shell() {
     { role: 'plans', to: '/plans', icon: 'gem', label: 'پلن‌ها و قیمت‌ها', short: 'پلن‌ها', count: 0 },
     { role: 'tickets', to: '/tickets', icon: 'msg', label: 'پشتیبانی', short: 'پشتیبانی', count: tickets, badge: `${toFaDigits(tickets)} تیکت منتظر پاسخ` },
     { role: 'beta', to: '/beta', icon: 'warn', label: 'نظرها و خطاها', short: 'نظر و خطا', count: open, badge: `${toFaDigits(open)} مورد باز` },
+    { role: 'magWriter', to: '/mag', icon: 'doc', label: 'بومگ', short: 'بومگ', count: 0 },
     { role: 'all', to: '/managers', icon: 'users', label: 'اعضا', short: 'اعضا', count: 0 },
   ];
-  const nav = sections.filter((item) => admin && hasRole(admin, item.role));
+  const nav = sections.filter((item) => admin && (item.to === '/mag' ? !DEMO && magAccess(admin) : hasRole(admin, item.role)));
+  const tabs = nav.filter((item) => item.role !== 'all');
   const active = nav.findIndex((item) => item.to === section);
   if (active < 0) return <Navigate to={nav[0]!.to} replace />;
   const profile = (
@@ -146,21 +148,23 @@ export function Shell() {
       </main>
       {/* صفحه تازه از بالا باز می‌شود و «برگشت» همان‌جای قبلی فهرست برمی‌گردد */}
       <ScrollRestoration />
-      <nav className="mtab ad-tabs" aria-label="منوی پنل">
-        {nav.filter((n) => n.role !== 'all').map((n) => (
-          <Link key={n.to} to={n.to} aria-current={section === n.to ? 'page' : undefined} className={section === n.to ? 'tab on' : 'tab'}>
-            <span className="ad-tab-ic">
-              <Icon name={n.icon === 'files' && section === n.to ? 'filesOn' : n.icon} thick={section === n.to} />
-              {n.count > 0 && (
-                <span className="badge num" aria-label={n.badge}>
-                  {toFaDigits(n.count)}
-                </span>
-              )}
-            </span>
-            {n.short}
-          </Link>
-        ))}
-      </nav>
+      {tabs.length > 1 && (
+        <nav className="mtab ad-tabs" aria-label="منوی پنل">
+          {tabs.map((n) => (
+            <Link key={n.to} to={n.to} aria-current={section === n.to ? 'page' : undefined} className={section === n.to ? 'tab on' : 'tab'}>
+              <span className="ad-tab-ic">
+                <Icon name={n.icon === 'files' && section === n.to ? 'filesOn' : n.icon} thick={section === n.to} />
+                {n.count > 0 && (
+                  <span className="badge num" aria-label={n.badge}>
+                    {toFaDigits(n.count)}
+                  </span>
+                )}
+              </span>
+              {n.short}
+            </Link>
+          ))}
+        </nav>
+      )}
       {security && <Security onClose={() => setSecurity(false)} />}
       {account && <AccountMenu appearance={appearance} close={() => setAccount(false)}
         secure={() => { setAccount(false); setSecurity(true); }}

@@ -1,6 +1,7 @@
+import type { MagPost, MagPage, MagQuery, MagSave } from '@kelid/core/mag';
 import { addDays, tehranDayKey } from '@kelid/core/jalali';
 import { vendorSections, type VendorAccess, type VendorRole } from '@kelid/core/vendorAccess';
-import { activePlan, maxDiscount, MAX_VISIBLE_PLANS, type TimedDiscount, type CodeDiscount, type PlanIcon, priceOf, type Period, type Plan, type PlanId, type Term } from '@kelid/core/plans';
+import { extensionStart, planCapacityError, activePlan, maxDiscount, type TimedDiscount, type CodeDiscount, type PlanIcon, priceOf, type Period, type Plan, type PlanId, type Term } from '@kelid/core/plans';
 import { normalizeForSearch, toEnDigits } from '@kelid/core/persian';
 import { demoCatalogId, demoCodeHash, readDemoCatalog, saveDemoCatalog, SHARED_CODE } from './demoCatalog';
 
@@ -186,10 +187,14 @@ export interface DiscountInput {
   off: number;
   days: number;
   code?: string;
+  /** همان فیلد قدیمی API، برای کد خصوصی به ازای حساب اشتراک. */
   perPhone?: number | null;
 }
 
 export interface PlanInput {
+  annual?: number | null;
+  fileLimit?: number;
+  freeLimits?: Plan['freeLimits'];
   icon: PlanIcon;
   name: string;
   blurb: string;
@@ -198,7 +203,6 @@ export interface PlanInput {
   extra: { monthly: number; max: number } | null;
   features: string[];
   badge: string | null;
-  hidden: boolean;
 }
 
 export interface TermInput {
@@ -210,13 +214,13 @@ export interface TermInput {
   hidden: boolean;
 }
 
-export type CatalogKind = 'plans' | 'terms';
 
 export type OfficeFilter = OfficeStatus | 'pilot';
 
 export type ErrorCode =
   | 'offline'
   | 'unauthorized'
+  | 'incomplete' | 'duplicate_slug' | 'bad_time' | 'locked_slug' | 'invalid'
   | 'bad_login'
   | 'locked'
   | 'too_many'
@@ -227,7 +231,6 @@ export type ErrorCode =
   | 'already'
   | 'bad_file'
   | 'too_big'
-  | 'plan_limit'
   | 'wrong'
   | 'same_password'
   | 'expired'
@@ -248,7 +251,7 @@ export class ApiError extends Error {
 }
 
 type PlanNames = {
-  plans: Array<Pick<Plan, 'name' | 'seats' | 'id' | 'icon' | 'hidden'> & { deleted?: boolean }>;
+  plans: Array<Pick<Plan, 'name' | 'seats' | 'id' | 'icon' | 'hidden'> & { deleted?: boolean; maxSeats?: number }>;
   terms: Array<Pick<Term, 'name' | 'id'>>;
 };
 export interface Manager extends VendorAccess {
@@ -279,6 +282,11 @@ export interface AdminSession {
 }
 
 export interface AdminApi {
+  magList(token: string, query: MagQuery): Promise<MagPage>;
+  magPost(token: string, id: string): Promise<MagPost>;
+  magCover(token: string, id: string): Promise<Blob>;
+  magVideo(token: string, id: string, name: string): Promise<Blob>;
+  magSave(token: string, input: MagSave, videos?: Map<string, File>): Promise<{ id: string }>;
   managers(token: string): Promise<{ admins: Manager[] }>;
   readTemporary(token: string, revision: string): Promise<Temporary>;
   createManager(token: string, input: ManagerFields): Promise<ManagerResult>;
@@ -315,12 +323,11 @@ export interface AdminApi {
   catalog(token: string): Promise<AdminCatalog>;
   /** شناسه خالی یعنی همه پلن‌ها. */
   saveDiscount(token: string, id: string | null, discount: DiscountInput): Promise<AdminCatalog>;
-  /** id خالی = پلن تازه. */
-  savePlan(token: string, id: string | null, b: PlanInput): Promise<AdminCatalog>;
+  savePlan(token: string, id: string, b: PlanInput): Promise<AdminCatalog>;
   saveTerm(token: string, id: string | null, b: TermInput): Promise<AdminCatalog>;
   /** حذف نرم (deleted = true) یا برگرداندن. */
-  setDeleted(token: string, kind: CatalogKind, id: string, deleted: boolean): Promise<AdminCatalog>;
-  order(token: string, kind: CatalogKind, ids: string[]): Promise<AdminCatalog>;
+  setTermDeleted(token: string, id: string, deleted: boolean): Promise<AdminCatalog>;
+  orderTerms(token: string, ids: string[]): Promise<AdminCatalog>;
   /**
    * اتصال زنده: changed با شناسه دفترهایی که عوض شدند (فهرست خالی = همه‌چیز را تازه کن). تا بسته شدن اتصال
    * باز می‌ماند؛ قطع شدنش با ApiError می‌آید تا دوباره وصل شود.
@@ -340,8 +347,8 @@ function httpApi(base: string): AdminApi {
     try {
       res = await fetch(base + path, {
         method,
-        headers: { ...(token ? { authorization: `Bearer ${token}` } : {}), ...(body ? { 'content-type': 'application/json' } : {}) },
-        body: body ? JSON.stringify(body) : undefined,
+        headers: { ...(token ? { authorization: `Bearer ${token}` } : {}), ...(body && !(body instanceof FormData) ? { 'content-type': 'application/json' } : {}) },
+        body: body instanceof FormData ? body : body ? JSON.stringify(body) : undefined,
         credentials: remember || token?.startsWith('device.') ? 'include' : 'omit',
         keepalive: path === '/admin/logout',
         cache: 'no-store',
@@ -350,9 +357,10 @@ function httpApi(base: string): AdminApi {
       throw new ApiError('offline');
     }
     if (res.status === 204) return undefined as T;
+    if (res.ok && /^(video\/|image\/webp)/.test(res.headers.get('content-type') ?? '')) return (await res.blob()) as T;
     if (res.ok) return (await res.json()) as T;
     const e = (await res.json().catch(() => ({}))) as { error?: string; retryAfter?: number };
-    const known: ErrorCode[] = ['unauthorized', 'bad_login', 'locked', 'too_many', 'too_small', 'not_found', 'stale', 'forbidden', 'already', 'bad_file', 'too_big', 'wrong', 'same_password', 'expired', 'bad_code', 'bad_discount', 'bad_extra', 'plan_limit', 'last', 'no_plan'];
+    const known: ErrorCode[] = ['incomplete','duplicate_slug','bad_time','locked_slug','invalid','unauthorized', 'bad_login', 'locked', 'too_many', 'too_small', 'not_found', 'stale', 'forbidden', 'already', 'bad_file', 'too_big', 'wrong', 'same_password', 'expired', 'bad_code', 'bad_discount', 'bad_extra', 'last', 'no_plan'];
     throw new ApiError(known.includes(e.error as ErrorCode) ? (e.error as ErrorCode) : 'server', e.retryAfter ?? 0);
   }
   const qs = (o: Record<string, string | null>) => {
@@ -376,6 +384,17 @@ function httpApi(base: string): AdminApi {
     login: (phone, password, code, remember = false) => call('POST', '/admin/login', null, { phone, password, code, remember }, remember),
     logout: (t) => call('POST', '/admin/logout', t),
     me: async (t) => (await call<{ admin: Admin }>('GET', '/admin/me', t)).admin,
+    magList: (t, query) => call('GET', '/admin/mag' + qs({ ...query, page: String(query.page) }), t),
+    magPost: (t, id) => call('GET', '/admin/mag/' + encodeURIComponent(id), t),
+    magCover: (t, id) => call('GET', '/admin/mag/' + encodeURIComponent(id) + '/cover', t),
+    magVideo: (t, id, name) => call('GET', '/admin/mag/' + encodeURIComponent(id) + '/videos/' + encodeURIComponent(name), t),
+    magSave: (t, input, videos) => {
+      if (!videos?.size) return call('POST', '/admin/mag', t, input);
+      const form = new FormData();
+      form.append('article', JSON.stringify(input));
+      for (const [name, file] of videos) form.append(name, file, name);
+      return call('POST', '/admin/mag', t, form);
+    },
     stats: (t) => call('GET', '/admin/stats', t),
     offices: async (t, q, status) =>
       (await call<{ offices: Office[] }>('GET', `/admin/offices${qs({ q: q.trim() || null, status: status === 'pilot' ? null : status, pilot: status === 'pilot' ? 'true' : null })}`, t))
@@ -408,10 +427,10 @@ function httpApi(base: string): AdminApi {
     setTicketStatus: (t, office, id, status) => call('POST', `/admin/tickets/${office}/${id}/status`, t, { status }),
     catalog: (t) => call('GET', '/admin/catalog', t),
     saveDiscount: (t, id, discount) => call('POST', id ? `/admin/plans/${id}/discount` : '/admin/catalog/discount', t, discount),
-    savePlan: (t, id, b) => call('POST', id ? `/admin/plans/${id}` : '/admin/plans', t, b),
+    savePlan: (t, id, b) => call('POST', `/admin/plans/${id}`, t, b),
     saveTerm: (t, id, b) => call('POST', id ? `/admin/terms/${id}` : '/admin/terms', t, b),
-    setDeleted: (t, kind, id, deleted) => call('POST', `/admin/${kind}/${id}/${deleted ? 'delete' : 'restore'}`, t, {}),
-    order: (t, kind, ids) => call('POST', '/admin/catalog/order', t, { kind, ids }),
+    setTermDeleted: (t, id, deleted) => call('POST', `/admin/terms/${id}/${deleted ? 'delete' : 'restore'}`, t, {}),
+    orderTerms: (t, ids) => call('POST', '/admin/catalog/order', t, { kind: 'terms', ids }),
     listen: async (token, on, signal) => {
       // fetch به‌جای EventSource: توکن در هدر می‌رود، نه در آدرس (که در لاگ‌ها می‌ماند).
       const ctl = new AbortController();
@@ -737,11 +756,19 @@ function demoApi(): AdminApi {
   const fa = (n: number) => String(n).replace(/\d/g, (x) => '۰۱۲۳۴۵۶۷۸۹'[Number(x)]!);
 
   return {
+    magList: () => Promise.reject(new ApiError('forbidden')),
+    magPost: () => Promise.reject(new ApiError('forbidden')),
+    magCover: () => Promise.reject(new ApiError('forbidden')),
+    magVideo: () => Promise.reject(new ApiError('forbidden')),
+    magSave: () => Promise.reject(new ApiError('forbidden')),
     managers: () => Promise.reject(new ApiError('unauthorized')),
     readTemporary: () => Promise.reject(new ApiError('forbidden')),
     updateManager: () => Promise.reject(new ApiError('forbidden')),
     changeManager: () => Promise.reject(new ApiError('forbidden')),
-    planNames: () => wait(catalogOut),
+    planNames: () => wait(() => {
+      const catalog = catalogOut();
+      return { ...catalog, plans: catalog.plans.map(p => ({ ...p, maxSeats: p.extra?.max })) };
+    }),
     createManager: () => Promise.reject(new ApiError('unauthorized')),
     firstLogin: () => Promise.reject(new ApiError('unauthorized')),
     activateManager: () => Promise.reject(new ApiError('unauthorized')),
@@ -817,13 +844,15 @@ function demoApi(): AdminApi {
       mutate(() => {
         const d = find(id);
         const p = cat.plans.find((x) => x.id === b.plan && !x.deleted);
-        if (!p) throw new ApiError('no_plan');
-        if (p.seats < d.members.length + d.invites.length) throw new ApiError('too_small');
+        if (!p || p.id === 'free') throw new ApiError('no_plan');
+        const used = d.members.length + d.invites.length;
+        const max = p.extra?.max ?? p.seats;
+        if (max < used) throw new ApiError('too_small');
         Object.assign(d.office, {
           plan: p.id,
-          seats: p.seats,
+          seats: Math.min(max, Math.max(p.seats, used, d.office.seats)),
           trial: b.trial,
-          expiresAt: new Date(Math.max(Date.parse(d.office.expiresAt), Date.now()) + b.days * DAY).toISOString(),
+          expiresAt: new Date(extensionStart(d.office, b.trial, Date.now()) + b.days * DAY).toISOString(),
         });
         note(d, 'extend', `تمدید ${fa(b.days)} روزه، پلن ${p.name}${b.trial ? ' (آزمایشی)' : ''}: ${b.note}`);
         return fresh(d);
@@ -946,25 +975,27 @@ function demoApi(): AdminApi {
       }),
     savePlan: (_t, id, b) =>
       wait(() => {
-        if (b.extra && b.extra.max <= b.seats) throw new ApiError('bad_extra');
+        if ((b.extra && b.extra.max <= b.seats) || planCapacityError(id, b.seats, b.extra?.max)) throw new ApiError('bad_extra');
+        const i = cat.plans.findIndex((x) => x.id === id && !x.deleted);
+        const prev = cat.plans[i];
+        if (!prev) throw new ApiError('not_found');
         const p: Plan = {
-          id: id ?? demoCatalogId(),
+          id,
           name: b.name.trim(),
           icon: b.icon,
           blurb: b.blurb.trim(),
           seats: b.seats,
           monthly: b.monthly,
+          ...(b.annual ? { annual: b.annual } : {}),
+          ...(b.fileLimit ? { fileLimit: b.fileLimit } : {}),
+          ...(b.freeLimits ? { freeLimits: b.freeLimits } : {}),
           ...(b.extra ? { extra: b.extra } : {}),
           features: b.features.map((f) => f.trim()).filter(Boolean),
           ...(b.badge?.trim() ? { badge: b.badge.trim() } : {}),
-          ...(b.hidden ? { hidden: true } : {}),
+          ...(prev.hidden ? { hidden: true } : {}),
         };
-        const i = cat.plans.findIndex((x) => x.id === id);
-        if (id && i < 0) throw new ApiError('not_found');
-        const before = structuredClone(cat.plans);
-        if (i >= 0) cat.plans[i] = { ...p, discount: before[i]?.discount, discountUntil: before[i]?.discountUntil };
-        else cat.plans.push(p);
-        return guarded(() => (cat.plans = before));
+        cat.plans[i] = { ...p, discount: prev.discount, discountUntil: prev.discountUntil };
+        return guarded(() => (cat.plans[i] = prev));
       }, 350),
     saveTerm: (_t, id, b) =>
       wait(() => {
@@ -976,17 +1007,16 @@ function demoApi(): AdminApi {
         else cat.terms.push(t);
         return guarded(() => (cat.terms = before));
       }, 350),
-    setDeleted: (_t, kind, id, deleted) =>
+    setTermDeleted: (_t, id, deleted) =>
       wait(() => {
-        const x = (cat[kind] as Array<{ id: string; deleted?: boolean }>).find((y) => y.id === id && !!y.deleted !== deleted);
+        const x = cat.terms.find((y) => y.id === id && !!y.deleted !== deleted);
         if (!x) throw new ApiError('not_found');
         x.deleted = deleted || undefined;
         return guarded(() => (x.deleted = !deleted || undefined));
       }),
-    order: (_t, kind, ids) =>
+    orderTerms: (_t, ids) =>
       wait(() => {
-        const list = cat[kind] as Array<{ id: string }>;
-        list.sort((a, b) => (ids.indexOf(a.id) + 1 || 999) - (ids.indexOf(b.id) + 1 || 999));
+        cat.terms.sort((a, b) => (ids.indexOf(a.id) + 1 || 999) - (ids.indexOf(b.id) + 1 || 999));
         saveDemoCatalog(cat);
         return catalogOut();
       }),
@@ -1005,10 +1035,6 @@ function demoApi(): AdminApi {
   // مثل سرور: دست‌کم یک پلن و یک مدت فروشی می‌ماند، وگرنه تغییر برمی‌گردد.
   function guarded(undo: () => void): AdminCatalog {
     const on = <T extends { hidden?: boolean; deleted?: boolean }>(l: T[]) => l.some((x) => !x.hidden && !x.deleted);
-    if (cat.plans.filter((p) => !p.hidden && !p.deleted).length > MAX_VISIBLE_PLANS) {
-      undo();
-      throw new ApiError('plan_limit');
-    }
     if (!on(cat.plans) || !on(cat.terms)) {
       undo();
       throw new ApiError('last');

@@ -6,6 +6,7 @@ import Database from 'better-sqlite3-multiple-ciphers';
 import { nodeSqliteDriver, openEncrypted } from '../sql/nodeDriver';
 import { SqlStore } from '../sql/sqlStore';
 import { bestMatches } from '../match';
+import { maxListingTitle, normalizeListingTitle } from '../model';
 import type { NewListing } from '../store';
 import { Hlc, decodeHlc, encodeHlc } from './hlc';
 import { mergeChange, type EntityState } from './merge';
@@ -145,6 +146,48 @@ describe('sync between two offline devices', () => {
       expect((await a.syncInfo()).pending).toBe(0);
     },
   );
+
+  it('keeps a listing title and its search index in sync when changed or cleared', async () => {
+    const server = new FakeServer();
+    const a = await device();
+    const b = await device();
+    const l = await a.addListing({ ...listing(1), title: '   خانهٔ  آفتاب    ' });
+    expect(l.title).toBe('خانهٔ آفتاب');
+    await sync(a, server);
+    await sync(b, server);
+    expect((await b.getListing(l.id))?.title).toBe(l.title);
+    expect(await b.listListings({ query: 'آفتاب' })).toHaveLength(1);
+    await b.updateListing(l.id, { title: '  ساختمان یاس ' });
+    expect((await b.pendingChanges(1)).changes[0]?.fields).toEqual({ title: 'ساختمان یاس' });
+    await sync(b, server);
+    await sync(a, server);
+    expect(await a.listListings({ query: 'آفتاب' })).toHaveLength(0);
+    expect((await a.listListings({ query: 'ساختمان یاس' }))[0]?.id).toBe(l.id);
+    await a.updateListing(l.id, { title: undefined });
+    await sync(a, server);
+    await sync(b, server);
+    expect((await b.getListing(l.id))?.title).toBeUndefined();
+    expect(await b.listListings({ query: 'ساختمان یاس' })).toHaveLength(0);
+  });
+
+  it('keeps complete emoji and trims only a partial character at the title limit', () => {
+    const prefix = 'ت'.repeat(maxListingTitle - 1);
+    expect(normalizeListingTitle('خانه\0 🏡')).toBe('خانه 🏡');
+    expect(normalizeListingTitle(prefix + '🏡')).toBe(prefix);
+  });
+
+  it('ignores malformed listing titles on push and pull while keeping the rest of a valid change', () => {
+    const cur = { fields: { title: 'نیلوفر', plaque: 1 }, clocks: { title: 't1' } };
+    for (const title of [false, 5, { text: 'test' }, 'ت'.repeat(maxListingTitle + 1)]) {
+      const fields = { title, area: 100 };
+      const { state } = applyServerChange(cur, { kind: 'listing', fields, hlc: 't2' }, () => 1);
+      expect(state.fields).toEqual({ title: 'نیلوفر', plaque: 1, area: 100 });
+      expect(state.clocks.title).toBe('t1');
+      expect(sanitizeFields('listing', fields)).toEqual({ area: 100 });
+    }
+    expect(sanitizeFields('listing', { title: '  ' })).toEqual({ title: null });
+    expect(sanitizeFields('listing', { title: 'ت'.repeat(maxListingTitle) })).toEqual({ title: 'ت'.repeat(maxListingTitle) });
+  });
 
   it('syncs property details between devices and clears them on a kind change', async () => {
     const server = new FakeServer();

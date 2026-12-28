@@ -1,6 +1,6 @@
 import { createHmac, randomUUID } from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
-import { canEditManager, validRoles, vendorSections, type VendorRole } from '@kelid/core/vendorAccess';
+import { canEditManager, magRoles, validRoles, vendorSections, type VendorRole } from '@kelid/core/vendorAccess';
 import { withVendor, type Db, type Pool } from '../db';
 import { hashPassword, PASSWORD_MAX, verifyPassword } from '../auth/password';
 import { normalizePhone } from '../auth/phone';
@@ -20,7 +20,7 @@ const fields = {
   phone: str(30),
   name: str(100, 0),
   password,
-  roles: { type: 'array', items: { type: 'string', enum: [...vendorSections, 'all'] }, minItems: 1, maxItems: vendorSections.length, uniqueItems: true },
+  roles: { type: 'array', items: { type: 'string', enum: [...vendorSections, ...magRoles, 'all'] }, minItems: 1, maxItems: vendorSections.length + 1, uniqueItems: true },
 };
 
 async function find(db: Db, key: string) {

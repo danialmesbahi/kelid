@@ -4,7 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useReducedMotion } from './motion';
 import { radius, useColors } from './theme';
 
-type Page = 'today' | 'files' | 'clients' | 'detail' | 'profile' | 'deal' | 'calendar' | 'reports' | 'deals' | 'plans' | 'form';
+type Page = 'today' | 'files' | 'folderContents' | 'folders' | 'clients' | 'detail' | 'profile' | 'deal' | 'calendar' | 'reports' | 'deals' | 'plans' | 'form';
 type Section = 'results' | 'form' | 'media' | 'block' | 'chips' | 'text';
 const row = { flexDirection: 'row', alignItems: 'center', gap: 12 } as const;
 
@@ -89,6 +89,22 @@ function Fields() {
 
 function Body({ kind }: { kind: Page }) {
   switch (kind) {
+    case 'folderContents':
+      return (
+        <>
+          <Bar h={44} />
+          {[0, 1, 2, 3].map(i => <Bar key={i} h={136} />)}
+        </>
+      );
+    case 'folders':
+      return (
+        <>
+          <Pair height={44} />
+          <Bar w="56%" h={16} />
+          <Pair height={216} />
+          <Pair height={216} />
+        </>
+      );
     case 'files':
     case 'clients':
       return (
@@ -137,6 +153,8 @@ function Body({ kind }: { kind: Page }) {
       return (
         <>
           <Pair height={62} />
+          <Bar w="32%" h={20} />
+          <Pair height={58} />
           <Bar w="34%" h={20} />
           <Rows count={3} />
           <Bar w="38%" h={20} />

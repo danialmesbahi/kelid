@@ -210,14 +210,30 @@ textarea.fld{height:auto;padding:12px 14px;resize:vertical}
 
 .mtab { display: none; }
 @media (max-width: 767px) {
+  /* Keep both bars in document flow. A fixed tab bar can detach from the
+     bottom when iOS restores the viewport after scrolling or editing a field. */
+  html:has(.shell > .mtab), body:has(.shell > .mtab) {
+    min-height: 100dvh;
+    overscroll-behavior-y: none;
+    scroll-padding-block: max(68px, calc(54px + env(safe-area-inset-top))) calc(76px * var(--zoom, 1) + env(safe-area-inset-bottom));
+  }
+  .shell:has(> .mtab) {
+    --tab-inset: calc(env(safe-area-inset-bottom) / var(--zoom, 1));
+    --tab-height: calc(68px + var(--tab-inset));
+    min-height: calc(100dvh / var(--zoom, 1));
+  }
+  .shell:has(> .mtab) > .main {
+    min-height: calc(100dvh / var(--zoom, 1) - var(--tab-height));
+    padding-bottom: 8px;
+  }
   .mtab {
-    display: flex; align-items: flex-start; position: fixed; inset-inline: 0; bottom: 0; z-index: 30;
-    height: calc(68px + env(safe-area-inset-bottom)); padding: 0 max(6px, env(safe-area-inset-right)) env(safe-area-inset-bottom) max(6px, env(safe-area-inset-left));
+    display: flex; align-items: flex-start; position: sticky; bottom: 0; z-index: 30;
+    height: var(--tab-height); padding: 0 max(6px, env(safe-area-inset-right)) var(--tab-inset) max(6px, env(safe-area-inset-left));
     background: var(--paper); border-top: 1px solid var(--line);
   }
   .mtab .tab { min-height: 60px; justify-content: center; padding-top: 4px; }
   /* نوشتهٔ زبانه‌ها برای چشم‌های مسن‌تر کمی درشت‌تر */
-  .mtab .tab { font-size: 13px; }
+  .mtab .tab { font-size: min(13px, calc(3.8vw / var(--zoom, 1))); min-width: 0; }
 }
 
 .overlay {

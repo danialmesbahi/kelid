@@ -137,11 +137,14 @@ function Content({ kind }: { kind: Section }) {
                   <Skeleton w="74%" />
                 </div>
                 <Skeleton w="50%" h={14} />
-                <Skeleton w={105} h={44} style={{ alignSelf: 'flex-end' }} />
+                <Skeleton h={44} />
               </div>
             ))}
           </div>
-          <Skeleton w={122} h={24} />
+          <div className="rw" style={{ justifyContent: 'space-between' }}>
+            <Skeleton w={122} h={24} />
+            <Skeleton w={108} h={44} />
+          </div>
           <Skeleton h={68} />
         </div>
       );

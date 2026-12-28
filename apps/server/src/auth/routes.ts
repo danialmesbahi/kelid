@@ -87,11 +87,12 @@ export function authGuard(pool: Pool, jwtSecret: string) {
     const claims = h?.startsWith('Bearer ') ? verifyAccess(accessKey, h.slice(7)) : null;
     if (!claims) return reply.status(401).send({ error: 'unauthorized' });
     // دستگاهی که از فهرست حذف شد، کسی که از دفتر برداشته شد یا به دفتر دیگری رفت، همان لحظه بیرون می‌افتد، نه بعد از پایان عمر توکن.
-    const { rows } = await pool.query<{ role: Role; phones: boolean }>(
+    const { rows } = await withOffice(pool, claims.off, (db) => db.query<{ role: Role; phones: boolean }>(
       `select u.role, (u.role = 'manager' or u.see_owner_phones) as phones from devices d join users u on u.id = d.user_id
-        where d.id = $1 and d.user_id = $2 and d.revoked_at is null and u.removed_at is null and u.office_id = $3`,
+        where d.id = $1 and d.user_id = $2 and d.revoked_at is null and u.removed_at is null and u.office_id = $3
+          and exists (select 1 from offices o where o.id = u.office_id and (not kelid_free(o) or u.id = kelid_free_manager(o.id)))`,
       [claims.dev, claims.sub, claims.off],
-    );
+    ));
     const m = rows[0];
     if (!m) return reply.status(401).send({ error: 'unauthorized' });
     req.auth = claims;
@@ -233,7 +234,7 @@ export async function authRoutes(app: FastifyInstance, { pool, sms, jwtSecret, l
         await db.query("select set_config('kelid.office_id', $1, true)", [officeId]);
         // مثل فرم ثبت‌نام، فقط از پلن‌های در دسترس انتخاب می‌کنیم؛ ظرفیت پیش‌فرض هم ممکن است عوض شده باشد.
         const picked = (await db.query<{ id: string; seats: number }>(
-          `select id, seats from plans where not hidden and deleted_at is null
+          `select id, seats from plans where not hidden and deleted_at is null and id <> 'free'
              order by case when id = $1 then 0 when id = $2 then 1 else 2 end, sort, created_at, id limit 1`,
           [body.plan, TRIAL_PLAN],
         )).rows[0];
@@ -355,6 +356,8 @@ export async function authRoutes(app: FastifyInstance, { pool, sms, jwtSecret, l
         if (d.is_prev) req.log.warn({ device: d.id }, 'refresh token reuse; device revoked');
         return null;
       }
+      await db.query("select set_config('kelid.office_id', $1, true)", [d.office_id]);
+      if (!(await canEnter(db, d.office_id, d.user_id))) return null;
       return rotate(db, d.id, d.user_id, d.office_id);
     });
     if (!session) return reply.status(401).send({ error: 'unauthorized' });
@@ -413,6 +416,8 @@ export async function authRoutes(app: FastifyInstance, { pool, sms, jwtSecret, l
         const u = await db.query<{ office_id: string; role: Role }>('select office_id, role from users where id = $1 and removed_at is null', [k.user_id]);
         const me = u.rows[0];
         if (!me) return null;
+        await db.query("select set_config('kelid.office_id', $1, true)", [me.office_id]);
+        if (!(await canEnter(db, me.office_id, k.user_id))) return null;
         // فقط دستگاهی از همین دفتر؛ دستگاه مدیر را مشاور بیرون نمی‌کند.
         const { rowCount } = await db.query(
           `update devices d set revoked_at = now() from users o
@@ -511,7 +516,12 @@ export async function authRoutes(app: FastifyInstance, { pool, sms, jwtSecret, l
 
   teamRoutes(app, pool, requireAuth, requireActive(pool));
 
-  async function startSession(db: Db, userId: string, officeId: string, name: string, viaOtp: boolean): Promise<Session | DeviceLimit> {
+  async function canEnter(db: Db, office: string, user: string) {
+    const allowed = await db.query('select 1 from offices o where o.id = $1 and (not kelid_free(o) or $2 = kelid_free_manager(o.id))', [office, user]);
+    return !!allowed.rowCount;
+  }
+
+  async function startSession(db: Db, userId: string, officeId: string, name: string, viaOtp: boolean): Promise<Session | DeviceLimit | { error: 'upgrade_required' }> {
     const label = name.trim() || 'دستگاه';
     // ورودهای هم‌زمان یک دفتر پشت هم می‌افتند تا با هم از سقف رد نشوند.
     await lockTeam(db, officeId);
@@ -522,14 +532,16 @@ export async function authRoutes(app: FastifyInstance, { pool, sms, jwtSecret, l
       [officeId, REFRESH_IDLE_DAYS],
     );
     await db.query("select set_config('kelid.office_id', $1, true)", [officeId]);
-    const o = await db.query<{ seats: number }>('select seats from offices where id = $1', [officeId]);
-    const seats = o.rows[0]?.seats ?? 0;
+    if (!(await canEnter(db, officeId, userId))) return { error: 'upgrade_required' };
+    const o = await db.query<{ seats: number; free: boolean }>('select seats, kelid_free(o) as free from offices o where id = $1', [officeId]);
+    const free = !!o.rows[0]?.free;
+    const seats = free ? 1 : o.rows[0]?.seats ?? 0;
     const live = await db.query<{ id: string; name: string; created_at: Date; last_seen_at: Date; user_id: string; owner: string; role: Role }>(
       `select d.id, d.name, d.created_at, d.last_seen_at, u.id as user_id, u.name as owner, u.role
          from devices d join users u on u.id = d.user_id
-        where u.office_id = $1 and u.removed_at is null and d.revoked_at is null
+        where u.office_id = $1 and u.removed_at is null and d.revoked_at is null and (not $3::boolean or u.id = $2)
         order by (u.id = $2) desc, d.last_seen_at desc`,
-      [officeId, userId],
+      [officeId, userId, free],
     );
     if (live.rows.length >= seats) {
       const me = await db.query<{ role: Role }>('select role from users where id = $1', [userId]);
@@ -598,7 +610,7 @@ export async function authRoutes(app: FastifyInstance, { pool, sms, jwtSecret, l
 }
 
 /** نشست، یا 409 با فهرست دستگاه‌های فعال وقتی حساب به سقف دستگاه رسیده است. */
-function sendSession(reply: FastifyReply, s: Session | DeviceLimit) {
+function sendSession(reply: FastifyReply, s: Session | DeviceLimit | { error: 'upgrade_required' }) {
   return 'error' in s ? reply.status(409).send(s) : s;
 }
 

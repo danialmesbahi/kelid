@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { DEFAULT_CATALOG, forSale, TRIAL_DAYS } from '../packages/core/src/plans';
 
 test('forgotten password can be replaced after SMS verification and used to sign in again', async ({ page }) => {
   // فقط حساب نمونه در حافظه مرورگر همین تست، بدون تماس با سرویس پیامک.
@@ -15,6 +16,7 @@ test('forgotten password can be replaced after SMS verification and used to sign
   const phone = page.locator('input[type=tel]');
   const password = page.locator('input[type=password]');
   const submit = page.locator('button[type=submit]');
+  await page.getByRole('button', { name: 'ورود با رمز عبور', exact: true }).click();
   await phone.fill('09120000003');
   const forgot = page.getByRole('button', { name: 'فراموشی رمز عبور' });
   const login = await submit.boundingBox();
@@ -55,6 +57,7 @@ test('forgotten password can be replaced after SMS verification and used to sign
   await expect(change).toHaveCount(0);
   await page.getByRole('button', { name: 'خروج از حساب', exact: true }).click();
   await page.getByRole('button', { name: 'بله، خارج شو' }).click();
+  await page.getByRole('button', { name: 'ورود با رمز عبور', exact: true }).click();
   await phone.fill('09120000003');
   await password.fill('test-old-1');
   await submit.click();
@@ -94,7 +97,9 @@ test('phone signup accepts an approved WebOTP even if it arrives before the SMS 
 test('the send tap focuses an editable OTP field and a fast keyboard suggestion survives the response', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 667 });
   await page.goto('http://localhost:5277/');
-  await page.getByRole('button', { name: 'ورود با کد پیامکی' }).click();
+  await expect(page.locator('input[type=password]')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'ورود با رمز عبور' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'قبلی' })).toHaveCount(0);
   await page.locator('input[type=tel]').fill('09120000029');
   // At the end of the submit event, before the demo server has replied, simulate
   // one keyboard replacement using Arabic digits rather than six keystrokes.
@@ -122,7 +127,6 @@ test('mobile paste reads only on tap, ignores ambiguous codes and accepts a repe
     });
   });
   await page.goto('http://localhost:5277/');
-  await page.getByRole('button', { name: 'فراموشی رمز عبور' }).click();
   await page.locator('input[type=tel]').fill('09120000029');
   await page.getByRole('button', { name: 'دریافت کد', exact: true }).click();
   const paste = page.getByRole('button', { name: 'چسباندن کد' });
@@ -149,7 +153,6 @@ test('leaving the SMS form or entering a digit cancels WebOTP and a pasted messa
     });
   });
   await page.goto('http://localhost:5277/');
-  await page.getByRole('button', { name: 'فراموشی رمز عبور' }).click();
   await page.locator('input[type=tel]').fill('09120000029');
   const send = page.getByRole('button', { name: 'دریافت کد', exact: true });
   await send.click();
@@ -211,7 +214,8 @@ test('signup checks both passwords before requesting a code and only then asks a
   await expect(page.getByText('تومان در ماه')).toHaveCount(0);
   await expect(password).toHaveCount(0);
   await page.getByRole('button', { name: 'مشاهده پلن‌ها و قیمت‌ها' }).click();
-  await expect(prices.getByRole('listitem').first()).toContainText('تومان در ماه');
+  await expect(prices.getByRole('listitem').first()).toContainText('تا ۱۵ فایل');
+  await expect(prices.getByRole('listitem').nth(1)).toContainText('تومان در ماه');
   await expect(page.getByRole('radio')).toHaveCount(0);
   await expect(start).toBeInViewport();
   await page.getByRole('button', { name: 'قبلی', exact: true }).click();
@@ -252,6 +256,58 @@ async function signupOffice(page: Page, phone = '09120000029', office = 'امل�
   await page.getByRole('button', { name: 'شروع رایگان', exact: true }).click();
 }
 
+test('phone menu keeps the support badge on its icon and hides it when read', async ({ page }) => {
+  await page.goto('http://localhost:5277/');
+  await signupOffice(page);
+  await page.getByRole('button', { name: 'ورود به بوملک' }).click();
+  await page.setViewportSize({ width: 320, height: 650 });
+  await page.locator('.mtab').getByRole('link', { name: 'بخش‌ها' }).click();
+  const menu = page.getByRole('navigation', { name: 'بخش‌ها' });
+  const support = menu.getByRole('link', { name: /پشتیبانی/ });
+  const badge = support.locator('.mn-ic .mn-unread');
+  await expect(badge).toHaveText('۱');
+  await expect(menu.getByRole('link', { name: 'پوشه‌ها' }).locator('.mn-ic > svg')).toBeVisible();
+  const refresh = (count: number) => page.evaluate(n => {
+    const tickets = Array.from({ length: n }, (_, i) => ({ ticket: { id: String(i), unread: true }, messages: [] }));
+    localStorage.setItem('kelid.demo.tickets', JSON.stringify(tickets));
+    window.dispatchEvent(new Event('online'));
+  }, count);
+  await refresh(101);
+  await expect(badge).toHaveText('۹۹+');
+  await expect(support).toHaveAccessibleName('پشتیبانی، ۱۰۱ پاسخ تازه');
+  await refresh(0);
+  await expect(badge).toHaveCount(0);
+  await expect(support).toHaveAccessibleName('پشتیبانی');
+});
+
+test('folder tab waits for sync when a second window only has temporary storage', async ({ page }) => {
+  await page.goto('http://localhost:5277/');
+  await signupOffice(page);
+  await page.getByRole('button', { name: 'ورود به بوملک' }).click();
+  await expect(page.getByText('همگام با دفتر', { exact: true })).toBeVisible();
+
+  // The first window holds OPFS. The second needs the acknowledged change after a refresh.
+  const second = await page.context().newPage();
+  await second.goto('http://localhost:5277/files?tab=folders');
+  await expect(second.getByText('همگام با دفتر', { exact: true })).toBeVisible();
+  await second.getByRole('button', { name: 'پوشه جدید' }).click();
+  await second.getByLabel('نام پوشه').fill('فروش فوری');
+  await second.getByRole('button', { name: 'آبی', exact: true }).click();
+  await second.getByRole('button', { name: 'ذخیره پوشه' }).click();
+  await expect(second.locator('dialog.folders')).toHaveCount(0);
+  await expect(second.getByText('پوشه ساخته شد', { exact: true })).toBeVisible();
+  await second.getByRole('button', { name: /^فروش فوری.*۰ فایل/ }).click();
+  const add = second.getByRole('button', { name: 'افزودن فایل به پوشه', exact: true });
+  await expect(add).toBeVisible();
+  const folderUrl = second.url();
+  await second.reload();
+  await expect(add).toBeVisible();
+  await expect(second).toHaveURL(folderUrl);
+  await second.getByRole('button', { name: 'ویرایش پوشه فروش فوری' }).click({ timeout: 8000 });
+  await expect(second.getByRole('button', { name: 'آبی', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await second.close();
+});
+
 for (const offline of [false, true]) {
   test(`signup on a used device ${offline ? 'preserves unsent work' : 'silently switches a synced office'}`, async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
@@ -291,6 +347,7 @@ for (const offline of [false, true]) {
       await expect(page.getByText(task, { exact: true })).toHaveCount(0);
       await logout();
     }
+    await page.getByRole('button', { name: 'ورود با رمز عبور', exact: true }).click();
     await page.locator('input[type=tel]').fill('09120000030');
     await page.locator('input[type=password]').fill('sample-test-29');
     await page.locator('button[type=submit]').click();
@@ -341,31 +398,43 @@ test('welcome previews and saves appearance and waits for explicit entry', async
   expect(await page.evaluate(() => localStorage.getItem('kelid.textSize'))).toBe('2');
 });
 
-for (const days of [8, 7, 3, 0]) {
-  test(`trial with ${days} days left respects the reminder and read-only schedule`, async ({ page }) => {
+for (const days of [8, 7, 3, 0, -1, -2]) {
+  test(`trial with ${days} days left respects reminders and lifetime free limits`, async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
+    // تست ادمین هم‌زمان سهمیهٔ رایگانِ سرور نمایشی را تغییر می‌دهد.
+    await page.route('**/__demo/plans', route => route.fulfill({
+      headers: { 'access-control-allow-origin': '*' },
+      json: { ...forSale(DEFAULT_CATALOG), trialDays: TRIAL_DAYS },
+    }));
     await page.addInitScript((remaining) => {
       localStorage.setItem('kelid.welcomed', 'true');
       localStorage.setItem('kelid.demo.accounts', JSON.stringify({ '09120000037': { name: 'سارا', office: 'دفتر نمونه', password: 'trial-test-37' } }));
       if (localStorage.getItem('kelid.demo.billing')) return;
       const expiresAt = new Date(Date.now() + remaining * 86_400_000).toISOString();
-      localStorage.setItem('kelid.demo.billing', JSON.stringify({ o09120000037: { plan: 'office', trial: true, expiresAt, seats: 5, payments: [] } }));
+      const usage = { files: remaining < 0 ? 21 : 0, voice: 5, links: remaining < -1 ? 10 : 8 };
+      localStorage.setItem('kelid.demo.billing', JSON.stringify({ o09120000037: { plan: 'office', trial: true, expiresAt, usage, seats: 5, payments: [] } }));
     }, days);
     await page.goto('http://localhost:5277/');
+    await page.getByRole('button', { name: 'ورود با رمز عبور', exact: true }).click();
     await page.locator('input[type=tel]').fill('09120000037');
     await page.locator('input[type=password]').fill('trial-test-37');
     await page.getByRole('button', { name: 'ورود', exact: true }).click();
     await expect(page.locator('.lic-card')).toBeVisible();
     const bar = page.locator('.lic-bar');
-    if (!days) {
-      await expect(bar).toContainText('دوره رایگان تمام شد');
-      await expect(page.locator('.trial-ended .trial-prices')).toBeVisible();
+    if (days <= 0) {
+      if (days < 0) await expect(bar).toContainText('سهمیه‌های رایگان دفتر تمام شده‌اند');
+      else await expect(bar).toHaveCount(0);
       await page.goto('http://localhost:5277/add');
-      await expect(page.locator('.ro-page')).toBeVisible();
-      await page.goto('http://localhost:5277/');
-      await bar.getByRole('link', { name: 'مشاهده پلن‌ها' }).click();
-      await expect(page).toHaveURL(/\/plans/);
-      await expect(page.locator('.pl-card').first()).toBeVisible();
+      if (days < 0) {
+        await expect(page.locator('.ro-page')).toContainText('سهمیه رایگان تمام شده');
+        await page.locator('.ro-page').getByRole('link', { name: 'ارتقای اشتراک' }).click();
+      } else {
+        await expect(page.getByText('فایل جدید', { exact: true }).first()).toBeVisible();
+        await expect(page.locator('.vf-mic')).toHaveCount(0);
+        await page.getByRole('button', { name: 'ثبت با صدا و لینک با اشتراک پرو' }).click();
+      }
+      await expect(page.locator('.pl-card h2')).toHaveText(['پلاس شخصی', 'پرو شخصی']);
+      await expect(page.locator('.pl-free')).toHaveCount(0);
       return;
     }
     if (days === 3) {
@@ -401,6 +470,8 @@ test('an existing number is identified below the phone only after a valid code',
   await expect(notice).toBeVisible();
   await expect(phone).toHaveValue('0912 000 0000');
   await expect(phone).toHaveAccessibleDescription('این شماره موجوده');
+  await expect(page.getByRole('button', { name: 'دریافت کد', exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'ورود با رمز عبور', exact: true }).click();
   await expect(page.locator('input[autocomplete="current-password"]')).toHaveValue('');
   await expect(page.getByRole('button', { name: 'ورود', exact: true })).toBeVisible();
   await phone.fill('09120000004');
@@ -412,6 +483,7 @@ for (const [width, height] of [[1440, 960], [1024, 690], [500, 968], [390, 844],
     await page.setViewportSize({ width, height });
     await page.emulateMedia({ reducedMotion: 'reduce', colorScheme: 'dark' });
     await page.goto('http://localhost:5277/');
+    await page.getByRole('button', { name: 'ورود با رمز عبور', exact: true }).click();
     await page.locator('input[type=tel]').fill('09120000000');
     await page.locator('input[type=password]').fill('12345678');
     await page.getByRole('button', { name: 'ورود', exact: true }).click();
@@ -488,7 +560,7 @@ test('signup keeps the back button above the title and outside the scrolling fie
   await page.setViewportSize({ width: 390, height: 844 });
   await checkPosition();
   await back.click();
-  await expect(page.getByRole('button', { name: 'ورود', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'دریافت کد', exact: true })).toBeVisible();
 });
 
 test('changing a verified phone discards the old signup proof and password', async ({ page }) => {
@@ -556,6 +628,7 @@ test('a pending update only appears inside a signed-in office and clears on logo
   await expect(page.getByRole('heading', { name: 'ثبت‌نام دفتر تازه' })).toBeVisible();
   await expect(update).toHaveCount(0);
   await page.getByRole('button', { name: 'قبلی', exact: true }).click();
+  await page.getByRole('button', { name: 'ورود با رمز عبور', exact: true }).click();
   await page.locator('input[type=tel]').fill('09120000038');
   await page.locator('input[type=password]').fill('demo-login-38');
   await page.getByRole('button', { name: 'ورود', exact: true }).click();
@@ -580,4 +653,27 @@ test('a pending update only appears inside a signed-in office and clears on logo
   await page.getByRole('button', { name: 'بله، خارج شو' }).click();
   await expect(signup).toBeVisible();
   await expect(update).toHaveCount(0, { timeout: 1000 });
+});
+
+test('SMS is the default and switching login methods preserves the phone without requiring a password', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 667 });
+  await page.addInitScript(() => {
+    localStorage.setItem('kelid.welcomed', 'true');
+    localStorage.setItem('kelid.demo.accounts', JSON.stringify({ '09120000048': { name: 'سارا', office: 'دفتر نمونه' } }));
+  });
+  await page.goto('http://localhost:5277/');
+  const phone = page.getByLabel('شماره موبایل', { exact: true });
+  const password = page.locator('input[type=password]');
+  await expect(page.getByRole('button', { name: 'دریافت کد' })).toBeInViewport();
+  await expect(password).toHaveCount(0);
+  await phone.fill('09120000048');
+  await page.getByRole('button', { name: 'ورود با رمز عبور' }).click();
+  await expect(phone).toHaveValue('0912 000 0048');
+  await expect(password).toBeVisible();
+  await page.getByRole('button', { name: 'ورود با کد پیامکی' }).click();
+  await expect(phone).toHaveValue('0912 000 0048');
+  await page.getByRole('button', { name: 'دریافت کد' }).click();
+  await page.getByLabel('کد شش‌رقمی').fill('۱۲۳۴۵۶');
+  await expect(page.getByText('ورود موفق', { exact: true })).toBeVisible();
+  await expect(password).toHaveCount(0);
 });

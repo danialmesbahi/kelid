@@ -6,12 +6,12 @@ import { useCanGoBack, useGoBack } from './useGoBack';
  * «برگشت» فقط وقتی کاربر از جای دیگری در خود برنامه به این صفحه آمده؛
  * صفحه‌ای که مستقیم با نشانی باز شده قبلی ندارد و دکمه هم نمی‌گیرد (خواست مهدی).
  */
-export function BackButton({ fallback, style }: { fallback: string; style?: CSSProperties }) {
+export function BackButton({ fallback, style, className = 'btn btn-back' }: { fallback: string; style?: CSSProperties; className?: string }) {
   const can = useCanGoBack();
   const goBack = useGoBack();
   if (!can) return null;
   return (
-    <button type="button" className="btn btn-back" onClick={() => goBack(fallback)} style={style}>
+    <button type="button" className={className} onClick={() => goBack(fallback)} style={style}>
       <Icon name="back" size="s" />
       برگشت
     </button>

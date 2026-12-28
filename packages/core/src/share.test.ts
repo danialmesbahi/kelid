@@ -5,6 +5,13 @@ import { seedListings } from './seed';
 const base = seedListings.find((l) => l.deal === 'sale')!;
 
 describe('listing share', () => {
+  it('shares the chosen title with the type and area in the specs', () => {
+    const text = listingShareText({ ...base, title: 'واحد نورگیر' });
+    expect(text).toContain('🏠 واحد نورگیر | فروش');
+    expect(text).toContain('نوع ملک: آپارتمان');
+    expect(text).toContain('متراژ: ۱۲۰ متر');
+  });
+
   it('groups the specs, adds the owner phone and never leaks office-only data', () => {
     const l: Listing = { ...base, address: 'نشانی محرمانه', unit: 7, owner: { name: 'مالک', phone: '09121112233' }, description: 'نورگیر و دنج' };
     const text = listingShareText(l, 'املاک نمونه', 'تهران');

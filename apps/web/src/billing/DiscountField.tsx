@@ -46,7 +46,9 @@ export function DiscountField({ plan, applied, saved, disabled, onChange }: Prop
     return (
       <div className="rw pl-code" role="status">
         <span className="sm sp">
-          {saved > 0 ? toFaDigits(applied.discount) + (applied.shared ? '٪ تخفیف با کد مشترک همه پلن‌ها اعمال شد.' : '٪ تخفیف کد اعمال شد.') : 'تخفیف فعلی به‌صرفه‌تر یا برابر است. مبلغ تغییری نکرد.'}
+          {saved > 0
+            ? `${toFaDigits(applied.discount)}٪ تخفیف ${applied.shared ? 'کد مشترک' : 'کد'} روی مبلغ پایه اعمال شد.`
+            : 'تخفیف فعلی به‌صرفه‌تر یا برابر است. مبلغ تغییری نکرد.'}
         </span>
         <button type="button" className="btn btn-s" disabled={disabled} onClick={() => onChange(null)}>
           برداشتن کد

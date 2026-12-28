@@ -1,3 +1,4 @@
+import { useFileOnly } from '../../../../src/auth/AuthContext';
 import { PageSkeleton } from '../../../../src/Skeleton';
 import { useCallback, useState, type ReactNode } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
@@ -30,6 +31,7 @@ export default function ClientDetail() {
     },
     [id],
   );
+  const basic = useFileOnly();
   const data = useQuery(`client-detail:${id}`, load);
   if (!data) return <PageSkeleton kind="profile" />;
   const cur = data.cl;
@@ -39,7 +41,7 @@ export default function ClientDetail() {
         <Empty text="این مشتری پیدا نشد." />
       </View>
     );
-  const matches = bestMatches(data.listings, cur.need).slice(0, 5);
+  const matches = basic ? [] : bestMatches(data.listings, cur.need).slice(0, 5);
   const pickedIds = matches.filter((m) => picked[m.listing.id]).map((m) => m.listing.id);
   const remove = () =>
     showMessage(`${cur.name} حذف شود؟`, 'این مشتری از فهرست مشتری‌ها برداشته و بایگانی می‌شود.', [
@@ -189,7 +191,7 @@ export default function ClientDetail() {
             </View>
           )}
 
-          <View style={{ gap: 10 }}>
+          {!basic && <View style={{ gap: 10 }}>
             <T w="bold" size={15}>
               فایل‌های مناسب
             </T>
@@ -205,7 +207,7 @@ export default function ClientDetail() {
               />
             ))}
             {matches.length > 0 && !pickedIds.length && showBar}
-          </View>
+          </View>}
         </View>
       </ScrollView>
       {/* وقتی فایلی تیک خورده، «نمایش» پایین صفحه می‌چسبد تا دنبالش نگردند (cl-showbar.on وب) */}

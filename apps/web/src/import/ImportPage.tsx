@@ -1,3 +1,4 @@
+import { ReadOnlyError } from '../billing/readOnly';
 import { useWrite } from '../layout/useWrite';
 import { SectionSkeleton } from '../layout/PageSkeleton';
 import { useRef, useState, type DragEvent } from 'react';
@@ -92,8 +93,9 @@ export function ImportPage() {
         label: 'برگرداندن',
         run: () => void write(() => Promise.all(made.map((l) => store.archiveListing(l.id)))).then((ok) => { if (ok) toast('فایل‌های واردشده برداشته شدند'); }),
       });
-    } catch {
+    } catch (error) {
       setSaving(false);
+      if (error instanceof ReadOnlyError) return;
       toast('فایل‌ها ثبت نشدند؛ دوباره امتحان کنید');
     }
   };

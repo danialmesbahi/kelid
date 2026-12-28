@@ -1,0 +1,136 @@
+/* Semantic colors, including the swatches in the editor. */
+[data-ink="green"] { --bm-ink: #116448; }
+[data-ink="teal"] { --bm-ink: #006875; }
+[data-ink="blue"] { --bm-ink: #1a53ad; }
+[data-ink="purple"] { --bm-ink: #7038aa; }
+[data-ink="pink"] { --bm-ink: #a32667; }
+[data-ink="red"] { --bm-ink: #b32828; }
+[data-ink="orange"] { --bm-ink: #a53d08; }
+[data-ink="gold"] { --bm-ink: #825900; }
+@media screen {
+  .app.dark [data-ink="green"] { --bm-ink: #72dca5; }
+  .app.dark [data-ink="teal"] { --bm-ink: #61d4dc; }
+  .app.dark [data-ink="blue"] { --bm-ink: #90bdff; }
+  .app.dark [data-ink="purple"] { --bm-ink: #c6a4ff; }
+  .app.dark [data-ink="pink"] { --bm-ink: #ff9ed4; }
+  .app.dark [data-ink="red"] { --bm-ink: #ff928b; }
+  .app.dark [data-ink="orange"] { --bm-ink: #ffad73; }
+  .app.dark [data-ink="gold"] { --bm-ink: #f6cf7c; }
+}
+.app .bm-prose [data-ink], .app .bm-prose [data-ink] a {
+  color: var(--bm-ink);
+}
+
+.bm-prose {
+  font-size: clamp(16px, 1.4vw, 18px);
+  line-height: 2.18;
+  color: var(--ink2);
+  overflow-wrap: anywhere;
+}
+.bm-prose :is(h2, h3) {
+  color: var(--ink);
+  margin: 1.55em 0 0.45em;
+  font-weight: 800;
+  line-height: 1.65;
+}
+.bm-prose h2 {
+  font-size: 1.45em;
+}
+.bm-prose h3 {
+  font-size: 1.22em;
+}
+.bm-prose :is(p, ul, ol) {
+  margin: 0 0 1em;
+}
+.bm-prose li p {
+  margin: 0;
+}
+.bm-prose :is(ul, ol) {
+  padding-inline-start: 1.35em;
+}
+.bm-prose li::marker {
+  color: var(--pri-text);
+}
+.bm-prose figure {
+  margin: 2em 0;
+}
+.bm-prose img {
+  display: block;
+  max-width: 100%;
+  margin: auto;
+  border-radius: 18px;
+}
+.app .bm-prose a {
+  color: var(--pri-text);
+  font-weight: 650;
+  text-decoration: underline;
+  text-underline-offset: 0.25em;
+}
+.bm-prose blockquote {
+  margin: 1.6em 0;
+  padding: 1em 1.4em;
+  border-inline-start: 4px solid var(--brass);
+  background: var(--paper2);
+  border-radius: 14px 0 0 14px;
+}
+.bm-prose blockquote p:last-child {
+  margin-bottom: 0;
+}
+.bm-prose hr {
+  border: 0;
+  border-top: 1px solid var(--line2);
+  margin: 2em auto;
+}
+
+.bm-prose .tableWrapper {
+  overflow-x: auto;
+  max-width: 100%;
+  border-radius: 14px;
+  border: 1px solid var(--line2);
+  margin: 1.6em 0;
+}
+.bm-prose table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 0.92em;
+  line-height: 1.8;
+}
+.bm-prose :is(td, th) {
+  min-width: 7em;
+  padding: 0.7em 1em;
+  text-align: start;
+  vertical-align: top;
+  position: relative;
+}
+.bm-prose th {
+  background: var(--pri-tint);
+  color: var(--pri-text);
+  font-weight: 700;
+}
+.bm-prose tr + tr > * {
+  border-top: 1px solid var(--line);
+}
+.bm-prose :is(td, th) + :is(td, th) {
+  border-inline-start: 1px solid var(--line);
+}
+.bm-prose :is(td, th) p {
+  margin: 0;
+}
+.bm-prose .selectedCell {
+  box-shadow: inset 0 0 0 2px var(--pri-text);
+}
+.bm-prose video {
+  width: 100%;
+  max-height: 70vh;
+  display: block;
+  border-radius: 16px;
+  background: var(--deep);
+}
+.bm-prose figcaption {
+  margin-top: 0.6em;
+  text-align: center;
+  font-size: 0.85em;
+  color: var(--mute);
+  line-height: 1.8;
+}

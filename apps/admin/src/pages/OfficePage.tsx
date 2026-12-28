@@ -2,7 +2,7 @@ import { hasRole } from '@kelid/core/vendorAccess';
 import { useState, type FormEvent } from 'react';
 import { useParams } from 'react-router';
 import { Icon, PlanArt, Switch } from '@kelid/ui';
-import { formatGrouped, toEnDigits, toFaDigits, type PlanId } from '@kelid/core';
+import { extensionStart, TRIAL_PURCHASE_NOTE, formatGrouped, toEnDigits, toFaDigits, type PlanId } from '@kelid/core';
 import type { Note, OfficeDetail } from '../api';
 import { useAuth } from '../auth';
 import { DetailLoading, LoadState } from '../Loading';
@@ -180,12 +180,12 @@ export function OfficePage() {
           <div>
             <small>پلن</small>
             <b>{names.plan(o.plan)}</b>
-            <span className="xs mute">{o.trial ? 'دوره آزمایشی' : 'خریداری‌شده'}</span>
+            <span className="xs mute">{o.plan === 'free' ? 'تک‌نفره' : o.trial ? 'دوره آزمایشی' : 'خریداری‌شده'}</span>
           </div>
           <div>
             <small>اعتبار تا</small>
-            <b>{dateText(o.expiresAt)}</b>
-            <span className={`xs ${o.status === 'expired' ? 'ad-bad' : o.status === 'ending' ? 'ad-warn' : 'mute'}`}>{leftText(o.expiresAt)}</span>
+            <b>{o.plan === 'free' ? 'بدون انقضا' : dateText(o.expiresAt)}</b>
+            <span className={`xs ${o.status === 'expired' ? 'ad-bad' : o.status === 'ending' ? 'ad-warn' : 'mute'}`}>{o.plan !== 'free' && leftText(o.expiresAt)}</span>
           </div>
           <div>
             <small>همکاران</small>
@@ -374,9 +374,9 @@ function ExtendDialog({ data, onClose, onDone }: { data: OfficeDetail; onClose: 
   const used = data.members.length + data.invites.length;
   // پلن‌های پنهان هم دستی داده می‌شوند (مثلاً پلن ویژه یک دفتر)؛ حذف‌شده‌ها نه.
   const catalog = usePlanNames();
-  const plans = (catalog.data?.plans ?? []).filter((p) => !p.deleted);
+  const plans = (catalog.data?.plans ?? []).filter((p) => !p.deleted && p.id !== 'free');
   const [picked, setPlan] = useState<PlanId>(o.plan);
-  const selected = plans.find((p) => p.id === picked && p.seats >= used);
+  const selected = plans.find((p) => p.id === picked && (p.maxSeats ?? p.seats) >= used);
   const [days, setDays] = useState(30);
   const [custom, setCustom] = useState('');
   const [trial, setTrial] = useState(o.trial);
@@ -386,7 +386,8 @@ function ExtendDialog({ data, onClose, onDone }: { data: OfficeDetail; onClose: 
 
   const n = custom ? Number(custom) : days;
   const valid = Number.isInteger(n) && n >= 1 && n <= 1095;
-  const from = Math.max(Date.parse(o.expiresAt), Date.now());
+  const now = Date.now();
+  const from = extensionStart(o, trial, now);
   const until = valid ? new Date(from + n * 86_400_000).toISOString() : null;
 
   const submit = async (e: FormEvent) => {
@@ -417,7 +418,7 @@ function ExtendDialog({ data, onClose, onDone }: { data: OfficeDetail; onClose: 
           {catalog.data && !selected && <span className="sm ad-warn">یک پلن متناسب با تعداد نفرات دفتر انتخاب کنید.</span>}
           <div className="ad-plans">
             {plans.map((p) => {
-              const small = p.seats < used;
+              const small = (p.maxSeats ?? p.seats) < used;
               return (
                 <label key={p.id} className={`ad-plan${selected?.id === p.id ? ' on' : ''}${small ? ' off' : ''}`}>
                   <input
@@ -432,7 +433,7 @@ function ExtendDialog({ data, onClose, onDone }: { data: OfficeDetail; onClose: 
                   <span className="ad-plan-art"><PlanArt plan={p} /></span>
                   <span className="b">{toFaDigits(p.name)}</span>
                   <span className="xs mute">
-                    تا {toFaDigits(p.seats)} نفر{p.hidden ? '، پنهان' : ''}
+                    {p.maxSeats ? toFaDigits(p.seats) + ' نفر پایه، تا ' + toFaDigits(p.maxSeats) : 'تا ' + toFaDigits(p.seats)} نفر{p.hidden ? '، پنهان' : ''}
                   </span>
                   {small && <span className="xs ad-warn">دفتر {toFaDigits(used)} نفر دارد</span>}
                 </label>
@@ -494,9 +495,10 @@ function ExtendDialog({ data, onClose, onDone }: { data: OfficeDetail; onClose: 
 
         <div className="ad-sum">
           <span className="sm mute">اعتبار تازه</span>
+          {o.trial && !trial && Date.parse(o.expiresAt) > now && <span className="xs ad-warn">{TRIAL_PURCHASE_NOTE}</span>}
           <span className="b">{until ? `تا ${dateText(until)}` : 'تعداد روز را درست وارد کنید'}</span>
           <span className="xs mute">
-            {selected && `پلن ${selected.name}، ${Date.parse(o.expiresAt) <= Date.now() ? 'از امروز' : 'بعد از پایان اعتبار فعلی'}`}
+            {selected && `پلن ${selected.name}، ${from === now ? 'از امروز' : 'بعد از پایان اعتبار فعلی'}`}
           </span>
         </div>
 

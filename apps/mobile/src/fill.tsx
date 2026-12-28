@@ -1,16 +1,18 @@
+import { isFileOnly } from '@kelid/core';
+import { router } from 'expo-router';
 import { SectionSkeleton } from './Skeleton';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Keyboard, Linking, Platform, Pressable, TextInput, View } from 'react-native';
 import { VOICE_MAX_SECONDS } from '@kelid/core/voice';
 import { showMessage } from './messages';
 import { useVoiceRecorder } from './useVoiceRecorder';
 import { ProgressFill } from './motion';
-import { propertyDraftChips, dealLabel, formatArea, formatToman, toFaDigits, type ClientDraft, type ListingDraft, type VoiceDraft, type VoiceForm } from '@kelid/core';
+import { remainingFree, type FillTickets, propertyDraftChips, dealLabel, formatArea, formatToman, toFaDigits, type ClientDraft, type ListingDraft, type VoiceDraft, type VoiceForm } from '@kelid/core';
 import { mergeDrafts, ruleDraft } from '@kelid/core/voiceRules';
 import { jalaliOf, tehranDayKey } from '@kelid/core/jalali';
 import { ApiError, apiRequest } from '@kelid/core/client';
 import { authApi } from './auth/api';
-import { useAuth } from './auth/AuthContext';
+import { mobileLicense, useAuth } from './auth/AuthContext';
 import { useQuery } from './data';
 import { Icon, T } from './ui';
 import { font, useColors } from './theme';
@@ -109,6 +111,7 @@ function draftChips(form: VoiceForm, d: ListingDraft | ClientDraft): string[] {
 
 function errorText(e: unknown): string {
   if (e instanceof ApiError) {
+    if (e.code === 'upgrade_required') return 'برای استفاده از این قابلیت اشتراک را ارتقا دهید.';
     if (e.code === 'offline') return 'به سرور بوملک وصل نشد؛ اینترنت را بررسی کنید و دوباره امتحان کنید.';
     if (e.code === 'too_many') return 'کمی صبر کنید و دوباره امتحان کنید.';
     if (e.code === 'not_found') return 'این آگهی پیدا نشد؛ شاید حذف یا منقضی شده باشد.';
@@ -131,16 +134,25 @@ export function FillAssistant<F extends VoiceForm>({
   form,
   withLink = true,
   onDraft,
+  tickets,
   onUndo,
 }: {
   form: F;
   withLink?: boolean;
+  tickets: { current: FillTickets };
   onDraft: (d: VoiceDraft<F>) => void;
   onUndo: () => void;
 }) {
   const c = useColors();
-  const { status, withToken } = useAuth();
+  const { status, session, withToken } = useAuth();
+  const available = (feature: 'links' | 'voice') => {
+    const lic = mobileLicense(session);
+    if (!lic?.freeLimits || remainingFree(lic.freeLimits, lic.used)[feature]) return true;
+    showMessage('ارتقای اشتراک', 'سهمیه رایگان این قابلیت تمام شده است. از بخش اشتراک، پلن خود را ارتقا دهید.');
+    return false;
+  };
   const hoods = useQuery('voice-hoods', async (s) => [...new Set((await s.listListings()).map((l) => l.neighborhood).filter(Boolean))].slice(0, 40));
+  const pending = useRef<FillTickets>({});
   const linkOn = form === 'listing' && withLink;
   const [phase, setPhase] = useState<Phase>({ s: 'idle' });
   const [text, setText] = useState('');
@@ -157,9 +169,11 @@ export function FillAssistant<F extends VoiceForm>({
   const apply = (fields: VoiceDraft<F>) => {
     const chips = draftChips(form, fields);
     if (chips.length) {
+      tickets.current = { ...tickets.current, ...pending.current };
       onDraft(fields);
       setFilled(true);
     }
+    pending.current = {};
     setAllChips(false);
     setPhase({ s: 'done', chips });
   };
@@ -183,6 +197,7 @@ export function FillAssistant<F extends VoiceForm>({
   };
 
   const fillFromLink = async (url: string, rest: string) => {
+    if (!available('links')) return;
     if (status !== 'signedIn') {
       setPhase({ s: 'error', text: 'خواندن لینک آگهی به اینترنت و حساب بوملک نیاز دارد؛ فعلاً متن آگهی را کپی کنید و اینجا بچسبانید.' });
       return;
@@ -190,6 +205,7 @@ export function FillAssistant<F extends VoiceForm>({
     setPhase({ s: 'work', via: 'link' });
     try {
       const r = await withToken((tok) => authApi.linkFill(tok, { url, hints: hoods ?? [] }));
+      if (r.ticket) pending.current.links = r.ticket;
       setReadUrl(url);
       const all = rest ? `${r.transcript}\n${rest}`.slice(0, TEXT_MAX) : r.transcript;
       setText(all);
@@ -203,11 +219,12 @@ export function FillAssistant<F extends VoiceForm>({
   const sendVoice = async (audio: string) => {
     setPhase({ s: 'work', via: 'voice' });
     try {
-      const r: { transcript: string; fields?: VoiceDraft<F> } = preview
+      const r: { ticket?: string; transcript: string; fields?: VoiceDraft<F> } = preview
         ? await apiRequest<{ transcript: string }>(preview, 'POST', '/voice', { audio }, undefined, 90_000)
         : await withToken((tok) => authApi.voiceFill(tok, { form, audio, hints: hoods ?? [] }));
       const said = r.transcript.trim();
       if (!said) return setPhase({ s: 'error', text: 'چیزی شنیده نشد. دوباره بگویید.' });
+      if (r.ticket) pending.current.voice = r.ticket;
       const combined = [text.trim(), said].filter(Boolean).join('\n').slice(0, TEXT_MAX);
       setText(combined);
       if (r.fields && !text.trim()) apply(r.fields);
@@ -218,6 +235,7 @@ export function FillAssistant<F extends VoiceForm>({
   };
 
   const speak = () => {
+    if (!available('voice')) return;
     if (busy) return;
     if (!canRecord) {
       showMessage('ضبط صدا در دسترس نیست', 'برای استفاده از آوانگار، برنامه باید به سرور بوملک متصل باشد.');
@@ -279,6 +297,11 @@ export function FillAssistant<F extends VoiceForm>({
     fontFamily: font.regular,
     fontSize: 15,
   } as const;
+  if (isFileOnly(mobileLicense(session))) return (
+    <Pressable accessibilityRole="button" style={{ padding: 14 }} onPress={() => router.push('/plans')}>
+      <T color={c.priText}>{withLink ? 'ثبت با صدا و لینک' : 'دستیار هوشمند'} با اشتراک پرو</T>
+    </Pressable>
+  );
   const chips = phase.s === 'done' ? phase.chips : [];
 
   return (
@@ -433,6 +456,8 @@ export function FillAssistant<F extends VoiceForm>({
               {filled && (
                 <Pressable
                   onPress={() => {
+                    tickets.current = {};
+                    pending.current = {};
                     onUndo();
                     setFilled(false);
                     setPhase({ s: 'idle' });

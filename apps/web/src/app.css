@@ -39,28 +39,22 @@
   gap: 14px;
   align-items: center;
 }
-/* مرورگر ردیف‌ها و کارت‌های بیرون از دید را نمی‌چیند و نمی‌کشد؛ فهرست صدها فایل هم روان می‌ماند. */
-.filelist > .listgrid.hov { content-visibility: auto; contain-intrinsic-size: auto 66px; }
-.fgrid > .pcard { content-visibility: auto; contain-intrinsic-size: auto 350px; }
+/* با حداکثر ۲۰ فایل، ارتفاع واقعی ردیف‌ها از ابتدا معلوم باشد تا جای اسکرول هنگام برگشت تغییر نکند. */
 /* نمای «کارت» در فایل‌ها همان کارت صفحهٔ امروز است (ListingCard)؛ انتخاب‌شده با قاب سبز. */
 /* min(…, 100%): گوشی ۳۲۰ با «نوشته خیلی درشت» از ستون ۲۴۰ پیکسلی باریک‌تر است و کارت بیرون می‌زد */
 .fgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(240px, 100%), 1fr)); gap: 20px; padding: 22px 24px 30px; }
 .app .pcard.on { border-color: var(--pri-text); box-shadow: 0 0 0 1px var(--pri-text), 0 10px 24px -18px rgba(18, 20, 18, .28); }
 .pcard-st { position: absolute; bottom: 10px; right: 10px; z-index: 2; height: 24px; display: inline-flex; align-items: center; padding: 0 10px; border-radius: 99px; background: var(--warn-tint); color: var(--warn); font-size: 12px; font-weight: 700; }
 button.pcard { font: inherit; text-align: right; cursor: pointer; }
-/* در فایل‌ها کلیک کارت را انتخاب می‌کند نه باز؛ فلش «برو» آنجا گمراه‌کننده است */
-.fgrid .pcard-go { display: none; }
 
-/* کارت فایل در صفحهٔ امروز: عکس داخل قاب کاغذی با گوشه‌های هم‌مرکز، نوشته روی زمینهٔ روشن تا برای همه خوانا باشد.
-   فقط خود عکس به عکس پرونده «پرواز» می‌کند؛ نوشته‌ها سر جایشان محو می‌شوند و هیچ‌وقت کش نمی‌آیند. */
-/* روی صفحهٔ پهن کارت بیشتری در همان یک ردیف می‌آید، نه اینکه نصف ردیف خالی بماند */
-/* auto-fill: ستون‌های خالی سر جایشان می‌مانند تا یک یا دو فایل تنها کش نیایند و کل صفحه را نگیرند */
-.hgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 20px; }
+/* حاشیه افقی بدنه امروز قبلاً اعمال شده. عرض قابل استفاده شبکه مثل بخش فایل‌ها بماند. */
+.td-recent .fgrid { margin-inline: -28px; padding-block: 0; }
+@media (max-width: 767px) { .td-recent .fgrid { margin-inline: -16px; } }
 /* کارهای امروز: حدود شش کار دیده می‌شود، بقیه با اسکرول داخل همان کارت */
-.td-list { max-height: 360px; overflow-y: auto; overscroll-behavior: contain; }
-.app .hgrid > :nth-child(n + 5) { display: none; }
-@media (min-width: 1540px) { .app .hgrid > :nth-child(5) { display: flex; } }
-@media (min-width: 1780px) { .app .hgrid > :nth-child(6) { display: flex; } }
+.td-list { max-height: 360px; }
+.td-agenda > .rw { flex: none; }
+.td-agenda > p { margin: 8px 0; }
+.td-list, .td-agenda-list, .tp-agenda-list { min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
 /* برگشت زیر نوار جستجو؛ سرتیتر صفحه کمی بالا می‌آید تا فاصله دوبرابر نشود */
 .page-back { display: flex; padding: 18px 28px 0; margin-bottom: -12px; }
 /* سرتیتر صفحه با همان حاشیهٔ منفی روی پایین دکمه می‌افتاد و کلیک آن قسمت به دکمه نمی‌رسید؛ دکمه روی آن می‌ماند */
@@ -98,7 +92,7 @@ button.pcard { font: inherit; text-align: right; cursor: pointer; }
 .fl-t { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .set-ico { width: 52px; height: 52px; border: 0; border-radius: 16px; }
 @media (max-width: 767px) {
-  .fl-t { white-space: normal; }
+  .fl-t { white-space: normal; overflow-wrap: anywhere; }
   /* آیکون کوچک‌تر تا متن کارت «محل ذخیره» در ستون باریک له نشود */
   .set-ico { width: 42px; height: 42px; border-radius: 13px; }
   /* گزینه‌های کنار هم (پوسته، اندازهٔ نوشته، نوع ملک): کل عرض با سهم برابر؛ اگر جا نشد ردیف دوم هم پر می‌شود، نه یک گزینهٔ تنها */
@@ -113,11 +107,12 @@ button.pcard { font: inherit; text-align: right; cursor: pointer; }
   body:has(.cl-showbar.on) .toasts { bottom: calc(164px + env(safe-area-inset-bottom)); }
   /* مراحل خرید اشتراک کار متمرکز است، مثل فرم فایل: نوار پایین و «+ فایل» زیر دکمهٔ «ادامه» نمی‌مانند */
   body:has(.pl-page > .stp) .mtab { display: none; }
-  body:has(.pl-page > .stp) .main { padding-bottom: env(safe-area-inset-bottom); }
+  body:has(.pl-page > .stp) .shell { --tab-height: 0px; }
+  body:has(.pl-page > .stp) .shell > .main { padding-bottom: var(--tab-inset); }
   .pl-page > .stp ~ .pl-sum, .pl-page > .stp ~ * .pl-sum { bottom: calc(12px + env(safe-area-inset-bottom)); }
-  /* کلید فهرست/کارت کوچک دیده می‌شود ولی جای لمسش بزرگ‌تر است */
-  .fl-bar > .seg button { position: relative; min-width: 40px; }
-  .fl-bar > .seg button::after { content: ''; position: absolute; inset: -6px 0; }
+  .fl-head.hd { align-items: center; gap: 6px; }
+  .fl-head .listing-views { flex-wrap: nowrap; }
+  .fl-head .listing-views button { width: 40px; height: 40px; padding: 0; }
 }
 /* گوشی ۳۲۰ پیکسلی: ستون پلاک و فاصله‌ها کمی جمع‌تر تا عنوان فایل جا بگیرد؛ گزینه‌ها سه‌تا سه‌تا، نه چهار و یکی تنها */
 @media (max-width: 360px) {
@@ -133,7 +128,7 @@ button.pcard { font: inherit; text-align: right; cursor: pointer; }
   box-shadow: 0 1px 2px rgba(18, 20, 18, .04), 0 10px 24px -18px rgba(18, 20, 18, .28);
   transition: transform 420ms var(--ease-out), box-shadow 420ms var(--ease-out), border-color var(--t-fast) ease;
 }
-.pcard-media { position: relative; display: block; border-radius: calc(var(--pr) - var(--pad)); aspect-ratio: 5 / 4; }
+.pcard-media { position: relative; display: block; width: 100%; min-width: 0; flex: none; border-radius: calc(var(--pr) - var(--pad)); aspect-ratio: 5 / 4; }
 .pcard-ph { position: absolute; inset: 0; display: block; border-radius: inherit; overflow: hidden; background: var(--sunk); }
 .pcard-ph > .ph { position: absolute; inset: 0; transition: transform 700ms var(--ease-out); }
 /* سایهٔ خیلی ملایم بالای عکس فقط برای اینکه پلاک و برچسب روی عکس روشن هم دیده شوند */
@@ -148,45 +143,42 @@ button.pcard { font: inherit; text-align: right; cursor: pointer; }
 .pcard-t { font-size: 16.5px; font-weight: 700; line-height: 1.5; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pcard-loc { display: flex; align-items: center; gap: 4px; min-width: 0; font-size: 13px; color: var(--mute); white-space: nowrap; overflow: hidden; }
 .pcard-loc > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.pcard-facts { font-size: 13px; color: var(--ink2); margin-top: 2px; }
-.pcard-facts b { font-weight: 700; }
+.pcard-facts { font-size: 13px; color: var(--ink2); margin-top: 2px; flex-grow: 1; text-wrap: balance; }
+.pcard-facts b { white-space: nowrap; font-weight: 700; }
 .pcard-ft { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 12px; padding-top: 12px; border-top: 1px dashed var(--line2); }
 .pcard-ft b { display: block; font-size: 19px; font-weight: 800; line-height: 1.3; white-space: nowrap; letter-spacing: -.2px; }
 .pcard-ft small { display: block; font-size: 12px; color: var(--mute); white-space: nowrap; }
-.pcard-go { flex: none; width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; background: var(--sunk); color: var(--ink2); transition: background-color 200ms ease, color 200ms ease, transform 420ms var(--ease-out); }
 @media (hover: hover) {
   .app .pcard:hover { transform: translateY(-6px); border-color: var(--line2); box-shadow: 0 2px 4px rgba(18, 20, 18, .04), 0 28px 48px -26px rgba(18, 20, 18, .45); }
   .pcard:hover .pcard-ph > .ph { transform: scale(1.06); }
-  .pcard:hover .pcard-go { background: var(--pri); color: var(--pri-ink); transform: translateX(-4px); }
 }
-.pcard:focus-visible .pcard-go { background: var(--pri); color: var(--pri-ink); }
 /* لمس یا کلیک همان لحظه دیده می‌شود، پیش از آنکه پرونده باز شود */
 .app .pcard:active { transform: scale(.975); transition-duration: 120ms; }
 .app.dark .pcard { box-shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 12px 28px -18px rgba(0, 0, 0, .8); }
 .app.dark .pcard:hover { box-shadow: 0 30px 50px -24px rgba(0, 0, 0, .9); }
-/* روی گوشی همان کارت تمام‌عکس قبلی می‌ماند (مهدی پسندید): عکس کل کارت است و نوشته‌ها روی سایهٔ تیرهٔ پایینش. */
-@media (max-width: 767px) {
-  /* کارت‌ها کنار هم و با کشیدن انگشت ورق می‌خورند تا صفحهٔ امروز چهار کارت بلند زیر هم نشود؛ کارت بعدی کمی پیداست که معلوم باشد ادامه دارد */
-  .hgrid { display: flex; gap: 12px; overflow-x: auto; scroll-snap-type: x mandatory; overscroll-behavior-x: contain; margin-inline: -16px; padding: 2px 16px 14px; scroll-padding-inline: 16px; scrollbar-width: none; }
-  .hgrid::-webkit-scrollbar { display: none; }
-  .app .hgrid > .pcard { flex: 0 0 84%; scroll-snap-align: start; }
-  .app .hgrid > :nth-child(n + 5) { display: flex; }
-  .app .hgrid > .pcard { padding: 0; border: 0; border-radius: 22px; overflow: hidden; isolation: isolate; aspect-ratio: 4 / 3.4; color: #FFFFFF; background: var(--deep); box-shadow: 0 1px 2px rgba(12, 13, 12, .08), 0 14px 30px -22px rgba(12, 13, 12, .55); }
-  .hgrid .pcard-media { position: absolute; inset: 0; aspect-ratio: auto; border-radius: inherit; }
-  .hgrid .pcard-media::after { background: linear-gradient(to top, rgba(10, 12, 11, .94) 0%, rgba(10, 12, 11, .7) 38%, rgba(10, 12, 11, 0) 68%), linear-gradient(to bottom, rgba(10, 12, 11, .24), rgba(10, 12, 11, 0) 22%); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .12); }
-  .hgrid .pcard-tags { top: 12px; right: 12px; left: 12px; }
-  .hgrid .pcard-deal { color: #FFFFFF; background: rgba(10, 12, 11, .55); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .22); }
-  .hgrid .pcard-deal::before { display: none; }
-  .hgrid .pcard-cnt { display: none; }
-  .hgrid .pcard-bd { position: absolute; inset: auto 0 0 0; z-index: 2; gap: 3px; padding: 16px 16px 15px; }
-  .hgrid .pcard-t { font-size: 17px; white-space: normal; text-shadow: 0 1px 12px rgba(0, 0, 0, .35); }
-  .hgrid .pcard-loc { color: rgba(255, 255, 255, .78); }
-  .hgrid .pcard-facts { color: rgba(255, 255, 255, .9); margin-top: 4px; }
-  .hgrid .pcard-ft { align-items: flex-end; margin-top: 8px; padding-top: 10px; border-top: 1px solid rgba(255, 255, 255, .16); }
-  .hgrid .pcard-ft b { font-size: 20px; font-weight: 700; }
-  .hgrid .pcard-ft small { color: rgba(255, 255, 255, .7); }
-  .hgrid .pcard-go { width: 34px; height: 34px; color: #FFFFFF; background: rgba(255, 255, 255, .14); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .24); }
+/* نمای شبکه‌ای در امروز و فایل‌ها عرض یکسان دارد، حتی اگر فقط یک فایل باقی بماند. */
+.fgrid.fgrid-small {
+  padding-inline: 16px; gap: 12px;
+  grid-template-columns: repeat(auto-fill, minmax(min(138px, 100%), 1fr));
 }
+@media (min-width: 600px) {
+  .fgrid.fgrid-small { grid-template-columns: repeat(auto-fill, minmax(min(158px, 100%), 1fr)); gap: 16px; padding-inline: 24px; }
+}
+.app .fgrid-small .pcard { --pr: 18px; --pad: 5px; min-width: 0; }
+.fgrid-small .pcard-media { aspect-ratio: 1; }
+.fgrid-small .pcard-tags { inset: 6px 6px auto; gap: 3px; flex-wrap: wrap; }
+.fgrid-small .plq { font-size: 12px; border-radius: 6px; min-width: 34px; height: 22px; padding: 0 5px; }
+.fgrid-small .pcard-deal { font-size: 11px; height: 22px; padding: 0 6px; gap: 4px; }
+.fgrid-small .pcard-deal::before { width: 5px; height: 5px; }
+.fgrid-small .pcard-cnt { bottom: 6px; left: 6px; padding: 0 5px; font-size: 11px; }
+.fgrid-small .pcard-st { bottom: 6px; right: 6px; font-size: 11px; padding: 0 6px; }
+.fgrid-small .pcard-bd { padding: 9px 5px 5px; }
+.fgrid-small .pcard-t { font-size: 14px; }
+.fgrid-small .pcard-facts, .fgrid-small .pcard-loc { font-size: 12px; }
+.fgrid-small .pcard-ft { padding-top: 8px; margin-top: 8px; overflow-wrap: anywhere; }
+.fgrid-small .pcard-ft b { font-size: 16px; white-space: normal; }
+.fgrid-small .pcard-ft small { white-space: normal; }
+
 /* گالری عکس پرونده: عکس کامل و بی‌برش روی نسخهٔ محو خودش، با بندانگشتی‌ها زیرش */
 .pstage-wrap { display: flex; flex-direction: column; gap: 10px; }
 /* قاب هم‌نسبت عکس کاور (--ratio)؛ روی صفحهٔ پهن حداکثر ۵۶۰ پیکسل بلندی و وسط */
@@ -255,6 +247,55 @@ button.pcard { font: inherit; text-align: right; cursor: pointer; }
 .filelist { min-width: 600px; }
 /* کنار پیش‌نمایش، ستون فهرست باریک می‌شود؛ به‌جای اسکرول افقی که قیمت را می‌بُرد، ردیف جمع‌وجور می‌شود. */
 .fl-res { container-type: inline-size; }
+.fl-pages {
+  display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap;
+  gap: 10px; padding: 16px 0; margin-inline: 24px; border-top: 1px solid var(--line);
+}
+.fl-page-controls {
+  display: flex; align-items: center; justify-content: center;
+  gap: clamp(6px, 3cqw, 16px); max-width: 100%;
+}
+.fl-pages button {
+  display: flex; align-items: center; justify-content: center; height: 44px;
+  padding: 0; border: 0; border-radius: 12px; background: transparent;
+  font-weight: 600; transition: background-color var(--t-fast), color var(--t-fast), transform var(--t-fast) var(--ease-out);
+}
+.fl-page-step { gap: 6px; width: 72px; color: var(--pri-text); font-size: 14px; }
+.fl-page-step:disabled { cursor: default; color: var(--faint); opacity: .6; }
+.fl-page-numbers { display: flex; min-width: 0; border-radius: 14px; background: var(--sunk); }
+.fl-page-numbers:has(> :nth-child(7)) { width: 260px; }
+.fl-page-gap {
+  display: grid; place-items: center; flex: none; width: clamp(14px, 5cqw, 20px);
+  color: var(--mute); font-size: 14px;
+}
+.fl-page-numbers button {
+  flex: 1 1 44px; width: 44px; min-width: 0; font-size: 16px; color: var(--ink2);
+  border: 4px solid transparent; border-radius: 14px; background-clip: padding-box;
+}
+.fl-page-numbers [aria-current] {
+  background-color: var(--pri-text); color: var(--pri-ink); font-weight: 700; cursor: default;
+}
+@media (hover: hover) {
+  .fl-page-step:enabled:hover { background-color: var(--sel); }
+  .fl-page-numbers button:not([aria-current]):hover { background-color: var(--paper); color: var(--pri-text); }
+}
+.fl-pages button:enabled:not([aria-current]):active { transform: scale(.94); }
+@container (max-width: 640px) {
+  .fl-pages { flex-direction: column; margin-inline: 12px; gap: 8px; }
+}
+@container (max-width: 459px) {
+  .fl-page-controls:has(.fl-page-numbers > :nth-child(4)) { gap: 6px; }
+  .fl-page-controls:has(.fl-page-numbers > :nth-child(4)) .fl-page-step { width: 44px; }
+  .fl-page-controls:has(.fl-page-numbers > :nth-child(4)) .fl-page-step span { display: none; }
+}
+@container (max-width: 383px) {
+  .fl-pages:has(.fl-page-numbers > :nth-child(4)) { margin-inline: 4px; }
+  .fl-page-numbers:has(> :nth-child(6)) button { font-size: 14px; border-inline-width: 2px; }
+}
+@container (max-width: 319px) {
+  .fl-page-step { width: 44px; }
+  .fl-page-step span { display: none; }
+}
 @media (min-width: 768px) {
   @container (max-width: 640px) {
     .filelist { min-width: 0; }
@@ -292,11 +333,16 @@ button.tab { background: none; border: 0; font: inherit; font-size: 12px; font-w
 .mset-dot { position: absolute; top: -3px; left: -5px; width: 10px; height: 10px; border-radius: 50%; background: var(--pri); box-shadow: 0 0 0 2px var(--paper); }
 /* «بخش‌ها»ی گوشی، مثل صفحهٔ خدمات: چهار ستون، آیکون در کاشی گرد و نام زیرش */
 .mn-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 18px 8px; }
-.mn-tile { position: relative; display: flex; flex-direction: column; align-items: center; gap: 8px; min-width: 0; color: var(--ink) !important; text-decoration: none; text-align: center; }
+.mn-tile { display: flex; flex-direction: column; align-items: center; gap: 8px; min-width: 0; color: var(--ink) !important; text-decoration: none; text-align: center; }
 .mn-tile b { font-size: 14px; font-weight: 600; }
-.mn-tile > .badge { position: absolute; top: -4px; left: calc(50% - 44px); }
+.mn-unread {
+  position: absolute; top: -5px; left: -2px;
+  display: grid; place-items: center; min-width: 21px; height: 21px; padding-inline: 5px;
+  border-radius: 99px; background: var(--pri-text); color: var(--paper);
+  box-shadow: 0 0 0 3px var(--paper); font-size: 13px; font-weight: 700; line-height: 1;
+}
 /* با صفحهٔ باریک کوچک می‌شود و هیچ‌وقت از ستون خودش بیرون نمی‌زند */
-.mn-ic { display: grid; place-items: center; width: min(72px, 100%); height: auto; aspect-ratio: 1; padding: 10%; border-radius: 22px; background: var(--paper2); box-shadow: inset 0 0 0 1px var(--line); transition: transform 120ms var(--ease-out); }
+.mn-ic { position: relative; display: grid; place-items: center; width: min(72px, 100%); height: auto; aspect-ratio: 1; padding: min(10px, 10%); border-radius: 22px; background: var(--paper2); box-shadow: inset 0 0 0 1px var(--line); transition: transform 120ms var(--ease-out); }
 .mn-tile:active .mn-ic { transform: scale(.94); }
 /* نوار بالای گوشی (مثل بلو): تصویر حساب راست، دکمه‌های کوچک چپ؛ روی دسکتاپ پنهان */
 .mtop-av, .mtop-ic { display: none !important; }
@@ -308,7 +354,7 @@ button.tab { background: none; border: 0; font: inherit; font-size: 12px; font-w
 @media (max-width: 767px) {
   .side { display: none; }
   .shell { display: block; }
-  .main { margin: 0; border: 0; border-radius: 0; box-shadow: none; min-height: 100vh; padding-bottom: calc(76px + env(safe-area-inset-bottom)); }
+  .main { margin: 0; border: 0; border-radius: 0; box-shadow: none; min-height: calc(100dvh / var(--zoom, 1)); }
   .top { position: sticky; top: 0; z-index: 5; background: var(--paper); padding: 10px 12px; padding-top: max(10px, env(safe-area-inset-top)); gap: 8px; flex-wrap: nowrap; }
   .top .gs { flex: 1 1 auto; min-width: 0; }
   .top .gs { display: none; }
@@ -521,21 +567,35 @@ button.nav { border: 0; background: none; width: 100%; text-align: right; font-f
 }
 
 /* ── صفحهٔ امروز روی گوشی: برنامه و کارها خلوت ── */
-.tp-card { display: flex; flex-direction: column; gap: 6px; padding: 16px; }
+.tp-card { container: agenda / inline-size; display: flex; flex-direction: column; gap: 6px; padding: 16px; }
 .tp-hd { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
 .tp-hd .t2 { font-size: 18px; }
 .tp-count { padding: 2px 10px; border-radius: 99px; background: var(--sunk); color: var(--mute); font-size: 13px; font-weight: 600; }
 .tp-add { height: 40px; padding: 0 12px; }
 .tp-empty { margin: 4px 0; }
-.tp-place { display: flex; align-items: center; gap: 6px; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tp-agenda { max-height: 356px; }
+.tp-agenda > .tp-hd, .tp-agenda > .tp-fold { flex: none; }
+.tp-agenda-list { display: grid; grid-template-columns: minmax(0, 1fr); grid-auto-rows: max-content; gap: 6px; }
+.tp-place { max-width: 100%; display: flex; align-items: center; gap: 6px; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 /* قرار بعدی: تنها چیز پررنگ صفحه */
 .tp-next { display: flex; flex-direction: column; gap: 12px; padding: 14px; border-radius: 16px; background: var(--sel); box-shadow: inset 0 0 0 1px var(--sel-line); }
 .tp-next-main { display: flex; flex-direction: column; gap: 4px; align-items: flex-start; border: 0; background: none; padding: 0; text-align: right; color: var(--ink); min-width: 0; }
 .tp-next-when { font-size: 13px; font-weight: 700; color: var(--brass-text); }
-.tp-next-t { font-size: 17px; font-weight: 700; }
+.tp-next-t { max-width: 100%; overflow-wrap: anywhere; font-size: 17px; font-weight: 700; }
 .tp-next-act { display: flex; gap: 8px; }
-.tp-next-act .btn { flex: 1; height: 46px; }
+.tp-next-act .btn { flex: 1; min-width: 0; min-height: 46px; height: auto; white-space: normal; overflow-wrap: anywhere; line-height: 1.5; }
+@container agenda (width < 265px) {
+  .tp-hd { flex-wrap: wrap; gap: 6px; }
+  .tp-count { white-space: nowrap; }
+  .tp-next-act .btn { padding: 6px; font-size: 14px; }
+  .tp-next { padding: 10px; }
+  .tp-row { gap: 6px; }
+}
+@container agenda (width < 220px) {
+  .tp-hd .tp-add { width: 100%; }
+  .tp-next-act .btn .ic { display: none; }
+}
 .tp-next-act .ib { width: 46px; height: 46px; }
 
 /* بقیهٔ قرارها: یک خط، ساعت کنارش */
@@ -546,11 +606,15 @@ button.nav { border: 0; background: none; width: 100%; text-align: right; font-f
 .tp-row-t { max-width: 100%; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tp-call { color: var(--pri-text) !important; }
 
-/* جمع‌شده‌ها: قرارهای گذشته و کارهای انجام‌شده */
+/* پیوندها و فهرست‌های جمع‌شوندهٔ امروز */
 .tp-fold { display: flex; align-items: center; gap: 8px; min-height: 44px; margin-top: 2px; padding: 0 2px; border: 0; border-top: 1px solid var(--line); background: none; color: var(--mute); font: inherit; font-size: 14px; font-weight: 600; }
 .tp-fold > .ic:first-child { color: var(--pri-text); }
 .tp-up { transform: rotate(180deg); }
 /* تازه‌ترین فایل‌ها روی گوشی: ردیف‌های جمع‌وجور زیر هم */
+.td-recent { min-width: 0; container: recent / inline-size; }
+.td-recent-head { gap: 0 10px; flex-wrap: wrap; }
+.td-recent .listing-views { align-self: flex-start; flex-wrap: nowrap; }
+.td-recent .listing-views button { width: 42px; padding: 0; height: 42px; }
 .td-files { display: flex; flex-direction: column; padding: 4px 14px; }
 .td-frow { display: flex; align-items: center; gap: 12px; min-height: 76px; padding: 10px 0; color: var(--ink) !important; text-decoration: none; }
 .td-frow + .td-frow { border-top: 1px solid var(--line); }
@@ -559,8 +623,21 @@ button.nav { border: 0; background: none; width: 100%; text-align: right; font-f
 .td-ft { max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .td-fp { flex: none; max-width: 38%; font-size: 14px; text-align: left; }
 .td-frow .rw .num { white-space: nowrap; }
+@container recent (width < 305px) {
+  .td-files { padding-inline: 10px; }
+  .td-frow { display: grid; grid-template-columns: 48px minmax(0,1fr); gap: 4px 10px; }
+  .td-fcov { width: 48px; height: 54px; grid-row: span 2; }
+  .td-fp { grid-column: 2; max-width: 100%; text-align: start; }
+}
 
 .tp-bar { height: 6px; margin: 0 0 4px; }
+.tp-all { justify-content: center; color: var(--pri-text); }
+/* تأیید حذف و اعلان برگرداندن باید روی برگهٔ کارها باشند. */
+.kp-ov:has(.tp-all-todos) { z-index: 60; }
+.kp-sheet:has(> .tp-all-todos) { max-height: clamp(200px, 50%, 400px); }
+.kp-sheet .tp-all-todos { padding-inline: 18px; }
+.tp-all-todos h3 { margin: 0 0 8px; }
+.tp-all-todos .tp-todo + h3 { margin-top: 18px; }
 .tp-todo { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 4px 2px; border-top: 1px solid var(--line); }
 .tp-todo-t { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; font-weight: 600; }
 .tp-todo-t > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -590,7 +667,7 @@ button.nav { border: 0; background: none; width: 100%; text-align: right; font-f
   .fd-bar .btn:has(> .fd-opt) { width: 44px; padding: 0; }
 }
 /* عنوان فایل کنار پلاک؛ روی کامپیوتر پایهٔ کوچک‌تر تا وضعیت و «شروع معامله» در پنجرهٔ باریک هم کنارش جا شوند */
-.fd-title { flex: 1 1 360px; min-width: 0; }
+.fd-title { flex: 1 1 360px; min-width: 0; overflow-wrap: anywhere; }
 .tag.client-hood { padding-inline-end: 4px; max-width: 100%; min-height: 28px; height: auto; white-space: normal; }
 .client-hood > :first-child { min-width: 0; text-align: start; overflow-wrap: anywhere; }
 .client-hood button { border: 0; background: transparent; padding: 0; color: inherit; font: inherit; border-radius: 99px; }
@@ -617,7 +694,15 @@ button.nav { border: 0; background: none; width: 100%; text-align: right; font-f
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 170px), 1fr));
   gap: 8px;
 }
-.listing-features .chk { min-width: 0; overflow-wrap: anywhere; }
+.listing-features .chk { min-width: 0; overflow-wrap: anywhere; gap: 7px; padding: 5px 9px; line-height: 1.5; }
+.ic.amenity-icon { width: 22px; height: 22px; color: var(--pri-text); }
+.listing-features .cbx { margin-inline-start: auto; }
+.listing-features .cbx .ic { width: 14px; height: 14px; }
+.listing-features .chk:has(input:checked) .amenity-icon [fill] { fill-opacity: .28; }
+.listing-features .chk:has(input:checked) { background: var(--pri-tint); border-color: var(--pri-text); }
+@container amenities (width >= 308px) {
+  .listing-features .chk { font-size: 14px; text-wrap: balance; }
+}
 .listing-feature-add { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px; margin-top: 6px; }
 /* دو گزینه با عرض ۱۵۰ و فاصله ۸ پیکسل */
 @container amenities (width < 308px) {
@@ -642,7 +727,7 @@ button.nav { border: 0; background: none; width: 100%; text-align: right; font-f
   .property-grid .lbl:last-child:nth-child(odd) { grid-column: 1 / -1; }
   .property-grid .kp-trigger { padding-inline: 10px 12px; gap: 4px; }
   .listing-features { grid-template-columns: repeat(auto-fill, minmax(min(100%, 150px), 1fr)); }
-  .listing-features .chk { gap: 8px; padding: 4px 8px; line-height: 1.5; }
+  .listing-features .chk { gap: 6px; padding: 4px 7px; }
   .facts.fd-specs > div { flex-basis: 45%; }
 }
 /* عرض واقعی فرم بعد از بزرگ‌نمایی نوشته‌ها هم ملاک است. */
@@ -670,7 +755,8 @@ button.nav { border: 0; background: none; width: 100%; text-align: right; font-f
   .lf-body .fld-wrap { display: grid; gap: 4px; }
   .lf-body .fld-tag { position: static; justify-self: start; }
 }
-.fd-am { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px 20px; }
+.fd-am li { gap: 7px; min-width: 0; overflow-wrap: anywhere; }
+.fd-am { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(134px,100%), 1fr)); gap: 10px 20px; }
 @media (min-width: 768px) {
   .fd-title { flex-basis: 220px; }
   /* سه ستون پهن امکانات را از هم دور می‌کرد */
@@ -746,9 +832,7 @@ button.nav { border: 0; background: none; width: 100%; text-align: right; font-f
 @media (max-width: 767px) {
   .fl-bar { align-items: center; }
   .fl-bar > .fl-pill { min-width: 0; flex: 0 1 auto; }
-  .fl-bar > .seg, .fl-bar > .ib.fl-add { margin-inline-start: auto; }
-  .fl-bar > .seg { flex: none; padding: 2px; border-radius: 999px; }
-  .fl-bar > .seg button { height: 32px; padding: 0 8px; border-radius: 999px; }
+  .fl-bar > .ib.fl-add { margin-inline-start: auto; }
   .fl-bar > .ib.fl-add { width: 36px; height: 36px; }
   .fl-bar > .fl-new { flex: none; width: 44px; height: 44px; padding: 0; margin: -4px 0; margin-inline-start: auto; }
 }

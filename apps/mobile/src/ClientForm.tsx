@@ -1,5 +1,6 @@
 import { useFieldFocus } from './useFieldFocus';
-import { useState } from 'react';
+import type { FillTickets } from '@kelid/core';
+import { useRef, useState } from 'react';
 import { Pressable, Switch, TextInput, View } from 'react-native';
 import { showMessage } from './messages';
 import { showFailure } from './actions';
@@ -92,6 +93,7 @@ const PHONE_MSG = 'شماره باید ۱۱ رقم باشد و با ۰ شروع 
 
 /** فرم ثبت و ویرایش مشتری (ClientForm وب روی گوشی): همان بخش‌های شماره‌دار و دکمهٔ ثبتِ پایین. */
 export function ClientForm({ client, onSubmit }: { client?: Client; onSubmit: (c: NewClient, edited: Partial<NewClient>) => Promise<void> }) {
+  const tickets = useRef<FillTickets>({});
   const c = useColors();
   const { f, setF, submission, dirty } = useClientForm(client, toState);
   const [beforeFill, setBeforeFill] = useState<State | null>(null);
@@ -132,7 +134,7 @@ export function ClientForm({ client, onSubmit }: { client?: Client; onSubmit: (c
     setSaving(true);
     try {
       const { input, edited } = submission(hoods);
-      await onSubmit(input, edited);
+      await onSubmit({ ...input, fillTickets: tickets.current }, { ...edited, fillTickets: tickets.current });
     } catch (error) {
       setSaving(false);
       showFailure(error, 'ذخیره نشد');
@@ -162,7 +164,7 @@ export function ClientForm({ client, onSubmit }: { client?: Client; onSubmit: (c
       onSave={() => void save()}
     >
       {!client && (
-        <FillAssistant
+        <FillAssistant tickets={tickets}
           form="client"
           onDraft={(d) => {
             setBeforeFill((b) => b ?? f);

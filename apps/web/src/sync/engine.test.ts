@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import Database from 'better-sqlite3-multiple-ciphers';
 import { SqlStore, type NewListing } from '@kelid/core';
 import { nodeSqliteDriver, openEncrypted } from '@kelid/core/node';
-import { ApiError } from '../auth/api';
+import { ApiError } from '@kelid/core/client';
 import type { SyncTarget } from '../data';
 import { demoSyncApi, type SyncApi } from './api';
 import { SyncEngine } from './engine';
@@ -122,6 +122,33 @@ describe('SyncEngine', () => {
     }
   });
 
+  it('keeps a personal folder on two devices across creation, editing and removal', async () => {
+    const api = demoSyncApi();
+    const a = await device();
+    const b = await device();
+    const ea = new SyncEngine(a.target, api, token, 'o1');
+    const eb = new SyncEngine(b.target, api, token, 'o1');
+    const made = await a.sql.addListing(listing);
+    const folder = { id: 'week', color: '#503050', name: 'این هفته', listingIds: [made.id], createdBy: 'agent' };
+    await a.sql.saveFolder(folder);
+    await ea.run();
+    await eb.run();
+    expect(await b.sql.listFolders()).toEqual([folder]);
+    await b.sql.saveFolder({ ...folder, name: 'هفته بعد', listingIds: [] });
+    await eb.run();
+    await ea.run();
+    expect(await a.sql.listFolders()).toEqual([{ ...folder, name: 'هفته بعد', listingIds: [] }]);
+    await a.sql.saveFolder({ ...folder, name: 'هفته بعد', listingIds: [], color: '#ec9634' });
+    await ea.run();
+    await eb.run();
+    expect((await b.sql.listFolders())[0]?.color).toBe('#ec9634');
+    await a.sql.deleteFolder(folder.id);
+    await ea.run();
+    await eb.run();
+    expect(await b.sql.listFolders()).toEqual([]);
+    expect(await b.sql.getListing(made.id)).toBeDefined();
+  });
+
   it('moves a new listing from one device to another and settles idle', async () => {
     const api = demoSyncApi();
     const a = await device();
@@ -142,14 +169,14 @@ describe('SyncEngine', () => {
     expect(eb.getStatus().lastSync).not.toBeNull();
   });
 
-  it('keeps the queue on the device while the subscription has ended, still pulling the office', async () => {
+  it.each(['subscription', 'folder_limit', 'file_limit', 'upgrade_required'])('keeps pending edits on %s while still pulling the office', async code => {
     const api = demoSyncApi();
     const a = await device();
     const b = await device();
     const theirs = await b.sql.addListing(listing);
     await new SyncEngine(b.target, api, token, 'o1').run();
     const mine = await a.sql.addListing({ ...listing, neighborhood: 'تجریش' });
-    const ended: SyncApi = { ...api, push: () => Promise.reject(new ApiError('subscription')), uploadPhoto: () => Promise.reject(new ApiError('subscription')) };
+    const ended: SyncApi = { ...api, push: () => Promise.reject(new ApiError(code)), uploadPhoto: () => Promise.reject(new ApiError(code)) };
     const ea = new SyncEngine(a.target, ended, token, 'o1');
     await ea.run();
     ea.stop();

@@ -1,9 +1,9 @@
-import { createContext, useCallback, useContext, useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { showMessage } from './messages';
-import { CachedStore, SqlStore, type KelidStore } from '@kelid/core';
+import { guardStoreWrites, CachedStore, SqlStore, type KelidStore } from '@kelid/core';
 import { openOffice, type SyncTarget } from '@kelid/core/client';
-import { useAuth } from './auth/AuthContext';
+import { mobileLicense, useAuth } from './auth/AuthContext';
 import { API_URL } from './auth/api';
 import { openDriver } from './db';
 import { Button, T } from './ui';
@@ -47,6 +47,8 @@ export function StoreProvider({ children, fallback }: { children: ReactNode; fal
   const c = useColors();
   const { session, signOut } = useAuth();
   const office = session?.office.id;
+  const activeSession = useRef(session);
+  useEffect(() => { activeSession.current = session; }, [session]);
   const [other, setOther] = useState(false);
   const [store, setStore] = useState<KelidStore>();
   const [failed, setFailed] = useState(false);
@@ -62,7 +64,7 @@ export function StoreProvider({ children, fallback }: { children: ReactNode; fal
         if (cancelled || !result) return;
         if (result.state === 'other') return setOther(true);
       }
-      setStore(opened);
+      setStore(guardStoreWrites(opened, () => mobileLicense(activeSession.current)));
     };
     void load().catch(() => { if (!cancelled) setFailed(true); });
     return () => {

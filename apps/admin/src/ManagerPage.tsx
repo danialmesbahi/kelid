@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { formatDate, formatTime, normalizeForSearch, phoneDigits, toFaDigits } from '@kelid/core';
-import { canEditManager, vendorSections, type VendorRole } from '@kelid/core/vendorAccess';
+import { canEditManager, magRoles, vendorSections, type VendorRole } from '@kelid/core/vendorAccess';
 import { CheckBox, Icon, Skeleton, useConfirm, type IconName } from '@kelid/ui';
 import { ApiError, type Manager } from './api';
 import { useAuth } from './auth';
 import { message, Submit } from './Managers';
+import { Choice } from './Choice';
 import { Dialog, Phone, useLoad, useToast } from './ui';
 
 const roles: Record<VendorRole, { label: string; icon: IconName }> = {
@@ -13,6 +14,8 @@ const roles: Record<VendorRole, { label: string; icon: IconName }> = {
   plans: { label: 'پلن‌ها و قیمت‌ها', icon: 'gem' },
   tickets: { label: 'پشتیبانی', icon: 'msg' },
   beta: { label: 'نظرها و خطاها', icon: 'warn' },
+  magWriter: { label: 'نویسنده بومگ', icon: 'edit' },
+  magManager: { label: 'مدیر بومگ', icon: 'shield' },
   all: { label: 'مدیریت کل', icon: 'shield' },
 };
 function roleSummary(m: Manager) {
@@ -389,6 +392,16 @@ function RolePicker({ selected, select, disabled }: { selected: VendorRole[]; se
           );
         })}
       </div>
+      {!all && <div className="col mag-role">
+        <Choice label="دسترسی بومگ" value={magRoles.find(r => selected.includes(r)) ?? ''} disabled={disabled}
+          options={[{ value: '', label: 'بدون دسترسی' }, ...magRoles.map(r => ({ value: r, label: roles[r].label }))]}
+          onChange={value => {
+            const rest = selected.filter(r => !magRoles.some(m => m === r));
+            const role = magRoles.find(r => r === value);
+            select(role ? [...rest, role] : rest);
+          }} />
+        <span className="xs mute">نویسنده فقط مطالب خودش را می‌بیند و ویرایش می‌کند. مدیر می‌تواند بنویسد و همه مطالب را ببیند، ویرایش و منتشر کند.</span>
+      </div>}
       {all && <p className="xs mute">حذف و بازگردانی عضو، تغییر شماره و ویرایش مدیر کل فقط با مدیر اصلی است.</p>}
     </fieldset>
   );

@@ -1,5 +1,5 @@
-import type { ReactNode } from 'react';
-import { Animated, Modal, Pressable, ScrollView, View } from 'react-native';
+import type { ReactNode, Ref } from 'react';
+import { Animated, Modal, Pressable, ScrollView, View, type ScrollViewInstance } from 'react-native';
 import { router, Stack, useCanGoBack, usePathname, type Href } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { iconPaths, type IconName } from '@kelid/ui/icons';
@@ -132,7 +132,11 @@ export function Sheet({
   action,
   head,
   tall,
+  scrollRef,
+  stickyHeaderIndices,
 }: {
+  scrollRef?: Ref<ScrollViewInstance>;
+  stickyHeaderIndices?: number[];
   /** تقریباً تمام‌قد (فهرست‌های بلند با جستجو، مثل kp-sheet.tall وب) */
   tall?: boolean;
   title: string;
@@ -183,7 +187,8 @@ export function Sheet({
           </Pressable>
         </View>
         {head}
-        <ScrollView bounces={false} keyboardShouldPersistTaps="handled">
+        <ScrollView ref={scrollRef} bounces={false} keyboardShouldPersistTaps="handled"
+          stickyHeaderIndices={stickyHeaderIndices} automaticallyAdjustKeyboardInsets={!!scrollRef}>
           {children}
         </ScrollView>
       </Animated.View>

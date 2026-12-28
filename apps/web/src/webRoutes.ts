@@ -1,6 +1,6 @@
 // همین مسیرها در میزبان وب و سرویس‌ورکر، پوستهٔ برنامه را می‌گیرند.
 export const webPath =
-  /^\/(?:(?:files(?:\/[\w-]+(?:\/edit)?)?|clients(?:\/new|\/[\w-]+\/edit)?|support(?:\/[\w-]+)?|add|import|calendar|deals|reports|menu|settings|plans|show)\/?)?$/;
+  /^\/(?:(?:files(?:\/[\w-]+(?:\/edit)?)?|folders(?:\/[\w-]+)?|clients(?:\/new|\/[\w-]+\/edit)?|support(?:\/[\w-]+)?|add|import|calendar|deals|reports|menu|settings|plans|show)\/?)?$/;
 
 // فقط پارامترهای خود برنامه از بخش خصوصی # به نشانی وب منتقل شوند.
 const legacyParams = new Set(['c', 'd', 'all', 'new', 'f', 'tab', 'pay', 'change']);

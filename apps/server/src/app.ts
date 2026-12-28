@@ -1,4 +1,5 @@
 import Fastify, { type FastifyInstance } from 'fastify';
+import { magazineRoutes } from './mag';
 import { authRoutes, type AuthOptions } from './auth/routes';
 import { syncRoutes } from './sync/routes';
 import { LiveHub } from './sync/live';
@@ -51,11 +52,15 @@ export function buildApp({ db, logLevel = 'info', trustProxy = false, auth, cors
   });
 
   app.addHook('onSend', async (_req, reply) => {
-    // صفحه‌های HTML برگشت از درگاه استایل درون‌خطی دارند؛ هیچ اسکریپتی هیچ‌جا اجرا نمی‌شود.
+    // صفحه‌های پرداخت اسکریپت ندارند. بومگ اسکریپت‌های قالب مشترک سایت را با nonce می‌فرستد.
     const type = String(reply.getHeader('content-type') ?? '');
     const html = type.startsWith('text/html');
-    reply.headers(html ? { ...securityHeaders, 'content-security-policy': pageCsp } : securityHeaders);
+    const magazine = html && _req.routeOptions.url?.startsWith('/mag/');
+    const policy = magazine && reply.getHeader('content-security-policy');
+    reply.headers(html ? { ...securityHeaders, 'content-security-policy': policy || pageCsp } : securityHeaders);
+    if (magazine) reply.header('referrer-policy', 'strict-origin-when-cross-origin');
     // فونت صفحه‌های پرداخت هیچ‌وقت عوض نمی‌شود؛ هر بار دوباره دانلود نشود.
+    if (type === 'image/webp' && _req.routeOptions.url === '/mag/media/:id/:name') reply.header('cache-control', 'public, max-age=0, must-revalidate');
     if (type.startsWith('font/')) reply.header('cache-control', 'public, max-age=31536000, immutable');
   });
 
@@ -113,6 +118,7 @@ export function buildApp({ db, logLevel = 'info', trustProxy = false, auth, cors
     const hub = new LiveHub(auth.pool, app.log);
     app.addHook('preClose', async () => hub.close());
     void app.register(authRoutes, { ...auth, licenseKey: billing?.licenseKey });
+    magazineRoutes(app, auth.pool, hub);
     void app.register(catalogRoutes, { pool: auth.pool });
     if (billing) void app.register(billingRoutes, { appOrigins: corsOrigins, ...billing, pool: auth.pool, jwtSecret: auth.jwtSecret });
     const supportFiles = new SupportFiles(s3 ? new S3(s3) : null);

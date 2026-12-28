@@ -1,5 +1,5 @@
 import { createPrivateKey, createPublicKey, sign, verify, type KeyObject } from 'node:crypto';
-import { encodeLicense, OFFLINE_GRACE_DAYS, type LicensePayload } from '@kelid/core/plans';
+import { encodeLicense, OFFLINE_GRACE_DAYS, type LicensePayload, type FreeLimits } from '@kelid/core/plans';
 
 /**
  * فقط برای توسعه و تست؛ کلید عمومی‌اش پیش‌فرض برنامهٔ وب در حالت توسعه است. config آن را در production رد می‌کند.
@@ -28,6 +28,9 @@ export interface LicenseFacts {
   trial: boolean;
   expiresAt: Date;
   suspended?: boolean;
+  fallback?: FreeLimits;
+  fileLimit?: number;
+  used?: FreeLimits;
 }
 
 /** مجوز امضاشدهٔ «داده.امضا». هر سر زدن به سرور مجوز تازه می‌دهد، پس مهلت بی‌اینترنت از آخرین سر زدن حساب می‌شود. */
@@ -42,6 +45,9 @@ export function signLicense(key: KeyObject, f: LicenseFacts, now = Date.now()): 
     exp: Math.floor(f.expiresAt.getTime() / 1000),
     iat,
     chk: iat + OFFLINE_GRACE_DAYS * 86_400,
+    ...(f.fileLimit ? { fileLimit: f.fileLimit } : {}),
+    ...(f.used ? { used: f.used } : {}),
+    ...(f.fallback ? { fallback: f.fallback } : {}),
     ...(f.suspended ? { sus: true } : {}),
   });
   return `${body}.${sign(null, Buffer.from(body), key).toString('base64url')}`;

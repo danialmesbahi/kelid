@@ -156,7 +156,7 @@ export function payError(e: unknown): string {
     case 'renew_early':
       return 'تمدید بعد از پایان اشتراک فعلی باز می‌شود';
     case 'code_limit':
-      return 'تعداد مجاز استفاده از این کد برای شماره شما تمام شده است.';
+      return 'سقف خرید با این کد تخفیف تکمیل شده است.';
     case 'code_pending':
       return 'یک پرداخت با این کد در انتظار تأیید است. در صورت انصراف، تا ۳۰ دقیقه دیگر دوباره امتحان کنید.';
     case 'bad_code':

@@ -1,9 +1,10 @@
+import { featureIcon } from '@kelid/ui/icons';
 import { PageSkeleton, SectionSkeleton } from '../src/Skeleton';
 import { useCallback, useState } from 'react';
 import { Image, Pressable, ScrollView, StatusBar, View, useWindowDimensions } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { dealLabel, headlinePrice, listingFacts, listingTitle, secondaryPrice, toFaDigits, type KelidStore } from '@kelid/core';
+import { dealLabel, defaultListingTitle, headlinePrice, listingFacts, listingTitle, secondaryPrice, toFaDigits, type KelidStore } from '@kelid/core';
 import { useQuery } from '../src/data';
 import { dataUri } from '../src/photos';
 import { Button, Cover, Icon, T } from '../src/ui';
@@ -59,7 +60,7 @@ export default function ShowScreen() {
         )}
         <View style={{ padding: 20, gap: 14 }}>
           <T w="semibold" color={dealColor(c, p.deal)}>
-            {dealLabel[p.deal]} · {p.neighborhood}
+            {dealLabel[p.deal]} · {!!p.title && defaultListingTitle(p) + ' · '}{p.neighborhood}
           </T>
           <T w="bold" size={26} style={{ lineHeight: 38 }}>
             {listingTitle(p)}
@@ -98,7 +99,7 @@ export default function ShowScreen() {
                     backgroundColor: c.paper,
                   }}
                 >
-                  <Icon name="check" size={14} color={c.ok} />
+                  <Icon name={featureIcon(f) ?? 'check'} size={20} color={c.priText} />
                   <T size={14}>{f}</T>
                 </View>
               ))}

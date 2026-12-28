@@ -1,3 +1,5 @@
+import { Redirect as ProRedirect } from 'expo-router';
+import { useFileOnly } from '../../src/auth/AuthContext';
 import { PageSkeleton } from '../../src/Skeleton';
 import { useState, type ReactNode } from 'react';
 import { Animated, KeyboardAvoidingView, Pressable, ScrollView, TextInput, View } from 'react-native';
@@ -48,6 +50,10 @@ const load = async (s: KelidStore): Promise<Data> => {
 
 /** پروندهٔ یک معامله، تمام‌صفحه روی گوشی (DealPanel وب). هر تغییر همان لحظه ذخیره می‌شود؛ دکمهٔ ذخیره ندارد. */
 export default function DealScreen() {
+  return useFileOnly() ? <ProRedirect href="/plans" /> : <DealScreenContent />;
+}
+
+function DealScreenContent() {
   const c = useColors();
   const { id } = useLocalSearchParams<{ id: string }>();
   const data = useQuery('deals', load);

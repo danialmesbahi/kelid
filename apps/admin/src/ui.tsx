@@ -77,8 +77,6 @@ export function errorText(e: unknown): string {
       return 'این نوع فایل پذیرفته نیست؛ فقط عکس، PDF، Word، Excel یا متن.';
     case 'too_big':
       return 'جمع پیوست‌های هر پیام حداکثر ۵ مگابایت است.';
-    case 'plan_limit':
-      return 'برای فروش پلن تازه، ابتدا یکی از سه پلن فعلی را پنهان کنید.';
     case 'bad_code':
       return 'کد خصوصی و درصد آن را بررسی کنید.';
     case 'bad_discount':

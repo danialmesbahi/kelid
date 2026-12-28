@@ -1,5 +1,17 @@
 import type { SqlDriver } from './driver';
 
+const createListingFolders = `
+  CREATE TABLE IF NOT EXISTS listing_folders (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    listing_ids TEXT NOT NULL DEFAULT '[]',
+    created_by TEXT,
+    sample INTEGER NOT NULL DEFAULT 0,
+    deleted INTEGER NOT NULL DEFAULT 0
+  );
+  DELETE FROM meta WHERE key = 'sync_cursor';
+  `;
+
 /**
  * مهاجرت‌های دیتابیس، به ترتیب. هر نسخهٔ برنامه فقط مهاجرت‌های تازه را اجرا می‌کند.
  * هرگز مهاجرت قبلی را ویرایش نکنید؛ همیشه یک مورد تازه اضافه کنید.
@@ -160,6 +172,10 @@ export const migrations: string[] = [
   ALTER TABLE listings ADD COLUMN lat REAL;
   ALTER TABLE listings ADD COLUMN lng REAL;
   `,
+  /* 11: نسخه‌های قدیمی پوشه نمی‌گرفتند؛ یک بار پوشه‌های دستگاه‌های دیگر هم دریافت شوند. */ createListingFolders,
+  /* 12: ممکن است دستگاه قدیمی هنگام دریافت فایل، عنوان تازه را نادیده گرفته باشد. */ `
+  DELETE FROM meta WHERE key = 'sync_cursor';
+  `,
 ];
 
 export async function migrate(db: SqlDriver): Promise<void> {
@@ -170,7 +186,11 @@ export async function migrate(db: SqlDriver): Promise<void> {
   }
   // نسخه‌های آزمایشی شاخه‌های دیگر ممکن است شمارهٔ migration را زودتر مصرف کرده یا همین ستون‌ها را با شمارهٔ دیگری ساخته باشند؛ ستون‌های جاافتاده را دوباره می‌سازیم.
   // نرخ تبدیل، شهر و مشخصات اختصاصی ملک شمارهٔ migration ندارند و فقط از همین راه ساخته می‌شوند.
-  await ensureColumns(db, 'listings', { lat: 'REAL', lng: 'REAL', convert_rate: 'INTEGER', city: 'TEXT', property_details: 'TEXT' });
+  if (current >= 11 && !(await db.all('PRAGMA table_info(listing_folders)')).length) {
+    await db.execScript(`BEGIN; ${createListingFolders} COMMIT;`);
+  }
+  await ensureColumns(db, 'listing_folders', { color: 'TEXT' });
+  await ensureColumns(db, 'listings', { lat: 'REAL', lng: 'REAL', convert_rate: 'INTEGER', city: 'TEXT', property_details: 'TEXT', title: 'TEXT' });
 }
 
 async function ensureColumns(db: SqlDriver, table: string, columns: Record<string, string>): Promise<void> {
