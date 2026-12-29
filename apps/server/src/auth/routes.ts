@@ -79,6 +79,25 @@ async function signupUser(db: Db, phone: string) {
 
 const bodySchema = (props: Record<string, object>, required: string[]) => ({ body: { type: 'object', additionalProperties: false, required, properties: props } });
 
+type Progress = { name: string; officeName: string; city: string; step: 'details' | 'trial' | 'join' };
+type SignupTicket = { phone: string; via_otp: boolean };
+const signupFields = { name: { type: 'string', maxLength: 100 }, officeName: { type: 'string', maxLength: 200 }, city: { type: 'string', maxLength: 60 } };
+
+async function issueSignup(db: Db, phone: string, viaOtp: boolean) {
+  const ticket = randomToken();
+  await db.query('insert into signup_tickets (hash, phone, expires_at, via_otp) values ($1, $2, now() + make_interval(secs => $3), $4)', [sha256(ticket), phone, SIGNUP_TTL, viaOtp]);
+  await db.query('delete from signup_tickets where expires_at < now()');
+  const { rows } = await db.query<Progress>('select name, office_name as "officeName", city, step from pending_signups where phone=$1', [phone]);
+  return { signupToken: ticket, invite: await pendingInvite(db, phone, null), registration: rows[0] };
+}
+
+async function registrationHash(db: Db, ticket: SignupTicket, supplied: string | null) {
+  const { rows } = await db.query<{ password_hash: string }>('select password_hash from pending_signups where phone=$1 for update', [ticket.phone]);
+  // Legacy clients still supply a password on completion. A password login
+  // may only finish a verified account, never create a new one from scratch.
+  return rows[0]?.password_hash ?? (ticket.via_otp ? supplied : null);
+}
+
 /** درخواست بدون توکن معتبر یا از دستگاهِ بیرون‌شده، 401 می‌گیرد. req.auth در app.ts تعریف شده است. */
 export function authGuard(pool: Pool, jwtSecret: string) {
   const accessKey = deriveKey(jwtSecret, 'access');
@@ -112,16 +131,24 @@ export async function authRoutes(app: FastifyInstance, { pool, sms, jwtSecret, l
 
   const requireAuth = authGuard(pool, jwtSecret);
 
-  app.post('/auth/otp', { schema: bodySchema({ phone: { type: 'string', maxLength: 30 } }, ['phone']) }, async (req, reply) => {
-    const phone = normalizePhone((req.body as { phone: string }).phone);
+  app.post('/auth/otp', { schema: bodySchema({ phone: { type: 'string', maxLength: 30 }, intent: { const: 'signup' } }, ['phone']) }, async (req, reply) => {
+    const body = req.body as { phone: string; intent?: 'signup' };
+    const phone = normalizePhone(body.phone);
     if (!phone) return reply.status(400).send({ error: 'bad_phone' });
     const ipWait = otpByIp.take(req.ip);
     if (ipWait) return limited(reply, ipWait);
 
-    const code = otpCode();
     const reservation = await tx(pool, async (db) => {
+      // Only explicit signup can report a conflict. Count it against the IP
+      // limit, but never replace a pending login code or consume an SMS slot.
       // برای اولین درخواست هنوز ردیفی نیست که FOR UPDATE بتواند قفل کند.
       await db.query("select pg_advisory_xact_lock(hashtext('kelid:otp'), hashtext($1))", [phone]);
+      if (body.intent === 'signup') {
+        const conflict = await db.query(
+          'select 1 from users where phone=$1 and removed_at is null union all select 1 from pending_signups where phone=$1', [phone],
+        );
+        if (conflict.rowCount) return null;
+      }
       const { rows } = await db.query<{ resend: number; window_left: number; sent_count: number }>(
         `select greatest(0, ceil(extract(epoch from last_sent_at + make_interval(secs => $2) - now())))::int as resend,
                 greatest(0, ceil(extract(epoch from window_start + interval '1 hour' - now())))::int as window_left,
@@ -144,8 +171,10 @@ export async function authRoutes(app: FastifyInstance, { pool, sms, jwtSecret, l
       );
       return reserved.rows[0]!.stamp;
     });
+    if (reservation === null) return reply.status(409).send({ error: 'account_exists' });
     if (typeof reservation === 'number') return limited(reply, reservation);
 
+    const code = otpCode();
     try {
       await sms.sendOtp(phone, code);
     } catch {
@@ -163,15 +192,15 @@ export async function authRoutes(app: FastifyInstance, { pool, sms, jwtSecret, l
       [phone, otpHash(otpKey, phone, code), OTP_TTL, reservation],
     );
     if (!issued.rowCount) return reply.status(503).send({ error: 'sms_failed' });
-    // پاسخ برای شمارهٔ تازه و قدیمی یکی است تا نشود فهمید چه کسی کاربر بوملک است.
     return { retryAfter: RESEND_AFTER, expiresIn: OTP_TTL };
   });
 
   app.post(
     '/auth/verify',
-    { schema: bodySchema({ phone: { type: 'string', maxLength: 30 }, code: { type: 'string', maxLength: 12 }, deviceName, intent: { const: 'signup' } }, ['phone', 'code', 'deviceName']) },
+    { schema: bodySchema({ phone: { type: 'string', maxLength: 30 }, code: { type: 'string', maxLength: 12 }, deviceName, intent: { const: 'signup' }, password }, ['phone', 'code', 'deviceName']) },
     async (req, reply) => {
-      const body = req.body as { phone: string; code: string; deviceName: string; intent?: 'signup' };
+      const body = req.body as { phone: string; code: string; deviceName: string; intent?: 'signup'; password?: string };
+      if (body.password !== undefined && (body.intent !== 'signup' || !passwordOk(body.password))) return reply.status(400).send({ error: 'bad_password' });
       const phone = normalizePhone(body.phone);
       const code = toAsciiDigits(body.code);
       if (!phone || !/^\d{6}$/.test(code)) return reply.status(400).send({ error: 'bad_code' });
@@ -195,41 +224,84 @@ export async function authRoutes(app: FastifyInstance, { pool, sms, jwtSecret, l
 
         const user = await db.query<{ id: string; office_id: string }>('select id, office_id from users where phone = $1 and removed_at is null', [phone]);
         const u = user.rows[0];
-        // فقط پس از مصرف کد درست. بررسی ثبت‌نام نباید نشست یا دستگاه تازه بسازد.
+        // ممکن است شماره پس از ارسال کد ثبت شده باشد. برای ثبت‌نام نشست ورود نساز.
         if (u && body.intent === 'signup') return { existing: true as const };
         if (u) return { session: await startSession(db, u.id, u.office_id, body.deviceName, true) };
-        const ticket = randomToken();
-        await db.query('insert into signup_tickets (hash, phone, expires_at) values ($1, $2, now() + make_interval(secs => $3))', [sha256(ticket), phone, SIGNUP_TTL]);
-        await db.query('delete from signup_tickets where expires_at < now()');
-        // شماره همین الان ثابت شد؛ حالا می‌شود گفت کدام دفتر دعوتش کرده.
-        return { signupToken: ticket, invite: await pendingInvite(db, phone, null) };
+        if (body.password !== undefined) {
+          const old = await signupUser(db, phone);
+          if (old && !old.removed) return { existing: true as const };
+          const inserted = await db.query(
+            `insert into pending_signups(phone,password_hash,step)
+             values($1,$2,case when exists(select 1 from invites where phone=$1) then 'join' else 'details' end)
+             on conflict (phone) do nothing`, [phone, await hashPassword(body.password)],
+          );
+          if (!inserted.rowCount) return { existing: true as const };
+        }
+        return issueSignup(db, phone, true);
       });
       if ('error' in result) return reply.status(400).send(result);
       return 'session' in result && result.session ? sendSession(reply, result.session) : result;
     },
   );
 
+  app.post('/auth/signup/progress', {
+    schema: bodySchema({ signupToken: { type: 'string', maxLength: 100 }, ...signupFields, step: { enum: ['details', 'trial', 'join'] }, password },
+      ['signupToken', 'name', 'officeName', 'city', 'step']),
+  }, async (req, reply) => {
+    const b = req.body as Progress & { signupToken: string; password?: string };
+    if (b.step === 'trial' && (!b.name.trim() || !b.officeName.trim() || !b.city.trim())) return reply.status(400).send({ error: 'bad_name' });
+    if (b.password !== undefined && !passwordOk(b.password)) return reply.status(400).send({ error: 'bad_password' });
+    const saved = await tx(pool, async db => {
+      const proof = await db.query<SignupTicket>('select phone,via_otp from signup_tickets where hash=$1 and expires_at>now() for update', [sha256(b.signupToken)]);
+      const ticket = proof.rows[0];
+      if (!ticket) return false;
+      const { phone } = ticket;
+      const old = await signupUser(db, phone);
+      if (old && !old.removed) return false;
+      // A new user may have verified a phone on the login screen first.
+      if (b.password !== undefined) {
+        if (!ticket.via_otp) return false;
+        await db.query('insert into pending_signups(phone,password_hash) values($1,$2) on conflict (phone) do nothing', [phone, await hashPassword(b.password)]);
+      }
+      const result = await db.query('update pending_signups set name=$2,office_name=$3,city=$4,step=$5,updated_at=now() where phone=$1',
+        [phone, b.name, b.officeName, b.city, b.step]);
+      return !!result.rowCount;
+    });
+    return saved ? reply.code(204).send() : reply.status(400).send({ error: 'expired' });
+  });
+
   app.post(
     '/auth/signup',
     {
       schema: bodySchema(
-        { signupToken: { type: 'string', maxLength: 100 }, name: { type: 'string', maxLength: 100 }, officeName: { type: 'string', maxLength: 200 }, city: { type: 'string', maxLength: 60 }, plan: { type: 'string', maxLength: 20 }, deviceName, password },
-        ['signupToken', 'name', 'officeName', 'deviceName', 'password'],
+        { signupToken: { type: 'string', maxLength: 100 }, ...signupFields, plan: { type: 'string', maxLength: 20 }, deviceName, password },
+        ['signupToken', 'name', 'officeName', 'deviceName'],
       ),
     },
     async (req, reply) => {
-      const body = req.body as { signupToken: string; name: string; officeName: string; city?: string; plan?: string; deviceName: string; password: string };
+      const body = req.body as { signupToken: string; name: string; officeName: string; city?: string; plan?: string; deviceName: string; password?: string };
       const name = body.name.trim();
       const officeName = body.officeName.trim();
       if (!name || !officeName) return reply.status(400).send({ error: 'bad_name' });
-      if (!passwordOk(body.password)) return reply.status(400).send({ error: 'bad_password' });
-      const hash = await hashPassword(body.password);
+      if (body.password !== undefined && !passwordOk(body.password)) return reply.status(400).send({ error: 'bad_password' });
+      const supplied = body.password ? await hashPassword(body.password) : null;
       const session = await tx(pool, async (db) => {
-        const t = await db.query<{ phone: string }>('delete from signup_tickets where hash = $1 and expires_at > now() returning phone', [sha256(body.signupToken)]);
-        const phone = t.rows[0]?.phone;
-        if (!phone) return null;
+        const t = await db.query<SignupTicket>('select phone,via_otp from signup_tickets where hash = $1 and expires_at > now() for update', [sha256(body.signupToken)]);
+        const ticket = t.rows[0];
+        if (!ticket) return null;
+        const { phone } = ticket;
         const old = await signupUser(db, phone);
-        if (old && !old.removed) return { error: 'account_exists' as const };
+        if (old && !old.removed) {
+          await db.query('delete from signup_tickets where hash=$1', [sha256(body.signupToken)]);
+          return { error: 'account_exists' as const };
+        }
+        // Legacy signups could omit the city. The new office form requires it.
+        if (!body.city?.trim() && (await db.query('select 1 from pending_signups where phone=$1', [phone])).rowCount) {
+          return { error: 'bad_name' as const };
+        }
+        const hash = await registrationHash(db, ticket, supplied);
+        if (!hash) return null;
+        await db.query('delete from signup_tickets where hash=$1', [sha256(body.signupToken)]);
         const officeId = randomUUID();
         await db.query("select set_config('kelid.office_id', $1, true)", [officeId]);
         // مثل فرم ثبت‌نام، فقط از پلن‌های در دسترس انتخاب می‌کنیم؛ ظرفیت پیش‌فرض هم ممکن است عوض شده باشد.
@@ -247,16 +319,17 @@ export async function authRoutes(app: FastifyInstance, { pool, sms, jwtSecret, l
         const userId = await placeUser(db, old?.id ?? null, { officeId, phone, name, hash, role: 'manager', seeOwnerPhones: true });
         // دفتر خودش را ساخت: دعوت‌های دیگر یعنی «نه، ممنون».
         await db.query('delete from invites where phone = $1', [phone]);
-        return startSession(db, userId, officeId, body.deviceName, true);
+        await db.query('delete from pending_signups where phone=$1', [phone]);
+        return startSession(db, userId, officeId, body.deviceName, ticket.via_otp);
       });
       if (!session) return reply.status(400).send({ error: 'expired' });
-      if ('error' in session && session.error === 'account_exists') return reply.status(409).send(session);
+      if ('error' in session) return reply.status(session.error === 'account_exists' ? 409 : 400).send(session);
       return sendSession(reply, session);
     },
   );
 
-  app.post('/auth/login', { schema: bodySchema({ phone: { type: 'string', maxLength: 30 }, password, deviceName }, ['phone', 'password', 'deviceName']) }, async (req, reply) => {
-    const body = req.body as { phone: string; password: string; deviceName: string };
+  app.post('/auth/login', { schema: bodySchema({ phone: { type: 'string', maxLength: 30 }, password, deviceName, resumeSignup: { type: 'boolean' } }, ['phone', 'password', 'deviceName']) }, async (req, reply) => {
+    const body = req.body as { phone: string; password: string; deviceName: string; resumeSignup?: boolean };
     const phone = normalizePhone(body.phone);
     if (!phone) return reply.status(400).send({ error: 'bad_phone' });
     const ipWait = loginByIp.take(req.ip);
@@ -267,6 +340,29 @@ export async function authRoutes(app: FastifyInstance, { pool, sms, jwtSecret, l
       [phone],
     );
     const u = rows[0];
+    if (!u && body.resumeSignup) {
+      const pending = (await pool.query<{ password_hash: string; locked: number }>(
+        'select password_hash, greatest(0, ceil(extract(epoch from locked_until - now())))::int as locked from pending_signups where phone=$1', [phone],
+      )).rows[0];
+      if (pending) {
+        if (pending.locked > 0) return limited(reply, pending.locked);
+        if (!await verifyPassword(body.password, pending.password_hash)) {
+          await pool.query(
+            `update pending_signups set failed_logins = case when failed_logins + 1 >= $2 then 0 else failed_logins + 1 end,
+             locked_until = case when failed_logins + 1 >= $2 then now() + make_interval(mins => $3) else locked_until end
+             where phone=$1 and password_hash=$4`, [phone, MAX_PASSWORD_FAILS, LOCK_MINUTES, pending.password_hash],
+          );
+          return reply.status(400).send({ error: 'wrong' });
+        }
+        const result = await tx(pool, async db => {
+          const old = await signupUser(db, phone);
+          if (old && !old.removed) return null;
+          const reset = await db.query('update pending_signups set failed_logins=0,locked_until=null where phone=$1 and password_hash=$2', [phone, pending.password_hash]);
+          return reset.rowCount ? issueSignup(db, phone, false) : null;
+        });
+        return result ?? reply.status(400).send({ error: 'wrong' });
+      }
+    }
     if (u && u.locked > 0) return limited(reply, u.locked);
     // شمارهٔ بی‌حساب و رمز اشتباه یک جواب دارند تا نشود فهمید چه کسی کاربر بوملک است.
     const ok = await verifyPassword(body.password, u?.password_hash ?? null);
@@ -438,17 +534,18 @@ export async function authRoutes(app: FastifyInstance, { pool, sms, jwtSecret, l
   /** شمارهٔ تازه‌ای که دعوت شده، بعد از کد درست: نام و رمز، و عضو همان دفتر می‌شود (جا از وقت دعوت برایش نگه داشته شده). */
   app.post(
     '/auth/join',
-    { schema: bodySchema({ signupToken: { type: 'string', maxLength: 100 }, name: { type: 'string', maxLength: 100 }, deviceName, password }, ['signupToken', 'name', 'deviceName', 'password']) },
+    { schema: bodySchema({ signupToken: { type: 'string', maxLength: 100 }, name: { type: 'string', maxLength: 100 }, deviceName, password }, ['signupToken', 'name', 'deviceName']) },
     async (req, reply) => {
-      const body = req.body as { signupToken: string; name: string; deviceName: string; password: string };
+      const body = req.body as { signupToken: string; name: string; deviceName: string; password?: string };
       const name = body.name.trim();
       if (!name) return reply.status(400).send({ error: 'bad_name' });
-      if (!passwordOk(body.password)) return reply.status(400).send({ error: 'bad_password' });
-      const hash = await hashPassword(body.password);
+      if (body.password !== undefined && !passwordOk(body.password)) return reply.status(400).send({ error: 'bad_password' });
+      const supplied = body.password ? await hashPassword(body.password) : null;
       const result = await tx(pool, async (db) => {
-        const t = await db.query<{ phone: string }>('select phone from signup_tickets where hash = $1 and expires_at > now() for update', [sha256(body.signupToken)]);
-        const phone = t.rows[0]?.phone;
-        if (!phone) return { error: 'expired' as const };
+        const t = await db.query<SignupTicket>('select phone,via_otp from signup_tickets where hash = $1 and expires_at > now() for update', [sha256(body.signupToken)]);
+        const ticket = t.rows[0];
+        if (!ticket) return { error: 'expired' as const };
+        const { phone } = ticket;
         const old = await signupUser(db, phone);
         if (old && !old.removed) {
           await db.query('delete from signup_tickets where hash = $1', [sha256(body.signupToken)]);
@@ -461,12 +558,15 @@ export async function authRoutes(app: FastifyInstance, { pool, sms, jwtSecret, l
         const invite = inv.rows[0];
         // دعوت در این فاصله لغو شد؛ بلیت می‌ماند تا بشود دفتر تازه ساخت.
         if (!invite) return { error: 'not_found' as const };
+        const hash = await registrationHash(db, ticket, supplied);
+        if (!hash) return { error: 'expired' as const };
         await lockTeam(db, invite.office_id);
         if ((await seatsLeft(db, invite.office_id, phone)) <= 0) return { error: 'no_seat' as const };
         await db.query('delete from signup_tickets where hash = $1', [sha256(body.signupToken)]);
         const userId = await placeUser(db, old?.id ?? null, { officeId: invite.office_id, phone, name, hash, role: invite.role, seeOwnerPhones: invite.see_owner_phones });
         await db.query('delete from invites where phone = $1', [phone]);
-        return { session: await startSession(db, userId, invite.office_id, body.deviceName, true) };
+        await db.query('delete from pending_signups where phone=$1', [phone]);
+        return { session: await startSession(db, userId, invite.office_id, body.deviceName, ticket.via_otp) };
       });
       if ('error' in result) return reply.status(result.error === 'no_seat' || result.error === 'account_exists' ? 409 : 400).send(result);
       return sendSession(reply, result.session);

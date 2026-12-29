@@ -9,7 +9,7 @@ import { usePhone } from '../layout/usePhone';
 import { WelcomeHero } from '../welcome/WelcomeHero';
 import { StepBar } from '../welcome/StepBar';
 import { CityField } from '../places/CityField';
-import { ApiError, deviceLabel, type DeviceLimit, type InviteInfo, type Session } from './api';
+import { ApiError, deviceLabel, type DeviceLimit, type InviteInfo, type Registration, type Session, type SignupProof } from './api';
 import { seen } from './AccountSection';
 import { formatPhone, phoneDigits, phoneInputText } from './phone';
 import { useSmsCode } from './useSmsCode';
@@ -109,6 +109,8 @@ export function Login({ onDone }: { onDone: (mode: AuthMode) => void }) {
   const [code, setCode] = useState('');
   // کد درست بود ولی شماره حساب نداشت: ساختن دفتر دیگر کد تازه نمی‌خواهد.
   const [ticket, setTicket] = useState('');
+  const [registered, setRegistered] = useState(false);
+  const saving = useRef<Promise<void> | null>(null);
   // دفتری که این شماره را دعوت کرده (بعد از کد درست).
   const [invite, setInvite] = useState<InviteInfo | null>(null);
   const [name, setName] = useState('');
@@ -124,7 +126,7 @@ export function Login({ onDone }: { onDone: (mode: AuthMode) => void }) {
   // کدام فیلد قرمز شود: رمز اشتباه نباید شماره را هم اشتباه نشان دهد.
   const [errCode, setErrCode] = useState('');
   const [shake, setShake] = useState(false);
-  const [sentTo, setSentTo] = useState('');
+  const [sentTo, setSentTo] = useState<{ phone: string; signup: boolean } | null>(null);
   const [resendAt, setResendAt] = useState(0);
   const [now, setNow] = useState(() => Date.now());
   const [leaving, setLeaving] = useState(false);
@@ -252,7 +254,9 @@ export function Login({ onDone }: { onDone: (mode: AuthMode) => void }) {
     setSubmitting(true);
     setError('');
     try {
-      await finish(await api.login(phone, password, deviceLabel()), 'login');
+      const result = await api.login(phone, password, deviceLabel());
+      if ('signupToken' in result) return resume(result);
+      await finish(result, 'login');
     } catch (e) {
       if (askDevice(e, (s) => finish(s, 'login'))) return;
       fail(e);
@@ -266,26 +270,41 @@ export function Login({ onDone }: { onDone: (mode: AuthMode) => void }) {
     if (!api || busy || !validPhone()) return;
     sms.start();
     // ویرایش رمز یا برگشت به همان شماره تا مهلت ارسال دوباره، پیامک تازه مصرف نمی‌کند.
-    const reuse = step === 'otp' && sentTo === phone && resendAt > Date.now();
-    // Focus while the tap still has user activation. After an await, iOS can
-    // focus the field without opening the keyboard or its SMS suggestions.
-    flushSync(() => {
-      setSending(!reuse);
-      setNow(Date.now());
-      setCode('');
-      go('code');
-    });
-    codeRef.current?.focus({ preventScroll: true });
+    const signup = flow === 'signup';
+    const reuse = step === 'otp' && sentTo?.phone === phone && sentTo.signup === signup && resendAt > Date.now();
+    const checkFirst = signup && step === 'otp' && !reuse;
+    const openCode = () => {
+      flushSync(() => {
+        setNow(Date.now());
+        setCode('');
+        go('code');
+      });
+      codeRef.current?.focus({ preventScroll: true });
+    };
+    setSending(!reuse);
+    setExisting(false);
+    setError('');
+    // Keep signup visible until accepted. Login can still focus during the
+    // tap so that iOS offers the code on the keyboard immediately.
+    if (!checkFirst) openCode();
     if (reuse) return;
     try {
-      const { retryAfter } = await api.requestOtp(phone);
-      setSentTo(phone);
+      const { retryAfter } = await api.requestOtp(phone, signup ? 'signup' : undefined);
+      if (checkFirst) openCode();
+      setSentTo({ phone, signup });
       setResendAt(Date.now() + retryAfter * 1000);
       setNow(Date.now());
     } catch (e) {
       sms.cancel();
       setCode('');
-      if (step === 'otp') go('otp');
+      if (signup && e instanceof ApiError && e.code === 'account_exists') {
+        if (step !== 'otp') go('otp');
+        setExisting(true);
+        setShake(true);
+        phoneRef.current?.focus();
+        return;
+      }
+      if (step === 'otp' && !checkFirst) go('otp');
       if (e instanceof ApiError && e.code === 'too_many' && step === 'code') setResendAt(Date.now() + (e.retryAfter ?? 60) * 1000);
       fail(e);
     } finally {
@@ -316,6 +335,7 @@ export function Login({ onDone }: { onDone: (mode: AuthMode) => void }) {
   // خروج از مسیر ثبت‌نام، شمارهٔ تأییدشده و رمز نیمه‌کاره را به مسیر بعدی نمی‌برد.
   const switchTo = (f: Flow, isForgot = false) => {
     setTicket('');
+    setRegistered(false);
     setInvite(null);
     setCode('');
     clearPasswords();
@@ -335,6 +355,10 @@ export function Login({ onDone }: { onDone: (mode: AuthMode) => void }) {
   const signupError = (e: unknown) => {
     if (e instanceof ApiError && e.code === 'account_exists') return showLogin();
     if (e instanceof ApiError && e.code === 'expired') {
+      if (registered) {
+        switchTo('code');
+        return reject('expired', 'برای ادامهٔ ثبت‌نام دوباره وارد شوید. اطلاعاتتان محفوظ است.');
+      }
       // مهلت بلیت ۱۵ دقیقه است. اگر شماره عوض نشود، مشخصات دفتر را نگه می‌داریم.
       setTicket('');
       setInvite(null);
@@ -344,6 +368,67 @@ export function Login({ onDone }: { onDone: (mode: AuthMode) => void }) {
       return reject('expired', 'مهلت ثبت‌نام تمام شد. شماره را دوباره تأیید کنید.');
     }
     fail(e);
+  };
+
+  function resume(proof: SignupProof) {
+    const saved = proof.registration;
+    if (!saved) return showLogin();
+    setTicket(proof.signupToken);
+    setRegistered(true);
+    setForgot(false);
+    clearPasswords();
+    setCode('');
+    setExisting(false);
+    setSentTo(null);
+    setInvite(proof.invite);
+    setName(saved.name || (saved.step === 'join' ? proof.invite?.name ?? '' : ''));
+    setOffice(saved.officeName);
+    setCity(saved.city);
+    go(saved.step === 'join' && !proof.invite ? 'details' : saved.step, 'signup');
+  }
+
+  // Serialize edits so a slower autosave cannot undo a later step transition.
+  const save = useEffectEvent((draft: Registration) => {
+    if (!api || !registered || !ticket) return;
+    const send = () => api.saveRegistration(ticket, draft);
+    const request = saving.current ? saving.current.then(send, send) : send();
+    saving.current = request;
+    void request.catch(() => {
+      if (saving.current === request) setError('اطلاعات هنوز ذخیره نشده. دوباره تلاش کنید.');
+    });
+  });
+  useEffect(() => {
+    if (!registered || !ticket || (step !== 'details' && step !== 'join') || busy) return;
+    const draft = { step, name, officeName: office, city } as const;
+    let sent = false;
+    const flush = () => {
+      if (!sent) save(draft);
+      sent = true;
+    };
+    const timer = window.setTimeout(flush, 350);
+    window.addEventListener('pagehide', flush);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener('pagehide', flush);
+    };
+  }, [registered, ticket, step, name, office, city, busy]);
+
+  const advance = async (next: 'details' | 'join' | 'trial') => {
+    if (!api || busy || !ticket) return;
+    setSubmitting(true);
+    setError('');
+    try {
+      await saving.current?.catch(() => {});
+      saving.current = null;
+      await api.saveRegistration(ticket, { step: next, name, officeName: office, city }, registered ? undefined : password);
+      setRegistered(true);
+      clearPasswords();
+      go(next);
+    } catch (e) {
+      signupError(e);
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   /** ورود عادی با پیامک مستقیم به دفتر می‌رود. */
@@ -364,8 +449,8 @@ export function Login({ onDone }: { onDone: (mode: AuthMode) => void }) {
     setSubmitting(true);
     setError('');
     try {
-      const r = await api.verify(phone, code, deviceLabel(), flow === 'signup' ? 'signup' : undefined);
-      setSentTo('');
+      const r = await api.verify(phone, code, deviceLabel(), flow === 'signup' ? 'signup' : undefined, flow === 'signup' ? password : undefined);
+      setSentTo(null);
       if ('existing' in r) return showLogin();
       if ('session' in r) {
         // سرور قدیمی ممکن است به‌جای نتیجهٔ بررسی، نشست برگرداند.
@@ -376,6 +461,7 @@ export function Login({ onDone }: { onDone: (mode: AuthMode) => void }) {
         await signedIn(r.session);
         return;
       }
+      if (r.registration) return resume(r);
       setTicket(r.signupToken);
       setInvite(r.invite);
       setCode('');
@@ -424,7 +510,7 @@ export function Login({ onDone }: { onDone: (mode: AuthMode) => void }) {
   const joinOffice = async () => {
     if (!api || busy || !invite) return;
     if (!name.trim()) return void fail(new ApiError('bad_name'));
-    if (!validNewPassword()) return;
+    if (!registered && !validNewPassword()) return;
     setSubmitting(true);
     setError('');
     try {
@@ -441,7 +527,7 @@ export function Login({ onDone }: { onDone: (mode: AuthMode) => void }) {
   const createOffice = async () => {
     if (!api || busy) return;
     if (!ticket) return signupError(new ApiError('expired'));
-    if (!validNewPassword()) return;
+    if (!registered && !validNewPassword()) return;
     setSubmitting(true);
     setError('');
     try {
@@ -465,15 +551,16 @@ export function Login({ onDone }: { onDone: (mode: AuthMode) => void }) {
     } else if (step === 'otp') {
       if (flow === 'signup') {
         if (!validPhone()) return phoneRef.current?.focus();
+        if (registered && ticket) return go(invite ? 'join' : 'details');
         if (document.activeElement === phoneRef.current && !password) return passRef.current?.focus();
         if (!validNewPassword()) return;
-        if (ticket) return go(invite ? 'join' : 'details');
+        if (ticket) return void advance(invite ? 'join' : 'details');
       }
       void sendCode();
     } else if (step === 'details') {
       if (!validNames()) return;
       if (!city.trim()) return reject('bad_name', 'استان و شهر دفتر را انتخاب کنید.');
-      go('trial');
+      void advance('trial');
     } else if (step === 'code') void verify();
     else if (step === 'newpass') void saveNewPassword();
     else if (step === 'join' && invite) void joinOffice();
@@ -545,7 +632,7 @@ export function Login({ onDone }: { onDone: (mode: AuthMode) => void }) {
   );
   const isMobile = (n: string) => /گوشی|آیفون|تبلت|آیپد/.test(n);
 
-  const phoneBad = !!error && errCode === 'bad_phone';
+  const phoneBad = existing || (!!error && errCode === 'bad_phone');
   const passBad = !!error && (errCode === 'wrong' || errCode === 'bad_password');
   const mismatch = !!error && errCode === 'mismatch';
   const newPasswordFields = (
@@ -600,8 +687,9 @@ export function Login({ onDone }: { onDone: (mode: AuthMode) => void }) {
             setPhone(next);
             if (existing) setExisting(false);
             if (step === 'otp') {
-              if (ticket || (sentTo && sentTo === phone)) clearPasswords();
+              if (ticket || sentTo?.phone === phone) clearPasswords();
               setTicket('');
+              setRegistered(false);
               setInvite(null);
               setCode('');
               setName('');
@@ -615,7 +703,7 @@ export function Login({ onDone }: { onDone: (mode: AuthMode) => void }) {
           aria-describedby={existing ? 'lg-existing' : 'lg-msg'}
         />
       </span>
-      {existing && <span id="lg-existing" role="status" className="sm lg-existing">این شماره موجوده</span>}
+      {existing && <span id="lg-existing" role="alert" className="sm lg-existing">این شماره موجوده</span>}
     </label>
   );
 
@@ -654,10 +742,10 @@ export function Login({ onDone }: { onDone: (mode: AuthMode) => void }) {
                 <p className="wl-lead wl-keep">{forgot ? 'شماره را تأیید کنید و رمز تازه بگذارید.' : 'کد ورود را به شماره موبایلتان می‌فرستیم.'}</p>
               )}
               {phoneField}
-              {flow === 'signup' && newPasswordFields}
+              {flow === 'signup' && !registered && newPasswordFields}
               <Message id="lg-msg" error={error}>
                 <Icon name={ticket ? 'check' : 'shield'} size="s" />
-                {ticket ? 'شماره تأیید شده است.' : flow === 'signup' ? 'کد تأیید به این شماره پیامک می‌شود.' : 'کد را فقط در بوملک وارد کنید.'}
+                {ticket ? 'شماره تأیید شده است.' : flow !== 'signup' ? 'کد را فقط در بوملک وارد کنید.' : existing ? 'برای ورود از گزینهٔ «ورود به حساب» استفاده کنید.' : 'برای شمارهٔ جدید، کد تأیید پیامک می‌شود.'}
               </Message>
             </>
           )}
@@ -850,9 +938,9 @@ export function Login({ onDone }: { onDone: (mode: AuthMode) => void }) {
           <span className="sp" />
           <button type="submit" className="btn btn-p btn-lg wl-primary" disabled={busy} aria-busy={busy}>
             {busy
-              ? sending ? 'در حال فرستادن…' : 'لحظه‌ای صبر کنید…'
+              ? sending ? (flow === 'signup' && step === 'otp' ? 'در حال بررسی…' : 'در حال فرستادن…') : 'لحظه‌ای صبر کنید…'
               : step === 'phone' ? 'ورود'
-              : step === 'otp' ? (ticket ? 'ادامه' : flow === 'signup' ? 'دریافت کد تأیید' : 'دریافت کد')
+              : step === 'otp' ? (ticket || flow === 'signup' ? 'ادامه' : 'دریافت کد')
               : step === 'details' ? 'ادامه'
               : step === 'trial' ? 'شروع رایگان'
               : step === 'code' ? (flow === 'signup' ? 'تأیید و ادامه' : 'ورود')

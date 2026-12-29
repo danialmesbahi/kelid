@@ -3,7 +3,7 @@
 .lg-content { display: contents; }
 .lg-field { max-width: 440px; }
 .lg .wl-h { min-width: 0; overflow-wrap: anywhere; }
-.lg-existing { color: var(--pri-text); font-weight: 600; }
+.lg-existing { color: var(--bad); font-weight: 600; }
 .lg-one { grid-template-columns: minmax(0, 1fr); max-width: 440px; }
 .lg-phone {
   position: relative; display: flex; align-items: center; gap: 12px; height: 56px; padding: 0 16px;

@@ -90,7 +90,7 @@ test('phone signup accepts an approved WebOTP even if it arrives before the SMS 
   await page.locator('input[type=tel]').fill('09120000029');
   await page.getByLabel('رمز عبور', { exact: true }).fill('sample-test-29');
   await page.getByLabel('تکرار رمز عبور', { exact: true }).fill('sample-test-29');
-  await page.getByRole('button', { name: 'دریافت کد تأیید' }).click();
+  await page.getByRole('button', { name: 'ادامه', exact: true }).click();
   await expect(page.getByLabel('نام شما')).toBeVisible();
 });
 
@@ -194,13 +194,13 @@ test('signup checks both passwords before requesting a code and only then asks a
   await expect(confirmation).toBeFocused();
   await expect(code).toHaveCount(0);
   await confirmation.fill('sample-test-28');
-  await page.getByRole('button', { name: 'دریافت کد تأیید' }).click();
+  await page.getByRole('button', { name: 'ادامه', exact: true }).click();
   await expect(code).toBeVisible();
   await expect(page.getByLabel('نام دفتر')).toHaveCount(0);
   await code.fill('۱۲۳۴۵۶');
   await expect(page.getByLabel('نام شما')).toBeVisible();
   await page.getByRole('button', { name: 'قبلی', exact: true }).click();
-  await expect(password).toHaveValue('sample-test-28');
+  await expect(password).toHaveCount(0);
   await expect(page.getByText('شماره تأیید شده است.')).toBeVisible();
   await submit.click();
   await page.getByLabel('نام شما').fill('سارا رضایی');
@@ -247,7 +247,7 @@ async function signupOffice(page: Page, phone = '09120000029', office = 'امل�
   await page.locator('input[type=tel]').fill(phone);
   await page.getByLabel('رمز عبور', { exact: true }).fill('sample-test-29');
   await page.getByLabel('تکرار رمز عبور', { exact: true }).fill('sample-test-29');
-  await page.getByRole('button', { name: 'دریافت کد تأیید' }).click();
+  await page.getByRole('button', { name: 'ادامه', exact: true }).click();
   await page.getByLabel('کد شش‌رقمی').fill('123456');
   await page.getByLabel('نام شما').fill('خانم رضایی');
   await page.getByLabel('نام دفتر').fill(office);
@@ -452,7 +452,46 @@ for (const days of [8, 7, 3, 0, -1, -2]) {
   });
 }
 
-test('an existing number is identified below the phone only after a valid code', async ({ page }) => {
+test('closing a verified signup resumes the office form via SMS and the last step via password', async ({ context, page }) => {
+  const url = 'http://localhost:5277/';
+  const phone = '09120000088';
+  const password = 'sample-test-88';
+  await page.goto(url);
+  await page.getByRole('button', { name: 'ثبت‌نام دفتر تازه' }).click();
+  await page.locator('input[type=tel]').fill(phone);
+  await page.getByLabel('رمز عبور', { exact: true }).fill(password);
+  await page.getByLabel('تکرار رمز عبور', { exact: true }).fill(password);
+  await page.getByRole('button', { name: 'ادامه', exact: true }).click();
+  await page.getByLabel('کد شش‌رقمی').fill('123456');
+  await page.getByLabel('نام شما').fill('سارا رضایی');
+  await page.getByLabel('نام دفتر').fill('دفتر آزمایشی');
+  await expect.poll(() => page.evaluate(() => JSON.stringify(localStorage))).toContain('دفتر آزمایشی');
+  expect(await page.evaluate(() => JSON.stringify(localStorage))).not.toContain(password);
+  await page.close();
+
+  const next = await context.newPage();
+  await next.goto(url);
+  await next.locator('input[type=tel]').fill(phone);
+  await next.locator('button[type=submit]').click();
+  await next.getByLabel('کد شش‌رقمی').fill('123456');
+  await expect(next.getByLabel('نام شما')).toHaveValue('سارا رضایی');
+  await expect(next.getByLabel('نام دفتر')).toHaveValue('دفتر آزمایشی');
+  await expect(next.locator('a[href="/settings"]')).toHaveCount(0);
+  await chooseCity(next);
+  await next.locator('button[type=submit]').click();
+  await expect(next.getByRole('button', { name: 'شروع رایگان', exact: true })).toBeVisible();
+  await next.reload();
+  await next.getByRole('button', { name: 'ورود با رمز عبور' }).click();
+  await next.locator('input[type=tel]').fill(phone);
+  await next.locator('input[autocomplete="current-password"]').fill(password);
+  await next.locator('button[type=submit]').click();
+  await expect(next.getByRole('button', { name: 'شروع رایگان', exact: true })).toBeVisible();
+  await expect(next.locator('a[href="/settings"]')).toHaveCount(0);
+  await next.getByRole('button', { name: 'شروع رایگان', exact: true }).click();
+  await expect(next.getByRole('main', { name: 'سارا جان، به بوملک خوش اومدی!' })).toBeVisible();
+});
+
+test('a duplicate registration stops below the phone before the code screen', async ({ page }) => {
   await page.goto('http://localhost:5277/');
   await page.getByRole('button', { name: 'ثبت‌نام دفتر تازه' }).click();
   const phone = page.locator('input[type=tel]');
@@ -461,15 +500,17 @@ test('an existing number is identified below the phone only after a valid code',
   await page.getByLabel('رمز عبور', { exact: true }).fill('not-a-real-password');
   await page.getByLabel('تکرار رمز عبور', { exact: true }).fill('not-a-real-password');
   await expect(notice).toHaveCount(0);
-  await page.getByRole('button', { name: 'دریافت کد تأیید' }).click();
-  const code = page.getByLabel('کد شش‌رقمی');
-  await code.fill('111111');
-  await expect(page.getByRole('alert')).toContainText('کد درست نیست');
-  await expect(notice).toHaveCount(0);
-  await code.fill('123456');
+  await page.getByRole('button', { name: 'ادامه', exact: true }).click();
+  await expect(page.getByLabel('کد شش‌رقمی')).toHaveCount(0);
+  await expect(page.getByRole('alert')).toHaveText('این شماره موجوده');
+  await expect(phone).toHaveAttribute('aria-invalid', 'true');
+  await expect(page.getByLabel('کد شش‌رقمی')).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'ثبت‌نام دفتر تازه' })).toBeVisible();
   await expect(notice).toBeVisible();
   await expect(phone).toHaveValue('0912 000 0000');
   await expect(phone).toHaveAccessibleDescription('این شماره موجوده');
+  await page.getByRole('button', { name: 'ورود به حساب' }).click();
+  await expect(notice).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'دریافت کد', exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'ورود با رمز عبور', exact: true }).click();
   await expect(page.locator('input[autocomplete="current-password"]')).toHaveValue('');
@@ -591,18 +632,18 @@ test('changing a verified phone discards the old signup proof and password', asy
     await expect(field).toBeInViewport({ ratio: 1 });
   }
   const last = await confirmation.boundingBox();
-  const send = await page.getByRole('button', { name: 'دریافت کد تأیید' }).boundingBox();
+  const send = await page.getByRole('button', { name: 'ادامه', exact: true }).boundingBox();
   expect(send!.y).toBeGreaterThan(last!.y + last!.height);
   await password.fill('sample-test-29');
   await confirmation.fill('sample-test-29');
-  await page.getByRole('button', { name: 'دریافت کد تأیید' }).click();
+  await page.getByRole('button', { name: 'ادامه', exact: true }).click();
   await page.getByLabel('کد شش‌رقمی').fill('123456');
   await expect(page.getByLabel('نام شما')).toBeVisible();
   await page.getByRole('button', { name: 'قبلی', exact: true }).click();
   await page.locator('input[type=tel]').fill('09120000030');
   await expect(password).toHaveValue('');
   await expect(confirmation).toHaveValue('');
-  await expect(page.getByRole('button', { name: 'دریافت کد تأیید' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'ادامه', exact: true })).toBeVisible();
 });
 
 test('a pending update only appears inside a signed-in office and clears on logout', async ({ page }) => {
