@@ -1705,10 +1705,15 @@ describe.skipIf(!appUrl || !ownerUrl)('database (PostgreSQL)', () => {
       const results = await Promise.all(['one','two'].map(slug => post(a, path, { day, article: { ...article, slug } }, token)));
       expect(results.map(r => r.statusCode).sort()).toEqual([200,409]);
       expect((await post(a, path, check, token)).json()).toEqual({ day, at, occupied: true });
-      const posts = await withVendor(app, db => db.query('select publish_at, slug from mag_posts where author_id=$1', [id]));
+      const posts = await withVendor(app, db => db.query('select publish_at, slug, cover from mag_posts where author_id=$1', [id]));
       expect(posts.rows).toHaveLength(1);
       expect(posts.rows[0].publish_at.toISOString()).toBe(at);
-      expect((await get(a, '/mag/' + posts.rows[0].slug + '/')).statusCode).toBe(404);
+      // The server-only CI job has no generated site HTML. Check the public
+      // media and view routes, which enforce publication without a page template.
+      expect((await get(a, posts.rows[0].cover)).statusCode).toBe(404);
+      expect((await post(a, '/mag/' + posts.rows[0].slug + '/view', {})).statusCode).toBe(204);
+      const views = await withVendor(app, db => db.query('select views from mag_posts where author_id=$1', [id]));
+      expect(Number(views.rows[0].views)).toBe(0);
       await setRole('magWriter');
       expect((await post(a, path, check, token)).statusCode).toBe(403);
     });
