@@ -27,7 +27,7 @@ if (process.env.KELID_REQUIRE_TEST_DB && !(appUrl && ownerUrl)) {
 const planById = (id: string) => DEFAULT_CATALOG.plans.find((p) => p.id === id);
 const termOf = (id: string) => DEFAULT_CATALOG.terms.find((t) => t.id === id)!;
 
-const SHARED_TABLES = ['schema_migrations', 'users', 'devices', 'otp_codes', 'signup_tickets', 'invites', 'device_tickets'];
+const SHARED_TABLES = ['schema_migrations', 'users', 'devices', 'otp_codes', 'signup_tickets', 'pending_signups', 'invites', 'device_tickets'];
 
 describe.skipIf(!appUrl || !ownerUrl)('database (PostgreSQL)', () => {
   let owner: Pool;
@@ -163,7 +163,72 @@ describe.skipIf(!appUrl || !ownerUrl)('database (PostgreSQL)', () => {
   }
 
   describe('phone login', () => {
-    it('reveals an existing signup only after verification and never adds a session', async () => {
+    it('rejects duplicate signup before sending SMS without touching the active login code', async () => {
+      const a = newApp();
+      onTestFinished(() => a.close());
+      const phone = freshPhone();
+      await signUp(a, phone);
+      await allowResend(phone);
+      expect((await post(a, '/auth/otp', { phone })).statusCode).toBe(200);
+      const code = codes.get(phone);
+      codes.delete(phone);
+      const denial = await post(a, '/auth/otp', { phone: '+98' + phone.slice(1), intent: 'signup' });
+      expect(denial.statusCode).toBe(409);
+      expect(denial.json()).toEqual({ error: 'account_exists' });
+      expect(codes.has(phone)).toBe(false);
+      expect((await post(a, '/auth/verify', { phone, code, deviceName: 'وب' })).json().user.phone).toBe(phone);
+    });
+
+    it('keeps a verified signup across sessions and starts a single office only on completion', async () => {
+      const a = newApp();
+      const b = newApp();
+      onTestFinished(async () => { await a.close(); await b.close(); });
+      const phone = freshPhone();
+      const login = { phone, password: 'sample-test-29', deviceName: 'وب', resumeSignup: true };
+      const register = { phone, intent: 'signup' };
+      expect((await post(a, '/auth/otp', register)).statusCode).toBe(200);
+      const code = codes.get(phone);
+      const verify = (v: string) => post(a, '/auth/verify', { ...register, code: v, deviceName: 'وب', password: login.password });
+      expect((await verify(code === '123456' ? '654321' : '123456')).json().error).toBe('wrong');
+      expect((await owner.query('select 1 from pending_signups where phone=$1', [phone])).rowCount).toBe(0);
+      const verified = (await verify(code!)).json();
+      expect(verified.registration.step).toBe('details');
+      expect(verified).not.toHaveProperty('accessToken');
+      const panel = (token: string) => b.inject({ method: 'GET', url: '/team', headers: { authorization: 'Bearer ' + token } });
+      expect((await panel(verified.signupToken)).statusCode).toBe(401);
+      const incomplete = await post(b, '/auth/signup', { signupToken: verified.signupToken, name: 'مینا', officeName: 'نمونه', city: '  ', deviceName: 'وب' });
+      expect(incomplete.statusCode).toBe(400);
+      expect(incomplete.json().error).toBe('bad_name');
+      expect((await owner.query('select 1 from users where phone=$1', [phone])).rowCount).toBe(0);
+      codes.delete(phone);
+      expect((await post(b, '/auth/otp', register)).json()).toEqual({ error: 'account_exists' });
+      expect(codes.has(phone)).toBe(false);
+      const draft = { name: 'مینا', officeName: 'نمونه', city: 'تهران', step: 'trial' };
+      const progress = { ...draft, signupToken: verified.signupToken };
+      expect((await post(a, '/auth/signup/progress', progress)).statusCode).toBe(204);
+      await owner.query("update signup_tickets set expires_at=now() - interval '1 year' where phone=$1", [phone]);
+      await owner.query("update pending_signups set updated_at=now() - interval '1 year' where phone=$1", [phone]);
+      expect((await post(a, '/auth/signup/progress', progress)).json().error).toBe('expired');
+      expect((await post(b, '/auth/login', { ...login, password: 'wrong-password' })).json()).toEqual({ error: 'wrong' });
+      await allowResend(phone);
+      await post(b, '/auth/otp', { phone });
+      const resumed = (await post(b, '/auth/verify', { phone, code: codes.get(phone), deviceName: 'گوشی' })).json();
+      expect(resumed.registration).toEqual(draft);
+      const byPassword = (await post(b, '/auth/login', login)).json();
+      expect(byPassword.registration).toEqual(draft);
+      expect(byPassword).not.toHaveProperty('refreshToken');
+      expect((await panel(byPassword.signupToken)).statusCode).toBe(401);
+      const complete = (signupToken: string) => post(b, '/auth/signup', { ...draft, signupToken, deviceName: 'وب' });
+      const created = await complete(byPassword.signupToken);
+      expect(created.json().user.phone).toBe(phone);
+      expect((await panel(created.json().accessToken)).statusCode).toBe(200);
+      expect((await owner.query('select otp_at from devices where id=$1', [created.json().deviceId])).rows[0].otp_at).toBeNull();
+      expect((await complete(resumed.signupToken)).json().error).toBe('account_exists');
+      expect((await owner.query('select 1 from pending_signups where phone=$1', [phone])).rowCount).toBe(0);
+      expect((await post(b, '/auth/login', login)).json().user.id).toBe(created.json().user.id);
+    });
+
+    it('checks signup again at verification for older clients and never adds a session', async () => {
       const a = newApp();
       const phone = freshPhone();
       const registered = await signUp(a, phone);

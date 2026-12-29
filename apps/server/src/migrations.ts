@@ -842,6 +842,21 @@ export const migrations: readonly string[] = [
     perform set_config('kelid.vendor', '', true);
   end $private_code_accounts$;
   `,
+  // A verified phone can sign back in before there is an office or a subscription.
+  `
+  create table pending_signups (
+    phone text primary key,
+    password_hash text not null,
+    failed_logins int not null default 0,
+    locked_until timestamptz,
+    name text not null default '',
+    office_name text not null default '',
+    city text not null default '',
+    step text not null default 'details' check (step in ('details','trial','join')),
+    updated_at timestamptz not null default now()
+  );
+  alter table signup_tickets add column via_otp boolean not null default true;
+  `,
 ];
 
 /** migrationهای اجرانشده را در یک تراکنش اجرا می‌کند؛ قفل advisory دو نمونهٔ هم‌زمان سرور را پشت هم می‌گذارد. */

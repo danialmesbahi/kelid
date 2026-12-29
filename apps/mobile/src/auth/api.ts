@@ -131,10 +131,10 @@ export const authApi = {
       description: typeof r.description === 'string' ? r.description.slice(0, 2000) : '',
     };
   },
-  login: (phone: string, password: string) => call<Session>('POST', '/auth/login', { phone, password, deviceName: DEVICE_NAME }),
+  login: (phone: string, password: string) => call<Session | { signupToken: string }>('POST', '/auth/login', { phone, password, deviceName: DEVICE_NAME, resumeSignup: true }),
   requestOtp: (phone: string) => call<{ retryAfter: number }>('POST', '/auth/otp', { phone }),
-  /** شماره‌ای که حساب ندارد signupToken می‌گیرد؛ ثبت‌نام فعلاً از وب است. */
-  verify: (phone: string, code: string) => call<Session | { signupToken: string }>('POST', '/auth/verify', { phone, code, deviceName: DEVICE_NAME }),
+  /** فقط برای ثبت‌نام تأییدشدهٔ ناتمام، وضعیت ادامه هم برمی‌گردد. */
+  verify: (phone: string, code: string) => call<Session | { signupToken: string; registration?: { step: string } }>('POST', '/auth/verify', { phone, code, deviceName: DEVICE_NAME }),
   replaceDevice: (ticket: string, deviceId: string) => call<Session>('POST', '/auth/devices/replace', { ticket, deviceId }),
   refresh: (refreshToken: string) => call<Session>('POST', '/auth/refresh', { refreshToken }),
   logout: (refreshToken: string) => call<void>('POST', '/auth/signout', { refreshToken }),

@@ -210,13 +210,16 @@ export interface NewTicket {
   files?: NewTicketFile[];
 }
 
-export type VerifyResult = { existing: true } | { session: Session } | { signupToken: string; invite: InviteInfo | null };
+export type Registration = { step: 'details' | 'join' | 'trial'; name: string; officeName: string; city: string };
+export type SignupProof = { signupToken: string; invite: InviteInfo | null; registration?: Registration };
+export type VerifyResult = { existing: true } | { session: Session } | SignupProof;
 
 export interface AuthApi {
-  requestOtp(phone: string): Promise<{ retryAfter: number }>;
+  requestOtp(phone: string, intent?: 'signup'): Promise<{ retryAfter: number }>;
   /** ورود اصلی: شماره و رمز عبور. شمارهٔ بی‌حساب و رمز اشتباه هر دو `wrong` می‌دهند. */
-  login(phone: string, password: string, deviceName: string): Promise<Session>;
-  verify(phone: string, code: string, deviceName: string, intent?: 'signup'): Promise<VerifyResult>;
+  login(phone: string, password: string, deviceName: string): Promise<Session | SignupProof>;
+  verify(phone: string, code: string, deviceName: string, intent?: 'signup', password?: string): Promise<VerifyResult>;
+  saveRegistration(signupToken: string, progress: Registration, password?: string): Promise<void>;
   /** ورودی که به سقف دستگاه خورد: دستگاه انتخاب‌شده بیرون می‌رود و همین دستگاه وارد می‌شود. */
   replaceDevice(ticket: string, deviceId: string): Promise<Session>;
   /** دفتر تازه با دوره رایگان پیش‌فرض سرور شروع می‌کند. */
@@ -298,6 +301,7 @@ export async function request<T>(root: string, method: 'GET' | 'POST' | 'DELETE'
       method,
       headers: { ...(body ? { 'content-type': 'application/json' } : {}), ...(token ? { authorization: `Bearer ${token}` } : {}) },
       body: body ? JSON.stringify(body) : undefined,
+      keepalive: path === '/auth/signup/progress',
       // درخواست آویزان روی اینترنت ضعیف نباید صفحه را منتظر نگه دارد.
       signal: AbortSignal.timeout(timeoutMs),
       credentials: 'omit',
@@ -320,16 +324,17 @@ export function httpApi(base: string): AuthApi {
   const call = <T>(method: 'GET' | 'POST' | 'DELETE', path: string, body?: object, token?: string) => request<T>(root, method, path, body, token);
 
   return {
-    login: (phone, password, deviceName) => call('POST', '/auth/login', { phone, password, deviceName }),
-    requestOtp: (phone) => call('POST', '/auth/otp', { phone }),
-    verify: async (phone, code, deviceName, intent) => {
-      const r = await call<Session | { existing: true } | { signupToken: string; invite?: InviteInfo | null }>('POST', '/auth/verify', { phone, code, deviceName, intent });
+    login: (phone, password, deviceName) => call('POST', '/auth/login', { phone, password, deviceName, resumeSignup: true }),
+    requestOtp: (phone, intent) => call('POST', '/auth/otp', { phone, intent }),
+    verify: async (phone, code, deviceName, intent, password) => {
+      const r = await call<Session | { existing: true } | SignupProof>('POST', '/auth/verify', { phone, code, deviceName, intent, password });
       if ('existing' in r) return r;
-      return 'signupToken' in r ? { signupToken: r.signupToken, invite: r.invite ?? null } : { session: r };
+      return 'signupToken' in r ? { ...r, invite: r.invite ?? null } : { session: r };
     },
+    saveRegistration: (signupToken, progress, password) => call('POST', '/auth/signup/progress', { signupToken, ...progress, password }),
     replaceDevice: (ticket, deviceId) => call('POST', '/auth/devices/replace', { ticket, deviceId }),
     signup: (signupToken, name, officeName, city, password, deviceName) =>
-      call('POST', '/auth/signup', { signupToken, name, officeName, ...(city ? { city } : {}), password, deviceName }),
+      call('POST', '/auth/signup', { signupToken, name, officeName, ...(city ? { city } : {}), password: password || undefined, deviceName }),
     plans: () => call('GET', '/plans'),
     setPassword: (token, password, current) => call('POST', '/auth/password', { password, ...(current ? { current } : {}) }, token),
     refresh: (refreshToken) => call('POST', '/auth/refresh', { refreshToken }),
@@ -362,7 +367,7 @@ export function httpApi(base: string): AuthApi {
       if (!res.ok) throw new ApiError(res.status === 404 ? 'not_found' : 'server');
       return res.blob();
     },
-    join: (signupToken, name, password, deviceName) => call('POST', '/auth/join', { signupToken, name, password, deviceName }),
+    join: (signupToken, name, password, deviceName) => call('POST', '/auth/join', { signupToken, name, password: password || undefined, deviceName }),
     acceptInvite: (token) => call('POST', '/auth/invite/accept', {}, token),
     declineInvite: (token) => call('POST', '/auth/invite/decline', {}, token),
     team: (token) => call('GET', '/team', undefined, token),
@@ -428,7 +433,7 @@ function demoApi(): AuthApi {
   // حساب‌های پیش‌نمایش در همین مرورگر می‌مانند تا «ثبت‌نام، خروج، ورود دوباره» مثل سرور واقعی کار کند.
   // فقط پیش‌نمایش: رمز ساده در حافظهٔ مرورگر می‌ماند؛ سرور واقعی فقط هش scrypt نگه می‌دارد.
   // officeId/role فقط برای همکارِ دعوت‌شده؛ بقیه مدیر دفتر خودشان‌اند.
-  type Account = { name: string; office: string; city?: string; rentRate?: number; password?: string; officeId?: string; role?: Role; seeOwnerPhones?: boolean };
+  type Account = { name: string; office: string; city?: string; rentRate?: number; password?: string; demoProof?: string; officeId?: string; role?: Role; seeOwnerPhones?: boolean };
   const KEY = 'kelid.demo.accounts';
   const SEED: Account = { name: 'علی رضایی', office: 'املاک پارسا', password: '12345678' };
   // دفتری که اشتراکش تمام شده، برای دیدن حالت فقط‌خواندنی.
@@ -449,6 +454,18 @@ function demoApi(): AuthApi {
     }
   };
   let verified = '';
+  // Preview only. Keep unfinished test accounts separate from signed-in demo offices.
+  const draftKey = (phone: string) => 'kelid.demo.registration.' + phone;
+  const draft = (phone: string) => JSON.parse(localStorage.getItem(draftKey(phone)) ?? 'null') as { registration: Registration; demoProof: string } | null;
+  async function demoProof(phone: string, value: string) {
+    const bytes = new TextEncoder();
+    const secret = await crypto.subtle.importKey('raw', bytes.encode(value), 'PBKDF2', false, ['deriveBits']);
+    const bits = await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: bytes.encode('demo-' + phone), iterations: 100000 }, secret, 256);
+    return btoa(String.fromCharCode(...new Uint8Array(bits)));
+  }
+  const matches = async (a: Account, phone: string, value: string) => a.demoProof
+    ? await demoProof(phone, value) === a.demoProof
+    : !!a.password && a.password === value;
   const devices: Device[] = [
     { id: 'd-phone', name: 'گوشی اندروید', createdAt: new Date(Date.now() - 864e5 * 12).toISOString(), lastSeenAt: new Date(Date.now() - 36e5 * 3).toISOString(), current: false },
     { id: 'd-laptop', name: 'لپ‌تاپ دفتر', createdAt: new Date(Date.now() - 864e5 * 30).toISOString(), lastSeenAt: new Date(Date.now() - 36e5 * 26).toISOString(), current: false },
@@ -514,7 +531,7 @@ function demoApi(): AuthApi {
       accessExpiresIn: 900,
       refreshToken: `demo-refresh:${phone}`,
       deviceId: 'd-this',
-      user: { id: `u${phone}`, name: a.name, phone, hasPassword: !!a.password, role: a.role ?? 'manager', seeOwnerPhones: (a.role ?? 'manager') === 'manager' || !!a.seeOwnerPhones },
+      user: { id: `u${phone}`, name: a.name, phone, hasPassword: !!(a.password || a.demoProof), role: a.role ?? 'manager', seeOwnerPhones: (a.role ?? 'manager') === 'manager' || !!a.seeOwnerPhones },
       // هر حساب دفتر خودش را دارد، مثل سرور واقعی.
       office: { id: officeOf(phone), name: a.office, city: a.city ?? '', rentRate: a.rentRate ?? null },
       invite: null,
@@ -565,6 +582,11 @@ function demoApi(): AuthApi {
     return last ? (last.amount + (last.credit ?? 0)) / termDays(t) : priceOf(demoPlan(s.plan), t, s.seats) / termDays(t);
   };
   const demoPeriod = (s: DemoSub) => (s.trial ? null : (s.payments.find((x) => x.plan === s.plan && x.status === 'paid')?.period ?? null));
+  const signupInvite = (phone: string) => {
+    const found = inviteFor(phone);
+    const office = found ? (found.office === 'o1' ? 'املاک پارسا' : (Object.values(accounts()).find((a) => a.officeId === found.office)?.office ?? '')) : '';
+    return found ? { officeName: office, invitedBy: found.invite.invitedBy, name: found.invite.name, role: found.invite.role } : null;
+  };
   const userOf = (token: string) => {
     const phone = phoneOf(token);
     const a = accounts()[phone];
@@ -578,7 +600,13 @@ function demoApi(): AuthApi {
       if (!/^09\d{9}$/.test(phone)) throw new ApiError('bad_phone');
       if (pwdFails >= 5) throw new ApiError('too_many', 900);
       const a = accounts()[phone];
-      if (!a?.password || a.password !== password) {
+      const pending = !a && draft(phone);
+      if (pending && pending.demoProof === await demoProof(phone, password)) {
+        verified = phone;
+        pwdFails = 0;
+        return { signupToken: 'demo-ticket', registration: pending.registration, invite: signupInvite(phone) };
+      }
+      if (!a || !await matches(a, phone, password)) {
         pwdFails++;
         throw new ApiError('wrong');
       }
@@ -586,15 +614,16 @@ function demoApi(): AuthApi {
       freeDevice(phone);
       return session(phone);
     },
-    async requestOtp(phone) {
+    async requestOtp(phone, intent) {
       if (!testOtp) throw new ApiError('sms_failed');
       await wait(500);
       if (!/^09\d{9}$/.test(phone)) throw new ApiError('bad_phone');
+      if (intent === 'signup' && (accounts()[phone] || draft(phone))) throw new ApiError('account_exists');
       verified = '';
       tries = 0;
       return { retryAfter: 60 };
     },
-    async verify(phone, code, _deviceName, intent) {
+    async verify(phone, code, _deviceName, intent, password) {
       await wait(450);
       if (!testOtp || code !== testOtp) {
         tries++;
@@ -608,18 +637,30 @@ function demoApi(): AuthApi {
       }
       verified = phone;
       const found = inviteFor(phone);
-      const office = found ? (found.office === 'o1' ? 'املاک پارسا' : (Object.values(accounts()).find((a) => a.officeId === found.office)?.office ?? '')) : '';
-      return { signupToken: 'demo-ticket', invite: found ? { officeName: office, invitedBy: found.invite.invitedBy, name: found.invite.name, role: found.invite.role } : null };
+      if (intent === 'signup' && draft(phone)) return { existing: true };
+      if (intent === 'signup' && password) {
+        const registration = { name: '', officeName: '', city: '', step: found ? 'join' : 'details' };
+        localStorage.setItem(draftKey(phone), JSON.stringify({ registration, demoProof: await demoProof(phone, password) }));
+      }
+      return { signupToken: 'demo-ticket', registration: draft(phone)?.registration, invite: signupInvite(phone) };
+    },
+    async saveRegistration(_ticket, registration, password) {
+      if (!verified || accounts()[verified]) throw new ApiError('expired');
+      const proof = draft(verified)?.demoProof ?? (password && await demoProof(verified, password));
+      if (!proof) throw new ApiError('expired');
+      localStorage.setItem(draftKey(verified), JSON.stringify({ registration, demoProof: proof }));
     },
     async signup(_t, name, officeName, city, password) {
       await wait(500);
       if (!verified) throw new ApiError('expired');
       if (accounts()[verified]) throw new ApiError('account_exists');
-      if (password.length < 8) throw new ApiError('bad_password');
+      const proof = draft(verified)?.demoProof;
+      if (!proof && password.length < 8) throw new ApiError('bad_password');
       const { plans } = forSale(catalog);
       const p = plans.find((item) => item.id === TRIAL_PLAN) ?? plans.find((item) => item.id !== 'free');
       if (!p) throw new ApiError('server');
-      remember(verified, { name, office: officeName, city, password });
+      remember(verified, { name, office: officeName, city, demoProof: proof ?? await demoProof(verified, password) });
+      localStorage.removeItem(draftKey(verified));
       saveSub(officeOf(verified), { plan: p.id, trial: true, expiresAt: new Date(Date.now() + (catalog.trialDays ?? TRIAL_DAYS) * DAY).toISOString(), seats: p.seats, payments: [] });
       return session(verified);
     },
@@ -629,8 +670,8 @@ function demoApi(): AuthApi {
       const a = accounts()[phone];
       if (!a) throw new ApiError('unauthorized');
       if (password.length < 8) throw new ApiError('bad_password');
-      if (current !== undefined && a.password && a.password !== current) throw new ApiError('wrong');
-      remember(phone, { ...a, password });
+      if (current !== undefined && !await matches(a, phone, current)) throw new ApiError('wrong');
+      remember(phone, { ...a, password: undefined, demoProof: await demoProof(phone, password) });
       pwdFails = 0;
     },
     async refresh(token) {
@@ -665,10 +706,12 @@ function demoApi(): AuthApi {
       await wait(500);
       const found = verified ? inviteFor(verified) : null;
       if (!found) throw new ApiError('not_found');
-      if (password.length < 8) throw new ApiError('bad_password');
+      const proof = draft(verified)?.demoProof;
+      if (!proof && password.length < 8) throw new ApiError('bad_password');
       const { office, invite } = found;
       const t = teams[office]!;
-      remember(verified, { name, office: office === 'o1' ? 'املاک پارسا' : '', password, officeId: office, role: invite.role, seeOwnerPhones: invite.seeOwnerPhones });
+      remember(verified, { name, office: office === 'o1' ? 'املاک پارسا' : '', demoProof: proof ?? await demoProof(verified, password), officeId: office, role: invite.role, seeOwnerPhones: invite.seeOwnerPhones });
+      localStorage.removeItem(draftKey(verified));
       t.invites = t.invites.filter((i) => i.phone !== verified);
       t.members.push({ id: `u${verified}`, name, phone: verified, role: invite.role, seeOwnerPhones: invite.seeOwnerPhones, lastSeenAt: new Date().toISOString() });
       return session(verified);

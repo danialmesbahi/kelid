@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode, type Ref } from 'react';
-import { Animated, KeyboardAvoidingView, Pressable, ScrollView, TextInput, View, type TextInputInstance } from 'react-native';
+import { Animated, KeyboardAvoidingView, Linking, Pressable, ScrollView, TextInput, View, type TextInputInstance } from 'react-native';
 import { useFieldFocus } from './useFieldFocus';
 import { showMessage } from './messages';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -394,11 +394,24 @@ export function Login() {
     }
   };
 
+  const continueSignup = () => {
+    setCode('');
+    setPassword('');
+    setForgot(false);
+    go('otp');
+    showMessage('ادامهٔ ثبت‌نام', 'شماره‌تان تأیید شده است. برای تکمیل ثبت‌نام با همین شماره در نسخهٔ وب یا ویندوز وارد شوید.', [
+      { text: 'ادامه در وب', onPress: async () => { await Linking.openURL('https://app.boomelk.ir/'); } },
+      { text: 'بعداً', style: 'cancel' },
+    ]);
+  };
+
   const login = () =>
     run(async () => {
       if (!validPhone()) return;
       if (!password) return reject('bad_password', 'رمز عبور را بنویسید.');
-      await signIn(await authApi.login(phone, password));
+      const r = await authApi.login(phone, password);
+      if ('signupToken' in r) return continueSignup();
+      await signIn(r);
     });
 
   const sendCode = () =>
@@ -416,6 +429,7 @@ export function Login() {
       if (v.length !== LEN) return reject('bad_code', 'کد شش رقم است.');
       const r = await authApi.verify(phone, v);
       if ('signupToken' in r) {
+        if (r.registration) return continueSignup();
         reject('nouser', 'این شماره هنوز در بوملک حساب ندارد. دفترتان را از نسخه وب یا ویندوز بسازید، بعد این‌جا وارد شوید.');
         return;
       }
