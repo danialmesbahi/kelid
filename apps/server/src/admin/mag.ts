@@ -3,7 +3,8 @@ import type { FastifyInstance } from 'fastify';
 import { normalizeForSearch } from '@kelid/core/persian';
 import { cleanDoc, magPageSize, magSlug, mediaId, suggestMagSlug, topics, videoNames, type MagPage, type MagPost, type MagQuery, type MagSave } from '@kelid/core/mag';
 import { magAccess } from '@kelid/core/vendorAccess';
-import { withVendor, type Pool } from '../db';
+import { safeEqual, sha256 } from '../auth/tokens';
+import { withVendor, type Db, type Pool } from '../db';
 import { articleLimit, readSubmission, saveVideos, sendVideo, uploadLimit, type ClipRoute } from '../magVideo';
 import { sniffImage } from '../storage/photos';
 import { RateLimiter } from '../auth/rateLimit';
@@ -82,6 +83,7 @@ export function magRoutes(app: FastifyInstance, pool: Pool, guard: Guard) {
   app.removeContentTypeParser(['application/json', 'text/plain']);
   app.addContentTypeParser('application/json', { parseAs: 'string', bodyLimit: articleLimit }, app.getDefaultJsonParser('error', 'error'));
   app.addContentTypeParser('multipart/form-data', { parseAs: 'buffer', bodyLimit: uploadLimit }, (_req, body, done) => done(null, body));
+  dailyMagazine(app, pool);
   app.get<ClipRoute>('/admin/mag/:id/videos/:name', opts, (req, reply) => sendVideo(pool, req, reply, 'editor'));
   app.get<{ Params: { id: string } }>('/admin/mag/:id/cover', opts, async (req, reply) => {
     if (!mediaId.test(req.params.id)) return reply.code(404).send();
@@ -234,17 +236,9 @@ export function magRoutes(app: FastifyInstance, pool: Pool, guard: Guard) {
             values,
           );
         } else {
-          await db.query(
-            `insert into mag_posts(id,slug,title,summary,category,cover,cover_alt,content,
-            seo_title,seo_description,minutes,publish_at,author_id)
-            values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)`,
-            [...values, actor.id],
-          );
+          await insertArticle(db, values, actor.id);
         }
-        // Check after taking the unique slug in mag_posts. A concurrent rename
-        // must commit its history row before releasing the old slug to this write.
-        const reserved = await db.query('select 1 from mag_slug_history where slug=$1 and post_id<>$2', [data.slug, id]);
-        if (reserved.rowCount) throw Error('duplicate_slug');
+        await checkSlug(db, data.slug, id);
         await db.query('delete from mag_images where post_id=$1 and name <> all($2::text[])', [id, [...data.images.keys()]]);
         for (const [name, bytes] of data.images)
           await db.query(
@@ -260,9 +254,93 @@ export function magRoutes(app: FastifyInstance, pool: Pool, guard: Guard) {
       return result;
     } catch (e) {
       if (e instanceof Error && (e.message === 'too_big' || e.message === 'bad_file')) return reply.code(400).send({ error: e.message });
-      if ((e as { code?: string }).code === '23505' || (e instanceof Error && e.message === 'duplicate_slug'))
+      if (duplicateSlug(e))
         return reply.code(409).send({ error: 'duplicate_slug' });
       throw e;
     }
   });
+}
+
+// A separate credential can only fill tomorrow's 09:00 Tehran slot. It is
+// never a vendor session and cannot read drafts or edit existing posts.
+function dailyMagazine(app: FastifyInstance, pool: Pool) {
+  const { BOOMAG_DAILY_AUTHOR: author, BOOMAG_DAILY_SHA256: digest } = process.env;
+  if (!author || !mediaId.test(author) || !digest || !/^[a-f0-9]{64}$/.test(digest)) return;
+  const limit = new RateLimiter(30, 60_000);
+  const guard: Guard = async (req, reply) => {
+    if (limit.take(req.ip)) return reply.code(429).send({ error: 'too_many' });
+    const h = req.headers.authorization;
+    if (!h?.startsWith('Bearer ') || !safeEqual(sha256(h.slice(7)), Buffer.from(digest, 'hex')))
+      return reply.code(401).send({ error: 'unauthorized' });
+  };
+  const zone = 'Asia/Tehran';
+  const route = '/admin/mag/daily';
+  app.post<{ Body: { day?: string; article?: MagSave; check?: boolean } }>(route, { onRequest: guard, bodyLimit: 2_500_000 }, async (req, reply) => {
+    const b = req.body?.article;
+    const check = req.body?.check === true && !b;
+    const id = randomUUID();
+    let data: ReturnType<typeof prepare> | undefined;
+    if (!check) {
+      if (!b || b.id !== undefined || b.action !== 'schedule' || b.schedule !== undefined || b.revision !== undefined)
+        return reply.code(400).send({ error: 'invalid' });
+      try {
+        // Validate all publication fields. Only the server sets the timestamp.
+        data = prepare({ ...b, action: 'publish' }, id);
+        if (data.videos.size || !b.coverAlt.trim() || !b.seoTitle.trim() || !b.seoDescription.trim()) throw Error('invalid');
+      } catch {
+        return reply.code(400).send({ error: 'invalid' });
+      }
+    }
+    try {
+      const result = await withVendor(pool, async db => {
+        // Serialize writers across processes and verify the current role inside the transaction.
+        const actor = await db.query(
+          "select id from vendor_admins where id=$1 and roles=array['magManager'] and disabled_at is null for update",
+          [author],
+        );
+        if (!actor.rowCount) return 'forbidden';
+        const { rows: [slot] } = await db.query<{ day: string; at: Date; occupied: boolean }>(
+          `with target as (select (now() at time zone $2)::date + 1 as d)
+           select to_char(d,'YYYY-MM-DD') as day, (d + time '09:00') at time zone $2 as at,
+            exists(select 1 from mag_posts where author_id=$1 and (publish_at at time zone $2)::date=d) as occupied
+           from target`, [author, zone],
+        );
+        if (!slot) throw Error('missing daily slot');
+        if (!data) return slot;
+        if (req.body.day !== slot.day) return 'wrong_day';
+        if (slot.occupied) return 'already_scheduled';
+        await insertArticle(db, [...data.values, slot.at], author);
+        await checkSlug(db, data.slug, id);
+        for (const [name, bytes] of data.images)
+          await db.query('insert into mag_images(post_id,name,data) values ($1,$2,$3)', [id, name, bytes]);
+        await announceMagazine(db);
+        return { ...slot, occupied: true, slug: data.slug };
+      });
+      if (typeof result === 'string') return reply.code(result === 'forbidden' ? 403 : 409).send({ error: result });
+      return result;
+    } catch (e) {
+      if (duplicateSlug(e)) return reply.code(409).send({ error: 'duplicate_slug' });
+      throw e;
+    }
+  });
+}
+
+async function insertArticle(db: Db, values: unknown[], author: string) {
+  await db.query(
+    `insert into mag_posts(id,slug,title,summary,category,cover,cover_alt,content,
+    seo_title,seo_description,minutes,publish_at,author_id)
+    values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)`,
+    [...values, author],
+  );
+}
+
+// Check after taking the unique slug. A concurrent rename must commit its
+// history row before releasing the old slug to this write.
+async function checkSlug(db: Db, slug: string, id: string) {
+  const reserved = await db.query('select 1 from mag_slug_history where slug=$1 and post_id<>$2', [slug, id]);
+  if (reserved.rowCount) throw Error('duplicate_slug');
+}
+
+function duplicateSlug(e: unknown) {
+  return (e as { code?: string })?.code === '23505' || (e instanceof Error && e.message === 'duplicate_slug');
 }

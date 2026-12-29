@@ -99,7 +99,11 @@ it('renders articles in the shared site template with canonical and structured d
   expect(html).toContain('<header>سایت</header>');
   expect(html).toContain('<footer>پایان</footer>');
   expect(html).not.toContain('مطلب </script>');
-  expect(html).toContain('BlogPosting');
+  expect(html).toMatch(/class="bm-credits">[^]*?<strong>بومگ<\/strong>/);
+  const schema = JSON.parse(html.match(/<script type="application\/ld\+json">(.*?)<\/script>/)![1]);
+  expect(schema['@graph']).toContainEqual(
+    expect.objectContaining({ '@type': 'BlogPosting', author: { '@type': 'Organization', name: 'بومگ', url: 'https://boomelk.ir/mag/' } }),
+  );
   expect(html).toContain(story.publishAt);
   expect(html).toContain(story.updatedAt);
   expect(html).not.toContain('noindex');

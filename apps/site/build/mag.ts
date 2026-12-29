@@ -8,6 +8,7 @@ export type Story = MagInput & { minutes: number; publishAt: string; updatedAt: 
 const title = archiveTitle(1);
 const description = 'مطالب بومگ درباره خرید و اجاره خانه، بازار مسکن، حقوق ملکی، معماری و تجربه مشاوران املاک را بخوانید.';
 const path = '/mag/';
+const publicAuthor = 'بومگ';
 
 export function magHead(site: string, indexable: boolean, article?: Story, number = 1) {
   const page = article
@@ -26,7 +27,7 @@ export function magHead(site: string, indexable: boolean, article?: Story, numbe
         image: site + article.cover,
         datePublished: article.publishAt,
         dateModified: article.updatedAt,
-        author: { '@type': 'Organization', name: 'تحریریه بومگ', url: site + path },
+        author: { '@type': 'Organization', name: publicAuthor, url: site + path },
         publisher: { '@id': publisher['@id'] },
         isPartOf: { '@id': site + path + '#blog' },
       }
@@ -137,7 +138,7 @@ export function story(article: Story, related: MagCard[]) {
           <p class="bm-deck">${esc(article.summary)}</p>
           <div class="bm-credits">
             <img src="/logo.svg" width="38" height="38" alt="">
-            <div><strong>تحریریه بومگ</strong>
+            <div><strong>${publicAuthor}</strong>
             <time datetime="${article.publishAt}">${magazineTime(article.publishAt)}</time></div>
             <span class="bm-minutes">${clockIcon}${toFaDigits(article.minutes)} دقیقه مطالعه</span>
           </div>
