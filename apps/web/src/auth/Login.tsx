@@ -554,7 +554,7 @@ export function Login({ onDone }: { onDone: (mode: AuthMode) => void }) {
       <PasswordField
         inputRef={passRef}
         readOnly={busy}
-        label={step === 'newpass' ? 'رمز تازه' : 'رمز عبور جدید'}
+        label={step === 'newpass' ? 'رمز تازه' : 'رمز عبور'}
         value={password}
         onChange={(v) => { setPassword(v); if (error) setError(''); }}
         autoComplete="new-password"

@@ -88,7 +88,7 @@ test('phone signup accepts an approved WebOTP even if it arrives before the SMS 
   await page.goto('http://localhost:5277/');
   await page.getByRole('button', { name: 'ثبت‌نام دفتر تازه' }).click();
   await page.locator('input[type=tel]').fill('09120000029');
-  await page.getByLabel('رمز عبور جدید', { exact: true }).fill('sample-test-29');
+  await page.getByLabel('رمز عبور', { exact: true }).fill('sample-test-29');
   await page.getByLabel('تکرار رمز عبور', { exact: true }).fill('sample-test-29');
   await page.getByRole('button', { name: 'دریافت کد تأیید' }).click();
   await expect(page.getByLabel('نام شما')).toBeVisible();
@@ -179,7 +179,7 @@ test('signup checks both passwords before requesting a code and only then asks a
   await page.goto('http://localhost:5277/');
   await page.getByRole('button', { name: 'ثبت‌نام دفتر تازه' }).click();
   const phone = page.locator('input[type=tel]');
-  const password = page.getByLabel('رمز عبور جدید', { exact: true });
+  const password = page.getByLabel('رمز عبور', { exact: true });
   const confirmation = page.getByLabel('تکرار رمز عبور', { exact: true });
   const submit = page.locator('button[type=submit]');
   const code = page.getByLabel('کد شش‌رقمی');
@@ -245,7 +245,7 @@ test('signup checks both passwords before requesting a code and only then asks a
 async function signupOffice(page: Page, phone = '09120000029', office = 'املاک نمونه') {
   await page.getByRole('button', { name: 'ثبت‌نام دفتر تازه' }).click();
   await page.locator('input[type=tel]').fill(phone);
-  await page.getByLabel('رمز عبور جدید', { exact: true }).fill('sample-test-29');
+  await page.getByLabel('رمز عبور', { exact: true }).fill('sample-test-29');
   await page.getByLabel('تکرار رمز عبور', { exact: true }).fill('sample-test-29');
   await page.getByRole('button', { name: 'دریافت کد تأیید' }).click();
   await page.getByLabel('کد شش‌رقمی').fill('123456');
@@ -458,7 +458,7 @@ test('an existing number is identified below the phone only after a valid code',
   const phone = page.locator('input[type=tel]');
   const notice = page.getByText('این شماره موجوده', { exact: true });
   await phone.fill('09120000000');
-  await page.getByLabel('رمز عبور جدید', { exact: true }).fill('not-a-real-password');
+  await page.getByLabel('رمز عبور', { exact: true }).fill('not-a-real-password');
   await page.getByLabel('تکرار رمز عبور', { exact: true }).fill('not-a-real-password');
   await expect(notice).toHaveCount(0);
   await page.getByRole('button', { name: 'دریافت کد تأیید' }).click();
@@ -522,7 +522,7 @@ test('signup keeps the back button above the title and outside the scrolling fie
   const back = page.getByRole('button', { name: 'قبلی', exact: true });
   const title = page.getByRole('heading', { name: 'ثبت‌نام دفتر تازه' });
   const phone = page.locator('input[type=tel]');
-  const password = page.getByLabel('رمز عبور جدید', { exact: true });
+  const password = page.getByLabel('رمز عبور', { exact: true });
   const confirmation = page.getByLabel('تکرار رمز عبور', { exact: true });
   await expect(title).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
@@ -569,7 +569,7 @@ test('changing a verified phone discards the old signup proof and password', asy
   await page.goto('http://localhost:5277/');
   await page.getByRole('button', { name: 'ثبت‌نام دفتر تازه' }).click();
   await page.locator('input[type=tel]').fill('09120000029');
-  const password = page.getByLabel('رمز عبور جدید', { exact: true });
+  const password = page.getByLabel('رمز عبور', { exact: true });
   const confirmation = page.getByLabel('تکرار رمز عبور', { exact: true });
   const title = page.getByRole('heading', { name: 'ثبت‌نام دفتر تازه' });
   const back = page.getByRole('button', { name: 'قبلی', exact: true });
