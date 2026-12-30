@@ -1,3 +1,4 @@
+import { sha256 } from './auth/tokens';
 // تست روی PostgreSQL واقعی. محلی: npm run db:up و دو متغیر زیر (‎.env.example‎)؛ در CI کار server آن‌ها را می‌دهد.
 import { randomUUID } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
@@ -1735,6 +1736,51 @@ describe.skipIf(!appUrl || !ownerUrl)('database (PostgreSQL)', () => {
       for (const invalid of ['page=-1','page=0','sort=oops','status=wrong']) {
         expect((await get(a,url+'?'+invalid,manager)).statusCode).toBe(400);
       }
+    });
+
+    it('lets the daily writer reserve only one Tehran slot and enforces account revocation', async () => {
+      const admin = await newAdmin();
+      const setRole = (role: string) => withVendor(app, db =>
+        db.query('update vendor_admins set roles=array[$1::text] where phone=$2 returning id', [role, admin.phone]));
+      const id = (await setRole('magManager')).rows[0].id;
+      const token = randomUUID();
+      vi.stubEnv('BOOMAG_DAILY_AUTHOR', id);
+      vi.stubEnv('BOOMAG_DAILY_SHA256', sha256(token).toString('hex'));
+      const a = vApp();
+      onTestFinished(async () => { vi.unstubAllEnvs(); await a.close(); });
+      const path = '/admin/mag/daily';
+      const check = { check: true };
+      expect((await post(a, path, check)).statusCode).toBe(401);
+      expect((await post(a, path, check, randomUUID())).statusCode).toBe(401);
+      expect((await get(a, '/admin/mag', token)).statusCode).toBe(401);
+      const status = await post(a, path, check, token);
+      expect(status.statusCode).toBe(200);
+      const { day, at, occupied } = status.json();
+      expect(occupied).toBe(false);
+      const local = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Tehran', hour: '2-digit', minute: '2-digit' });
+      expect(local.format(new Date(at))).toBe('09:00');
+      const article = {
+        title: 'نمونه', summary: 'خلاصه', category: 'home', slug: 'scheduled-test', coverAlt: 'یزد',
+        cover: 'data:image/webp;base64,' + readFileSync(new URL('../../site/public/art/city-yazd-1200.webp', import.meta.url)).toString('base64'),
+        content: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'نمونه' }] }] },
+        seoTitle: 'عنوان', seoDescription: 'توضیح', action: 'schedule',
+      };
+      expect((await post(a, path, { day, article: { ...article, id: randomUUID() } }, token)).statusCode).toBe(400);
+      expect((await post(a, path, { day: '2000-01-01', article }, token)).statusCode).toBe(409);
+      const results = await Promise.all(['one','two'].map(slug => post(a, path, { day, article: { ...article, slug } }, token)));
+      expect(results.map(r => r.statusCode).sort()).toEqual([200,409]);
+      expect((await post(a, path, check, token)).json()).toEqual({ day, at, occupied: true });
+      const posts = await withVendor(app, db => db.query('select publish_at, slug, cover from mag_posts where author_id=$1', [id]));
+      expect(posts.rows).toHaveLength(1);
+      expect(posts.rows[0].publish_at.toISOString()).toBe(at);
+      // The server-only CI job has no generated site HTML. Check the public
+      // media and view routes, which enforce publication without a page template.
+      expect((await get(a, posts.rows[0].cover)).statusCode).toBe(404);
+      expect((await post(a, '/mag/' + posts.rows[0].slug + '/view', {})).statusCode).toBe(204);
+      const views = await withVendor(app, db => db.query('select views from mag_posts where author_id=$1', [id]));
+      expect(Number(views.rows[0].views)).toBe(0);
+      await setRole('magWriter');
+      expect((await post(a, path, check, token)).statusCode).toBe(403);
     });
 
     it('streams only public magazine revisions across workers, including scheduled publication and withdrawal', async () => {
